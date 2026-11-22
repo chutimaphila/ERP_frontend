@@ -10,6 +10,15 @@ const baseConfig = {
   direction: 'ltr',
   typography,
   overrides: {
+    MuiPaper: { rounded: { borderRadius: 12 } },
+    MuiCard: { root: { borderRadius: 16, border: '1px solid rgba(127, 150, 170, 0.14)' } },
+    MuiButton: {
+      root: { borderRadius: 10, textTransform: 'none', fontWeight: 600 },
+      containedPrimary: { backgroundImage: 'linear-gradient(135deg, #43B0C7 0%, #2B799B 100%)' },
+      containedSecondary: { backgroundImage: 'linear-gradient(135deg, #64C5DB 0%, #43B0C7 100%)' }
+    },
+    MuiTableHead: { root: { backgroundColor: 'rgba(67, 176, 199, 0.07)' } },
+    MuiTableRow: { root: { '&:hover': { backgroundColor: 'rgba(67, 176, 199, 0.045)' } } },
     MuiLinearProgress: {
       root: {
         borderRadius: 3,
@@ -66,7 +75,7 @@ const themeConfigs = [
       },
       text: {
         primary: '#1D2433',
-        secondary: '#546E7A'
+        secondary: '#5A6577'
       }
     },
     shadows: softShadows
@@ -95,7 +104,7 @@ const themeConfigs = [
       },
       background: {
         default: '#141625',
-        dark: '#0E101C',
+        dark: '#141625',
         paper: '#1E2136'
       },
       primary: {
@@ -112,7 +121,7 @@ const themeConfigs = [
       },
       text: {
         primary: '#F0F4F8',
-        secondary: '#9FB3C8'
+        secondary: '#A0AEC0'
       }
     },
     shadows: strongShadows

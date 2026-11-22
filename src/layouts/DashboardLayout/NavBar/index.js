@@ -1,24 +1,26 @@
 /* eslint-disable no-use-before-define */
 /* eslint-disable react/prop-types */
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, matchPath } from 'react-router';
 import { Link as RouterLink } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
+import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import PerfectScrollbar from 'react-perfect-scrollbar';
 import PropTypes from 'prop-types';
 import {
-  Avatar,
   Box,
-  Chip,
+  Button,
+  Collapse,
   Divider,
   Drawer,
   Hidden,
-  Link,
+  IconButton,
   List,
   ListSubheader,
   Typography,
   makeStyles
 } from '@material-ui/core';
+import Chip from '@material-ui/core/Chip';
 import ReceiptIcon from '@material-ui/icons/ReceiptOutlined';
 import {
   Briefcase as BriefcaseIcon,
@@ -53,6 +55,7 @@ import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
 import EqualizerOutlinedIcon from '@material-ui/icons/EqualizerOutlined';
 
 import NavItem from './NavItem';
+import { Menu as MenuIcon } from 'react-feather';
 
 const navConfig = [
   {
@@ -405,26 +408,52 @@ function reduceChildRoutes({ acc, pathname, item, depth = 0 }) {
   return acc;
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(theme => ({
   mobileDrawer: {
-    width: 256
+    width: 280,
+    backgroundColor: theme.palette.background.paper
   },
   desktopDrawer: {
     width: 256,
-    top: 64,
-    height: 'calc(100% - 64px)'
+    top: 0,
+    height: '100%',
+    zIndex: 1301,
+    borderRight: '1px solid rgba(127, 150, 170, 0.16)',
+    transition: 'width 180ms ease',
+    '& .MuiDrawer-paper': { top: 0, height: '100vh', backgroundColor: theme.palette.background.paper }
   },
-  avatar: {
-    cursor: 'pointer',
-    width: 64,
-    height: 64
+  desktopDrawerCollapsed: {
+    width: 72,
+    top: 0,
+    height: '100%',
+    overflowX: 'hidden',
+    zIndex: 1301,
+    borderRight: '1px solid rgba(127, 150, 170, 0.16)',
+    transition: 'width 180ms ease',
+    '& .MuiDrawer-paper': { top: 0, height: '100vh', backgroundColor: theme.palette.background.paper }
+  },
+  sectionButton: {
+    justifyContent: 'space-between',
+    width: '100%',
+    textAlign: 'left',
+    padding: theme.spacing(0.5, 1),
+    textTransform: 'none',
+    minHeight: 32
+  },
+  sectionTitle: {
+    position: 'static',
+    background: 'transparent',
+    color: theme.palette.text.secondary,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase'
   }
 }));
 
-function NavBar({ openMobile, onMobileClose }) {
+function NavBar({ openMobile, onMobileClose, collapsed, onDesktopToggle }) {
   const classes = useStyles();
   const location = useLocation();
-  const { user } = useSelector(state => state.account);
+  const [collapsedSections, setCollapsedSections] = useState({});
 
   useEffect(() => {
     if (openMobile && onMobileClose) {
@@ -436,67 +465,67 @@ function NavBar({ openMobile, onMobileClose }) {
   const content = (
     <Box height="100%" display="flex" flexDirection="column">
       <PerfectScrollbar options={{ suppressScrollX: true }}>
-        <Hidden lgUp>
-          <Box p={2} display="flex" justifyContent="center">
-            <RouterLink to="/">
-              <Logo />
+        <Box
+          p={2}
+          display="flex"
+          flexDirection="column"
+          justifyContent="center"
+          alignItems="center"
+        >
+          <Hidden mdDown>
+            {!collapsed && <RouterLink to="/" aria-label="K-PATT">
+              <Logo style={{ width: 112, height: 'auto' }} />
+            </RouterLink>}
+            {collapsed && <Typography variant="h4" color="primary" style={{ fontWeight: 700, lineHeight: 1 }}>K</Typography>}
+          </Hidden>
+          <Hidden lgUp>
+            <RouterLink to="/" aria-label="K-PATT">
+              <Logo style={{ width: 112, height: 'auto' }} />
             </RouterLink>
-          </Box>
-        </Hidden>
-        <Box p={2}>
-          <Box display="flex" justifyContent="center">
-            <RouterLink to="/app/account">
-              <Avatar alt="User" className={classes.avatar} src={user.avatar} />
-            </RouterLink>
-          </Box>
-          <Box mt={2} textAlign="center">
-            <Link
-              component={RouterLink}
-              to="/app/account"
-              variant="h5"
-              color="textPrimary"
-              underline="none"
-            >
-              {`${user.firstName} ${user.lastName}`}
-            </Link>
-            <Typography variant="body2" color="textSecondary">
-              {user.bio}
+            <Typography variant="subtitle2" color="textSecondary" align="center" style={{ marginTop: 8 }}>
+              Enterprise Resource System
             </Typography>
-          </Box>
+          </Hidden>
+          <Hidden mdDown>
+            {!collapsed && <Typography
+              variant="subtitle2"
+              color="textSecondary"
+              align="center"
+              style={{ marginTop: 8 }}
+            >Enterprise Resource System</Typography>}
+          </Hidden>
         </Box>
-        <Divider />
-        <Box p={2}>
+        {!collapsed && <Divider />}
+        <Box p={collapsed ? 1 : 2}>
           {navConfig.map(config => (
-            <List
-              key={config.subheader}
-              subheader={
-                <ListSubheader disableGutters disableSticky>
+            <List key={config.subheader} disablePadding>
+              {!collapsed && <Button
+                className={classes.sectionButton}
+                aria-label={config.subheader}
+                onClick={() =>
+                  setCollapsedSections(current => ({
+                    ...current,
+                    [config.subheader]: !current[config.subheader]
+                  }))
+                }
+              >
+                <ListSubheader
+                  disableGutters
+                  disableSticky
+                  className={classes.sectionTitle}
+                >
                   {config.subheader}
                 </ListSubheader>
-              }
-            >
-              {renderNavItems({
-                items: config.items,
-                pathname: location.pathname
-              })}
+                {collapsedSections[config.subheader] ? <ExpandMoreIcon fontSize="small" /> : <ExpandLessIcon fontSize="small" />}
+              </Button>}
+              <Collapse in={!collapsedSections[config.subheader]}>
+                {renderNavItems({
+                  items: config.items,
+                  pathname: location.pathname
+                })}
+              </Collapse>
             </List>
           ))}
-        </Box>
-        <Divider />
-        <Box p={2}>
-          <Box p={2} borderRadius="borderRadius" bgcolor="background.dark">
-            <Typography variant="h6" color="textPrimary">
-              Need Help?
-            </Typography>
-            <Link
-              variant="subtitle1"
-              color="secondary"
-              component={RouterLink}
-              to="/docs"
-            >
-              Check our docs
-            </Link>
-          </Box>
         </Box>
       </PerfectScrollbar>
     </Box>
@@ -518,7 +547,11 @@ function NavBar({ openMobile, onMobileClose }) {
       <Hidden mdDown>
         <Drawer
           anchor="left"
-          classes={{ paper: classes.desktopDrawer }}
+          classes={{
+            paper: collapsed
+              ? classes.desktopDrawerCollapsed
+              : classes.desktopDrawer
+          }}
           open
           variant="persistent"
         >
@@ -531,7 +564,9 @@ function NavBar({ openMobile, onMobileClose }) {
 
 NavBar.propTypes = {
   onMobileClose: PropTypes.func,
-  openMobile: PropTypes.bool
+  openMobile: PropTypes.bool,
+  collapsed: PropTypes.bool,
+  onDesktopToggle: PropTypes.func
 };
 
 export default NavBar;

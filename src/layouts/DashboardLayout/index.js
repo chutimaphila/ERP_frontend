@@ -12,15 +12,14 @@ const useStyles = makeStyles((theme) => ({
     overflow: 'hidden',
     width: '100%'
   },
-  wrapper: {
+  wrapper: props => ({
     display: 'flex',
     flex: '1 1 auto',
     overflow: 'hidden',
     paddingTop: 64,
-    [theme.breakpoints.up('lg')]: {
-      paddingLeft: 256
-    }
-  },
+    transition: 'padding-left 180ms ease',
+    [theme.breakpoints.up('lg')]: { paddingLeft: props.isDesktopNavCollapsed ? 72 : 256 }
+  }),
   contentContainer: {
     display: 'flex',
     flex: '1 1 auto',
@@ -34,15 +33,21 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function DashboardLayout({ children }) {
-  const classes = useStyles();
+  const [isDesktopNavCollapsed, setDesktopNavCollapsed] = useState(false);
+  const classes = useStyles({ isDesktopNavCollapsed });
   const [isMobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
     <div className={classes.root}>
-      <TopBar onMobileNavOpen={() => setMobileNavOpen(true)} />
+      <TopBar
+        onMobileNavOpen={() => setMobileNavOpen(true)}
+        onDesktopNavToggle={() => setDesktopNavCollapsed(collapsed => !collapsed)}
+      />
       <NavBar
         onMobileClose={() => setMobileNavOpen(false)}
         openMobile={isMobileNavOpen}
+        collapsed={isDesktopNavCollapsed}
+        onDesktopToggle={() => setDesktopNavCollapsed(collapsed => !collapsed)}
       />
       <div className={classes.wrapper}>
         <div className={classes.contentContainer}>

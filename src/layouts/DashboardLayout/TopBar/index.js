@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import clsx from 'clsx';
 import {
@@ -7,13 +6,12 @@ import {
   Box,
   Hidden,
   IconButton,
+  Tooltip,
   Toolbar,
   makeStyles,
   SvgIcon
 } from '@material-ui/core';
 import { Menu as MenuIcon } from 'react-feather';
-import Logo from 'src/components/Logo';
-import { THEMES } from 'src/constants';
 import Account from './Account';
 import Contacts from './Contacts';
 import Notifications from './Notifications';
@@ -22,23 +20,22 @@ import Settings from './Settings';
 
 const useStyles = makeStyles((theme) => ({
   root: {
-    zIndex: theme.zIndex.drawer + 100,
-    ...theme.name === THEMES.LIGHT ? {
-      boxShadow: 'none',
-      backgroundColor: theme.palette.primary.main
-    } : {},
-    ...theme.name === THEMES.ONE_DARK ? {
-      backgroundColor: theme.palette.background.default
-    } : {}
+    zIndex: theme.zIndex.drawer + 1,
+    boxShadow: 'none',
+    backgroundColor: theme.palette.background.paper,
+    color: theme.palette.text.primary,
+    borderBottom: '1px solid rgba(127, 150, 170, 0.16)'
   },
   toolbar: {
-    minHeight: 64
+    minHeight: 64,
+    paddingLeft: 8
   }
 }));
 
 function TopBar({
   className,
   onMobileNavOpen,
+  onDesktopNavToggle,
   ...rest
 }) {
   const classes = useStyles();
@@ -49,6 +46,13 @@ function TopBar({
       {...rest}
     >
       <Toolbar className={classes.toolbar}>
+        <Hidden mdDown>
+          <Tooltip title="Toggle sidebar">
+            <IconButton color="primary" aria-label="Toggle sidebar" onClick={onDesktopNavToggle}>
+              <SvgIcon fontSize="small"><MenuIcon /></SvgIcon>
+            </IconButton>
+          </Tooltip>
+        </Hidden>
         <Hidden lgUp>
           <IconButton
             className={classes.menuButton}
@@ -59,11 +63,6 @@ function TopBar({
               <MenuIcon />
             </SvgIcon>
           </IconButton>
-        </Hidden>
-        <Hidden mdDown>
-          <RouterLink to="/">
-            <Logo />
-          </RouterLink>
         </Hidden>
         <Box
           ml={2}
@@ -83,7 +82,8 @@ function TopBar({
 
 TopBar.propTypes = {
   className: PropTypes.string,
-  onMobileNavOpen: PropTypes.func
+  onMobileNavOpen: PropTypes.func,
+  onDesktopNavToggle: PropTypes.func
 };
 
 export default TopBar;

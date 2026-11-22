@@ -10,7 +10,7 @@ const useStyles = makeStyles((theme) => ({
   root: {
     fontFamily: theme.typography.fontFamily,
     alignItems: 'center',
-    borderRadius: 2,
+    borderRadius: 999,
     display: 'inline-flex',
     flexGrow: 0,
     whiteSpace: 'nowrap',
@@ -26,24 +26,24 @@ const useStyles = makeStyles((theme) => ({
     textTransform: 'uppercase',
   },
   primary: {
-    color: theme.palette.primary.main,
-    backgroundColor: fade(theme.palette.primary.main, 0.08)
+    color: theme.palette.primary.contrastText,
+    backgroundImage: `linear-gradient(135deg, ${theme.palette.primary.light} 0%, ${theme.palette.primary.main} 100%)`
   },
   secondary: {
-    color: theme.palette.secondary.main,
-    backgroundColor: fade(theme.palette.secondary.main, 0.08)
+    color: theme.palette.secondary.contrastText,
+    backgroundImage: `linear-gradient(135deg, ${theme.palette.secondary.light} 0%, ${theme.palette.secondary.main} 100%)`
   },
   error: {
     color: theme.palette.error.main,
-    backgroundColor: fade(theme.palette.error.main, 0.08)
+    backgroundColor: fade(theme.palette.error.main, 0.12)
   },
   success: {
     color: theme.palette.success.main,
-    backgroundColor: fade(theme.palette.success.main, 0.08)
+    backgroundColor: fade(theme.palette.success.main, 0.12)
   },
   warning: {
     color: theme.palette.warning.main,
-    backgroundColor: fade(theme.palette.warning.main, 0.08)
+    backgroundColor: fade(theme.palette.warning.main, 0.14)
   }
 }));
 

@@ -28,7 +28,8 @@ const useStyles = makeStyles((theme) => ({
     justifyContent: 'flex-start',
     textTransform: 'none',
     letterSpacing: 0,
-    width: '100%'
+    width: '100%',
+    borderRadius: 10
   },
   buttonLeaf: {
     color: theme.palette.text.secondary,
@@ -37,6 +38,7 @@ const useStyles = makeStyles((theme) => ({
     textTransform: 'none',
     letterSpacing: 0,
     width: '100%',
+    borderRadius: 10,
     fontWeight: theme.typography.fontWeightRegular,
     '&.depth-0': {
       '& $title': {
@@ -53,12 +55,13 @@ const useStyles = makeStyles((theme) => ({
     marginRight: 'auto'
   },
   active: {
-    color: theme.palette.secondary.main,
+    color: theme.palette.primary.main,
+    background: `linear-gradient(135deg, ${theme.palette.primary.main}1C 0%, ${theme.palette.secondary.main}12 100%)`,
     '& $title': {
       fontWeight: theme.typography.fontWeightMedium
     },
     '& $icon': {
-      color: theme.palette.secondary.main
+      color: theme.palette.primary.main
     }
   }
 }));
