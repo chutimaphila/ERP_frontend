@@ -1,21 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  Box,
-  Button,
-  Container,
-  Grid,
-  Typography,
-  makeStyles
-} from '@material-ui/core';
-import {
-  FileText as PdfIcon,
-  Grid as ExcelIcon,
-  RefreshCw as RefreshIcon
-} from 'react-feather';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Box, Container, Typography, makeStyles } from '@material-ui/core';
+import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
-import Results from './Results';
 import ExportReportModal from '../../components/ExportReportModal';
+import { fetchDrivers as fetchDriversApi } from '../../services/driverService';
+import Header from './Header';
+import Results, { evaluateLicense } from './Results';
 
 const useStyles = makeStyles(theme => ({
   root: {
@@ -24,72 +15,116 @@ const useStyles = makeStyles(theme => ({
     paddingTop: theme.spacing(3),
     paddingBottom: theme.spacing(3)
   },
-  actionBtn: {
-    marginLeft: theme.spacing(1)
+  alertBox: {
+    marginTop: theme.spacing(2)
   }
 }));
 
-// ข้อมูลจำลองอ้างอิงฟิลด์จริงจาก kpattgroup_admin.employee_mt + vehicles_data + customer_data
-const MOCK_DRIVERS = [
-  {
-    EMPLOYEE_CODE: 'EMP012',
-    FULL_NAME: 'นายสมชาย ใจดี',
-    TEL: '081-234-5678',
-    DRIVER_LC_NO: '64001234',
-    DRIVER_LC_TYPE: 'ท.2',
-    DRIVER_LC_EXP: '2027-08-15',
-    HEALTHCHECKUP_DATE: '2026-02-10',
-    VH_REGIS_PLATE: '30-1234 ชลบุรี',
-    FACTORY_NAME: 'บริษัท อมตะซิตี้ อุตสาหกรรม จำกัด',
-    UDATE: '2026-11-18 14:30'
-  },
-  {
-    EMPLOYEE_CODE: 'EMP045',
-    FULL_NAME: 'นายวิชัย รักงาน',
-    TEL: '089-876-5432',
-    DRIVER_LC_NO: '62009876',
-    DRIVER_LC_TYPE: 'ท.3',
-    DRIVER_LC_EXP: '2026-12-05',
-    HEALTHCHECKUP_DATE: '2026-01-20',
-    VH_REGIS_PLATE: 'ฮฮ-5678 กรุงเทพมหานคร',
-    FACTORY_NAME: 'บริษัท อีสเทิร์นซีบอร์ด แมนูแฟคเจอริ่ง จำกัด',
-    UDATE: '2026-11-19 09:15'
-  },
-  {
-    EMPLOYEE_CODE: 'EMP089',
-    FULL_NAME: 'นายมานะ ขยันยิ่ง',
-    TEL: '086-555-4433',
-    DRIVER_LC_NO: '60005544',
-    DRIVER_LC_TYPE: 'ท.2',
-    DRIVER_LC_EXP: '2026-10-01',
-    HEALTHCHECKUP_DATE: '2025-11-12',
-    VH_REGIS_PLATE: '30-9988 ระยอง',
-    FACTORY_NAME: 'บริษัท อมตะซิตี้ อุตสาหกรรม จำกัด',
-    UDATE: '2026-11-15 16:45'
-  }
-];
+const INITIAL_FILTERS = {
+  query: '',
+  factory: 'ALL',
+  posit: 'ALL',
+  licenseStatus: 'ALL'
+};
 
 function DriverListView() {
   const classes = useStyles();
   const isMountedRef = useIsMountedRef();
+
   const [drivers, setDrivers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [exportModal, setExportModal] = useState({
     open: false,
     fileType: 'EXCEL'
   });
 
-  const fetchDrivers = useCallback(async () => {
-    // TODO: เปลี่ยนเป็น axios.get('/api/safetyofficer/drivers') เมื่อต่อ Backend จริง
-    if (isMountedRef.current) {
-      setDrivers(MOCK_DRIVERS);
+  const loadDrivers = useCallback(async () => {
+    if (!isMountedRef.current) return;
+    setIsSyncing(true);
+    setErrorMessage('');
+
+    try {
+      const result = await fetchDriversApi({
+        keyword: '',
+        page: 1,
+        limit: 100
+      });
+      const list = Array.isArray(result)
+        ? result
+        : Array.isArray(result?.drivers)
+        ? result.drivers
+        : [];
+
+      if (isMountedRef.current) {
+        setDrivers(list);
+      }
+    } catch (err) {
+      if (isMountedRef.current) {
+        setErrorMessage(
+          err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ API ข้อมูลพนักงานขับรถ'
+        );
+        setDrivers([]);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setIsSyncing(false);
+      }
     }
   }, [isMountedRef]);
-
   useEffect(() => {
-    fetchDrivers();
-  }, [fetchDrivers]);
+    loadDrivers();
+  }, [loadDrivers]);
 
+  const handleChangeFilter = (field, value) => {
+    setFilters(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleResetFilters = () => {
+    setFilters(INITIAL_FILTERS);
+  };
+
+  const factories = useMemo(() => {
+    if (!Array.isArray(drivers)) return [];
+    return Array.from(
+      new Set(
+        drivers
+          .map(d => d.M_CUSTOMER || d.FACTORY_NAME)
+          .filter(val => val && val !== '-')
+      )
+    );
+  }, [drivers]);
+
+  const filteredDrivers = useMemo(() => {
+    if (!Array.isArray(drivers)) return [];
+    const q = filters.query.toLowerCase().trim();
+
+    return drivers.filter(driver => {
+      const customerName = driver.M_CUSTOMER || driver.FACTORY_NAME || '';
+      const matchesQuery =
+        !q ||
+        driver.EMPLOYEE_CODE?.toLowerCase().includes(q) ||
+        driver.FULL_NAME?.toLowerCase().includes(q) ||
+        driver.DRIVER_LC_NO?.toLowerCase().includes(q) ||
+        driver.VH_REGIS_PLATE?.toLowerCase().includes(q) ||
+        customerName.toLowerCase().includes(q);
+
+      const matchesFactory =
+        filters.factory === 'ALL' || customerName === filters.factory;
+
+      const matchesPosit =
+        filters.posit === 'ALL' || driver.POSIT?.trim() === filters.posit;
+
+      const license = evaluateLicense(driver.DRIVER_LC_EXP);
+      const matchesLicense =
+        filters.licenseStatus === 'ALL' ||
+        license.code === filters.licenseStatus;
+
+      return matchesQuery && matchesFactory && matchesPosit && matchesLicense;
+    });
+  }, [drivers, filters]);
   const handleSelectOne = empCode => {
     setSelectedIds(prev =>
       prev.includes(empCode)
@@ -99,75 +134,69 @@ function DriverListView() {
   };
 
   const handleConfirmExport = ({ fileType, scope, columns }) => {
-    const targetDrivers =
-      scope === 'SELECTED'
-        ? drivers.filter(d => selectedIds.includes(d.EMPLOYEE_CODE))
-        : drivers;
+    let targetDrivers = filteredDrivers;
 
-    console.log('กำลังส่งออกรายงาน:', {
+    if (scope === 'SELECTED') {
+      targetDrivers = drivers.filter(d =>
+        selectedIds.includes(d.EMPLOYEE_CODE)
+      );
+    } else if (scope === 'ALL') {
+      targetDrivers = drivers;
+    }
+
+    const payload = {
       fileType,
       scope,
       columns,
-      targetDrivers
-    });
-    alert(
-      `เตรียมส่งออกไฟล์ ${fileType} จำนวน ${targetDrivers.length} รายการ (${columns.length} คอลัมน์)`
-    );
+      employeeCodes: targetDrivers.map(d => d.EMPLOYEE_CODE),
+      filtersApplied: filters,
+      rows: targetDrivers
+    };
+
+    console.log('Batch Export Payload:', payload);
+    setExportModal(prev => ({ ...prev, open: false }));
   };
 
   return (
     <Page className={classes.root} title="ข้อมูลพนักงานขับรถ">
       <Container maxWidth={false}>
-        <Grid container justify="space-between" alignItems="center" spacing={2}>
-          <Grid item>
-            <Typography variant="h3" color="textPrimary">
-              ทะเบียนข้อมูลพนักงานขับรถ
-            </Typography>
-            <Typography variant="body2" color="textSecondary">
-              ข้อมูลซิงค์อัตโนมัติจากฝ่าย Admin (kpattgroup_admin.employee_mt)
-            </Typography>
-          </Grid>
-          <Grid item>
-            <Button
-              startIcon={<RefreshIcon size={16} />}
-              onClick={fetchDrivers}
-            >
-              ซิงค์ข้อมูลล่าสุด
-            </Button>
-            <Button
-              variant="outlined"
-              color="primary"
-              className={classes.actionBtn}
-              startIcon={<ExcelIcon size={16} />}
-              onClick={() => setExportModal({ open: true, fileType: 'EXCEL' })}
-            >
-              ส่งออก Excel
-            </Button>
-            <Button
-              variant="contained"
-              color="primary"
-              className={classes.actionBtn}
-              startIcon={<PdfIcon size={16} />}
-              onClick={() => setExportModal({ open: true, fileType: 'PDF' })}
-            >
-              ส่งออก PDF
-            </Button>
-          </Grid>
-        </Grid>
+        <Header
+          onRefresh={loadDrivers}
+          onOpenExport={fileType => setExportModal({ open: true, fileType })}
+          isSyncing={isSyncing}
+        />
+
+        {errorMessage && (
+          <Box className={classes.alertBox}>
+            <Alert severity="error">{errorMessage}</Alert>
+          </Box>
+        )}
 
         <Box mt={3}>
-          <Results
-            drivers={drivers}
-            selectedIds={selectedIds}
-            onSelectOne={handleSelectOne}
-            onSelectAll={setSelectedIds}
-          />
+          {isSyncing && drivers.length === 0 ? (
+            <Typography variant="body2" color="textSecondary">
+              กำลังดึงข้อมูลพนักงานขับรถจากฐานข้อมูล...
+            </Typography>
+          ) : (
+            <Results
+              drivers={drivers}
+              filteredDrivers={filteredDrivers}
+              factories={factories}
+              filters={filters}
+              onChangeFilter={handleChangeFilter}
+              onResetFilters={handleResetFilters}
+              selectedIds={selectedIds}
+              onSelectOne={handleSelectOne}
+              onSelectAll={setSelectedIds}
+            />
+          )}
         </Box>
 
         <ExportReportModal
           open={exportModal.open}
           fileType={exportModal.fileType}
           selectedCount={selectedIds.length}
+          filteredCount={filteredDrivers.length}
           totalCount={drivers.length}
           onClose={() => setExportModal(prev => ({ ...prev, open: false }))}
           onConfirmExport={handleConfirmExport}

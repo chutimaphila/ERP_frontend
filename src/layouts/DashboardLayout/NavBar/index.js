@@ -14,7 +14,6 @@ import {
   Divider,
   Drawer,
   Hidden,
-  IconButton,
   List,
   ListSubheader,
   Typography,
@@ -55,7 +54,6 @@ import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
 import EqualizerOutlinedIcon from '@material-ui/icons/EqualizerOutlined';
 
 import NavItem from './NavItem';
-import { Menu as MenuIcon } from 'react-feather';
 
 const navConfig = [
   {
@@ -420,7 +418,11 @@ const useStyles = makeStyles(theme => ({
     zIndex: 1301,
     borderRight: '1px solid rgba(127, 150, 170, 0.16)',
     transition: 'width 180ms ease',
-    '& .MuiDrawer-paper': { top: 0, height: '100vh', backgroundColor: theme.palette.background.paper }
+    '& .MuiDrawer-paper': {
+      top: 0,
+      height: '100vh',
+      backgroundColor: theme.palette.background.paper
+    }
   },
   desktopDrawerCollapsed: {
     width: 72,
@@ -430,7 +432,11 @@ const useStyles = makeStyles(theme => ({
     zIndex: 1301,
     borderRight: '1px solid rgba(127, 150, 170, 0.16)',
     transition: 'width 180ms ease',
-    '& .MuiDrawer-paper': { top: 0, height: '100vh', backgroundColor: theme.palette.background.paper }
+    '& .MuiDrawer-paper': {
+      top: 0,
+      height: '100vh',
+      backgroundColor: theme.palette.background.paper
+    }
   },
   sectionButton: {
     justifyContent: 'space-between',
@@ -473,51 +479,76 @@ function NavBar({ openMobile, onMobileClose, collapsed, onDesktopToggle }) {
           alignItems="center"
         >
           <Hidden mdDown>
-            {!collapsed && <RouterLink to="/" aria-label="K-PATT">
-              <Logo style={{ width: 112, height: 'auto' }} />
-            </RouterLink>}
-            {collapsed && <Typography variant="h4" color="primary" style={{ fontWeight: 700, lineHeight: 1 }}>K</Typography>}
+            {!collapsed && (
+              <RouterLink to="/" aria-label="K-PATT">
+                <Logo style={{ width: 112, height: 'auto' }} />
+              </RouterLink>
+            )}
+            {collapsed && (
+              <Typography
+                variant="h4"
+                color="primary"
+                style={{ fontWeight: 700, lineHeight: 1 }}
+              >
+                K
+              </Typography>
+            )}
           </Hidden>
           <Hidden lgUp>
             <RouterLink to="/" aria-label="K-PATT">
               <Logo style={{ width: 112, height: 'auto' }} />
             </RouterLink>
-            <Typography variant="subtitle2" color="textSecondary" align="center" style={{ marginTop: 8 }}>
-              Enterprise Resource System
-            </Typography>
-          </Hidden>
-          <Hidden mdDown>
-            {!collapsed && <Typography
+            <Typography
               variant="subtitle2"
               color="textSecondary"
               align="center"
               style={{ marginTop: 8 }}
-            >Enterprise Resource System</Typography>}
+            >
+              Enterprise Resource System
+            </Typography>
+          </Hidden>
+          <Hidden mdDown>
+            {!collapsed && (
+              <Typography
+                variant="subtitle2"
+                color="textSecondary"
+                align="center"
+                style={{ marginTop: 8 }}
+              >
+                Enterprise Resource System
+              </Typography>
+            )}
           </Hidden>
         </Box>
         {!collapsed && <Divider />}
         <Box p={collapsed ? 1 : 2}>
           {navConfig.map(config => (
             <List key={config.subheader} disablePadding>
-              {!collapsed && <Button
-                className={classes.sectionButton}
-                aria-label={config.subheader}
-                onClick={() =>
-                  setCollapsedSections(current => ({
-                    ...current,
-                    [config.subheader]: !current[config.subheader]
-                  }))
-                }
-              >
-                <ListSubheader
-                  disableGutters
-                  disableSticky
-                  className={classes.sectionTitle}
+              {!collapsed && (
+                <Button
+                  className={classes.sectionButton}
+                  aria-label={config.subheader}
+                  onClick={() =>
+                    setCollapsedSections(current => ({
+                      ...current,
+                      [config.subheader]: !current[config.subheader]
+                    }))
+                  }
                 >
-                  {config.subheader}
-                </ListSubheader>
-                {collapsedSections[config.subheader] ? <ExpandMoreIcon fontSize="small" /> : <ExpandLessIcon fontSize="small" />}
-              </Button>}
+                  <ListSubheader
+                    disableGutters
+                    disableSticky
+                    className={classes.sectionTitle}
+                  >
+                    {config.subheader}
+                  </ListSubheader>
+                  {collapsedSections[config.subheader] ? (
+                    <ExpandMoreIcon fontSize="small" />
+                  ) : (
+                    <ExpandLessIcon fontSize="small" />
+                  )}
+                </Button>
+              )}
               <Collapse in={!collapsedSections[config.subheader]}>
                 {renderNavItems({
                   items: config.items,
