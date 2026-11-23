@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import clsx from 'clsx';
 import {
   Box,
   Button,
   InputAdornment,
+  ListSubheader,
   MenuItem,
   SvgIcon,
   TextField,
@@ -33,6 +34,14 @@ const useStyles = makeStyles(theme => ({
       width: '100%'
     }
   },
+  factorySearchHeader: {
+    backgroundColor: theme.palette.background.paper,
+    paddingTop: theme.spacing(1),
+    paddingBottom: theme.spacing(1)
+  },
+  menuPaper: {
+    maxHeight: 340
+  },
   resetBtn: {
     marginLeft: theme.spacing(1.5),
     [theme.breakpoints.down('sm')]: {
@@ -59,12 +68,28 @@ function FilterBar({
   ...rest
 }) {
   const classes = useStyles();
+  const [factorySearch, setFactorySearch] = useState('');
+
+  const filteredFactories = useMemo(() => {
+    const q = factorySearch.toLowerCase().trim();
+    if (!q) return factories;
+    return factories.filter(fac =>
+      String(fac)
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [factories, factorySearch]);
 
   const hasActiveFilter =
     Boolean(filters.query && filters.query.trim()) ||
     filters.factory !== 'ALL' ||
     filters.posit !== 'ALL' ||
     filters.licenseStatus !== 'ALL';
+
+  const handleResetAll = () => {
+    setFactorySearch('');
+    onResetFilters();
+  };
 
   return (
     <Box className={clsx(classes.root, className)} {...rest}>
@@ -94,13 +119,54 @@ function FilterBar({
         className={classes.filterField}
         value={filters.factory}
         onChange={e => onChangeFilter('factory', e.target.value)}
+        SelectProps={{
+          autoFocus: false,
+          disableEnforceFocus: true,
+          MenuProps: {
+            PaperProps: {
+              className: classes.menuPaper
+            },
+            onExited: () => setFactorySearch('')
+          }
+        }}
       >
+        <ListSubheader
+          className={classes.factorySearchHeader}
+          disableSticky
+          onClick={e => e.stopPropagation()}
+        >
+          <TextField
+            size="small"
+            fullWidth
+            variant="outlined"
+            placeholder="พิมพ์ค้นหาโรงงาน..."
+            value={factorySearch}
+            onChange={e => setFactorySearch(e.target.value)}
+            onClick={e => e.stopPropagation()}
+            onKeyDown={e => e.stopPropagation()}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SvgIcon fontSize="small" color="action">
+                    <SearchIcon />
+                  </SvgIcon>
+                </InputAdornment>
+              )
+            }}
+          />
+        </ListSubheader>
+
         <MenuItem value="ALL">ทุกโรงงาน / ลูกค้า</MenuItem>
-        {factories.map(fac => (
-          <MenuItem key={fac} value={fac}>
-            {fac}
-          </MenuItem>
-        ))}
+
+        {filteredFactories.length === 0 ? (
+          <MenuItem disabled>ไม่พบโรงงานที่ค้นหา</MenuItem>
+        ) : (
+          filteredFactories.map(fac => (
+            <MenuItem key={fac} value={fac}>
+              {fac}
+            </MenuItem>
+          ))
+        )}
       </TextField>
 
       <TextField
@@ -143,7 +209,7 @@ function FilterBar({
           variant="outlined"
           className={classes.resetBtn}
           startIcon={<ResetIcon size={15} />}
-          onClick={onResetFilters}
+          onClick={handleResetAll}
         >
           ล้างตัวกรอง
         </Button>

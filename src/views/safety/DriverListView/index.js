@@ -3,10 +3,12 @@ import { Box, Container, Typography, makeStyles } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
+import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
+import { evaluateLicense } from 'src/utils/expiryDate';
 import ExportReportModal from '../../../components/ExportReportModal';
 import { fetchDrivers as fetchDriversApi } from '../../../services/driverService';
 import Header from './Header';
-import Results, { evaluateLicense } from './Results';
+import Results from './Results';
 
 const useStyles = makeStyles(theme => ({
   root: {
@@ -50,7 +52,7 @@ function DriverListView() {
       const result = await fetchDriversApi({
         keyword: '',
         page: 1,
-        limit: 100
+        limit: 1000
       });
       const list = Array.isArray(result)
         ? result
@@ -74,6 +76,7 @@ function DriverListView() {
       }
     }
   }, [isMountedRef]);
+
   useEffect(() => {
     loadDrivers();
   }, [loadDrivers]);
@@ -125,6 +128,7 @@ function DriverListView() {
       return matchesQuery && matchesFactory && matchesPosit && matchesLicense;
     });
   }, [drivers, filters]);
+
   const handleSelectOne = empCode => {
     setSelectedIds(prev =>
       prev.includes(empCode)
@@ -141,19 +145,22 @@ function DriverListView() {
         selectedIds.includes(d.EMPLOYEE_CODE)
       );
     } else if (scope === 'ALL') {
-      targetDrivers = drivers;
+      targetDrivers = filteredDrivers;
     }
 
-    const payload = {
-      fileType,
-      scope,
-      columns,
-      employeeCodes: targetDrivers.map(d => d.EMPLOYEE_CODE),
-      filtersApplied: filters,
-      rows: targetDrivers
-    };
+    if (fileType === 'EXCEL') {
+      exportDriversToExcel(targetDrivers, columns);
+    } else {
+      console.log('Batch PDF Export:', {
+        fileType,
+        scope,
+        columns,
+        employeeCodes: targetDrivers.map(d => d.EMPLOYEE_CODE),
+        filtersApplied: filters,
+        rows: targetDrivers
+      });
+    }
 
-    console.log('Batch Export Payload:', payload);
     setExportModal(prev => ({ ...prev, open: false }));
   };
 

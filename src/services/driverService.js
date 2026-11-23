@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { formatDateToAD } from 'src/utils/dateConverter';
 
 const API_BASE_URL =
   process.env.REACT_APP_SAFETY_API_URL || 'http://localhost:8000';
@@ -41,10 +42,15 @@ export function normalizeDriver(item = {}) {
     VH_REGIS_PLATE: item.VH_REGIS_PLATE || '-',
     DRIVER_LC_NO: item.DRIVER_LC_NO || '-',
     DRIVER_LC_TYPE: item.DRIVER_LC_TYPE || '-',
-    DRIVER_LC_EXP: item.DRIVER_LC_EXP || '',
-    HEALTHCHECKUP_DATE: item.HEALTHCHECKUP_DATE || '-',
+    DRIVER_LC_ISSUE: formatDateToAD(item.DRIVER_LC_ISSUE, { fallback: '' }),
+    DRIVER_LC_EXP: formatDateToAD(item.DRIVER_LC_EXP, { fallback: '' }),
+    IDCARD_EXP: formatDateToAD(item.IDCARD_EXP, { fallback: '' }),
+    HEALTHCHECKUP_DATE: formatDateToAD(item.HEALTHCHECKUP_DATE, {
+      fallback: '-'
+    }),
+    REGISTOR: formatDateToAD(item.REGISTOR, { fallback: '-' }),
     M_CUSTOMER: item.M_CUSTOMER || item.FACTORY_NAME || '-',
-    UDATE: item.UDATE || '-'
+    UDATE: formatDateToAD(item.UDATE, { fallback: '-', preserveTime: true })
   };
 }
 
@@ -56,7 +62,7 @@ export async function fetchDrivers(params = {}) {
     params: {
       keyword: params.keyword ?? '',
       page: params.page ?? 1,
-      limit: params.limit ?? 100
+      limit: params.limit ?? 1000
     }
   });
 

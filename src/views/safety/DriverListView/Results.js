@@ -1,23 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import clsx from 'clsx';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   Box,
   Card,
   Checkbox,
   Divider,
+  IconButton,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TablePagination,
   TableRow,
+  Tooltip,
   Typography,
   makeStyles
 } from '@material-ui/core';
-import Label from 'src/components/Label';
-import FilterBar from './FilterBar';
+import { Eye as EyeIcon } from 'react-feather';
+import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 import { buildFullName } from '../../../services/driverService';
+import FilterBar from './FilterBar';
 
 const useStyles = makeStyles(() => ({
   root: {},
@@ -26,40 +30,6 @@ const useStyles = makeStyles(() => ({
     overflow: 'auto'
   }
 }));
-
-export function evaluateLicense(expDateStr) {
-  if (!expDateStr) {
-    return { code: 'MISSING', label: 'ไม่มีข้อมูล', color: 'warning' };
-  }
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const expDate = new Date(expDateStr);
-  expDate.setHours(0, 0, 0, 0);
-
-  const diffDays = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
-
-  if (diffDays < 0) {
-    return {
-      code: 'EXPIRED',
-      label: `หมดอายุแล้ว (${expDateStr})`,
-      color: 'error'
-    };
-  }
-  if (diffDays <= 30) {
-    return {
-      code: 'EXPIRING_SOON',
-      label: `ใกล้หมดอายุ (${expDateStr})`,
-      color: 'warning'
-    };
-  }
-  return {
-    code: 'VALID',
-    label: expDateStr,
-    color: 'success'
-  };
-}
 
 function Results({
   className,
@@ -138,13 +108,14 @@ function Results({
               <TableCell>ตรวจสุขภาพล่าสุด</TableCell>
               <TableCell>ลูกค้า / โรงงาน</TableCell>
               <TableCell>อัปเดตล่าสุด</TableCell>
+              <TableCell align="right">จัดการ</TableCell>
             </TableRow>
           </TableHead>
 
           <TableBody>
             {paginatedDrivers.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} align="center">
+                <TableCell colSpan={9} align="center">
                   <Box py={4}>
                     <Typography variant="body2" color="textSecondary">
                       ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่เลือก
@@ -162,7 +133,7 @@ function Results({
                 return (
                   <TableRow
                     hover
-                    key={driver.EMPLOYEE_CODE}
+                    key={`${driver.ID || ''}-${driver.EMPLOYEE_CODE}`}
                     selected={isSelected}
                   >
                     <TableCell padding="checkbox">
@@ -203,7 +174,7 @@ function Results({
                     </TableCell>
 
                     <TableCell>
-                      <Label color={license.color}>{license.label}</Label>
+                      <ExpiryBadge status={license} />
                     </TableCell>
 
                     <TableCell>{driver.HEALTHCHECKUP_DATE || '-'}</TableCell>
@@ -214,6 +185,18 @@ function Results({
                       <Typography variant="caption" color="textSecondary">
                         {driver.UDATE || '-'}
                       </Typography>
+                    </TableCell>
+
+                    <TableCell align="right">
+                      <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
+                        <IconButton
+                          component={RouterLink}
+                          to={`/app/safety/drivers/${driver.EMPLOYEE_CODE}`}
+                          size="small"
+                        >
+                          <EyeIcon size={18} />
+                        </IconButton>
+                      </Tooltip>
                     </TableCell>
                   </TableRow>
                 );
@@ -233,7 +216,7 @@ function Results({
           setLimit(parseInt(e.target.value, 10));
           setPage(0);
         }}
-        rowsPerPageOptions={[10, 25, 50, 100]}
+        rowsPerPageOptions={[10, 25, 50, 100, 500, 1000]}
         labelRowsPerPage="แสดงแถว:"
       />
     </Card>
@@ -249,7 +232,8 @@ Results.propTypes = {
   onChangeFilter: PropTypes.func.isRequired,
   selectedIds: PropTypes.array.isRequired,
   onSelectOne: PropTypes.func.isRequired,
-  onSelectAll: PropTypes.func.isRequired
+  onSelectAll: PropTypes.func.isRequired,
+  onResetFilters: PropTypes.func.isRequired
 };
 
 export default Results;
