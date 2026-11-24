@@ -4,7 +4,7 @@ import 'react-perfect-scrollbar/dist/css/styles.css';
 import 'react-draft-wysiwyg/dist/react-draft-wysiwyg.css';
 import 'react-quill/dist/quill.snow.css';
 import 'nprogress/nprogress.css';
-import 'src/assets/css/prism.css';
+import './assets/css/prism.css';
 import 'src/mixins/chartjs';
 import 'src/mixins/prismjs';
 import 'src/mock';
@@ -16,8 +16,7 @@ import * as serviceWorker from 'src/serviceWorker';
 import { SettingsProvider } from 'src/context/SettingsContext';
 import { configureStore } from 'src/store';
 import { restoreSettings } from 'src/utils/settings';
-import App from 'src/App';
-
+import App from './App';
 enableES5();
 
 const store = configureStore();
