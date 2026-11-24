@@ -12,22 +12,28 @@ import { enableES5 } from 'immer';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { Provider } from 'react-redux';
+import { MsalProvider } from '@azure/msal-react';
 import * as serviceWorker from 'src/serviceWorker';
 import { SettingsProvider } from 'src/context/SettingsContext';
 import { configureStore } from 'src/store';
 import { restoreSettings } from 'src/utils/settings';
+import { msalConfigured, msalInstance } from 'src/auth/msalConfig';
 import App from './App';
 enableES5();
 
 const store = configureStore();
 const settings = restoreSettings();
 
-ReactDOM.render(
+const app = (
   <Provider store={store}>
     <SettingsProvider settings={settings}>
       <App />
     </SettingsProvider>
-  </Provider>,
+  </Provider>
+);
+
+ReactDOM.render(
+  msalConfigured ? <MsalProvider instance={msalInstance}>{app}</MsalProvider> : app,
   document.getElementById('root')
 );
 

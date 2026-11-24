@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import SplashScreen from 'src/components/SplashScreen';
 import { setUserData, logout } from 'src/actions/accountActions';
 import authService from 'src/services/authService';
+import { developmentAuthEnabled } from 'src/auth/developmentAuth';
 
 function Auth({ children }) {
   const dispatch = useDispatch();
@@ -14,6 +15,11 @@ function Auth({ children }) {
       authService.setAxiosInterceptors({
         onLogout: () => dispatch(logout())
       });
+
+      if (developmentAuthEnabled) {
+        setLoading(false);
+        return;
+      }
 
       authService.handleAuthentication();
 

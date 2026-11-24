@@ -1,127 +1,165 @@
-import React from 'react';
-import { useDispatch } from 'react-redux';
+import React, { useState } from 'react';
 import clsx from 'clsx';
-import * as Yup from 'yup';
 import PropTypes from 'prop-types';
-import { Formik } from 'formik';
+import { useDispatch } from 'react-redux';
+import { useHistory } from 'react-router';
 import {
   Box,
   Button,
-  TextField,
+  CircularProgress,
+  Divider,
   FormHelperText,
   makeStyles
 } from '@material-ui/core';
-import { login } from 'src/actions/accountActions';
+import { useIsAuthenticated, useMsal } from '@azure/msal-react';
+import MicrosoftIcon from 'src/components/MicrosoftIcon';
+import { msalConfigured } from 'src/auth/msalConfig';
+import { developmentAuthEnabled } from 'src/auth/developmentAuth';
+import { developmentLogin } from 'src/actions/accountActions';
 
-const useStyles = makeStyles(() => ({
-  root: {}
+const useStyles = makeStyles((theme) => ({
+  root: {},
+  buttonIcon: {
+    marginRight: theme.spacing(1)
+  },
+  progress: {
+    color: theme.palette.common.white,
+    marginRight: theme.spacing(1)
+  },
+  helper: {
+    textAlign: 'center'
+  }
 }));
 
-function LoginForm({ className, onSubmitSuccess, ...rest }) {
+function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
   const classes = useStyles();
-  const dispatch = useDispatch();
+  const { instance, inProgress } = useMsal();
+  const isAuthenticated = useIsAuthenticated();
+  const [error, setError] = useState('');
+  const isLoading = inProgress !== 'none';
+
+  const handleLogin = async () => {
+    if (isLoading) {
+      return;
+    }
+
+    setError('');
+
+    try {
+      await instance.loginRedirect({
+        scopes: ['openid', 'profile', 'email']
+      });
+    } catch (loginError) {
+      setError('ไม่สามารถเริ่มการเข้าสู่ระบบ Microsoft ได้ กรุณาลองอีกครั้งหรือติดต่อผู้ดูแลระบบ');
+    }
+  };
 
   return (
-    <Formik
-      initialValues={{
-        email: 'admin@devias.io',
-        password: 'admin'
-      }}
-      validationSchema={Yup.object().shape({
-        email: Yup.string().email('Must be a valid email').max(255).required('Email is required'),
-        password: Yup.string().max(255).required('Password is required')
-      })}
-      onSubmit={async (values, {
-        setErrors,
-        setStatus,
-        setSubmitting
-      }) => {
-        try {
-          await dispatch(login(values.email, values.password));
-          onSubmitSuccess();
-        } catch (error) {
-          const message = (error.response && error.response.data.message) || 'Something went wrong';
-
-          setStatus({ success: false });
-          setErrors({ submit: message });
-          setSubmitting(false);
-        }
-      }}
-    >
-      {({
-        errors,
-        handleBlur,
-        handleChange,
-        handleSubmit,
-        isSubmitting,
-        touched,
-        values
-      }) => (
-        <form
-          noValidate
-          className={clsx(classes.root, className)}
-          onSubmit={handleSubmit}
-          {...rest}
-        >
-          <TextField
-            error={Boolean(touched.email && errors.email)}
-            fullWidth
-            autoFocus
-            helperText={touched.email && errors.email}
-            label="Email Address"
-            margin="normal"
-            name="email"
-            onBlur={handleBlur}
-            onChange={handleChange}
-            type="email"
-            value={values.email}
-            variant="outlined"
-          />
-          <TextField
-            error={Boolean(touched.password && errors.password)}
-            fullWidth
-            helperText={touched.password && errors.password}
-            label="Password"
-            margin="normal"
-            name="password"
-            onBlur={handleBlur}
-            onChange={handleChange}
-            type="password"
-            value={values.password}
-            variant="outlined"
-          />
-          <Box mt={2}>
-            <Button
-              color="secondary"
-              disabled={isSubmitting}
-              fullWidth
-              size="large"
-              type="submit"
-              variant="contained"
-            >
-              Log In
-            </Button>
-            {errors.submit && (
-              <Box mt={3}>
-                <FormHelperText error>
-                  {errors.submit}
-                </FormHelperText>
-              </Box>
-            )}
-          </Box>
-        </form>
+    <>
+      <Button
+        className={buttonClassName}
+        color="primary"
+        disabled={isLoading}
+        fullWidth
+        size="large"
+        variant="contained"
+        endIcon={endIcon}
+        onClick={handleLogin}
+      >
+        {isLoading ? (
+          <CircularProgress className={classes.progress} size={20} />
+        ) : (
+          <MicrosoftIcon className={classes.buttonIcon} />
+        )}
+        {isLoading ? 'กำลังดำเนินการ...' : buttonLabel}
+      </Button>
+      {isAuthenticated && (
+        <FormHelperText className={classes.helper}>
+          ลงชื่อเข้าใช้ Microsoft สำเร็จแล้ว การเชื่อมต่อบัญชี SAFE-OP ยังไม่พร้อมใช้งาน
+        </FormHelperText>
       )}
-    </Formik>
+      {error && (
+        <FormHelperText className={classes.helper} error>
+          {error}
+        </FormHelperText>
+      )}
+    </>
+  );
+}
+
+MicrosoftLoginButton.propTypes = {
+  buttonClassName: PropTypes.string,
+  buttonLabel: PropTypes.string,
+  endIcon: PropTypes.node
+};
+
+MicrosoftLoginButton.defaultProps = {
+  buttonClassName: undefined,
+  buttonLabel: 'Sign in with Microsoft',
+  endIcon: null
+};
+
+function LoginForm({ className, buttonClassName, buttonLabel, endIcon, ...rest }) {
+  const classes = useStyles();
+  const dispatch = useDispatch();
+  const history = useHistory();
+
+  const handleDevelopmentLogin = () => {
+    if (!developmentAuthEnabled) {
+      return;
+    }
+
+    dispatch(developmentLogin());
+    history.push('/app');
+  };
+
+  return (
+    <Box className={clsx(classes.root, className)} {...rest}>
+      {msalConfigured ? (
+        <MicrosoftLoginButton
+          buttonClassName={buttonClassName}
+          buttonLabel={buttonLabel}
+          endIcon={endIcon}
+        />
+      ) : (
+        <FormHelperText className={classes.helper} error>
+          ยังไม่ได้ตั้งค่า Microsoft App Registration กรุณาติดต่อผู้ดูแลระบบ
+        </FormHelperText>
+      )}
+      {developmentAuthEnabled && (
+        <>
+          <Box display="flex" alignItems="center" mt={2} mb={2}>
+            <Divider style={{ flex: 1 }} />
+            <FormHelperText style={{ margin: '0 12px' }}>LOCAL DEVELOPMENT</FormHelperText>
+            <Divider style={{ flex: 1 }} />
+          </Box>
+          <Button
+            color="default"
+            fullWidth
+            size="large"
+            variant="outlined"
+            onClick={handleDevelopmentLogin}
+          >
+            เข้าใช้งานโหมดพัฒนา (Development Mode)
+          </Button>
+        </>
+      )}
+    </Box>
   );
 }
 
 LoginForm.propTypes = {
+  buttonClassName: PropTypes.string,
+  buttonLabel: PropTypes.string,
   className: PropTypes.string,
-  onSubmitSuccess: PropTypes.func
+  endIcon: PropTypes.node
 };
 
 LoginForm.defaultProps = {
-  onSubmitSuccess: () => {}
+  buttonClassName: undefined,
+  buttonLabel: 'Sign in with Microsoft',
+  className: undefined,
+  endIcon: null
 };
 
 export default LoginForm;

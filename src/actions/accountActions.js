@@ -1,5 +1,6 @@
 import axios from 'src/utils/axios';
 import authService from 'src/services/authService';
+import { developmentAuthEnabled, developmentUser } from 'src/auth/developmentAuth';
 
 export const LOGIN_REQUEST = '@account/login-request';
 export const LOGIN_SUCCESS = '@account/login-success';
@@ -8,6 +9,7 @@ export const SILENT_LOGIN = '@account/silent-login';
 export const LOGOUT = '@account/logout';
 export const REGISTER = '@account/register';
 export const UPDATE_PROFILE = '@account/update-profile';
+export const DEVELOPMENT_LOGIN = '@account/development-login';
 
 export function login(email, password) {
   return async dispatch => {
@@ -37,6 +39,19 @@ export function setUserData(user) {
         user
       }
     });
+}
+
+export function developmentLogin() {
+  return dispatch => {
+    if (!developmentAuthEnabled) {
+      return null;
+    }
+
+    return dispatch({
+      type: DEVELOPMENT_LOGIN,
+      payload: { user: developmentUser }
+    });
+  };
 }
 
 export function logout() {

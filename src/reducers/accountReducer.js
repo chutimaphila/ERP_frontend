@@ -6,8 +6,10 @@ import {
   LOGIN_FAILURE,
   LOGOUT,
   SILENT_LOGIN,
-  UPDATE_PROFILE
+  UPDATE_PROFILE,
+  DEVELOPMENT_LOGIN
 } from 'src/actions/accountActions';
+import { developmentAuthEnabled } from 'src/auth/developmentAuth';
 
 const initialState = {
   user: null
@@ -43,6 +45,18 @@ const accountReducer = (state = initialState, action) => {
     }
 
     case SILENT_LOGIN: {
+      const { user } = action.payload;
+
+      return produce(state, (draft) => {
+        draft.user = user;
+      });
+    }
+
+    case DEVELOPMENT_LOGIN: {
+      if (!developmentAuthEnabled) {
+        return state;
+      }
+
       const { user } = action.payload;
 
       return produce(state, (draft) => {

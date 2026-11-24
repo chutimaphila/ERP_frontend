@@ -1,193 +1,316 @@
 import React from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import { useHistory } from 'react-router';
 import {
-  Avatar,
-  Button,
   Box,
-  Container,
+  Button,
   Card,
-  CardContent,
-  CardMedia,
+  Container,
   Divider,
-  Link,
   Typography,
-  colors,
   makeStyles
 } from '@material-ui/core';
-import { Alert } from '@material-ui/lab';
-import LockIcon from '@material-ui/icons/Lock';
+import Brightness4Icon from '@material-ui/icons/Brightness4';
+import Brightness7Icon from '@material-ui/icons/Brightness7';
+import BusinessIcon from '@material-ui/icons/Business';
+import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
+import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
 import Page from 'src/components/Page';
 import Logo from 'src/components/Logo';
+import useSettings from 'src/hooks/useSettings';
+import { THEMES } from 'src/constants';
 import LoginForm from './LoginForm';
 
-const useStyles = makeStyles((theme) => ({
-  root: {
-    justifyContent: 'center',
-    backgroundColor: theme.palette.background.dark,
-    display: 'flex',
-    height: '100%',
-    minHeight: '100%',
-    flexDirection: 'column',
-    paddingBottom: 80,
-    paddingTop: 80
+const companies = [
+  {
+    name: 'บริษัท กุ้งพัฒนา ทรานสปอร์ต จำกัด',
+    address: '254 ถนนบางแสนล่าง ตำบลแสนสุข อำเภอเมือง ชลบุรี จังหวัดชลบุรี 20130',
+    taxId: '0205556035227'
   },
-  backButton: {
-    marginLeft: theme.spacing(2)
+  {
+    name: 'บริษัท กุ้งพัฒนา โลจิสติกส์ จำกัด',
+    address: '254/1 ถนนบางแสนล่าง ตำบลแสนสุข อำเภอเมือง จังหวัดชลบุรี 20130',
+    taxId: '0205553010819'
+  },
+  {
+    name: 'บริษัท เค-พลัส บัสแอนด์บอดี้ จำกัด',
+    address: '21/5 หมู่ที่ 6 ตำบลห้วยกะปิ อำเภอเมืองชลบุรี จังหวัดชลบุรี 20000',
+    taxId: '0205562035462'
+  }
+];
+
+const useStyles = makeStyles((theme) => ({
+  page: {
+    minHeight: '100vh',
+    display: 'flex',
+    flexDirection: 'column',
+    background: theme.palette.type === 'dark'
+      ? 'radial-gradient(circle at 12% 50%, #1d3045 0, #141625 42%, #10121d 100%)'
+      : 'radial-gradient(circle at 12% 50%, #e8f2f6 0, #f4f6f8 45%, #edf1f5 100%)',
+    color: theme.palette.text.primary,
+    padding: theme.spacing(2, 0)
+  },
+  header: {
+    minHeight: 54,
+    marginBottom: theme.spacing(3),
+    padding: theme.spacing(0, 1)
+  },
+  brand: {
+    display: 'flex',
+    alignItems: 'center',
+    color: theme.palette.text.secondary,
+    fontSize: 14,
+    fontWeight: 700,
+    letterSpacing: 0.7
+  },
+  brandDot: {
+    height: 12,
+    width: 12,
+    borderRadius: '50%',
+    marginRight: theme.spacing(1.5),
+    backgroundColor: theme.palette.secondary.main
+  },
+  modeButton: {
+    backgroundColor: theme.palette.background.paper,
+    border: `1px solid ${theme.palette.divider}`,
+    boxShadow: theme.shadows[1],
+    color: theme.palette.text.primary,
+    padding: theme.spacing(1, 2),
+    '&:hover': { backgroundColor: theme.palette.action.hover }
+  },
+  shell: {
+    flex: '1 0 auto',
+    display: 'flex',
+    alignItems: 'center',
+    paddingBottom: theme.spacing(2)
   },
   card: {
-    overflow: 'visible',
-    display: 'flex',
-    position: 'relative',
-    '& > *': {
-      flexGrow: 1,
-      flexBasis: '50%',
-      width: '50%'
+    width: '100%',
+    maxWidth: 1120,
+    margin: '0 auto',
+    overflow: 'hidden',
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    borderRadius: 26,
+    border: `1px solid ${theme.palette.divider}`,
+    boxShadow: theme.shadows[12],
+    [theme.breakpoints.down('sm')]: {
+      gridTemplateColumns: '1fr',
+      maxWidth: 560
     }
   },
-  content: {
-    padding: theme.spacing(8, 4, 3, 4)
+  infoPanel: {
+    padding: theme.spacing(5),
+    color: '#fff',
+    background: 'linear-gradient(145deg, #25213f 0%, #245776 52%, #40b5c7 100%)',
+    [theme.breakpoints.down('sm')]: { padding: theme.spacing(4, 3) }
   },
-  icon: {
-    backgroundColor: colors.green[500],
-    color: theme.palette.common.white,
-    borderRadius: theme.shape.borderRadius,
-    padding: theme.spacing(1),
-    position: 'absolute',
-    top: -32,
-    left: theme.spacing(3),
-    height: 64,
-    width: 64
+  systemLabel: {
+    display: 'inline-flex',
+    borderRadius: 18,
+    padding: theme.spacing(0.75, 1.5),
+    marginBottom: theme.spacing(1.5),
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    color: '#71d5e5',
+    fontWeight: 700,
+    letterSpacing: 0.8
   },
-  media: {
-    borderTopRightRadius: 4,
-    borderBottomRightRadius: 4,
-    padding: theme.spacing(3),
-    color: theme.palette.common.white,
+  infoTitle: {
+    fontWeight: 700,
+    marginBottom: theme.spacing(0.5)
+  },
+  infoSubtitle: {
+    color: 'rgba(255,255,255,0.88)',
+    lineHeight: 1.7
+  },
+  companyDivider: {
+    backgroundColor: 'rgba(255,255,255,0.24)',
+    margin: theme.spacing(2.5, 0)
+  },
+  companyCard: {
     display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'flex-end',
-    [theme.breakpoints.down('md')]: {
-      display: 'none'
+    alignItems: 'flex-start',
+    gap: theme.spacing(1.5),
+    padding: theme.spacing(1.75),
+    marginBottom: theme.spacing(1.5),
+    borderRadius: 15,
+    border: '1px solid rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(255,255,255,0.10)'
+  },
+  companyIcon: {
+    flex: '0 0 auto',
+    height: 36,
+    width: 36,
+    display: 'grid',
+    placeItems: 'center',
+    borderRadius: 10,
+    color: '#67d0e1',
+    backgroundColor: 'rgba(255,255,255,0.16)'
+  },
+  companyName: {
+    fontWeight: 700,
+    marginBottom: theme.spacing(0.5)
+  },
+  companyAddress: {
+    color: 'rgba(255,255,255,0.88)',
+    lineHeight: 1.6
+  },
+  taxId: {
+    color: '#79d8e7',
+    marginTop: theme.spacing(0.5)
+  },
+  loginPanel: {
+    padding: theme.spacing(6, 7),
+    backgroundColor: theme.palette.background.paper,
+    [theme.breakpoints.down('sm')]: { padding: theme.spacing(5, 4) },
+    [theme.breakpoints.down('xs')]: { padding: theme.spacing(4, 3) }
+  },
+  logo: {
+    width: 170,
+    maxWidth: '60%',
+    height: 68,
+    objectFit: 'contain',
+    objectPosition: 'left center',
+    marginBottom: theme.spacing(2)
+  },
+  authLabel: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    borderRadius: 10,
+    padding: theme.spacing(1, 1.5),
+    color: theme.palette.primary.main,
+    backgroundColor: theme.palette.action.hover,
+    fontWeight: 700,
+    marginBottom: theme.spacing(2)
+  },
+  authIcon: { marginRight: theme.spacing(1), fontSize: 18 },
+  loginTitle: { fontWeight: 700, marginBottom: theme.spacing(0.5) },
+  loginSubtitle: { color: theme.palette.text.secondary, lineHeight: 1.7 },
+  loginButton: {
+    minHeight: 58,
+    justifyContent: 'space-between',
+    padding: theme.spacing(1.5, 2),
+    border: `1px solid ${theme.palette.divider}`,
+    backgroundImage: 'none',
+    backgroundColor: theme.palette.background.paper,
+    color: theme.palette.text.primary,
+    '&:hover': {
+      backgroundImage: 'none',
+      backgroundColor: theme.palette.action.hover
     }
+  },
+  policyDivider: { margin: theme.spacing(3, 0), color: theme.palette.text.secondary },
+  policyTitle: {
+    padding: theme.spacing(0, 1.5),
+    color: theme.palette.text.secondary,
+    fontSize: 12,
+    letterSpacing: 0.7,
+    whiteSpace: 'nowrap'
+  },
+  policy: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    padding: theme.spacing(2),
+    borderRadius: 14,
+    border: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.action.hover,
+    color: theme.palette.text.secondary,
+    lineHeight: 1.7
+  },
+  policyIcon: { color: theme.palette.primary.main, marginRight: theme.spacing(1.5) },
+  footer: {
+    padding: theme.spacing(1.5, 1),
+    textAlign: 'center',
+    color: theme.palette.text.secondary,
+    fontSize: 13
   }
 }));
 
 function LoginView() {
   const classes = useStyles();
-  const history = useHistory();
+  const { settings, saveSettings } = useSettings();
+  const isDark = settings.theme === THEMES.ONE_DARK;
 
-  const handleSubmitSuccess = () => {
-    history.push('/app');
+  const toggleTheme = () => {
+    saveSettings({ theme: isDark ? THEMES.LIGHT : THEMES.ONE_DARK });
   };
 
   return (
-    <Page
-      className={classes.root}
-      title="Login"
-    >
-      <Container maxWidth="md">
-        <Box
-          mb={8}
-          display="flex"
-          alignItems="center"
-        >
-          <RouterLink to="/">
-            <Logo />
-          </RouterLink>
-          <Button
-            component={RouterLink}
-            to="/"
-            className={classes.backButton}
-          >
-            Back to home
+    <Page className={classes.page} title="Sign in | K-PATT Group System">
+      <Container maxWidth="lg">
+        <Box className={classes.header} display="flex" alignItems="center" justifyContent="space-between">
+          <Box className={classes.brand}>
+            <span className={classes.brandDot} />
+            K-PATT CORPORATE SSO
+          </Box>
+          <Button className={classes.modeButton} startIcon={isDark ? <Brightness7Icon /> : <Brightness4Icon />} onClick={toggleTheme}>
+            {isDark ? 'Light Mode' : 'Dark Mode'}
           </Button>
         </Box>
-        <Card className={classes.card}>
-          <CardContent className={classes.content}>
-            <Avatar className={classes.icon}>
-              <LockIcon fontSize="large" />
-            </Avatar>
-            <Typography
-              variant="h2"
-              color="textPrimary"
-            >
-              Sign in
-            </Typography>
-            <Typography
-              variant="subtitle1"
-              color="textSecondary"
-            >
-              Sign in on the internal platform
-            </Typography>
-            <Box mt={2}>
-              <Alert
-                severity="info"
-              >
-                <div>
-                  Use
-                  {' '}
-                  <b>admin@devias.io</b>
-                  {' '}
-                  and password
-                  {' '}
-                  <b>admin</b>
-                </div>
-              </Alert>
+      </Container>
+
+      <Box className={classes.shell}>
+        <Container maxWidth="lg">
+          <Card className={classes.card} elevation={0}>
+            <Box className={classes.infoPanel}>
+              <Typography className={classes.systemLabel} variant="caption">
+                K-PATT GROUP SYSTEM
+              </Typography>
+              <Typography className={classes.infoTitle} variant="h3">ERP Enterprise</Typography>
+              <Typography className={classes.infoSubtitle} variant="body2">
+                ระบบบริหารจัดการทรัพยากรองค์กรและการเดินรถครบวงจร
+              </Typography>
+              <Divider className={classes.companyDivider} />
+              {companies.map((company) => (
+                <Box className={classes.companyCard} key={company.taxId}>
+                  <Box className={classes.companyIcon}><BusinessIcon fontSize="small" /></Box>
+                  <Box>
+                    <Typography className={classes.companyName} variant="body2">{company.name}</Typography>
+                    <Typography className={classes.companyAddress} variant="caption">{company.address}</Typography>
+                    <Typography className={classes.taxId} variant="caption">
+                      เลขประจำตัวผู้เสียภาษี {company.taxId}
+                    </Typography>
+                  </Box>
+                </Box>
+              ))}
             </Box>
-            <Box mt={3}>
-              <LoginForm onSubmitSuccess={handleSubmitSuccess} />
-            </Box>
-            <Box my={2}>
-              <Divider />
-            </Box>
-            <Link
-              component={RouterLink}
-              to="/register"
-              variant="body2"
-              color="textSecondary"
-            >
-              Create new account
-            </Link>
-          </CardContent>
-          <CardMedia
-            className={classes.media}
-            image="/static/images/auth.png"
-            title="Cover"
-          >
-            <Typography
-              color="inherit"
-              variant="subtitle1"
-            >
-              Hella narvwhal Cosby sweater McSweeney&apos;s,
-              salvia kitsch before they sold out High Life.
-            </Typography>
-            <Box
-              alignItems="center"
-              display="flex"
-              mt={3}
-            >
-              <Avatar
-                alt="Person"
-                src="/static/images/avatars/avatar_2.png"
-              />
-              <Box ml={3}>
-                <Typography
-                  color="inherit"
-                  variant="body1"
-                >
-                  Ekaterina Tankova
-                </Typography>
-                <Typography
-                  color="inherit"
-                  variant="body2"
-                >
-                  Manager at inVision
+
+            <Box className={classes.loginPanel}>
+              <Logo className={classes.logo} />
+              <Typography className={classes.authLabel} variant="body2">
+                <LockOutlinedIcon className={classes.authIcon} />
+                Single Sign-On Authentication
+              </Typography>
+              <Typography className={classes.loginTitle} variant="h4">Sign in</Typography>
+              <Typography className={classes.loginSubtitle} variant="body1">
+                เข้าสู่ระบบ ERP Enterprise ด้วยบัญชี Microsoft 365 ขององค์กร
+              </Typography>
+              <Box mt={3}>
+                <LoginForm
+                  buttonClassName={classes.loginButton}
+                  buttonLabel="Sign in with Microsoft 365"
+                  endIcon={<ArrowForwardIcon />}
+                />
+              </Box>
+              <Box display="flex" alignItems="center" className={classes.policyDivider}>
+                <Divider style={{ flex: 1 }} />
+                <Typography className={classes.policyTitle}>CORPORATE POLICY</Typography>
+                <Divider style={{ flex: 1 }} />
+              </Box>
+              <Box className={classes.policy}>
+                <LockOutlinedIcon className={classes.policyIcon} />
+                <Typography variant="caption">
+                  สงวนสิทธิ์เฉพาะบุคลากรในเครือ K-PATT Group โปรดใช้บัญชีองค์กร
+                  {' '}<strong>(@kpatt.co.th)</strong>{' '}เพื่อยืนยันตัวตน
                 </Typography>
               </Box>
             </Box>
-          </CardMedia>
-        </Card>
+          </Card>
+        </Container>
+      </Box>
+
+      <Container maxWidth="lg">
+        <Typography className={classes.footer} component="footer">
+          © {new Date().getFullYear()} K-PATT Group Enterprise System • Powered by Microsoft Entra ID &amp; Material-UI v4
+        </Typography>
       </Container>
     </Page>
   );
