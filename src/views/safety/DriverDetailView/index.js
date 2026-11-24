@@ -80,13 +80,15 @@ function DriverDetailView() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
+  const { code } = useParams();
+
   const loadDriverDetail = useCallback(async () => {
-    if (!employeeCode) return;
+    if (!code) return;
     setLoading(true);
     setErrorMessage('');
 
     try {
-      const data = await getDriverByCode(employeeCode);
+      const data = await getDriverByCode(code);
       if (isMountedRef.current) {
         setDriver(data);
       }
@@ -99,7 +101,7 @@ function DriverDetailView() {
         setLoading(false);
       }
     }
-  }, [employeeCode, isMountedRef]);
+  }, [code, isMountedRef]);
 
   useEffect(() => {
     loadDriverDetail();

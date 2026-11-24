@@ -14,7 +14,7 @@ const safetyRoutes = [
   },
   {
     exact: true,
-    path: '/app/safety/drivers/:employeeCode',
+    path: '/app/safety/drivers/:code',
     component: lazy(() => import('./DriverDetailView'))
   }
 ];

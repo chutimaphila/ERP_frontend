@@ -191,7 +191,7 @@ function Results({
                       <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
                         <IconButton
                           component={RouterLink}
-                          to={`/app/safety/drivers/${driver.EMPLOYEE_CODE}`}
+                          to={`/app/safety/drivers/${driver.CODE}`}
                           size="small"
                         >
                           <EyeIcon size={18} />
