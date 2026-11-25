@@ -1,28 +1,23 @@
 import React from 'react';
 import {
   Box,
-  Button,
   Card,
   Container,
   Divider,
   Typography,
   makeStyles
 } from '@material-ui/core';
-import Brightness4Icon from '@material-ui/icons/Brightness4';
-import Brightness7Icon from '@material-ui/icons/Brightness7';
-import BusinessIcon from '@material-ui/icons/Business';
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
 import Page from 'src/components/Page';
 import Logo from 'src/components/Logo';
-import useSettings from 'src/hooks/useSettings';
-import { THEMES } from 'src/constants';
 import LoginForm from './LoginForm';
 
 const companies = [
   {
     name: 'บริษัท กุ้งพัฒนา ทรานสปอร์ต จำกัด',
-    address: '254 ถนนบางแสนล่าง ตำบลแสนสุข อำเภอเมือง ชลบุรี จังหวัดชลบุรี 20130',
+    address:
+      '254 ถนนบางแสนล่าง ตำบลแสนสุข อำเภอเมือง ชลบุรี จังหวัดชลบุรี 20130',
     taxId: '0205556035227'
   },
   {
@@ -37,50 +32,23 @@ const companies = [
   }
 ];
 
-const useStyles = makeStyles((theme) => ({
+const useStyles = makeStyles(theme => ({
   page: {
     minHeight: '100vh',
     display: 'flex',
     flexDirection: 'column',
-    background: theme.palette.type === 'dark'
-      ? 'radial-gradient(circle at 12% 50%, #1d3045 0, #141625 42%, #10121d 100%)'
-      : 'radial-gradient(circle at 12% 50%, #e8f2f6 0, #f4f6f8 45%, #edf1f5 100%)',
+    background:
+      theme.palette.type === 'dark'
+        ? 'radial-gradient(circle at 12% 50%, #1d3045 0, #141625 42%, #10121d 100%)'
+        : 'radial-gradient(circle at 12% 50%, #e8f2f6 0, #f4f6f8 45%, #edf1f5 100%)',
     color: theme.palette.text.primary,
-    padding: theme.spacing(2, 0)
-  },
-  header: {
-    minHeight: 54,
-    marginBottom: theme.spacing(3),
-    padding: theme.spacing(0, 1)
-  },
-  brand: {
-    display: 'flex',
-    alignItems: 'center',
-    color: theme.palette.text.secondary,
-    fontSize: 14,
-    fontWeight: 700,
-    letterSpacing: 0.7
-  },
-  brandDot: {
-    height: 12,
-    width: 12,
-    borderRadius: '50%',
-    marginRight: theme.spacing(1.5),
-    backgroundColor: theme.palette.secondary.main
-  },
-  modeButton: {
-    backgroundColor: theme.palette.background.paper,
-    border: `1px solid ${theme.palette.divider}`,
-    boxShadow: theme.shadows[1],
-    color: theme.palette.text.primary,
-    padding: theme.spacing(1, 2),
-    '&:hover': { backgroundColor: theme.palette.action.hover }
+    padding: theme.spacing(0, 0, 1)
   },
   shell: {
     flex: '1 0 auto',
     display: 'flex',
     alignItems: 'center',
-    paddingBottom: theme.spacing(2)
+    padding: theme.spacing(4, 0, 3)
   },
   card: {
     width: '100%',
@@ -89,18 +57,23 @@ const useStyles = makeStyles((theme) => ({
     overflow: 'hidden',
     display: 'grid',
     gridTemplateColumns: '1fr 1fr',
+    gridTemplateAreas: '"info login"',
+    minHeight: 610,
     borderRadius: 26,
     border: `1px solid ${theme.palette.divider}`,
     boxShadow: theme.shadows[12],
     [theme.breakpoints.down('sm')]: {
       gridTemplateColumns: '1fr',
+      gridTemplateAreas: '"login" "info"',
       maxWidth: 560
     }
   },
   infoPanel: {
-    padding: theme.spacing(5),
+    gridArea: 'info',
+    padding: theme.spacing(4.5),
     color: '#fff',
-    background: 'linear-gradient(145deg, #25213f 0%, #245776 52%, #40b5c7 100%)',
+    background:
+      'linear-gradient(145deg, #25213f 0%, #245776 52%, #40b5c7 100%)',
     [theme.breakpoints.down('sm')]: { padding: theme.spacing(4, 3) }
   },
   systemLabel: {
@@ -123,27 +96,33 @@ const useStyles = makeStyles((theme) => ({
   },
   companyDivider: {
     backgroundColor: 'rgba(255,255,255,0.24)',
-    margin: theme.spacing(2.5, 0)
+    margin: theme.spacing(2, 0)
+  },
+  companiesHeading: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing(1.5),
+    fontWeight: 700,
+    letterSpacing: 0.3
+  },
+  companyCount: {
+    borderRadius: 16,
+    padding: theme.spacing(0.4, 1.25),
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    color: '#71d5e5',
+    fontWeight: 700
   },
   companyCard: {
     display: 'flex',
+    flexDirection: 'column',
     alignItems: 'flex-start',
-    gap: theme.spacing(1.5),
-    padding: theme.spacing(1.75),
-    marginBottom: theme.spacing(1.5),
+    padding: theme.spacing(1.75, 2),
+    marginBottom: theme.spacing(1.25),
     borderRadius: 15,
-    border: '1px solid rgba(255,255,255,0.18)',
-    backgroundColor: 'rgba(255,255,255,0.10)'
-  },
-  companyIcon: {
-    flex: '0 0 auto',
-    height: 36,
-    width: 36,
-    display: 'grid',
-    placeItems: 'center',
-    borderRadius: 10,
-    color: '#67d0e1',
-    backgroundColor: 'rgba(255,255,255,0.16)'
+    border: '1px solid rgba(180,220,240,0.25)',
+    backgroundColor: 'rgba(10,30,52,0.62)',
+    boxShadow: '0 8px 18px rgba(4, 22, 37, 0.14)'
   },
   companyName: {
     fontWeight: 700,
@@ -155,10 +134,19 @@ const useStyles = makeStyles((theme) => ({
   },
   taxId: {
     color: '#79d8e7',
-    marginTop: theme.spacing(0.5)
+    display: 'inline-block',
+    marginTop: theme.spacing(1),
+    padding: theme.spacing(0.5, 1),
+    borderRadius: 8,
+    backgroundColor: 'rgba(5,18,33,0.72)',
+    fontWeight: 700
   },
   loginPanel: {
+    gridArea: 'login',
     padding: theme.spacing(6, 7),
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
     backgroundColor: theme.palette.background.paper,
     [theme.breakpoints.down('sm')]: { padding: theme.spacing(5, 4) },
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(4, 3) }
@@ -197,7 +185,10 @@ const useStyles = makeStyles((theme) => ({
       backgroundColor: theme.palette.action.hover
     }
   },
-  policyDivider: { margin: theme.spacing(3, 0), color: theme.palette.text.secondary },
+  policyDivider: {
+    margin: theme.spacing(3, 0),
+    color: theme.palette.text.secondary
+  },
   policyTitle: {
     padding: theme.spacing(0, 1.5),
     color: theme.palette.text.secondary,
@@ -215,7 +206,10 @@ const useStyles = makeStyles((theme) => ({
     color: theme.palette.text.secondary,
     lineHeight: 1.7
   },
-  policyIcon: { color: theme.palette.primary.main, marginRight: theme.spacing(1.5) },
+  policyIcon: {
+    color: theme.palette.primary.main,
+    marginRight: theme.spacing(1.5)
+  },
   footer: {
     padding: theme.spacing(1.5, 1),
     textAlign: 'center',
@@ -226,27 +220,9 @@ const useStyles = makeStyles((theme) => ({
 
 function LoginView() {
   const classes = useStyles();
-  const { settings, saveSettings } = useSettings();
-  const isDark = settings.theme === THEMES.ONE_DARK;
-
-  const toggleTheme = () => {
-    saveSettings({ theme: isDark ? THEMES.LIGHT : THEMES.ONE_DARK });
-  };
 
   return (
     <Page className={classes.page} title="Sign in | K-PATT Group System">
-      <Container maxWidth="lg">
-        <Box className={classes.header} display="flex" alignItems="center" justifyContent="space-between">
-          <Box className={classes.brand}>
-            <span className={classes.brandDot} />
-            K-PATT CORPORATE SSO
-          </Box>
-          <Button className={classes.modeButton} startIcon={isDark ? <Brightness7Icon /> : <Brightness4Icon />} onClick={toggleTheme}>
-            {isDark ? 'Light Mode' : 'Dark Mode'}
-          </Button>
-        </Box>
-      </Container>
-
       <Box className={classes.shell}>
         <Container maxWidth="lg">
           <Card className={classes.card} elevation={0}>
@@ -254,21 +230,35 @@ function LoginView() {
               <Typography className={classes.systemLabel} variant="caption">
                 K-PATT GROUP SYSTEM
               </Typography>
-              <Typography className={classes.infoTitle} variant="h3">ERP Enterprise</Typography>
+              <Typography className={classes.infoTitle} variant="h3">
+                ERP Enterprise
+              </Typography>
               <Typography className={classes.infoSubtitle} variant="body2">
-                ระบบบริหารจัดการทรัพยากรองค์กรและการเดินรถครบวงจร
+                ระบบบริหารจัดการทรัพยากรองค์กร
               </Typography>
               <Divider className={classes.companyDivider} />
-              {companies.map((company) => (
+              <Box className={classes.companiesHeading}>
+                <Typography variant="caption">
+                  บริษัทในเครือ (AFFILIATED COMPANIES)
+                </Typography>
+                <Typography className={classes.companyCount} variant="caption">
+                  3 นิติบุคคล
+                </Typography>
+              </Box>
+              {companies.map(company => (
                 <Box className={classes.companyCard} key={company.taxId}>
-                  <Box className={classes.companyIcon}><BusinessIcon fontSize="small" /></Box>
-                  <Box>
-                    <Typography className={classes.companyName} variant="body2">{company.name}</Typography>
-                    <Typography className={classes.companyAddress} variant="caption">{company.address}</Typography>
-                    <Typography className={classes.taxId} variant="caption">
-                      เลขประจำตัวผู้เสียภาษี {company.taxId}
-                    </Typography>
-                  </Box>
+                  <Typography className={classes.companyName} variant="body2">
+                    {company.name}
+                  </Typography>
+                  <Typography
+                    className={classes.companyAddress}
+                    variant="caption"
+                  >
+                    {company.address}
+                  </Typography>
+                  <Typography className={classes.taxId} variant="caption">
+                    เลขประจำตัวผู้เสียภาษี {company.taxId}
+                  </Typography>
                 </Box>
               ))}
             </Box>
@@ -279,7 +269,9 @@ function LoginView() {
                 <LockOutlinedIcon className={classes.authIcon} />
                 Single Sign-On Authentication
               </Typography>
-              <Typography className={classes.loginTitle} variant="h4">Sign in</Typography>
+              <Typography className={classes.loginTitle} variant="h4">
+                Sign in
+              </Typography>
               <Typography className={classes.loginSubtitle} variant="body1">
                 เข้าสู่ระบบ ERP Enterprise ด้วยบัญชี Microsoft 365 ขององค์กร
               </Typography>
@@ -290,16 +282,22 @@ function LoginView() {
                   endIcon={<ArrowForwardIcon />}
                 />
               </Box>
-              <Box display="flex" alignItems="center" className={classes.policyDivider}>
+              <Box
+                display="flex"
+                alignItems="center"
+                className={classes.policyDivider}
+              >
                 <Divider style={{ flex: 1 }} />
-                <Typography className={classes.policyTitle}>CORPORATE POLICY</Typography>
+                <Typography className={classes.policyTitle}>
+                  CORPORATE POLICY
+                </Typography>
                 <Divider style={{ flex: 1 }} />
               </Box>
               <Box className={classes.policy}>
                 <LockOutlinedIcon className={classes.policyIcon} />
                 <Typography variant="caption">
-                  สงวนสิทธิ์เฉพาะบุคลากรในเครือ K-PATT Group โปรดใช้บัญชีองค์กร
-                  {' '}<strong>(@kpatt.co.th)</strong>{' '}เพื่อยืนยันตัวตน
+                  สงวนสิทธิ์เฉพาะบุคลากรในเครือ K-PATT Group โปรดใช้บัญชีองค์กร{' '}
+                  <strong>(@kpatt.co.th)</strong> เพื่อยืนยันตัวตน
                 </Typography>
               </Box>
             </Box>
@@ -309,7 +307,7 @@ function LoginView() {
 
       <Container maxWidth="lg">
         <Typography className={classes.footer} component="footer">
-          © {new Date().getFullYear()} K-PATT Group Enterprise System • Powered by Microsoft Entra ID &amp; Material-UI v4
+          © 2026 K-PATT Group Enterprise System
         </Typography>
       </Container>
     </Page>
