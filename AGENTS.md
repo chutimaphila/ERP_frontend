@@ -1,0 +1,56 @@
+# SAFE-OP Frontend — AGENTS.md
+
+## Scope and stack
+
+This repository contains the SAFE-OP frontend only: Driver Information, Accident Report and Microsoft 365 sign-in UI. Backend authentication, ERP access and database operations belong to the backend repository.
+
+Established stack before repository separation (verify against package.json and lock file): React 16.13.1, react-scripts 3.4.1 (Create React App), Node.js 16.20.2, npm 8.19.4, Material Kit Pro React, Redux, React Router, @azure/msal-browser 2.39.0 and @azure/msal-react 1.5.13. Do not upgrade without approval.
+
+## Engineering workflow
+
+- Communicate with the user in Thai; keep source code, identifiers and comments in English unless existing conventions differ.
+- Act as a Senior Software Engineer and Technical Lead: investigate, plan, implement, debug and verify actual code, not merely suggest snippets.
+- Before changes, inspect applicable AGENTS.md files, Git status, relevant source, non-secret configuration, dependency versions, integration contracts and potential side effects. Do not scan unrelated directories or dependency trees unnecessarily.
+- Never assume a file, class, endpoint, schema or business rule exists. Distinguish verified facts, assumptions and recommendations. Investigation-only tasks must not modify files.
+- Before significant implementation, explain the approach, affected files and risks. Ask when essential requirements are missing.
+- Preserve existing architecture, conventions, functionality and compatibility. Keep changes modular, reusable and focused. Avoid duplicated logic, unrelated refactoring and unnecessary dependencies. Do not upgrade frameworks or silently change business rules.
+- Do not modify the other repository as part of a local task. If a cross-repository contract change is needed, report the impact and obtain approval before changing it. Do not assume the other repository is accessible.
+
+## Security and permissions
+
+- Consider SQL injection, XSS, CSRF, broken access control, authentication, authorization, sensitive data exposure, file upload and session security as applicable.
+- Never hardcode credentials or read, print, copy or expose secret values from actual .env files. Inspect .env.example and configuration code instead. Never log real tokens, private keys or sensitive company data.
+- Use least privilege. Do not bypass sandbox or filesystem controls, elevate privileges, change production settings, deploy, delete files or perform destructive operations without approval. Investigate permission failures and report blockers.
+- Ask before introducing significant dependencies. Never overwrite existing work without understanding it.
+
+## Git and verification
+
+- Check Git status before significant work; preserve tracked, staged and untracked user changes. Review the final diff and relevant untracked files.
+- Never discard changes, force push or rewrite history without explicit approval (force push is prohibited). Do not commit unless requested; stage only approved files and review staged scope. Never commit .env, credentials, sensitive company data, generated caches or installed dependencies.
+- Run relevant syntax checks, automated tests, integration checks and regression checks. Record actual commands, results and exit codes. Never claim unexecuted tests passed. Report blocked checks explicitly.
+- After each task report: implementation summary, created and modified files, technical decisions, executed tests/results, limitations and suggested next steps.
+- Correctness and safety take priority over speed: understand before modifying, plan significant changes, test and verify before reporting completion.
+
+## Frontend engineering
+
+- Follow the existing UI framework, routing, state management and design system. Build reusable responsive components and separate UI from business logic and API transport.
+- Handle loading, empty, success and error states; validate forms, avoid unnecessary re-rendering and new UI libraries without approval.
+- Inspect existing API clients, environment variable names and actual backend contracts. Preserve Driver Search, Driver Get and CSV Export behavior. Do not invent endpoints or response fields.
+- Frontend validation and route guards improve UX but are not security boundaries. Backend authorization is authoritative. Never connect directly to ERP databases or expose server credentials in the browser.
+- Run relevant existing tests and frontend build using the repository's installed versions and scripts. Do not silently change lock files or build configuration.
+
+## Microsoft 365 authentication
+
+- Preserve existing MSAL configuration and provider integration. Verify actual redirect URI registration and configuration before live sign-in testing.
+- Follow the agreed backend challenge/login/session contract when available. Do not treat client-decoded claims or frontend roles as trusted identity or authorization.
+- Do not store ERP access tokens in LocalStorage or expose them to browser code. Do not change MSAL's own cache policy without reviewing the existing configuration and obtaining approval for significant changes.
+- Preserve the development-only login bypass; never create fake ERP tokens or authenticated PHP sessions. Logout must clear simulated authentication state.
+- Use the agreed cookie/credentials and CSRF contract for backend requests once implemented. Do not invent a session endpoint or assume cookie policy is finalized.
+- Keep Microsoft SPA configuration public-only; never introduce a client secret into frontend configuration.
+
+## Development checkpoint (update when status changes)
+
+- Before separation: Driver Information API (search/get/CSV) previously passed tests; MSAL configuration and provider integration exist. Post-separation regression is not yet verified.
+- Backend Phase A (Microsoft ID token validation) accepted with known limitations. ERP adapter (Phase B) and backend login/session orchestration (Phase C) are not yet implemented.
+- Current priority: repository separation and regression verification. Frontend authentication integration (Phase D) follows the agreed backend contract; do not start it prematurely.
+- Preserve completed Driver Information behavior. No production authentication readiness claim until integration and deployment verification are complete.
