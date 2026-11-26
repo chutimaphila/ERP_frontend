@@ -34,7 +34,8 @@ import {
   evaluateLicense,
   ExpiryBadge
 } from 'src/utils/expiryDate';
-const useStyles = makeStyles(theme => ({
+
+const useStyles = makeStyles((theme) => ({
   root: {
     backgroundColor: theme.palette.background.dark,
     minHeight: '100%',
@@ -73,7 +74,6 @@ function DocumentBadge({ fileName }) {
 function DriverDetailView() {
   const classes = useStyles();
   const history = useHistory();
-  const { employeeCode } = useParams();
   const isMountedRef = useIsMountedRef();
 
   const [driver, setDriver] = useState(null);
