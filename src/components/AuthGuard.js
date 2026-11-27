@@ -2,9 +2,14 @@ import React from 'react';
 import { useSelector } from 'react-redux';
 import { Redirect } from 'react-router-dom';
 import PropTypes from 'prop-types';
-import { developmentAuthEnabled } from 'src/auth/developmentAuth';
+import SplashScreen from 'src/components/SplashScreen';
+import {
+  developmentAuthEnabled,
+  localMsalAuthEnabled
+} from 'src/auth/developmentAuth';
+import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 
-function AuthGuard({ children }) {
+function LegacyAuthGuard({ children }) {
   const account = useSelector((state) => state.account);
 
   const isDevelopmentUser = account.user && account.user.authenticationType === 'Development';
@@ -15,6 +20,26 @@ function AuthGuard({ children }) {
   }
 
   return children;
+}
+
+function LocalMsalAuthGuard({ children }) {
+  const { status } = useLocalMsalAccount();
+
+  if (status === 'loading') {
+    return <SplashScreen />;
+  }
+
+  if (status !== 'authenticated') {
+    return <Redirect to="/login" />;
+  }
+
+  return children;
+}
+
+function AuthGuard({ children }) {
+  return localMsalAuthEnabled
+    ? <LocalMsalAuthGuard>{children}</LocalMsalAuthGuard>
+    : <LegacyAuthGuard>{children}</LegacyAuthGuard>;
 }
 
 AuthGuard.propTypes = {

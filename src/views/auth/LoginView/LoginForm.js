@@ -14,8 +14,12 @@ import {
 import { useIsAuthenticated, useMsal } from '@azure/msal-react';
 import MicrosoftIcon from 'src/components/MicrosoftIcon';
 import { msalConfigured } from 'src/auth/msalConfig';
-import { developmentAuthEnabled } from 'src/auth/developmentAuth';
+import {
+  developmentAuthEnabled,
+  localMsalAuthEnabled
+} from 'src/auth/developmentAuth';
 import { developmentLogin } from 'src/actions/accountActions';
+import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 
 const useStyles = makeStyles((theme) => ({
   root: {},
@@ -31,7 +35,43 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
+function LocalMsalAccountPicker({ onAccountSelected }) {
+  const classes = useStyles();
+  const { accounts, status, selectAccount } = useLocalMsalAccount();
+
+  if (status !== 'ambiguous') {
+    return null;
+  }
+
+  return (
+    <Box mt={2}>
+      <FormHelperText className={classes.helper}>
+        Select the Microsoft account to use for this local session.
+      </FormHelperText>
+      {accounts.map((account) => (
+        <Button
+          key={`${account.homeAccountId}:${account.tenantId}`}
+          fullWidth
+          onClick={() => {
+            if (selectAccount(account)) {
+              onAccountSelected();
+            }
+          }}
+        >
+          {account.name || account.username || 'Microsoft account'}
+        </Button>
+      ))}
+    </Box>
+  );
+}
+
+LocalMsalAccountPicker.propTypes = {
+  onAccountSelected: PropTypes.func.isRequired
+};
+
+function MicrosoftLoginButton({
+  buttonClassName, buttonLabel, endIcon, onAccountSelected
+}) {
   const classes = useStyles();
   const { instance, inProgress } = useMsal();
   const isAuthenticated = useIsAuthenticated();
@@ -73,7 +113,8 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
         )}
         {isLoading ? 'กำลังดำเนินการ...' : buttonLabel}
       </Button>
-      {isAuthenticated && (
+      {localMsalAuthEnabled && <LocalMsalAccountPicker onAccountSelected={onAccountSelected} />}
+      {!localMsalAuthEnabled && isAuthenticated && (
         <FormHelperText className={classes.helper}>
           ลงชื่อเข้าใช้ Microsoft สำเร็จแล้ว การเชื่อมต่อบัญชี SAFE-OP ยังไม่พร้อมใช้งาน
         </FormHelperText>
@@ -90,7 +131,8 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
 MicrosoftLoginButton.propTypes = {
   buttonClassName: PropTypes.string,
   buttonLabel: PropTypes.string,
-  endIcon: PropTypes.node
+  endIcon: PropTypes.node,
+  onAccountSelected: PropTypes.func.isRequired
 };
 
 MicrosoftLoginButton.defaultProps = {
@@ -99,7 +141,9 @@ MicrosoftLoginButton.defaultProps = {
   endIcon: null
 };
 
-function LoginForm({ className, buttonClassName, buttonLabel, endIcon, ...rest }) {
+function LoginForm({
+  className, buttonClassName, buttonLabel, endIcon, ...rest
+}) {
   const classes = useStyles();
   const dispatch = useDispatch();
   const history = useHistory();
@@ -120,6 +164,7 @@ function LoginForm({ className, buttonClassName, buttonLabel, endIcon, ...rest }
           buttonClassName={buttonClassName}
           buttonLabel={buttonLabel}
           endIcon={endIcon}
+          onAccountSelected={() => history.replace('/app/safety/drivers')}
         />
       ) : (
         <FormHelperText className={classes.helper} error>

@@ -4,9 +4,14 @@ import PropTypes from 'prop-types';
 import SplashScreen from 'src/components/SplashScreen';
 import { setUserData, logout } from 'src/actions/accountActions';
 import authService from 'src/services/authService';
-import { developmentAuthEnabled } from 'src/auth/developmentAuth';
+import {
+  authenticationConfigurationError,
+  developmentAuthEnabled,
+  localMsalAuthEnabled
+} from 'src/auth/developmentAuth';
+import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 
-function Auth({ children }) {
+function LegacyAuth({ children }) {
   const dispatch = useDispatch();
   const [isLoading, setLoading] = useState(true);
 
@@ -40,6 +45,32 @@ function Auth({ children }) {
   }
 
   return children;
+}
+
+function LocalMsalAuth({ children }) {
+  const { status } = useLocalMsalAccount();
+
+  if (status === 'loading') {
+    return <SplashScreen />;
+  }
+
+  return children;
+}
+
+function Auth({ children }) {
+  if (authenticationConfigurationError) {
+    return (
+      <div role="alert" style={{ padding: 24 }}>
+        {authenticationConfigurationError}
+      </div>
+    );
+  }
+
+  if (localMsalAuthEnabled) {
+    return <LocalMsalAuth>{children}</LocalMsalAuth>;
+  }
+
+  return <LegacyAuth>{children}</LegacyAuth>;
 }
 
 Auth.propTypes = {

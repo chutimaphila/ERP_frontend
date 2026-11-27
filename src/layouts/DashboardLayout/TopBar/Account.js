@@ -17,6 +17,8 @@ import {
   makeStyles
 } from '@material-ui/core';
 import { logout } from 'src/actions/accountActions';
+import { localMsalAuthEnabled } from 'src/auth/developmentAuth';
+import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 
 const useStyles = makeStyles((theme) => ({
   avatar: {
@@ -29,7 +31,7 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-function Account() {
+function LegacyAccount() {
   const classes = useStyles();
   const history = useHistory();
   const ref = useRef(null);
@@ -111,6 +113,64 @@ function Account() {
       </Menu>
     </>
   );
+}
+
+function LocalMsalAccount() {
+  const classes = useStyles();
+  const ref = useRef(null);
+  const { enqueueSnackbar } = useSnackbar();
+  const [isOpen, setOpen] = useState(false);
+  const { instance, account, status } = useLocalMsalAccount();
+
+  const handleLogout = async () => {
+    try {
+      setOpen(false);
+      await instance.logoutRedirect({
+        account,
+        postLogoutRedirectUri: instance.getConfiguration().auth.redirectUri
+      });
+    } catch (error) {
+      enqueueSnackbar('Unable to logout', { variant: 'error' });
+    }
+  };
+
+  if (status !== 'authenticated') {
+    return null;
+  }
+
+  return (
+    <>
+      <Box
+        display="flex"
+        alignItems="center"
+        component={ButtonBase}
+        onClick={() => setOpen(true)}
+        ref={ref}
+      >
+        <Avatar alt="Microsoft account" className={classes.avatar} />
+        <Hidden smDown>
+          <Typography variant="h6" color="inherit">
+            {account.name || account.username || 'Microsoft account'}
+          </Typography>
+        </Hidden>
+      </Box>
+      <Menu
+        onClose={() => setOpen(false)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        keepMounted
+        PaperProps={{ className: classes.popover }}
+        getContentAnchorEl={null}
+        anchorEl={ref.current}
+        open={isOpen}
+      >
+        <MenuItem onClick={handleLogout}>Logout</MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+function Account() {
+  return localMsalAuthEnabled ? <LocalMsalAccount /> : <LegacyAccount />;
 }
 
 export default Account;

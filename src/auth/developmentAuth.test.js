@@ -1,6 +1,7 @@
-import { isDevelopmentAuthEnabled } from './developmentAuth';
+/* global describe, it, expect */
 import accountReducer from 'src/reducers/accountReducer';
 import { DEVELOPMENT_LOGIN, LOGOUT } from 'src/actions/accountActions';
+import { isDevelopmentAuthEnabled, resolveAuthenticationMode } from './developmentAuth';
 
 describe('development authentication bypass', () => {
   it('is enabled only for development with the explicit true flag', () => {
@@ -31,5 +32,47 @@ describe('development authentication bypass', () => {
     }, { type: LOGOUT });
 
     expect(state.user).toBeNull();
+  });
+});
+
+describe('authentication mode resolver', () => {
+  const resolve = (overrides) => resolveAuthenticationMode({
+    nodeEnv: 'development',
+    localMsalFlag: undefined,
+    bypassFlag: undefined,
+    hasMsalConfiguration: true,
+    ...overrides
+  });
+
+  it('defaults to legacy authentication', () => {
+    expect(resolve({})).toEqual({ mode: 'legacy', error: null });
+  });
+
+  it('enables local MSAL only in development with MSAL configuration', () => {
+    expect(resolve({ localMsalFlag: 'true' })).toEqual({ mode: 'local-msal', error: null });
+  });
+
+  it('preserves the development bypass mode', () => {
+    expect(resolve({ bypassFlag: 'true' })).toEqual({ mode: 'dev-bypass', error: null });
+  });
+
+  it('rejects conflicting development authentication modes', () => {
+    expect(resolve({ localMsalFlag: 'true', bypassFlag: 'true' }).error).toMatch(/cannot both be enabled/);
+  });
+
+  it('rejects local MSAL mode without MSAL configuration', () => {
+    expect(resolve({ localMsalFlag: 'true', hasMsalConfiguration: false }).error).toMatch(/requires valid Microsoft configuration/);
+  });
+
+  it('rejects malformed development flag values', () => {
+    expect(resolve({ localMsalFlag: 'yes' }).error).toMatch(/must be true or false/);
+  });
+
+  it.each(['true', undefined])('ignores development modes in production when bypass flag is %s', (bypassFlag) => {
+    expect(resolve({
+      nodeEnv: 'production',
+      localMsalFlag: 'true',
+      bypassFlag
+    })).toEqual({ mode: 'legacy', error: null });
   });
 });
