@@ -16,6 +16,8 @@ import {
   Typography,
   makeStyles
 } from '@material-ui/core';
+import { AuthError } from '@azure/msal-browser';
+import { useMsal } from '@azure/msal-react';
 import { logout } from 'src/actions/accountActions';
 import { localMsalAuthEnabled } from 'src/auth/developmentAuth';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
@@ -30,6 +32,150 @@ const useStyles = makeStyles((theme) => ({
     width: 200
   }
 }));
+
+const SAFE_MSAL_ERROR_CODES = new Set([
+  'block_iframe_reload',
+  'crypto_nonexistent',
+  'end_session_endpoint_not_supported',
+  'hash_empty_error',
+  'interaction_in_progress',
+  'invalid_request',
+  'monitor_window_timeout',
+  'no_account_error',
+  'no_network_connectivity',
+  'post_logout_uri_invalid',
+  'redirect_in_iframe',
+  'server_error',
+  'state_mismatch',
+  'unexpected_error',
+  'user_cancelled',
+  'user_cancelled_error'
+]);
+
+const SAFE_INTERACTION_STATUSES = new Set([
+  'none',
+  'startup',
+  'login',
+  'logout',
+  'acquireToken',
+  'ssoSilent',
+  'handleRedirect'
+]);
+
+const getSafeErrorType = (error) => {
+  if (error === null) {
+    return 'null-error';
+  }
+  if (error === undefined) {
+    return 'undefined-error';
+  }
+
+  try {
+    if (error instanceof AuthError) {
+      return 'msal-auth-error';
+    }
+    if (error instanceof Error) {
+      return 'javascript-error';
+    }
+  } catch (classificationError) {
+    return 'unknown-error';
+  }
+
+  return typeof error === 'object' || typeof error === 'function'
+    ? 'unknown-object'
+    : 'unknown-value';
+};
+
+const getSafeErrorCode = (error) => {
+  try {
+    const errorCode = error && error.errorCode;
+    if (typeof errorCode !== 'string' || errorCode.length === 0) {
+      return 'unavailable';
+    }
+
+    const normalizedCode = errorCode.toLowerCase();
+    return SAFE_MSAL_ERROR_CODES.has(normalizedCode)
+      ? normalizedCode
+      : 'unrecognized-msal-error-code';
+  } catch (codeError) {
+    return 'unavailable';
+  }
+};
+
+const getSafeInteractionStatus = (status) => (
+  typeof status === 'string' && SAFE_INTERACTION_STATUSES.has(status)
+    ? status
+    : 'other-or-unavailable'
+);
+
+export const createSafeLogoutDiagnostic = (error, context = {}) => {
+  try {
+    return {
+      errorType: getSafeErrorType(error),
+      errorCode: getSafeErrorCode(error),
+      interactionStatus: getSafeInteractionStatus(context.interactionStatus),
+      hasSelectedAccount: context.hasSelectedAccount === true,
+      hasRedirectUri: context.hasRedirectUri === true,
+      hasMsalInstance: context.hasMsalInstance === true
+    };
+  } catch (diagnosticError) {
+    return {
+      errorType: 'unknown-error',
+      errorCode: 'unavailable',
+      interactionStatus: 'other-or-unavailable',
+      hasSelectedAccount: false,
+      hasRedirectUri: false,
+      hasMsalInstance: false
+    };
+  }
+};
+
+const hasConfiguredRedirectUri = (instance) => {
+  try {
+    return Boolean(
+      instance
+      && typeof instance.getConfiguration === 'function'
+      && instance.getConfiguration().auth.redirectUri
+    );
+  } catch (configurationError) {
+    return false;
+  }
+};
+
+export const performLocalMsalLogout = async ({
+  instance,
+  account,
+  interactionStatus,
+  enqueueSnackbar,
+  isDevelopment = process.env.NODE_ENV === 'development',
+  logger
+}) => {
+  try {
+    await instance.logoutRedirect({
+      account,
+      postLogoutRedirectUri: instance.getConfiguration().auth.redirectUri
+    });
+  } catch (error) {
+    if (isDevelopment) {
+      try {
+        const diagnostic = createSafeLogoutDiagnostic(error, {
+          interactionStatus,
+          hasSelectedAccount: Boolean(account),
+          hasRedirectUri: hasConfiguredRedirectUri(instance),
+          hasMsalInstance: Boolean(instance && typeof instance.logoutRedirect === 'function')
+        });
+        const diagnosticLogger = logger || (typeof console !== 'undefined' ? console : null);
+        if (diagnosticLogger && typeof diagnosticLogger.warn === 'function') {
+          diagnosticLogger.warn('[SAFE-OP] Local MSAL logout failed', diagnostic);
+        }
+      } catch (loggingError) {
+        // Diagnostics must never interfere with the logout error handling.
+      }
+    }
+
+    enqueueSnackbar('Unable to logout', { variant: 'error' });
+  }
+};
 
 function LegacyAccount() {
   const classes = useStyles();
@@ -120,18 +266,17 @@ function LocalMsalAccount() {
   const ref = useRef(null);
   const { enqueueSnackbar } = useSnackbar();
   const [isOpen, setOpen] = useState(false);
-  const { instance, account, status } = useLocalMsalAccount();
+  const { account, status } = useLocalMsalAccount();
+  const { instance, inProgress } = useMsal();
 
   const handleLogout = async () => {
-    try {
-      setOpen(false);
-      await instance.logoutRedirect({
-        account,
-        postLogoutRedirectUri: instance.getConfiguration().auth.redirectUri
-      });
-    } catch (error) {
-      enqueueSnackbar('Unable to logout', { variant: 'error' });
-    }
+    setOpen(false);
+    await performLocalMsalLogout({
+      instance,
+      account,
+      interactionStatus: inProgress,
+      enqueueSnackbar
+    });
   };
 
   if (status !== 'authenticated') {

@@ -8,26 +8,28 @@ export function exportSingleDriverPdf(driver) {
   if (!driver) return;
 
   const fullNameTh = driver.FULL_NAME || buildFullName(driver);
-  const fullNameEn =
-    [driver.EnglishTitlename, driver.EnglishFirstname, driver.EnglishLastname]
-      .filter(Boolean)
-      .join(' ') || '-';
+  const fullNameEn = [
+    driver.EnglishTitlename, driver.EnglishFirstname, driver.EnglishLastname
+  ]
+    .filter(Boolean)
+    .join(' ') || '-';
 
-  const fullAddress =
-    [
-      driver.ADDRESS,
-      driver.DISTRICTS ? `ต.${driver.DISTRICTS}` : '',
-      driver.AMPHURES ? `อ.${driver.AMPHURES}` : '',
-      driver.PROVINCES ? `จ.${driver.PROVINCES}` : '',
-      driver.ZIPCODE
-    ]
-      .filter(Boolean)
-      .join(' ') || '-';
+  const fullAddress = [
+    driver.ADDRESS,
+    driver.DISTRICTS ? `ต.${driver.DISTRICTS}` : '',
+    driver.AMPHURES ? `อ.${driver.AMPHURES}` : '',
+    driver.PROVINCES ? `จ.${driver.PROVINCES}` : '',
+    driver.ZIPCODE
+  ]
+    .filter(Boolean)
+    .join(' ') || '-';
 
-  const docStatus = fileName =>
-    fileName && String(fileName).trim() !== ''
-      ? `<span style="color:#1b5e20;font-weight:bold;">มีเอกสารแนบ (${fileName})</span>`
-      : `<span style="color:#b71c1c;">ยังไม่มีข้อมูลไฟล์</span>`;
+  const docStatus = (fileName) => {
+    if (fileName && String(fileName).trim() !== '') {
+      return `<span style="color:#1b5e20;font-weight:bold;">มีเอกสารแนบ (${fileName})</span>`;
+    }
+    return '<span style="color:#b71c1c;">ยังไม่มีข้อมูลไฟล์</span>';
+  };
 
   const printDate = new Date().toLocaleDateString('th-TH', {
     year: 'numeric',
@@ -125,13 +127,9 @@ export function exportSingleDriverPdf(driver) {
           </tr>
           <tr>
             <td class="label">รหัสพนักงาน / RFID</td>
-            <td class="value">${val(driver.EMPLOYEE_CODE)} / ${val(
-    driver.RFID
-  )}</td>
+            <td class="value">${val(driver.EMPLOYEE_CODE)} / ${val(driver.RFID)}</td>
             <td class="label">ตำแหน่ง / ประเภท</td>
-            <td class="value">${val(driver.POSIT)} (${val(
-    driver.EMPLOYEE_TYPE
-  )})</td>
+            <td class="value">${val(driver.POSIT)} (${val(driver.EMPLOYEE_TYPE)})</td>
           </tr>
           <tr>
             <td class="label">เบอร์โทรศัพท์ติดต่อ</td>
@@ -141,9 +139,7 @@ export function exportSingleDriverPdf(driver) {
           </tr>
           <tr>
             <td class="label">ลูกค้า / โรงงานที่สังกัด</td>
-            <td class="value">${val(
-              driver.M_CUSTOMER || driver.FACTORY_NAME
-            )}</td>
+            <td class="value">${val(driver.M_CUSTOMER || driver.FACTORY_NAME)}</td>
             <td class="label">ทะเบียนรถประจำ</td>
             <td class="value">${val(driver.VH_REGIS_PLATE)}</td>
           </tr>
@@ -234,3 +230,5 @@ export function exportSingleDriverPdf(driver) {
     printWindow.document.close();
   }
 }
+
+export default exportSingleDriverPdf;

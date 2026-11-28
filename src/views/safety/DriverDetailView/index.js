@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import PropTypes from 'prop-types';
 import { useParams, useHistory } from 'react-router-dom';
 import {
   Avatar,
@@ -20,20 +21,17 @@ import {
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import {
+  Download as DownloadIcon,
   ArrowLeft as BackIcon,
   FileText as PdfIcon,
+  Eye as ViewIcon,
   User as UserIcon
 } from 'react-feather';
 import Page from 'src/components/Page';
-import Label from 'src/components/Label';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import { getDriverByCode, buildFullName } from 'src/services/driverService';
 import { exportSingleDriverPdf } from 'src/utils/exportDriverPdf';
-import {
-  evaluateExpiryDate,
-  evaluateLicense,
-  ExpiryBadge
-} from 'src/utils/expiryDate';
+import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -64,12 +62,10 @@ function InfoRow({ label, value }) {
   );
 }
 
-function DocumentBadge({ fileName }) {
-  if (fileName && String(fileName).trim() !== '') {
-    return <Label color="success">มีเอกสาร ({fileName})</Label>;
-  }
-  return <Label color="error">ยังไม่มีข้อมูล</Label>;
-}
+InfoRow.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.node
+};
 
 function DriverDetailView() {
   const classes = useStyles();
@@ -143,24 +139,7 @@ function DriverDetailView() {
   }
 
   const fullNameTh = driver.FULL_NAME || buildFullName(driver);
-  const fullNameEn =
-    [driver.EnglishTitlename, driver.EnglishFirstname, driver.EnglishLastname]
-      .filter(Boolean)
-      .join(' ') || '-';
-
-  const fullAddress =
-    [
-      driver.ADDRESS,
-      driver.DISTRICTS ? `ต.${driver.DISTRICTS}` : '',
-      driver.AMPHURES ? `อ.${driver.AMPHURES}` : '',
-      driver.PROVINCES ? `จ.${driver.PROVINCES}` : '',
-      driver.ZIPCODE
-    ]
-      .filter(Boolean)
-      .join(' ') || '-';
-
   const licenseStatus = evaluateLicense(driver.DRIVER_LC_EXP);
-  const idCardStatus = evaluateExpiryDate(driver.IDCARD_EXP, 30);
 
   return (
     <Page
@@ -187,8 +166,14 @@ function DriverDetailView() {
                   {fullNameTh}
                 </Typography>
                 <Typography variant="body2" color="textSecondary">
-                  รหัสพนักงาน: <strong>{driver.EMPLOYEE_CODE}</strong> |
-                  ตำแหน่ง: <strong>{driver.POSIT || '-'}</strong>
+                  รหัสพนักงาน:
+                  {' '}
+                  <strong>{driver.EMPLOYEE_CODE}</strong>
+                  {' '}
+                  |
+                  ตำแหน่ง:
+                  {' '}
+                  <strong>{driver.POSIT || '-'}</strong>
                 </Typography>
               </Box>
             </Box>
@@ -222,30 +207,19 @@ function DriverDetailView() {
                         label="รหัสพนักงาน"
                         value={driver.EMPLOYEE_CODE}
                       />
-                      <InfoRow label="รหัสบัตร RFID" value={driver.RFID} />
                       <InfoRow label="ชื่อ-นามสกุล (ไทย)" value={fullNameTh} />
-                      <InfoRow
-                        label="ชื่อ-นามสกุล (อังกฤษ)"
-                        value={fullNameEn}
-                      />
                       <InfoRow
                         label="ประเภทพนักงาน"
                         value={driver.EMPLOYEE_TYPE}
                       />
                       <InfoRow label="ตำแหน่ง (POSIT)" value={driver.POSIT} />
-                      <InfoRow label="เบอร์โทรศัพท์" value={driver.TEL} />
-                      <InfoRow label="วันที่เริ่มงาน" value={driver.REGISTOR} />
                       <InfoRow
                         label="ลูกค้า / โรงงานที่สังกัด"
-                        value={driver.M_CUSTOMER || driver.FACTORY_NAME}
+                        value={driver.M_CUSTOMER}
                       />
                       <InfoRow
                         label="ทะเบียนรถประจำ"
-                        value={driver.VH_REGIS_PLATE}
-                      />
-                      <InfoRow
-                        label="ที่อยู่ตามทะเบียนบ้าน"
-                        value={fullAddress}
+                        value="ระบบยานพาหนะอยู่ระหว่างการเชื่อมต่อ"
                       />
                     </TableBody>
                   </Table>
@@ -272,20 +246,8 @@ function DriverDetailView() {
                             value={driver.DRIVER_LC_TYPE}
                           />
                           <InfoRow
-                            label="วันที่ออกใบขับขี่"
-                            value={driver.DRIVER_LC_ISSUE}
-                          />
-                          <InfoRow
-                            label="สถานที่ออกใบขับขี่"
-                            value={driver.DRIVER_LC_ISSUE_LOCA}
-                          />
-                          <InfoRow
                             label="วันหมดอายุใบขับขี่"
                             value={<ExpiryBadge status={licenseStatus} />}
-                          />
-                          <InfoRow
-                            label="วันหมดอายุบัตรประชาชน"
-                            value={<ExpiryBadge status={idCardStatus} />}
                           />
                         </TableBody>
                       </Table>
@@ -295,7 +257,7 @@ function DriverDetailView() {
 
                 <Grid item xs={12}>
                   <Card>
-                    <CardHeader title="3. สุขภาพและสถานะเอกสารประกอบ" />
+                    <CardHeader title="3. ข้อมูลสุขภาพและเอกสารตรวจสุขภาพ" />
                     <Divider />
                     <CardContent>
                       <Table size="small">
@@ -305,38 +267,21 @@ function DriverDetailView() {
                             value={driver.HEALTHCHECKUP_DATE}
                           />
                           <InfoRow
-                            label="เอกสารตรวจสุขภาพ"
-                            value={
-                              <DocumentBadge
-                                fileName={driver.HEALTHCHECKUP_NAME}
-                              />
-                            }
+                            label="สถานะเอกสารตรวจสุขภาพ"
+                            value="รอการเชื่อมต่อระบบเอกสาร ERP"
                           />
                           <InfoRow
-                            label="สำเนาบัตรประชาชน"
-                            value={
-                              <DocumentBadge fileName={driver.IDCARD_NAME} />
-                            }
-                          />
-                          <InfoRow
-                            label="สำเนาใบขับขี่"
-                            value={
-                              <DocumentBadge
-                                fileName={driver.DRIVINGLICENSE_NAME}
-                              />
-                            }
-                          />
-                          <InfoRow
-                            label="ประวัติอาชญากรรม"
-                            value={
-                              <DocumentBadge
-                                fileName={driver.CRIMINALRECORD_NAME}
-                              />
-                            }
-                          />
-                          <InfoRow
-                            label="อัปเดตข้อมูลล่าสุด"
-                            value={driver.UDATE}
+                            label="การดำเนินการ"
+                            value={(
+                              <Box display="flex" gridGap={8}>
+                                <Button disabled startIcon={<ViewIcon size={16} />}>
+                                  ดูเอกสาร
+                                </Button>
+                                <Button disabled startIcon={<DownloadIcon size={16} />}>
+                                  ดาวน์โหลด PDF
+                                </Button>
+                              </Box>
+                            )}
                           />
                         </TableBody>
                       </Table>
@@ -346,6 +291,13 @@ function DriverDetailView() {
               </Grid>
             </Grid>
           </Grid>
+        </Box>
+        <Box mt={3}>
+          <Typography variant="caption" color="textSecondary">
+            อัปเดตข้อมูลล่าสุด:
+            {' '}
+            {driver.UDATE || '-'}
+          </Typography>
         </Box>
       </Container>
     </Page>

@@ -57,8 +57,7 @@ export function evaluateExpiryDate(expDateStr, warnDays = 30) {
 
   // ใกล้หมดอายุในอีก 1 สัปดาห์ (0 - 7 วัน) -> สีส้ม
   if (diffDays <= 7) {
-    const subLabel =
-      diffDays === 0 ? 'หมดอายุวันนี้' : `ใกล้หมดอายุในอีก ${diffDays} วัน`;
+    const subLabel = diffDays === 0 ? 'หมดอายุวันนี้' : `ใกล้หมดอายุในอีก ${diffDays} วัน`;
     return {
       code: 'EXPIRING_SOON',
       alertLevel: '1_WEEK',

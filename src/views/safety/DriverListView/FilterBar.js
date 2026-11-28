@@ -14,7 +14,7 @@ import {
 } from '@material-ui/core';
 import { RotateCcw as ResetIcon, Search as SearchIcon } from 'react-feather';
 
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles((theme) => ({
   root: {
     padding: theme.spacing(2),
     display: 'flex',
@@ -73,18 +73,15 @@ function FilterBar({
   const filteredFactories = useMemo(() => {
     const q = factorySearch.toLowerCase().trim();
     if (!q) return factories;
-    return factories.filter(fac =>
-      String(fac)
-        .toLowerCase()
-        .includes(q)
-    );
+    return factories.filter((fac) => String(fac)
+      .toLowerCase()
+      .includes(q));
   }, [factories, factorySearch]);
 
-  const hasActiveFilter =
-    Boolean(filters.query && filters.query.trim()) ||
-    filters.factory !== 'ALL' ||
-    filters.posit !== 'ALL' ||
-    filters.licenseStatus !== 'ALL';
+  const hasActiveFilter = Boolean(filters.query && filters.query.trim())
+    || filters.factory !== 'ALL'
+    || filters.posit !== 'ALL'
+    || filters.licenseStatus !== 'ALL';
 
   const handleResetAll = () => {
     setFactorySearch('');
@@ -98,7 +95,7 @@ function FilterBar({
         size="small"
         variant="outlined"
         value={filters.query}
-        onChange={e => onChangeFilter('query', e.target.value)}
+        onChange={(e) => onChangeFilter('query', e.target.value)}
         placeholder="ค้นหาพนักงาน..."
         InputProps={{
           startAdornment: (
@@ -118,10 +115,9 @@ function FilterBar({
         label="ลูกค้า / โรงงาน"
         className={classes.filterField}
         value={filters.factory}
-        onChange={e => onChangeFilter('factory', e.target.value)}
+        onChange={(e) => onChangeFilter('factory', e.target.value)}
         SelectProps={{
           autoFocus: false,
-          disableEnforceFocus: true,
           MenuProps: {
             PaperProps: {
               className: classes.menuPaper
@@ -133,7 +129,7 @@ function FilterBar({
         <ListSubheader
           className={classes.factorySearchHeader}
           disableSticky
-          onClick={e => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
         >
           <TextField
             size="small"
@@ -141,9 +137,9 @@ function FilterBar({
             variant="outlined"
             placeholder="พิมพ์ค้นหาโรงงาน..."
             value={factorySearch}
-            onChange={e => setFactorySearch(e.target.value)}
-            onClick={e => e.stopPropagation()}
-            onKeyDown={e => e.stopPropagation()}
+            onChange={(e) => setFactorySearch(e.target.value)}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -161,7 +157,7 @@ function FilterBar({
         {filteredFactories.length === 0 ? (
           <MenuItem disabled>ไม่พบโรงงานที่ค้นหา</MenuItem>
         ) : (
-          filteredFactories.map(fac => (
+          filteredFactories.map((fac) => (
             <MenuItem key={fac} value={fac}>
               {fac}
             </MenuItem>
@@ -176,7 +172,7 @@ function FilterBar({
         label="ประเภทคนขับ (POSIT)"
         className={classes.filterField}
         value={filters.posit}
-        onChange={e => onChangeFilter('posit', e.target.value)}
+        onChange={(e) => onChangeFilter('posit', e.target.value)}
       >
         <MenuItem value="ALL">ทุกประเภทคนขับ</MenuItem>
         <MenuItem value="Driver">Driver (พนักงานขับรถประจำ)</MenuItem>
@@ -193,7 +189,7 @@ function FilterBar({
         label="สถานะใบขับขี่"
         className={classes.filterField}
         value={filters.licenseStatus}
-        onChange={e => onChangeFilter('licenseStatus', e.target.value)}
+        onChange={(e) => onChangeFilter('licenseStatus', e.target.value)}
       >
         <MenuItem value="ALL">ทุกสถานะใบขับขี่</MenuItem>
         <MenuItem value="EXPIRED">หมดอายุแล้ว</MenuItem>
@@ -222,8 +218,15 @@ function FilterBar({
         color="textSecondary"
         className={classes.summaryText}
       >
-        เลือกแล้ว <strong>{selectedCount}</strong> / แสดง{' '}
-        <strong>{filteredCount}</strong> คน
+        เลือกแล้ว
+        {' '}
+        <strong>{selectedCount}</strong>
+        {' '}
+        / แสดง
+        {' '}
+        <strong>{filteredCount}</strong>
+        {' '}
+        คน
       </Typography>
     </Box>
   );

@@ -1,5 +1,9 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Box, Container, Typography, makeStyles } from '@material-ui/core';
+import React, {
+  useState, useEffect, useCallback, useMemo
+} from 'react';
+import {
+  Box, Container, Typography, makeStyles
+} from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
@@ -10,7 +14,7 @@ import { fetchDrivers as fetchDriversApi } from '../../../services/driverService
 import Header from './Header';
 import Results from './Results';
 
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles((theme) => ({
   root: {
     backgroundColor: theme.palette.background.dark,
     minHeight: '100%',
@@ -54,11 +58,12 @@ function DriverListView() {
         page: 1,
         limit: 1000
       });
-      const list = Array.isArray(result)
-        ? result
-        : Array.isArray(result?.drivers)
-        ? result.drivers
-        : [];
+      let list = [];
+      if (Array.isArray(result)) {
+        list = result;
+      } else if (Array.isArray(result?.drivers)) {
+        list = result.drivers;
+      }
 
       if (isMountedRef.current) {
         setDrivers(list);
@@ -82,7 +87,7 @@ function DriverListView() {
   }, [loadDrivers]);
 
   const handleChangeFilter = (field, value) => {
-    setFilters(prev => ({ ...prev, [field]: value }));
+    setFilters((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleResetFilters = () => {
@@ -94,8 +99,8 @@ function DriverListView() {
     return Array.from(
       new Set(
         drivers
-          .map(d => d.M_CUSTOMER || d.FACTORY_NAME)
-          .filter(val => val && val !== '-')
+          .map((d) => d.M_CUSTOMER)
+          .filter((val) => val && val !== '-')
       )
     );
   }, [drivers]);
@@ -104,64 +109,47 @@ function DriverListView() {
     if (!Array.isArray(drivers)) return [];
     const q = filters.query.toLowerCase().trim();
 
-    return drivers.filter(driver => {
-      const customerName = driver.M_CUSTOMER || driver.FACTORY_NAME || '';
-      const matchesQuery =
-        !q ||
-        driver.EMPLOYEE_CODE?.toLowerCase().includes(q) ||
-        driver.FULL_NAME?.toLowerCase().includes(q) ||
-        driver.DRIVER_LC_NO?.toLowerCase().includes(q) ||
-        driver.VH_REGIS_PLATE?.toLowerCase().includes(q) ||
-        customerName.toLowerCase().includes(q);
+    return drivers.filter((driver) => {
+      const customerName = driver.M_CUSTOMER || '';
+      const matchesQuery = !q
+        || driver.EMPLOYEE_CODE?.toLowerCase().includes(q)
+        || driver.FULL_NAME?.toLowerCase().includes(q)
+        || driver.DRIVER_LC_NO?.toLowerCase().includes(q)
+        || customerName.toLowerCase().includes(q);
 
-      const matchesFactory =
-        filters.factory === 'ALL' || customerName === filters.factory;
+      const matchesFactory = filters.factory === 'ALL' || customerName === filters.factory;
 
-      const matchesPosit =
-        filters.posit === 'ALL' || driver.POSIT?.trim() === filters.posit;
+      const matchesPosit = filters.posit === 'ALL' || driver.POSIT?.trim() === filters.posit;
 
       const license = evaluateLicense(driver.DRIVER_LC_EXP);
-      const matchesLicense =
-        filters.licenseStatus === 'ALL' ||
-        license.code === filters.licenseStatus;
+      const matchesLicense = filters.licenseStatus === 'ALL'
+        || license.code === filters.licenseStatus;
 
       return matchesQuery && matchesFactory && matchesPosit && matchesLicense;
     });
   }, [drivers, filters]);
 
-  const handleSelectOne = empCode => {
-    setSelectedIds(prev =>
-      prev.includes(empCode)
-        ? prev.filter(id => id !== empCode)
-        : [...prev, empCode]
-    );
+  const handleSelectOne = (empCode) => {
+    setSelectedIds((prev) => (prev.includes(empCode)
+      ? prev.filter((id) => id !== empCode)
+      : [...prev, empCode]));
   };
 
   const handleConfirmExport = ({ fileType, scope, columns }) => {
     let targetDrivers = filteredDrivers;
 
     if (scope === 'SELECTED') {
-      targetDrivers = drivers.filter(d =>
-        selectedIds.includes(d.EMPLOYEE_CODE)
-      );
+      targetDrivers = drivers.filter((d) => selectedIds.includes(d.EMPLOYEE_CODE));
     } else if (scope === 'ALL') {
       targetDrivers = filteredDrivers;
     }
 
     if (fileType === 'EXCEL') {
       exportDriversToExcel(targetDrivers, columns);
-    } else {
-      console.log('Batch PDF Export:', {
-        fileType,
-        scope,
-        columns,
-        employeeCodes: targetDrivers.map(d => d.EMPLOYEE_CODE),
-        filtersApplied: filters,
-        rows: targetDrivers
-      });
     }
 
-    setExportModal(prev => ({ ...prev, open: false }));
+
+    setExportModal((prev) => ({ ...prev, open: false }));
   };
 
   return (
@@ -169,7 +157,7 @@ function DriverListView() {
       <Container maxWidth={false}>
         <Header
           onRefresh={loadDrivers}
-          onOpenExport={fileType => setExportModal({ open: true, fileType })}
+          onOpenExport={(fileType) => setExportModal({ open: true, fileType })}
           isSyncing={isSyncing}
         />
 
@@ -205,7 +193,7 @@ function DriverListView() {
           selectedCount={selectedIds.length}
           filteredCount={filteredDrivers.length}
           totalCount={drivers.length}
-          onClose={() => setExportModal(prev => ({ ...prev, open: false }))}
+          onClose={() => setExportModal((prev) => ({ ...prev, open: false }))}
           onConfirmExport={handleConfirmExport}
         />
       </Container>

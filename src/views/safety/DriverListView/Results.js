@@ -31,6 +31,12 @@ const useStyles = makeStyles(() => ({
   }
 }));
 
+const displayDate = (value) => {
+  if (value == null || value === '') return '-';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '-' : value;
+};
+
 function Results({
   className,
   drivers,
@@ -57,22 +63,18 @@ function Results({
     page * limit + limit
   );
 
-  const filteredIds = filteredDrivers.map(d => d.EMPLOYEE_CODE);
-  const selectedFilteredCount = filteredIds.filter(id =>
-    selectedIds.includes(id)
-  ).length;
+  const filteredIds = filteredDrivers.map((d) => d.EMPLOYEE_CODE);
+  const selectedFilteredCount = filteredIds.filter((id) => selectedIds.includes(id)).length;
 
-  const selectedAllSome =
-    selectedFilteredCount > 0 && selectedFilteredCount < filteredIds.length;
-  const selectedAll =
-    filteredIds.length > 0 && selectedFilteredCount === filteredIds.length;
+  const selectedAllSome = selectedFilteredCount > 0 && selectedFilteredCount < filteredIds.length;
+  const selectedAll = filteredIds.length > 0 && selectedFilteredCount === filteredIds.length;
 
-  const handleToggleAllFiltered = checked => {
+  const handleToggleAllFiltered = (checked) => {
     if (checked) {
       const merged = Array.from(new Set([...selectedIds, ...filteredIds]));
       onSelectAll(merged);
     } else {
-      onSelectAll(selectedIds.filter(id => !filteredIds.includes(id)));
+      onSelectAll(selectedIds.filter((id) => !filteredIds.includes(id)));
     }
   };
 
@@ -98,7 +100,7 @@ function Results({
                   color="primary"
                   checked={selectedAll}
                   indeterminate={selectedAllSome}
-                  onChange={e => handleToggleAllFiltered(e.target.checked)}
+                  onChange={(e) => handleToggleAllFiltered(e.target.checked)}
                 />
               </TableCell>
               <TableCell>รหัส / ชื่อ-สกุล</TableCell>
@@ -124,16 +126,15 @@ function Results({
                 </TableCell>
               </TableRow>
             ) : (
-              paginatedDrivers.map(driver => {
+              paginatedDrivers.map((driver) => {
                 const isSelected = selectedIds.includes(driver.EMPLOYEE_CODE);
                 const license = evaluateLicense(driver.DRIVER_LC_EXP);
-                const customerName =
-                  driver.M_CUSTOMER || driver.FACTORY_NAME || '-';
+                const customerName = driver.M_CUSTOMER || '-';
 
                 return (
                   <TableRow
                     hover
-                    key={`${driver.ID || ''}-${driver.EMPLOYEE_CODE}`}
+                    key={driver.CODE}
                     selected={isSelected}
                   >
                     <TableCell padding="checkbox">
@@ -157,19 +158,23 @@ function Results({
                         color="textSecondary"
                         noWrap
                       >
-                        รหัส: {driver.EMPLOYEE_CODE}
+                        รหัส:
+                        {' '}
+                        {driver.EMPLOYEE_CODE}
                         {driver.POSIT ? ` (${driver.POSIT})` : ''}
                       </Typography>
                     </TableCell>
 
-                    <TableCell>{driver.VH_REGIS_PLATE || '-'}</TableCell>
+                    <TableCell>-</TableCell>
 
                     <TableCell>
                       <Typography variant="body2">
                         {driver.DRIVER_LC_NO || '-'}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        ประเภท: {driver.DRIVER_LC_TYPE || '-'}
+                        ประเภท:
+                        {' '}
+                        {driver.DRIVER_LC_TYPE || '-'}
                       </Typography>
                     </TableCell>
 
@@ -183,7 +188,7 @@ function Results({
 
                     <TableCell>
                       <Typography variant="caption" color="textSecondary">
-                        {driver.UDATE || '-'}
+                        {displayDate(driver.UDATE)}
                       </Typography>
                     </TableCell>
 
@@ -193,6 +198,7 @@ function Results({
                           component={RouterLink}
                           to={`/app/safety/drivers/${driver.CODE}`}
                           size="small"
+                          disabled={!driver.CODE}
                         >
                           <EyeIcon size={18} />
                         </IconButton>
@@ -212,7 +218,7 @@ function Results({
         page={page}
         rowsPerPage={limit}
         onChangePage={(_, newPage) => setPage(newPage)}
-        onChangeRowsPerPage={e => {
+        onChangeRowsPerPage={(e) => {
           setLimit(parseInt(e.target.value, 10));
           setPage(0);
         }}

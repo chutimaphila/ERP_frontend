@@ -54,3 +54,12 @@ Established stack before repository separation (verify against package.json and 
 - Backend Phase A (Microsoft ID token validation) accepted with known limitations. ERP adapter (Phase B) and backend login/session orchestration (Phase C) are not yet implemented.
 - Current priority: repository separation and regression verification. Frontend authentication integration (Phase D) follows the agreed backend contract; do not start it prematurely.
 - Preserve completed Driver Information behavior. No production authentication readiness claim until integration and deployment verification are complete.
+
+## Repository Boundary
+
+- Expected repository root: E:\ERP_frontend
+- This repository contains frontend code only.
+- Verify the Git repository root before modifying files.
+- Do not modify E:\ERP_backend or E:\safety-officer.
+- Stop and report if the repository root is incorrect.
+- Never discard existing uncommitted changes.

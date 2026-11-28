@@ -6,7 +6,7 @@ function buildFullName(driver = {}) {
   }
   return (
     [driver.TITLE_NAME, driver.FNAME, driver.LNAME]
-      .map(part => (part ? String(part).trim() : ''))
+      .map((part) => (part ? String(part).trim() : ''))
       .filter(Boolean)
       .join(' ') || '-'
   );
@@ -15,7 +15,7 @@ function buildFullName(driver = {}) {
 function buildEnglishFullName(driver = {}) {
   return (
     [driver.EnglishTitlename, driver.EnglishFirstname, driver.EnglishLastname]
-      .map(part => (part ? String(part).trim() : ''))
+      .map((part) => (part ? String(part).trim() : ''))
       .filter(Boolean)
       .join(' ') || '-'
   );
@@ -29,7 +29,7 @@ function buildFullAddress(driver = {}) {
     driver.PROVINCES ? `จ.${driver.PROVINCES}` : '',
     driver.ZIPCODE
   ]
-    .map(part => (part ? String(part).trim() : ''))
+    .map((part) => (part ? String(part).trim() : ''))
     .filter(Boolean);
 
   return parts.length > 0 ? parts.join(' ') : '-';
@@ -46,9 +46,7 @@ function getColumnValue(driver = {}, key) {
     case 'FULL_ADDRESS':
       return buildFullAddress(driver);
     default:
-      return driver[key] !== undefined &&
-        driver[key] !== null &&
-        String(driver[key]).trim() !== ''
+      return driver[key] !== undefined && driver[key] !== null && String(driver[key]).trim() !== ''
         ? String(driver[key]).trim()
         : '-';
   }
@@ -63,18 +61,13 @@ function escapeHtml(value) {
 }
 
 export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
-  const activeColumns = DRIVER_EXPORT_COLUMNS.filter(col =>
-    selectedColumnKeys.includes(col.key)
-  );
+  const activeColumns = DRIVER_EXPORT_COLUMNS.filter((col) => selectedColumnKeys.includes(col.key));
 
-  const headers = ['ลำดับ', ...activeColumns.map(col => col.label)];
+  const headers = ['ลำดับ', ...activeColumns.map((col) => col.label)];
 
   const headerHtml = headers
     .map(
-      h =>
-        `<th style="background-color:#1e3a8a;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(
-          h
-        )}</th>`
+      (h) => `<th style="background-color:#1e3a8a;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(h)}</th>`
     )
     .join('');
 
@@ -82,14 +75,11 @@ export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
     .map((driver, idx) => {
       const cells = [
         idx + 1,
-        ...activeColumns.map(col => getColumnValue(driver, col.key))
+        ...activeColumns.map((col) => getColumnValue(driver, col.key))
       ];
       const rowCells = cells
         .map(
-          val =>
-            `<td style="border:1px solid #cbd5e1;padding:6px 8px;mso-number-format:'\\@';">${escapeHtml(
-              val
-            )}</td>`
+          (val) => `<td style="border:1px solid #cbd5e1;padding:6px 8px;mso-number-format:'\\@';">${escapeHtml(val)}</td>`
         )
         .join('');
       return `<tr>${rowCells}</tr>`;
