@@ -37,7 +37,10 @@ jest.mock('src/services/driverService', () => ({
 jest.mock('src/utils/exportDriverPdf', () => ({
   exportSingleDriverPdf: jest.fn()
 }));
-jest.mock('src/hooks/useIsMountedRef', () => () => ({ current: true }));
+jest.mock('src/hooks/useIsMountedRef', () => {
+  const ReactForHook = jest.requireActual('react');
+  return () => ReactForHook.useRef(true);
+});
 jest.mock('src/components/Page', () => {
   const ReactForPage = jest.requireActual('react');
   const PropTypesForPage = jest.requireActual('prop-types');
@@ -138,6 +141,7 @@ describe('DriverDetailView approved data presentation', () => {
   it('loads by route CODE and renders approved fields, identifiers, UDATE and PDF action', async () => {
     await renderResolved(fixture);
     expect(getDriverByCode).toHaveBeenCalledWith(mockCode);
+    expect(getDriverByCode).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('000123');
     expect(container.textContent).toContain(fixture.FULL_NAME);
     expect(container.textContent).toContain('0000123456');
