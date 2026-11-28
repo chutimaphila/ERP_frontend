@@ -23,6 +23,16 @@ const fixture = {
   HEALTHCHECKUP_DATE: '2026-06-15',
   M_CUSTOMER: 'TEST-CUSTOMER',
   UDATE: '2026-11-28 09:00:00',
+  CUSTOMER_FULL_NAME: 'Example Customer Ltd.',
+  CUSTOMER_SHORT_NAME: 'EXAMPLE',
+  vehicles: [
+    {
+      VH_CODE: 'VH001',
+      VH_REGIS_PLATE: '70-1234',
+      VH_REGIS_PROVINCE: 'Chonburi',
+      VH_TYPE: 'Truck'
+    }
+  ],
   FULL_NAME: 'นาย สมชาย ตัวอย่าง'
 };
 
@@ -148,6 +158,8 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).toContain(fixture.HEALTHCHECKUP_DATE);
     expect(container.textContent).toContain(fixture.UDATE);
     expect(container.textContent).toContain('TEST-CUSTOMER');
+    expect(container.textContent).toContain('Example Customer Ltd.');
+    expect(container.textContent).toContain('EXAMPLE');
     const pdfButton = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent.includes('PDF รายคน')
     );
@@ -173,7 +185,7 @@ describe('DriverDetailView approved data presentation', () => {
       .forEach((label) => expect(container.textContent).not.toContain(label));
   });
 
-  it('shows disabled health document actions and neutral vehicle placeholder', async () => {
+  it('shows disabled health document actions and the linked vehicle details', async () => {
     await renderResolved(fixture);
     const viewButton = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent.includes('ดูเอกสาร')
@@ -184,7 +196,34 @@ describe('DriverDetailView approved data presentation', () => {
     expect(viewButton.disabled).toBe(true);
     expect(downloadButton.disabled).toBe(true);
     expect(container.textContent).toContain('รอการเชื่อมต่อระบบเอกสาร ERP');
-    expect(container.textContent).toContain('ระบบยานพาหนะอยู่ระหว่างการเชื่อมต่อ');
+    expect(container.textContent).toContain('VH001');
+    expect(container.textContent).toContain('70-1234');
+    expect(container.textContent).toContain('Chonburi');
+    expect(container.textContent).toContain('Truck');
+  });
+
+  it('renders multiple vehicles and an empty state without claiming assignments', async () => {
+    const vehicles = [
+      ...fixture.vehicles,
+      {
+        VH_CODE: 'VH002',
+        VH_REGIS_PLATE: '80-5678',
+        VH_REGIS_PROVINCE: 'Rayong',
+        VH_TYPE: 'Van'
+      }
+    ];
+    await renderResolved({ ...fixture, vehicles });
+    expect(container.textContent).toContain('VH002');
+    expect(container.textContent).toContain('80-5678');
+    expect(container.textContent).toContain('Rayong');
+    expect(container.textContent).toContain('Van');
+
+    await act(async () => {
+      ReactDOM.unmountComponentAtNode(container);
+      container.innerHTML = '';
+    });
+    await renderResolved({ ...fixture, vehicles: [] });
+    expect(container.textContent).toContain('ไม่มีข้อมูลยานพาหนะที่เชื่อมโยงในระบบ');
   });
 
   it('uses M_CUSTOMER without FACTORY_NAME fallback and keeps optional values safe', async () => {

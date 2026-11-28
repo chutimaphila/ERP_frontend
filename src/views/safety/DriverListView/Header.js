@@ -1,14 +1,15 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import clsx from 'clsx';
-import { Button, Grid, Typography, makeStyles } from '@material-ui/core';
 import {
-  FileText as PdfIcon,
+  Button, CircularProgress, Grid, Typography, makeStyles
+} from '@material-ui/core';
+import {
   Grid as ExcelIcon,
   RefreshCw as RefreshIcon
 } from 'react-feather';
 
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles((theme) => ({
   root: {},
   actionBtn: {
     marginLeft: theme.spacing(1),
@@ -20,7 +21,9 @@ const useStyles = makeStyles(theme => ({
   }
 }));
 
-function Header({ className, onRefresh, onOpenExport, isSyncing, ...rest }) {
+function Header({
+  className, onRefresh, onOpenExport, isSyncing, ...rest
+}) {
   const classes = useStyles();
 
   return (
@@ -32,7 +35,7 @@ function Header({ className, onRefresh, onOpenExport, isSyncing, ...rest }) {
       spacing={2}
       {...rest}
     >
-      <Grid item>
+      <Grid item xs={12}>
         <Typography variant="h3" color="textPrimary">
           ทะเบียนข้อมูลพนักงานขับรถ
         </Typography>
@@ -41,34 +44,38 @@ function Header({ className, onRefresh, onOpenExport, isSyncing, ...rest }) {
         </Typography>
       </Grid>
 
-      <Grid item>
-        <Button
-          startIcon={<RefreshIcon size={16} />}
-          onClick={onRefresh}
-          disabled={isSyncing}
-        >
-          {isSyncing ? 'กำลังซิงค์...' : 'ซิงค์ข้อมูลล่าสุด'}
-        </Button>
+      <Grid item xs={12}>
+        <Grid container spacing={1} alignItems="center">
+          {isSyncing && (
+            <Grid item xs={12} sm>
+              <Typography variant="body2" color="textSecondary">
+                <CircularProgress size={16} style={{ marginRight: 8, verticalAlign: 'middle' }} />
+                กำลังดึงข้อมูลล่าสุดจาก API...
+              </Typography>
+            </Grid>
+          )}
+          <Grid item xs={12} sm="auto">
+            <Button
+              startIcon={<RefreshIcon size={16} />}
+              onClick={onRefresh}
+              disabled={isSyncing}
+            >
+              {isSyncing ? 'กำลังซิงค์...' : 'ซิงค์ข้อมูลล่าสุด'}
+            </Button>
+          </Grid>
 
-        <Button
-          variant="outlined"
-          color="primary"
-          className={classes.actionBtn}
-          startIcon={<ExcelIcon size={16} />}
-          onClick={() => onOpenExport('EXCEL')}
-        >
-          ส่งออก Excel
-        </Button>
-
-        <Button
-          variant="contained"
-          color="primary"
-          className={classes.actionBtn}
-          startIcon={<PdfIcon size={16} />}
-          onClick={() => onOpenExport('PDF')}
-        >
-          ส่งออก PDF
-        </Button>
+          <Grid item xs={12} sm="auto">
+            <Button
+              variant="outlined"
+              color="primary"
+              className={classes.actionBtn}
+              startIcon={<ExcelIcon size={16} />}
+              onClick={() => onOpenExport('EXCEL')}
+            >
+              ส่งออก Excel
+            </Button>
+          </Grid>
+        </Grid>
       </Grid>
     </Grid>
   );

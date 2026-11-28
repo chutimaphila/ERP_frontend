@@ -4,7 +4,8 @@ import { normalizeDriver } from './driverService';
 const approvedFields = [
   'CODE', 'EMPLOYEE_CODE', 'TITLE_NAME', 'FNAME', 'LNAME', 'EMPLOYEE_TYPE',
   'POSIT', 'DRIVER_LC_NO', 'DRIVER_LC_TYPE', 'DRIVER_LC_EXP',
-  'HEALTHCHECKUP_DATE', 'M_CUSTOMER', 'UDATE'
+  'HEALTHCHECKUP_DATE', 'M_CUSTOMER', 'UDATE', 'CUSTOMER_FULL_NAME',
+  'CUSTOMER_SHORT_NAME', 'vehicles'
 ];
 
 const fixture = {
@@ -53,6 +54,56 @@ describe('normalizeDriver approved contract', () => {
     expect(withNull.FNAME).toBeNull();
     expect(normalizeDriver(missing).UDATE).toBeNull();
   });
+
+  it('normalizes customer and multiple vehicle fields without retaining raw vehicle data', () => {
+    const result = normalizeDriver({
+      ...fixture,
+      CUSTOMER_FULL_NAME: 'Example Company Ltd.',
+      CUSTOMER_SHORT_NAME: 'EXAMPLE',
+      vehicles: [
+        {
+          VH_CODE: 'VH001',
+          VH_REGIS_PLATE: '70-1234',
+          VH_REGIS_PROVINCE: 'Chonburi',
+          VH_TYPE: 'Truck',
+          DOCUMENT_REF: 'must not pass through'
+        },
+        { VH_CODE: 'VH002', VH_REGIS_PLATE: '80-5678' },
+        null
+      ],
+      UNKNOWN: 'must not pass through'
+    });
+
+    expect(result.EMPLOYEE_CODE).toBe('000123');
+    expect(result.CUSTOMER_FULL_NAME).toBe('Example Company Ltd.');
+    expect(result.CUSTOMER_SHORT_NAME).toBe('EXAMPLE');
+    expect(result.vehicles).toEqual([
+      {
+        VH_CODE: 'VH001',
+        VH_REGIS_PLATE: '70-1234',
+        VH_REGIS_PROVINCE: 'Chonburi',
+        VH_TYPE: 'Truck'
+      },
+      {
+        VH_CODE: 'VH002',
+        VH_REGIS_PLATE: '80-5678',
+        VH_REGIS_PROVINCE: null,
+        VH_TYPE: null
+      }
+    ]);
+    expect(result.vehicles[0].DOCUMENT_REF).toBeUndefined();
+    expect(result.UNKNOWN).toBeUndefined();
+  });
+
+  it.each([undefined, null, 'invalid', []])(
+    'safely normalizes unavailable vehicle data (%s)',
+    (vehicles) => {
+      const result = normalizeDriver({ ...fixture, vehicles });
+      expect(result.vehicles).toEqual([]);
+      expect(result.CUSTOMER_FULL_NAME).toBeNull();
+      expect(result.CUSTOMER_SHORT_NAME).toBeNull();
+    }
+  );
 
   it.each([
     [undefined, '000123'], [null, '000123'], ['', '000123'], ['  ', '000123'],

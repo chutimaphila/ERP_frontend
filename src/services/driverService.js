@@ -53,7 +53,19 @@ export function normalizeDriver(item = {}) {
     DRIVER_LC_EXP: source.DRIVER_LC_EXP ?? null,
     HEALTHCHECKUP_DATE: source.HEALTHCHECKUP_DATE ?? null,
     M_CUSTOMER: source.M_CUSTOMER ?? null,
-    UDATE: Object.prototype.hasOwnProperty.call(source, 'UDATE') ? source.UDATE : null
+    UDATE: Object.prototype.hasOwnProperty.call(source, 'UDATE') ? source.UDATE : null,
+    CUSTOMER_FULL_NAME: source.CUSTOMER_FULL_NAME ?? null,
+    CUSTOMER_SHORT_NAME: source.CUSTOMER_SHORT_NAME ?? null,
+    vehicles: Array.isArray(source.vehicles)
+      ? source.vehicles
+        .filter((vehicle) => vehicle && typeof vehicle === 'object' && !Array.isArray(vehicle))
+        .map((vehicle) => ({
+          VH_CODE: vehicle.VH_CODE ?? null,
+          VH_REGIS_PLATE: vehicle.VH_REGIS_PLATE ?? null,
+          VH_REGIS_PROVINCE: vehicle.VH_REGIS_PROVINCE ?? null,
+          VH_TYPE: vehicle.VH_TYPE ?? null
+        }))
+      : []
   };
 
   return { ...normalized, FULL_NAME: buildFullName(normalized) };

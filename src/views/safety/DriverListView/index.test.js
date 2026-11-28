@@ -1,0 +1,180 @@
+/* global afterEach, beforeEach, describe, expect, it, jest */
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { act, Simulate } from 'react-dom/test-utils';
+import { fetchDrivers as fetchDriversApi } from 'src/services/driverService';
+import DriverListView from './index';
+
+jest.mock('src/services/driverService', () => ({
+  fetchDrivers: jest.fn()
+}));
+jest.mock('src/hooks/useIsMountedRef', () => {
+  const ReactForHook = jest.requireActual('react');
+  return () => ReactForHook.useRef(true);
+});
+jest.mock('src/components/Page', () => {
+  const ReactForPage = jest.requireActual('react');
+  const PropTypesForPage = jest.requireActual('prop-types');
+  const PageMock = ({ children }) => ReactForPage.createElement('div', null, children);
+  PageMock.propTypes = { children: PropTypesForPage.node };
+  return PageMock;
+});
+jest.mock('src/utils/exportDriverExcel', () => ({
+  exportDriversToExcel: jest.fn()
+}));
+jest.mock('../../../components/ExportReportModal', () => () => null);
+jest.mock('./Header', () => {
+  const ReactForHeader = jest.requireActual('react');
+  const PropTypesForHeader = jest.requireActual('prop-types');
+  const HeaderMock = ({ onRefresh, isSyncing }) => ReactForHeader.createElement(
+    'button',
+    {
+      type: 'button', onClick: onRefresh, disabled: isSyncing, 'data-testid': 'refresh'
+    },
+    isSyncing ? 'syncing' : 'refresh'
+  );
+  HeaderMock.propTypes = {
+    onRefresh: PropTypesForHeader.func.isRequired,
+    isSyncing: PropTypesForHeader.bool
+  };
+  return HeaderMock;
+});
+jest.mock('./Results', () => {
+  const ReactForResults = jest.requireActual('react');
+  const PropTypesForResults = jest.requireActual('prop-types');
+  const ResultsMock = ({
+    drivers, filters, selectedIds, onChangeFilter, onSelectOne
+  }) => ReactForResults.createElement(
+    'section',
+    null,
+    ReactForResults.createElement('span', { 'data-testid': 'drivers' },
+      drivers.map((driver) => driver.EMPLOYEE_CODE).join(',')),
+    ReactForResults.createElement('span', { 'data-testid': 'query' }, filters.query),
+    ReactForResults.createElement('span', { 'data-testid': 'selected' }, selectedIds.join(',')),
+    ReactForResults.createElement('button', {
+      type: 'button',
+      'data-testid': 'set-filter',
+      onClick: () => onChangeFilter('query', 'VH001')
+    }, 'set-filter'),
+    drivers[0] && ReactForResults.createElement('button', {
+      type: 'button',
+      'data-testid': 'select-first',
+      onClick: () => onSelectOne(drivers[0].EMPLOYEE_CODE)
+    }, 'select-first')
+  );
+  ResultsMock.propTypes = {
+    drivers: PropTypesForResults.array.isRequired,
+    filters: PropTypesForResults.object.isRequired,
+    selectedIds: PropTypesForResults.array.isRequired,
+    onChangeFilter: PropTypesForResults.func.isRequired,
+    onSelectOne: PropTypesForResults.func.isRequired
+  };
+  return ResultsMock;
+});
+jest.mock('@material-ui/core', () => {
+  const ReactForMaterial = jest.requireActual('react');
+  return {
+    Box: ({ children }) => ReactForMaterial.createElement('div', null, children),
+    Container: ({ children }) => ReactForMaterial.createElement('div', null, children),
+    Typography: ({ children }) => ReactForMaterial.createElement('span', null, children),
+    makeStyles: () => () => ({ alertBox: '' })
+  };
+});
+jest.mock('@material-ui/lab', () => {
+  const ReactForLab = jest.requireActual('react');
+  const PropTypesForLab = jest.requireActual('prop-types');
+  const AlertMock = ({ children, severity }) => ReactForLab.createElement(
+    'div',
+    { role: 'alert', 'data-severity': severity },
+    children
+  );
+  AlertMock.propTypes = {
+    children: PropTypesForLab.node,
+    severity: PropTypesForLab.string
+  };
+  return { Alert: AlertMock };
+});
+
+describe('Driver Registry refresh behavior', () => {
+  let container;
+  const driver = (code, plate = '70-1234') => ({
+    CODE: code,
+    EMPLOYEE_CODE: code,
+    FULL_NAME: 'Synthetic Driver',
+    DRIVER_LC_EXP: '2099-12-31',
+    M_CUSTOMER: 'C001',
+    vehicles: [{ VH_CODE: 'VH001', VH_REGIS_PLATE: plate }]
+  });
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    fetchDriversApi.mockReset();
+  });
+
+  afterEach(() => {
+    ReactDOM.unmountComponentAtNode(container);
+  });
+
+  async function renderWithInitialDriver() {
+    fetchDriversApi.mockResolvedValueOnce({
+      drivers: [driver('000123')],
+      pagination: { total: 1 }
+    });
+    await act(async () => {
+      ReactDOM.render(<DriverListView />, container);
+      await Promise.resolve();
+    });
+  }
+
+  it('re-fetches data, keeps the active query and reconciles selected employees', async () => {
+    await renderWithInitialDriver();
+    await act(async () => Simulate.click(container.querySelector('[data-testid="set-filter"]')));
+    await act(async () => Simulate.click(container.querySelector('[data-testid="select-first"]')));
+    expect(container.querySelector('[data-testid="selected"]').textContent).toBe('000123');
+
+    fetchDriversApi.mockResolvedValueOnce({
+      drivers: [driver('000123', '80-5678')],
+      pagination: { total: 1 }
+    });
+    const refresh = container.querySelector('[data-testid="refresh"]');
+    await act(async () => {
+      Simulate.click(refresh);
+      await new Promise((resolve) => setTimeout(resolve, 3050));
+    });
+
+    expect(fetchDriversApi).toHaveBeenCalledTimes(2);
+    expect(fetchDriversApi).toHaveBeenLastCalledWith({ keyword: '', page: 1, limit: 1000 });
+    expect(container.querySelector('[data-testid="drivers"]').textContent).toBe('000123');
+    expect(container.querySelector('[data-testid="query"]').textContent).toBe('VH001');
+    expect(container.querySelector('[data-testid="selected"]').textContent).toBe('000123');
+  });
+
+  it('preserves loaded data and selection when refresh fails', async () => {
+    await renderWithInitialDriver();
+    await act(async () => Simulate.click(container.querySelector('[data-testid="select-first"]')));
+    fetchDriversApi.mockRejectedValueOnce(new Error('synthetic refresh failure'));
+
+    await act(async () => Simulate.click(container.querySelector('[data-testid="refresh"]')));
+
+    expect(container.querySelector('[data-testid="drivers"]').textContent).toBe('000123');
+    expect(container.querySelector('[data-testid="selected"]').textContent).toBe('000123');
+    expect(container.querySelector('[role="alert"]').textContent).toContain('synthetic refresh failure');
+  });
+
+  it('removes selected employees that no longer exist after a successful refresh', async () => {
+    await renderWithInitialDriver();
+    await act(async () => Simulate.click(container.querySelector('[data-testid="select-first"]')));
+    fetchDriversApi.mockResolvedValueOnce({
+      drivers: [driver('000456')],
+      pagination: { total: 1 }
+    });
+
+    await act(async () => {
+      Simulate.click(container.querySelector('[data-testid="refresh"]'));
+      await new Promise((resolve) => setTimeout(resolve, 3050));
+    });
+
+    expect(container.querySelector('[data-testid="drivers"]').textContent).toBe('000456');
+    expect(container.querySelector('[data-testid="selected"]').textContent).toBe('');
+  });
+});

@@ -129,7 +129,11 @@ function Results({
               paginatedDrivers.map((driver) => {
                 const isSelected = selectedIds.includes(driver.EMPLOYEE_CODE);
                 const license = evaluateLicense(driver.DRIVER_LC_EXP);
-                const customerName = driver.M_CUSTOMER || '-';
+                const customerName = driver.CUSTOMER_SHORT_NAME
+                  || driver.CUSTOMER_FULL_NAME
+                  || driver.M_CUSTOMER
+                  || '-';
+                const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
 
                 return (
                   <TableRow
@@ -165,7 +169,19 @@ function Results({
                       </Typography>
                     </TableCell>
 
-                    <TableCell>-</TableCell>
+                    <TableCell>
+                      {vehicles.length === 0 ? '-' : vehicles.map((vehicle, index) => (
+                        <Typography
+                          key={vehicle.VH_CODE || vehicle.VH_REGIS_PLATE || index}
+                          variant="body2"
+                          component="div"
+                        >
+                          {[vehicle.VH_REGIS_PLATE, vehicle.VH_REGIS_PROVINCE]
+                            .filter(Boolean)
+                            .join(' ') || '-'}
+                        </Typography>
+                      ))}
+                    </TableCell>
 
                     <TableCell>
                       <Typography variant="body2">

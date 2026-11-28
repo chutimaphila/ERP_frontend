@@ -12,39 +12,24 @@ function buildFullName(driver = {}) {
   );
 }
 
-function buildEnglishFullName(driver = {}) {
-  return (
-    [driver.EnglishTitlename, driver.EnglishFirstname, driver.EnglishLastname]
-      .map((part) => (part ? String(part).trim() : ''))
-      .filter(Boolean)
-      .join(' ') || '-'
-  );
-}
+function getDriverExportValue(driver = {}, key) {
+  const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
+  const vehicleFields = {
+    VEHICLE_CODES: 'VH_CODE',
+    VEHICLE_REGISTRATIONS: 'VH_REGIS_PLATE',
+    VEHICLE_PROVINCES: 'VH_REGIS_PROVINCE',
+    VEHICLE_TYPES: 'VH_TYPE'
+  };
+  if (vehicleFields[key]) {
+    const values = vehicles
+      .map((vehicle) => vehicle[vehicleFields[key]])
+      .map((value) => (value == null || String(value).trim() === '' ? '-' : String(value).trim()));
+    return values.length > 0 ? values.join('\n') : '-';
+  }
 
-function buildFullAddress(driver = {}) {
-  const parts = [
-    driver.ADDRESS,
-    driver.DISTRICTS ? `ต.${driver.DISTRICTS}` : '',
-    driver.AMPHURES ? `อ.${driver.AMPHURES}` : '',
-    driver.PROVINCES ? `จ.${driver.PROVINCES}` : '',
-    driver.ZIPCODE
-  ]
-    .map((part) => (part ? String(part).trim() : ''))
-    .filter(Boolean);
-
-  return parts.length > 0 ? parts.join(' ') : '-';
-}
-
-function getColumnValue(driver = {}, key) {
   switch (key) {
     case 'FULL_NAME':
       return buildFullName(driver);
-    case 'ENGLISH_FULL_NAME':
-      return buildEnglishFullName(driver);
-    case 'FACTORY_NAME':
-      return driver.M_CUSTOMER || driver.FACTORY_NAME || '-';
-    case 'FULL_ADDRESS':
-      return buildFullAddress(driver);
     default:
       return driver[key] !== undefined && driver[key] !== null && String(driver[key]).trim() !== ''
         ? String(driver[key]).trim()
@@ -52,12 +37,18 @@ function getColumnValue(driver = {}, key) {
   }
 }
 
+function protectSpreadsheetFormula(value) {
+  const text = String(value);
+  return /^\s*[=+@-]/.test(text) ? `'${text}` : text;
+}
+
 function escapeHtml(value) {
-  return String(value)
+  return protectSpreadsheetFormula(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/\r?\n/g, '<br/>');
 }
 
 export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
@@ -75,7 +66,7 @@ export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
     .map((driver, idx) => {
       const cells = [
         idx + 1,
-        ...activeColumns.map((col) => getColumnValue(driver, col.key))
+        ...activeColumns.map((col) => getDriverExportValue(driver, col.key))
       ];
       const rowCells = cells
         .map(
@@ -121,3 +112,5 @@ export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
 }
 
 export default exportDriversToExcel;
+
+export { getDriverExportValue, protectSpreadsheetFormula };

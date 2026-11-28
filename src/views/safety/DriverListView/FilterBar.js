@@ -13,6 +13,7 @@ import {
   makeStyles
 } from '@material-ui/core';
 import { RotateCcw as ResetIcon, Search as SearchIcon } from 'react-feather';
+import { filterCustomerOptions } from './driverRegistryUtils';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -23,7 +24,10 @@ const useStyles = makeStyles((theme) => ({
   },
   queryField: {
     width: 300,
-    maxWidth: '100%'
+    maxWidth: '100%',
+    [theme.breakpoints.down('sm')]: {
+      width: '100%'
+    }
   },
   filterField: {
     minWidth: 190,
@@ -44,6 +48,7 @@ const useStyles = makeStyles((theme) => ({
   },
   resetBtn: {
     marginLeft: theme.spacing(1.5),
+    flexShrink: 0,
     [theme.breakpoints.down('sm')]: {
       marginLeft: 0,
       marginTop: theme.spacing(1.5)
@@ -70,13 +75,10 @@ function FilterBar({
   const classes = useStyles();
   const [factorySearch, setFactorySearch] = useState('');
 
-  const filteredFactories = useMemo(() => {
-    const q = factorySearch.toLowerCase().trim();
-    if (!q) return factories;
-    return factories.filter((fac) => String(fac)
-      .toLowerCase()
-      .includes(q));
-  }, [factories, factorySearch]);
+  const filteredFactories = useMemo(
+    () => filterCustomerOptions(factories, factorySearch),
+    [factories, factorySearch]
+  );
 
   const hasActiveFilter = Boolean(filters.query && filters.query.trim())
     || filters.factory !== 'ALL'
@@ -157,9 +159,9 @@ function FilterBar({
         {filteredFactories.length === 0 ? (
           <MenuItem disabled>ไม่พบโรงงานที่ค้นหา</MenuItem>
         ) : (
-          filteredFactories.map((fac) => (
-            <MenuItem key={fac} value={fac}>
-              {fac}
+          filteredFactories.map((customer) => (
+            <MenuItem key={customer.code} value={customer.code}>
+              {customer.displayLabel}
             </MenuItem>
           ))
         )}
@@ -198,18 +200,17 @@ function FilterBar({
         <MenuItem value="MISSING">ไม่มีข้อมูล</MenuItem>
       </TextField>
 
-      {hasActiveFilter && (
-        <Button
-          size="small"
-          color="default"
-          variant="outlined"
-          className={classes.resetBtn}
-          startIcon={<ResetIcon size={15} />}
-          onClick={handleResetAll}
-        >
-          ล้างตัวกรอง
-        </Button>
-      )}
+      <Button
+        size="small"
+        color="default"
+        variant="outlined"
+        className={classes.resetBtn}
+        startIcon={<ResetIcon size={15} />}
+        onClick={handleResetAll}
+        disabled={!hasActiveFilter}
+      >
+        ล้างตัวกรอง
+      </Button>
 
       <Box flexGrow={1} />
 
@@ -240,7 +241,12 @@ FilterBar.propTypes = {
     posit: PropTypes.string,
     licenseStatus: PropTypes.string
   }).isRequired,
-  factories: PropTypes.array.isRequired,
+  factories: PropTypes.arrayOf(PropTypes.shape({
+    code: PropTypes.string.isRequired,
+    fullName: PropTypes.string,
+    shortName: PropTypes.string,
+    displayLabel: PropTypes.string.isRequired
+  })).isRequired,
   selectedCount: PropTypes.number.isRequired,
   filteredCount: PropTypes.number.isRequired,
   onChangeFilter: PropTypes.func.isRequired,

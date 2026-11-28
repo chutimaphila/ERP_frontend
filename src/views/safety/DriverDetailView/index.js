@@ -140,6 +140,7 @@ function DriverDetailView() {
 
   const fullNameTh = driver.FULL_NAME || buildFullName(driver);
   const licenseStatus = evaluateLicense(driver.DRIVER_LC_EXP);
+  const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
 
   return (
     <Page
@@ -214,12 +215,16 @@ function DriverDetailView() {
                       />
                       <InfoRow label="ตำแหน่ง (POSIT)" value={driver.POSIT} />
                       <InfoRow
-                        label="ลูกค้า / โรงงานที่สังกัด"
-                        value={driver.M_CUSTOMER}
+                        label="ชื่อลูกค้า (เต็ม)"
+                        value={driver.CUSTOMER_FULL_NAME}
                       />
                       <InfoRow
-                        label="ทะเบียนรถประจำ"
-                        value="ระบบยานพาหนะอยู่ระหว่างการเชื่อมต่อ"
+                        label="ชื่อลูกค้า (ย่อ)"
+                        value={driver.CUSTOMER_SHORT_NAME}
+                      />
+                      <InfoRow
+                        label="รหัสลูกค้า"
+                        value={driver.M_CUSTOMER}
                       />
                     </TableBody>
                   </Table>
@@ -289,6 +294,38 @@ function DriverDetailView() {
                   </Card>
                 </Grid>
               </Grid>
+            </Grid>
+            <Grid item xs={12}>
+              <Card>
+                <CardHeader title="ยานพาหนะที่เชื่อมโยง" />
+                <Divider />
+                <CardContent>
+                  {vehicles.length === 0 ? (
+                    <Typography variant="body2" color="textSecondary">
+                      ไม่มีข้อมูลยานพาหนะที่เชื่อมโยงในระบบ
+                    </Typography>
+                  ) : (
+                    <Table size="small">
+                      <TableBody>
+                        <TableRow>
+                          <TableCell><strong>รหัสรถ</strong></TableCell>
+                          <TableCell><strong>ทะเบียน</strong></TableCell>
+                          <TableCell><strong>จังหวัด</strong></TableCell>
+                          <TableCell><strong>ประเภทรถ</strong></TableCell>
+                        </TableRow>
+                        {vehicles.map((vehicle, index) => (
+                          <TableRow key={vehicle.VH_CODE || vehicle.VH_REGIS_PLATE || index}>
+                            <TableCell>{vehicle.VH_CODE || '-'}</TableCell>
+                            <TableCell>{vehicle.VH_REGIS_PLATE || '-'}</TableCell>
+                            <TableCell>{vehicle.VH_REGIS_PROVINCE || '-'}</TableCell>
+                            <TableCell>{vehicle.VH_TYPE || '-'}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </CardContent>
+              </Card>
             </Grid>
           </Grid>
         </Box>

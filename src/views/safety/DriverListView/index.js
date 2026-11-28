@@ -1,5 +1,5 @@
 import React, {
-  useState, useEffect, useCallback, useMemo
+  useState, useEffect, useCallback, useMemo, useRef
 } from 'react';
 import {
   Box, Container, Typography, makeStyles
@@ -9,10 +9,14 @@ import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
 import { evaluateLicense } from 'src/utils/expiryDate';
+import { wait } from 'src/utils/wait';
 import ExportReportModal from '../../../components/ExportReportModal';
 import { fetchDrivers as fetchDriversApi } from '../../../services/driverService';
 import Header from './Header';
 import Results from './Results';
+import {
+  buildCustomerOptions, isCompleteDriverDataset, matchesDriverKeyword
+} from './driverRegistryUtils';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -41,14 +45,15 @@ function DriverListView() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [datasetComplete, setDatasetComplete] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [exportModal, setExportModal] = useState({
-    open: false,
-    fileType: 'EXCEL'
-  });
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const syncInProgressRef = useRef(false);
 
-  const loadDrivers = useCallback(async () => {
-    if (!isMountedRef.current) return;
+  const loadDrivers = useCallback(async (showProgress = false) => {
+    if (!isMountedRef.current || syncInProgressRef.current) return;
+    syncInProgressRef.current = true;
+    const startedAt = Date.now();
     setIsSyncing(true);
     setErrorMessage('');
 
@@ -65,17 +70,25 @@ function DriverListView() {
         list = result.drivers;
       }
 
+      if (showProgress) {
+        await wait(Math.max(0, 3000 - (Date.now() - startedAt)));
+      }
+
       if (isMountedRef.current) {
         setDrivers(list);
+        setDatasetComplete(isCompleteDriverDataset(result, list));
+        setSelectedIds((previous) => previous.filter(
+          (employeeCode) => list.some((driver) => driver.EMPLOYEE_CODE === employeeCode)
+        ));
       }
     } catch (err) {
       if (isMountedRef.current) {
         setErrorMessage(
           err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ API ข้อมูลพนักงานขับรถ'
         );
-        setDrivers([]);
       }
     } finally {
+      syncInProgressRef.current = false;
       if (isMountedRef.current) {
         setIsSyncing(false);
       }
@@ -94,30 +107,16 @@ function DriverListView() {
     setFilters(INITIAL_FILTERS);
   };
 
-  const factories = useMemo(() => {
-    if (!Array.isArray(drivers)) return [];
-    return Array.from(
-      new Set(
-        drivers
-          .map((d) => d.M_CUSTOMER)
-          .filter((val) => val && val !== '-')
-      )
-    );
-  }, [drivers]);
+  const customers = useMemo(() => buildCustomerOptions(drivers), [drivers]);
 
   const filteredDrivers = useMemo(() => {
     if (!Array.isArray(drivers)) return [];
     const q = filters.query.toLowerCase().trim();
 
     return drivers.filter((driver) => {
-      const customerName = driver.M_CUSTOMER || '';
-      const matchesQuery = !q
-        || driver.EMPLOYEE_CODE?.toLowerCase().includes(q)
-        || driver.FULL_NAME?.toLowerCase().includes(q)
-        || driver.DRIVER_LC_NO?.toLowerCase().includes(q)
-        || customerName.toLowerCase().includes(q);
+      const matchesQuery = matchesDriverKeyword(driver, q);
 
-      const matchesFactory = filters.factory === 'ALL' || customerName === filters.factory;
+      const matchesFactory = filters.factory === 'ALL' || driver.M_CUSTOMER === filters.factory;
 
       const matchesPosit = filters.posit === 'ALL' || driver.POSIT?.trim() === filters.posit;
 
@@ -135,7 +134,7 @@ function DriverListView() {
       : [...prev, empCode]));
   };
 
-  const handleConfirmExport = ({ fileType, scope, columns }) => {
+  const handleConfirmExport = ({ scope, columns }) => {
     let targetDrivers = filteredDrivers;
 
     if (scope === 'SELECTED') {
@@ -144,26 +143,31 @@ function DriverListView() {
       targetDrivers = filteredDrivers;
     }
 
-    if (fileType === 'EXCEL') {
-      exportDriversToExcel(targetDrivers, columns);
-    }
-
-
-    setExportModal((prev) => ({ ...prev, open: false }));
+    exportDriversToExcel(targetDrivers, columns);
+    setExportModalOpen(false);
   };
 
   return (
     <Page className={classes.root} title="ข้อมูลพนักงานขับรถ">
       <Container maxWidth={false}>
         <Header
-          onRefresh={loadDrivers}
-          onOpenExport={(fileType) => setExportModal({ open: true, fileType })}
+          onRefresh={() => loadDrivers(true)}
+          onOpenExport={() => setExportModalOpen(true)}
           isSyncing={isSyncing}
         />
 
         {errorMessage && (
           <Box className={classes.alertBox}>
             <Alert severity="error">{errorMessage}</Alert>
+          </Box>
+        )}
+
+        {!datasetComplete && filters.query.trim() && (
+          <Box className={classes.alertBox}>
+            <Alert severity="info">
+              ผลการค้นหาครอบคลุมเฉพาะข้อมูลที่โหลดแล้ว เนื่องจาก API
+              ยังไม่ได้ยืนยันว่าข้อมูลครบทั้งหมด
+            </Alert>
           </Box>
         )}
 
@@ -176,7 +180,7 @@ function DriverListView() {
             <Results
               drivers={drivers}
               filteredDrivers={filteredDrivers}
-              factories={factories}
+              factories={customers}
               filters={filters}
               onChangeFilter={handleChangeFilter}
               onResetFilters={handleResetFilters}
@@ -188,12 +192,10 @@ function DriverListView() {
         </Box>
 
         <ExportReportModal
-          open={exportModal.open}
-          fileType={exportModal.fileType}
+          open={exportModalOpen}
           selectedCount={selectedIds.length}
           filteredCount={filteredDrivers.length}
-          totalCount={drivers.length}
-          onClose={() => setExportModal((prev) => ({ ...prev, open: false }))}
+          onClose={() => setExportModalOpen(false)}
           onConfirmExport={handleConfirmExport}
         />
       </Container>
