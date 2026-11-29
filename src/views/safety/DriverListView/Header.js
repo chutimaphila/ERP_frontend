@@ -44,7 +44,7 @@ function Header({
         <Grid container spacing={1} alignItems="center" justify="flex-end">
           {isSyncing && (
             <Grid item xs={12} sm>
-              <Typography variant="body2" color="textSecondary">
+              <Typography variant="body2" color="textSecondary" component="div">
                 <CircularProgress size={16} style={{ marginRight: 8, verticalAlign: 'middle' }} />
                 กำลังดึงข้อมูลล่าสุดจาก API...
               </Typography>

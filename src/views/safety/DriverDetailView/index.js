@@ -12,7 +12,9 @@ import {
   Container,
   Divider,
   Grid,
+  Hidden,
   Table,
+  TableContainer,
   TableBody,
   TableCell,
   TableRow,
@@ -45,10 +47,56 @@ const useStyles = makeStyles((theme) => ({
     height: 64,
     backgroundColor: theme.palette.primary.main
   },
+  pdfButton: {
+    [theme.breakpoints.down('sm')]: {
+      width: '100%'
+    }
+  },
   fieldLabel: {
     fontWeight: 600,
     width: '38%',
-    color: theme.palette.text.secondary
+    color: theme.palette.text.secondary,
+    [theme.breakpoints.down('xs')]: {
+      display: 'block',
+      width: '100%',
+      paddingBottom: 0,
+      borderBottom: 0
+    }
+  },
+  detailValue: {
+    [theme.breakpoints.down('xs')]: {
+      display: 'block',
+      width: '100%',
+      paddingTop: theme.spacing(0.5),
+      paddingLeft: theme.spacing(2),
+      borderTop: 0
+    }
+  },
+  vehicleTable: {
+    minWidth: 520
+  },
+  vehicleCard: {
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
+    overflow: 'hidden',
+    marginBottom: theme.spacing(1.5)
+  },
+  vehicleRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing(1.25, 1.5),
+    '&:nth-child(even)': {
+      backgroundColor: theme.palette.action.hover
+    }
+  },
+  vehicleLabel: {
+    color: theme.palette.text.secondary,
+    paddingRight: theme.spacing(1)
+  },
+  vehicleValue: {
+    textAlign: 'right',
+    overflowWrap: 'anywhere'
   }
 }));
 
@@ -57,7 +105,7 @@ function InfoRow({ label, value }) {
   return (
     <TableRow>
       <TableCell className={classes.fieldLabel}>{label}</TableCell>
-      <TableCell>{value || '-'}</TableCell>
+      <TableCell className={classes.detailValue}>{value || '-'}</TableCell>
     </TableRow>
   );
 }
@@ -150,7 +198,7 @@ function DriverDetailView() {
       <Container maxWidth="lg">
         {/* Header Bar */}
         <Grid container justify="space-between" alignItems="center" spacing={2}>
-          <Grid item>
+          <Grid item xs={12} md={8}>
             <Button
               startIcon={<BackIcon size={16} />}
               onClick={handleBack}
@@ -180,8 +228,9 @@ function DriverDetailView() {
             </Box>
           </Grid>
 
-          <Grid item>
+          <Grid item xs={12} md="auto">
             <Button
+              className={classes.pdfButton}
               variant="contained"
               color="primary"
               size="large"
@@ -235,7 +284,7 @@ function DriverDetailView() {
             {/* 2. ใบขับขี่ สุขภาพ และเอกสารสำคัญ */}
             <Grid item xs={12} md={6}>
               <Card>
-                <CardHeader title="2. ข้อมูลใบอนุญาตขับขี่และบัตรประชาชน" />
+                <CardHeader title="2. ข้อมูลใบอนุญาตขับขี่" />
                 <Divider />
                 <CardContent>
                   <Table size="small">
@@ -300,24 +349,50 @@ function DriverDetailView() {
                       ไม่มีข้อมูลยานพาหนะที่เชื่อมโยงในระบบ
                     </Typography>
                   ) : (
-                    <Table size="small">
-                      <TableBody>
-                        <TableRow>
-                          <TableCell><strong>รหัสรถ</strong></TableCell>
-                          <TableCell><strong>ทะเบียน</strong></TableCell>
-                          <TableCell><strong>จังหวัด</strong></TableCell>
-                          <TableCell><strong>ประเภทรถ</strong></TableCell>
-                        </TableRow>
+                    <>
+                      <Hidden smDown>
+                        <TableContainer>
+                          <Table size="small" className={classes.vehicleTable}>
+                            <TableBody>
+                              <TableRow>
+                                <TableCell><strong>รหัสรถ</strong></TableCell>
+                                <TableCell><strong>ทะเบียน</strong></TableCell>
+                                <TableCell><strong>จังหวัด</strong></TableCell>
+                                <TableCell><strong>ประเภทรถ</strong></TableCell>
+                              </TableRow>
+                              {vehicles.map((vehicle, index) => (
+                                <TableRow key={vehicle.VH_CODE || vehicle.VH_REGIS_PLATE || index}>
+                                  <TableCell>{vehicle.VH_CODE || '-'}</TableCell>
+                                  <TableCell>{vehicle.VH_REGIS_PLATE || '-'}</TableCell>
+                                  <TableCell>{vehicle.VH_REGIS_PROVINCE || '-'}</TableCell>
+                                  <TableCell>{vehicle.VH_TYPE || '-'}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </TableContainer>
+                      </Hidden>
+                      <Hidden mdUp>
                         {vehicles.map((vehicle, index) => (
-                          <TableRow key={vehicle.VH_CODE || vehicle.VH_REGIS_PLATE || index}>
-                            <TableCell>{vehicle.VH_CODE || '-'}</TableCell>
-                            <TableCell>{vehicle.VH_REGIS_PLATE || '-'}</TableCell>
-                            <TableCell>{vehicle.VH_REGIS_PROVINCE || '-'}</TableCell>
-                            <TableCell>{vehicle.VH_TYPE || '-'}</TableCell>
-                          </TableRow>
+                          <Box
+                            className={classes.vehicleCard}
+                            key={vehicle.VH_CODE || vehicle.VH_REGIS_PLATE || index}
+                          >
+                            {[
+                              ['รหัสรถ', vehicle.VH_CODE],
+                              ['ทะเบียนรถ', vehicle.VH_REGIS_PLATE],
+                              ['จังหวัด', vehicle.VH_REGIS_PROVINCE],
+                              ['ประเภทรถ', vehicle.VH_TYPE]
+                            ].map(([label, value]) => (
+                              <Box className={classes.vehicleRow} key={label}>
+                                <Typography className={classes.vehicleLabel} variant="body2">{label}</Typography>
+                                <Typography className={classes.vehicleValue} variant="body2">{value || '-'}</Typography>
+                              </Box>
+                            ))}
+                          </Box>
                         ))}
-                      </TableBody>
-                    </Table>
+                      </Hidden>
+                    </>
                   )}
                 </CardContent>
               </Card>
