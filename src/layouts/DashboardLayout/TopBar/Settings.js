@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { capitalCase } from 'change-case';
 import {
-  Badge,
   Box,
   Button,
   IconButton,
@@ -17,13 +16,6 @@ import useSettings from 'src/hooks/useSettings';
 import { THEMES } from 'src/constants';
 
 const useStyles = makeStyles((theme) => ({
-  badge: {
-    height: 10,
-    width: 10,
-    borderRadius: 5,
-    marginTop: 10,
-    marginRight: 5
-  },
   popover: {
     width: 320,
     padding: theme.spacing(2)
@@ -47,11 +39,9 @@ function Settings() {
   return (
     <>
       <Tooltip title="Theme settings">
-        <Badge color="secondary" variant="dot" classes={{ badge: classes.badge }}>
-          <IconButton color="inherit" onClick={() => setOpen(true)} ref={ref} aria-label="Theme settings">
-            <SvgIcon fontSize="small"><SettingsIcon /></SvgIcon>
-          </IconButton>
-        </Badge>
+        <IconButton color="inherit" onClick={() => setOpen(true)} ref={ref} aria-label="Theme settings">
+          <SvgIcon fontSize="small"><SettingsIcon /></SvgIcon>
+        </IconButton>
       </Tooltip>
       <Popover
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
