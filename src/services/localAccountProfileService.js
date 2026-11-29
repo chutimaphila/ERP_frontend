@@ -1,0 +1,69 @@
+import axios from 'axios';
+
+const API_BASE_URL = process.env.REACT_APP_SAFETY_API_URL || 'http://localhost:8000';
+const profileClient = axios.create({ baseURL: API_BASE_URL });
+const requestConfig = { withCredentials: true };
+
+function requestError(stage, error) {
+  const wrapped = new Error('Account profile request failed.');
+  wrapped.stage = stage;
+  wrapped.httpStatus = error && error.response ? error.response.status : null;
+  wrapped.errorCode = wrapped.httpStatus ? `HTTP_${wrapped.httpStatus}` : 'NETWORK_OR_CORS';
+  return wrapped;
+}
+
+function readProfile(envelope) {
+  const data = envelope && envelope.data;
+  if (!envelope || envelope.status !== 'success' || !data
+    || typeof data.fullname !== 'string' || typeof data.role !== 'string'
+    || typeof data.posit !== 'string') {
+    throw new Error('Account profile response is incomplete.');
+  }
+  return { fullname: data.fullname, role: data.role, posit: data.posit };
+}
+
+export async function requestAccountChallenge() {
+  let response;
+  try {
+    response = await profileClient.post('/auth/challenge.php', null, requestConfig);
+  } catch (error) {
+    throw requestError('challenge_request', error);
+  }
+  const nonce = response.data && response.data.data && response.data.data.nonce;
+  if (!response.data || response.data.status !== 'success' || typeof nonce !== 'string' || !nonce) {
+    const error = new Error('Invalid challenge response envelope.');
+    error.stage = 'challenge_response_mapping';
+    error.httpStatus = response.status;
+    error.errorCode = 'INVALID_CHALLENGE_ENVELOPE';
+    throw error;
+  }
+  return nonce;
+}
+
+export async function exchangeAccountIdToken(idToken) {
+  const response = await profileClient.post('/auth/microsoft-profile-exchange.php', { id_token: idToken }, {
+    ...requestConfig, headers: { 'Content-Type': 'application/json' }
+  }).catch((error) => { throw requestError('profile_exchange', error); });
+  if (process.env.NODE_ENV === 'development') {
+    console.info('[SAFE-OP] Profile exchange response', { httpStatus: response.status });
+  }
+  return readProfile(response.data);
+}
+
+export async function restoreAccountProfile() {
+  const response = await profileClient.get('/account/profile.php', requestConfig);
+  if (process.env.NODE_ENV === 'development') {
+    console.info('[SAFE-OP] Profile restore response', { httpStatus: response.status });
+  }
+  return readProfile(response.data);
+}
+
+export async function logoutAccountProfile() {
+  const response = await profileClient.post('/account/logout.php', {}, {
+    ...requestConfig,
+    headers: { 'Content-Type': 'application/json' }
+  });
+  if (!response.data || response.data.status !== 'success') {
+    throw new Error('Unable to end account profile session.');
+  }
+}

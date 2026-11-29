@@ -7,6 +7,7 @@ import {
   Card,
   Checkbox,
   Divider,
+  Hidden,
   IconButton,
   Table,
   TableBody,
@@ -23,11 +24,40 @@ import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 import { buildFullName } from '../../../services/driverService';
 import FilterBar from './FilterBar';
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles((theme) => ({
   root: {},
   tableWrapper: {
     minWidth: 980,
     overflow: 'auto'
+  },
+  mobileList: {
+    padding: theme.spacing(1.5)
+  },
+  mobileDriverCard: {
+    marginBottom: theme.spacing(1.5)
+  },
+  mobileDriverHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: theme.spacing(1.5)
+  },
+  mobileDetailRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    padding: theme.spacing(1, 1.5),
+    '&:nth-of-type(even)': {
+      backgroundColor: theme.palette.action.hover
+    }
+  },
+  mobileDetailLabel: {
+    color: theme.palette.text.secondary,
+    flex: '0 0 40%',
+    paddingRight: theme.spacing(1)
+  },
+  mobileDetailValue: {
+    textAlign: 'right',
+    overflowWrap: 'anywhere'
   }
 }));
 
@@ -91,142 +121,242 @@ function Results({
 
       <Divider />
 
-      <Box className={classes.tableWrapper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell padding="checkbox">
-                <Checkbox
-                  color="primary"
-                  checked={selectedAll}
-                  indeterminate={selectedAllSome}
-                  onChange={(e) => handleToggleAllFiltered(e.target.checked)}
-                />
-              </TableCell>
-              <TableCell>รหัส / ชื่อ-สกุล</TableCell>
-              <TableCell>ทะเบียนรถ</TableCell>
-              <TableCell>ใบขับขี่</TableCell>
-              <TableCell>วันหมดอายุใบขับขี่</TableCell>
-              <TableCell>ตรวจสุขภาพล่าสุด</TableCell>
-              <TableCell>ลูกค้า / โรงงาน</TableCell>
-              <TableCell>อัปเดตล่าสุด</TableCell>
-              <TableCell align="right">จัดการ</TableCell>
-            </TableRow>
-          </TableHead>
-
-          <TableBody>
-            {paginatedDrivers.length === 0 ? (
+      <Hidden smDown>
+        <Box className={classes.tableWrapper}>
+          <Table>
+            <TableHead>
               <TableRow>
-                <TableCell colSpan={9} align="center">
-                  <Box py={4}>
-                    <Typography variant="body2" color="textSecondary">
-                      ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่เลือก
-                    </Typography>
-                  </Box>
+                <TableCell padding="checkbox">
+                  <Checkbox
+                    color="primary"
+                    checked={selectedAll}
+                    indeterminate={selectedAllSome}
+                    onChange={(e) => handleToggleAllFiltered(e.target.checked)}
+                  />
                 </TableCell>
+                <TableCell>รหัส / ชื่อ-สกุล</TableCell>
+                <TableCell>ทะเบียนรถ</TableCell>
+                <TableCell>ใบขับขี่</TableCell>
+                <TableCell>วันหมดอายุใบขับขี่</TableCell>
+                <TableCell>ตรวจสุขภาพล่าสุด</TableCell>
+                <TableCell>ลูกค้า / โรงงาน</TableCell>
+                <TableCell>อัปเดตล่าสุด</TableCell>
+                <TableCell align="right">จัดการ</TableCell>
               </TableRow>
-            ) : (
-              paginatedDrivers.map((driver) => {
-                const isSelected = selectedIds.includes(driver.EMPLOYEE_CODE);
-                const license = evaluateLicense(driver.DRIVER_LC_EXP);
-                const customerName = driver.CUSTOMER_SHORT_NAME
+            </TableHead>
+
+            <TableBody>
+              {paginatedDrivers.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} align="center">
+                    <Box py={4}>
+                      <Typography variant="body2" color="textSecondary">
+                        ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่เลือก
+                      </Typography>
+                    </Box>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedDrivers.map((driver) => {
+                  const isSelected = selectedIds.includes(driver.EMPLOYEE_CODE);
+                  const license = evaluateLicense(driver.DRIVER_LC_EXP);
+                  const customerName = driver.CUSTOMER_SHORT_NAME
                   || driver.CUSTOMER_FULL_NAME
                   || driver.M_CUSTOMER
                   || '-';
-                const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
+                  const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
 
-                return (
-                  <TableRow
-                    hover
-                    key={driver.CODE}
-                    selected={isSelected}
-                  >
-                    <TableCell padding="checkbox">
-                      <Checkbox
-                        color="primary"
-                        checked={isSelected}
-                        onChange={() => onSelectOne(driver.EMPLOYEE_CODE)}
-                      />
-                    </TableCell>
+                  return (
+                    <TableRow
+                      hover
+                      key={driver.CODE}
+                      selected={isSelected}
+                    >
+                      <TableCell padding="checkbox">
+                        <Checkbox
+                          color="primary"
+                          checked={isSelected}
+                          onChange={() => onSelectOne(driver.EMPLOYEE_CODE)}
+                        />
+                      </TableCell>
 
-                    <TableCell>
-                      <Typography
-                        variant="subtitle2"
-                        color="textPrimary"
-                        noWrap
-                      >
-                        {driver.FULL_NAME || buildFullName(driver)}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        color="textSecondary"
-                        noWrap
-                      >
-                        รหัส:
-                        {' '}
-                        {driver.EMPLOYEE_CODE}
-                        {driver.POSIT ? ` (${driver.POSIT})` : ''}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell>
-                      {vehicles.length === 0 ? '-' : vehicles.map((vehicle, index) => (
+                      <TableCell>
                         <Typography
-                          key={vehicle.VH_CODE || vehicle.VH_REGIS_PLATE || index}
-                          variant="body2"
-                          component="div"
+                          variant="subtitle2"
+                          color="textPrimary"
+                          noWrap
                         >
-                          {[vehicle.VH_REGIS_PLATE, vehicle.VH_REGIS_PROVINCE]
-                            .filter(Boolean)
-                            .join(' ') || '-'}
+                          {driver.FULL_NAME || buildFullName(driver)}
                         </Typography>
-                      ))}
-                    </TableCell>
-
-                    <TableCell>
-                      <Typography variant="body2">
-                        {driver.DRIVER_LC_NO || '-'}
-                      </Typography>
-                      <Typography variant="caption" color="textSecondary">
-                        ประเภท:
-                        {' '}
-                        {driver.DRIVER_LC_TYPE || '-'}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell>
-                      <ExpiryBadge status={license} />
-                    </TableCell>
-
-                    <TableCell>{driver.HEALTHCHECKUP_DATE || '-'}</TableCell>
-
-                    <TableCell>{customerName}</TableCell>
-
-                    <TableCell>
-                      <Typography variant="caption" color="textSecondary">
-                        {displayDate(driver.UDATE)}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell align="right">
-                      <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
-                        <IconButton
-                          component={RouterLink}
-                          to={`/app/safety/drivers/${driver.CODE}`}
-                          size="small"
-                          disabled={!driver.CODE}
+                        <Typography
+                          variant="caption"
+                          color="textSecondary"
+                          noWrap
                         >
-                          <EyeIcon size={18} />
-                        </IconButton>
-                      </Tooltip>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </Box>
+                          รหัส:
+                          {' '}
+                          {driver.EMPLOYEE_CODE}
+                          {driver.POSIT ? ` (${driver.POSIT})` : ''}
+                        </Typography>
+                      </TableCell>
+
+                      <TableCell>
+                        {vehicles.length === 0 ? '-' : vehicles.map((vehicle, index) => (
+                          <Typography
+                            key={vehicle.VH_CODE || vehicle.VH_REGIS_PLATE || index}
+                            variant="body2"
+                            component="div"
+                          >
+                            {[vehicle.VH_REGIS_PLATE, vehicle.VH_REGIS_PROVINCE]
+                              .filter(Boolean)
+                              .join(' ') || '-'}
+                          </Typography>
+                        ))}
+                      </TableCell>
+
+                      <TableCell>
+                        <Typography variant="body2">
+                          {driver.DRIVER_LC_NO || '-'}
+                        </Typography>
+                        <Typography variant="caption" color="textSecondary">
+                          ประเภท:
+                          {' '}
+                          {driver.DRIVER_LC_TYPE || '-'}
+                        </Typography>
+                      </TableCell>
+
+                      <TableCell>
+                        <ExpiryBadge status={license} />
+                      </TableCell>
+
+                      <TableCell>{driver.HEALTHCHECKUP_DATE || '-'}</TableCell>
+
+                      <TableCell>{customerName}</TableCell>
+
+                      <TableCell>
+                        <Typography variant="caption" color="textSecondary">
+                          {displayDate(driver.UDATE)}
+                        </Typography>
+                      </TableCell>
+
+                      <TableCell align="right">
+                        <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
+                          <IconButton
+                            component={RouterLink}
+                            to={`/app/safety/drivers/${driver.CODE}`}
+                            size="small"
+                            disabled={!driver.CODE}
+                          >
+                            <EyeIcon size={18} />
+                          </IconButton>
+                        </Tooltip>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </Box>
+      </Hidden>
+
+      <Hidden mdUp>
+        <Box className={classes.mobileList}>
+          <Box display="flex" justifyContent="space-between" alignItems="center" px={1} mb={1}>
+            <Typography variant="subtitle2">รายการพนักงานขับรถ</Typography>
+            <Box display="flex" alignItems="center">
+              <Typography variant="caption" color="textSecondary">เลือกทั้งหมด</Typography>
+              <Checkbox
+                color="primary"
+                checked={selectedAll}
+                indeterminate={selectedAllSome}
+                onChange={(event) => handleToggleAllFiltered(event.target.checked)}
+                inputProps={{ 'aria-label': 'เลือกพนักงานทั้งหมดที่กรองอยู่' }}
+              />
+            </Box>
+          </Box>
+          {paginatedDrivers.length === 0 ? (
+            <Box py={4} textAlign="center">
+              <Typography variant="body2" color="textSecondary">
+                ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่เลือก
+              </Typography>
+            </Box>
+          ) : paginatedDrivers.map((driver) => {
+            const isSelected = selectedIds.includes(driver.EMPLOYEE_CODE);
+            const license = evaluateLicense(driver.DRIVER_LC_EXP);
+            const customerName = driver.CUSTOMER_SHORT_NAME
+              || driver.CUSTOMER_FULL_NAME
+              || driver.M_CUSTOMER
+              || '-';
+            const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
+            const registrations = vehicles.map((vehicle) => [
+              vehicle.VH_REGIS_PLATE,
+              vehicle.VH_REGIS_PROVINCE
+            ].filter(Boolean).join(' ') || '-').join('\n') || '-';
+            const detailRows = [
+              ['ทะเบียนรถ', registrations],
+              ['ใบขับขี่', [driver.DRIVER_LC_NO, driver.DRIVER_LC_TYPE].filter(Boolean).join(' / ') || '-'],
+              ['วันหมดอายุใบขับขี่', <ExpiryBadge status={license} />],
+              ['ตรวจสุขภาพล่าสุด', driver.HEALTHCHECKUP_DATE || '-'],
+              ['ลูกค้า / โรงงาน', customerName],
+              ['อัปเดตล่าสุด', displayDate(driver.UDATE)]
+            ];
+
+            return (
+              <Card className={classes.mobileDriverCard} key={driver.CODE}>
+                <Box className={classes.mobileDriverHeader}>
+                  <Checkbox
+                    color="primary"
+                    checked={isSelected}
+                    onChange={() => onSelectOne(driver.EMPLOYEE_CODE)}
+                    inputProps={{
+                      'aria-label': `เลือกพนักงาน ${driver.EMPLOYEE_CODE}`
+                    }}
+                  />
+                  <Box flexGrow={1} minWidth={0}>
+                    <Typography variant="subtitle2">
+                      {driver.FULL_NAME || buildFullName(driver)}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      รหัส:
+                      {' '}
+                      {driver.EMPLOYEE_CODE}
+                      {driver.POSIT ? ` (${driver.POSIT})` : ''}
+                    </Typography>
+                  </Box>
+                  <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
+                    <IconButton
+                      component={RouterLink}
+                      to={`/app/safety/drivers/${driver.CODE}`}
+                      size="small"
+                      disabled={!driver.CODE}
+                      aria-label={`ดูรายละเอียดพนักงาน ${driver.EMPLOYEE_CODE}`}
+                    >
+                      <EyeIcon size={18} />
+                    </IconButton>
+                  </Tooltip>
+                </Box>
+                <Divider />
+                {detailRows.map(([label, value]) => (
+                  <Box className={classes.mobileDetailRow} key={label}>
+                    <Typography className={classes.mobileDetailLabel} variant="caption">
+                      {label}
+                    </Typography>
+                    <Typography
+                      className={classes.mobileDetailValue}
+                      variant="body2"
+                      component="div"
+                      style={label === 'ทะเบียนรถ' ? { whiteSpace: 'pre-line' } : undefined}
+                    >
+                      {value}
+                    </Typography>
+                  </Box>
+                ))}
+              </Card>
+            );
+          })}
+        </Box>
+      </Hidden>
 
       <TablePagination
         component="div"

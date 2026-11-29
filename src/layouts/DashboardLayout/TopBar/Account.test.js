@@ -13,9 +13,18 @@ import Account, {
 } from './Account';
 
 const mockEnqueueSnackbar = jest.fn();
+const mockProfileLogout = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('@azure/msal-react', () => ({ useMsal: jest.fn() }));
 jest.mock('src/auth/useLocalMsalAccount', () => jest.fn());
+jest.mock('src/context/LocalAccountProfileContext', () => ({
+  useLocalAccountProfile: () => ({
+    profile: { fullname: 'Example User', role: 'Admin', posit: 'Staff' },
+    status: 'ready',
+    error: null,
+    logout: mockProfileLogout
+  })
+}));
 jest.mock('src/auth/developmentAuth', () => ({ localMsalAuthEnabled: true }));
 jest.mock('notistack', () => ({
   useSnackbar: () => ({ enqueueSnackbar: mockEnqueueSnackbar })
@@ -59,6 +68,7 @@ describe('local MSAL logout diagnostics', () => {
 
     useMsal.mockReturnValue({ instance, inProgress: 'none' });
     useLocalMsalAccount.mockReturnValue({ account, status: 'authenticated' });
+    mockProfileLogout.mockClear();
 
     await act(async () => {
       ReactDOM.render(<Account />, container);
@@ -73,6 +83,7 @@ describe('local MSAL logout diagnostics', () => {
     });
 
     expect(useMsal).toHaveBeenCalled();
+    expect(mockProfileLogout).toHaveBeenCalledTimes(1);
     expect(logoutRedirect).toHaveBeenCalledTimes(1);
     expect(logoutRedirect).toHaveBeenCalledWith({
       account,

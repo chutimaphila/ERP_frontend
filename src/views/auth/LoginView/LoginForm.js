@@ -20,6 +20,7 @@ import {
 } from 'src/auth/developmentAuth';
 import { developmentLogin } from 'src/actions/accountActions';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
+import { requestAccountChallenge } from 'src/services/localAccountProfileService';
 
 const useStyles = makeStyles((theme) => ({
   root: {},
@@ -69,9 +70,7 @@ LocalMsalAccountPicker.propTypes = {
   onAccountSelected: PropTypes.func.isRequired
 };
 
-function MicrosoftLoginButton({
-  buttonClassName, buttonLabel, endIcon, onAccountSelected
-}) {
+function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
   const classes = useStyles();
   const { instance, inProgress } = useMsal();
   const isAuthenticated = useIsAuthenticated();
@@ -86,10 +85,26 @@ function MicrosoftLoginButton({
     setError('');
 
     try {
-      await instance.loginRedirect({
-        scopes: ['openid', 'profile', 'email']
-      });
+      if (localMsalAuthEnabled) {
+        const nonce = await requestAccountChallenge();
+        window.sessionStorage.setItem('safeop.local-profile.pending-nonce', nonce);
+        await instance.loginRedirect({
+          scopes: ['openid', 'profile', 'email'],
+          nonce,
+          prompt: 'select_account'
+        });
+      } else {
+        await instance.loginRedirect({ scopes: ['openid', 'profile', 'email'] });
+      }
     } catch (loginError) {
+      window.sessionStorage.removeItem('safeop.local-profile.pending-nonce');
+      if (localMsalAuthEnabled && process.env.NODE_ENV === 'development') {
+        console.error('[SAFE-OP] Microsoft sign-in failed', {
+          stage: loginError.stage || 'msal_login_redirect',
+          httpStatus: loginError.httpStatus || null,
+          errorCode: loginError.errorCode || 'MSAL_REDIRECT_ERROR'
+        });
+      }
       setError('ไม่สามารถเริ่มการเข้าสู่ระบบ Microsoft ได้ กรุณาลองอีกครั้งหรือติดต่อผู้ดูแลระบบ');
     }
   };
@@ -113,7 +128,9 @@ function MicrosoftLoginButton({
         )}
         {isLoading ? 'กำลังดำเนินการ...' : buttonLabel}
       </Button>
-      {localMsalAuthEnabled && <LocalMsalAccountPicker onAccountSelected={onAccountSelected} />}
+      {localMsalAuthEnabled && (
+        <LocalMsalAccountPicker onAccountSelected={handleLogin} />
+      )}
       {!localMsalAuthEnabled && isAuthenticated && (
         <FormHelperText className={classes.helper}>
           ลงชื่อเข้าใช้ Microsoft สำเร็จแล้ว การเชื่อมต่อบัญชี SAFE-OP ยังไม่พร้อมใช้งาน
@@ -132,7 +149,6 @@ MicrosoftLoginButton.propTypes = {
   buttonClassName: PropTypes.string,
   buttonLabel: PropTypes.string,
   endIcon: PropTypes.node,
-  onAccountSelected: PropTypes.func.isRequired
 };
 
 MicrosoftLoginButton.defaultProps = {
@@ -164,7 +180,6 @@ function LoginForm({
           buttonClassName={buttonClassName}
           buttonLabel={buttonLabel}
           endIcon={endIcon}
-          onAccountSelected={() => history.replace('/app/safety/drivers')}
         />
       ) : (
         <FormHelperText className={classes.helper} error>

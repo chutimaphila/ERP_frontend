@@ -16,7 +16,7 @@ import { Settings as SettingsIcon } from 'react-feather';
 import useSettings from 'src/hooks/useSettings';
 import { THEMES } from 'src/constants';
 
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles((theme) => ({
   badge: {
     height: 10,
     width: 10,
@@ -35,7 +35,9 @@ function Settings() {
   const ref = useRef(null);
   const { settings, saveSettings } = useSettings();
   const [isOpen, setOpen] = useState(false);
-  const [values, setValues] = useState({ theme: settings.theme });
+  const [values, setValues] = useState({
+    theme: settings.theme === THEMES.UNICORN ? THEMES.ONE_DARK : settings.theme
+  });
 
   const handleSave = () => {
     saveSettings({ theme: values.theme });
@@ -64,15 +66,19 @@ function Settings() {
             fullWidth
             label="Theme"
             name="theme"
-            onChange={event => setValues(current => ({ ...current, theme: event.target.value }))}
+            onChange={(event) => setValues(
+              (current) => ({ ...current, theme: event.target.value })
+            )}
             select
             SelectProps={{ native: true }}
             value={values.theme}
             variant="outlined"
           >
-            {Object.keys(THEMES).map(theme => (
-              <option key={theme} value={theme}>{capitalCase(theme)}</option>
-            ))}
+            {Object.keys(THEMES)
+              .filter((theme) => theme !== 'UNICORN')
+              .map((theme) => (
+                <option key={theme} value={theme}>{capitalCase(theme)}</option>
+              ))}
           </TextField>
         </Box>
         <Box mt={2}>

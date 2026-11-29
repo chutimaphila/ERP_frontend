@@ -23,11 +23,25 @@ const useStyles = makeStyles((theme) => ({
     flexWrap: 'wrap'
   },
   queryField: {
-    width: 300,
+    width: 280,
     maxWidth: '100%',
     [theme.breakpoints.down('sm')]: {
       width: '100%'
     }
+  },
+  queryGroup: {
+    width: 280,
+    maxWidth: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    [theme.breakpoints.down('sm')]: {
+      width: '100%'
+    }
+  },
+  searchHint: {
+    marginTop: theme.spacing(0.5),
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.pxToRem(11)
   },
   filterField: {
     minWidth: 190,
@@ -50,14 +64,33 @@ const useStyles = makeStyles((theme) => ({
     marginLeft: theme.spacing(1.5),
     flexShrink: 0,
     [theme.breakpoints.down('sm')]: {
-      marginLeft: 0,
+      marginLeft: 'auto',
+      marginTop: theme.spacing(1.5)
+    }
+  },
+  filterSpacer: {
+    flexGrow: 1,
+    [theme.breakpoints.down('sm')]: {
+      display: 'none'
+    }
+  },
+  filterSummaryGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    marginLeft: theme.spacing(2),
+    [theme.breakpoints.down('sm')]: {
+      marginLeft: 'auto',
       marginTop: theme.spacing(1.5)
     }
   },
   summaryText: {
+    margin: 0,
+    fontSize: theme.typography.pxToRem(11),
+    lineHeight: 1.4,
     [theme.breakpoints.down('sm')]: {
-      marginTop: theme.spacing(1.5),
-      width: '100%'
+      width: 'auto',
+      textAlign: 'right'
     }
   }
 }));
@@ -92,23 +125,28 @@ function FilterBar({
 
   return (
     <Box className={clsx(classes.root, className)} {...rest}>
-      <TextField
-        className={classes.queryField}
-        size="small"
-        variant="outlined"
-        value={filters.query}
-        onChange={(e) => onChangeFilter('query', e.target.value)}
-        placeholder="ค้นหาพนักงาน..."
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SvgIcon fontSize="small" color="action">
-                <SearchIcon />
-              </SvgIcon>
-            </InputAdornment>
-          )
-        }}
-      />
+      <Box className={classes.queryGroup}>
+        <TextField
+          className={classes.queryField}
+          size="small"
+          variant="outlined"
+          value={filters.query}
+          onChange={(e) => onChangeFilter('query', e.target.value)}
+          placeholder="ค้นหาพนักงาน..."
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SvgIcon fontSize="small" color="action">
+                  <SearchIcon />
+                </SvgIcon>
+              </InputAdornment>
+            )
+          }}
+        />
+        <Typography className={classes.searchHint} variant="caption">
+          ค้นหาโดยกรอกชื่อ / เลขทะเบียนรถ / ลูกค้า (อักษรย่อ)
+        </Typography>
+      </Box>
 
       <TextField
         select
@@ -200,35 +238,37 @@ function FilterBar({
         <MenuItem value="MISSING">ไม่มีข้อมูล</MenuItem>
       </TextField>
 
-      <Button
-        size="small"
-        color="default"
-        variant="outlined"
-        className={classes.resetBtn}
-        startIcon={<ResetIcon size={15} />}
-        onClick={handleResetAll}
-        disabled={!hasActiveFilter}
-      >
-        ล้างตัวกรอง
-      </Button>
+      <Box className={classes.filterSpacer} />
 
-      <Box flexGrow={1} />
+      <Box className={classes.filterSummaryGroup}>
+        <Typography
+          variant="caption"
+          color="textSecondary"
+          className={classes.summaryText}
+        >
+          เลือกแล้ว
+          {' '}
+          <strong>{selectedCount}</strong>
+          {' '}
+          / แสดง
+          {' '}
+          <strong>{filteredCount}</strong>
+          {' '}
+          คน
+        </Typography>
 
-      <Typography
-        variant="body2"
-        color="textSecondary"
-        className={classes.summaryText}
-      >
-        เลือกแล้ว
-        {' '}
-        <strong>{selectedCount}</strong>
-        {' '}
-        / แสดง
-        {' '}
-        <strong>{filteredCount}</strong>
-        {' '}
-        คน
-      </Typography>
+        <Button
+          size="small"
+          color="default"
+          variant="outlined"
+          className={classes.resetBtn}
+          startIcon={<ResetIcon size={15} />}
+          onClick={handleResetAll}
+          disabled={!hasActiveFilter}
+        >
+          ล้างตัวกรอง
+        </Button>
+      </Box>
     </Box>
   );
 }

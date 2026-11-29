@@ -20,7 +20,7 @@ import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
 import Logo from 'src/components/Logo';
 import NavItem from './NavItem';
 
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles((theme) => ({
   mobileDrawer: {
     width: 280,
     backgroundColor: theme.palette.background.paper
@@ -84,7 +84,7 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
       depth={0}
       href="/app/safety/drivers"
       icon={DriveEtaOutlinedIcon}
-      title="Driver Registry"
+      title="รายชื่อพนักงานขับรถ"
     />
   );
 
@@ -111,7 +111,7 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
               <IconButton
                 className={classes.sectionButton}
                 aria-label="Toggle Safety section"
-                onClick={() => setSectionExpanded(expanded => !expanded)}
+                onClick={() => setSectionExpanded((expanded) => !expanded)}
               >
                 <ListSubheader disableGutters disableSticky className={classes.sectionTitle}>
                   Safety
@@ -157,7 +157,6 @@ NavBar.propTypes = {
   onMobileClose: PropTypes.func,
   openMobile: PropTypes.bool,
   collapsed: PropTypes.bool,
-  onDesktopToggle: PropTypes.func
 };
 
 export default NavBar;

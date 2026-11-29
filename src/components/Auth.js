@@ -10,6 +10,7 @@ import {
   localMsalAuthEnabled
 } from 'src/auth/developmentAuth';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
+import { LocalAccountProfileProvider } from 'src/context/LocalAccountProfileContext';
 
 function LegacyAuth({ children }) {
   const dispatch = useDispatch();
@@ -47,6 +48,8 @@ function LegacyAuth({ children }) {
   return children;
 }
 
+LegacyAuth.propTypes = { children: PropTypes.node.isRequired };
+
 function LocalMsalAuth({ children }) {
   const { status } = useLocalMsalAccount();
 
@@ -54,8 +57,14 @@ function LocalMsalAuth({ children }) {
     return <SplashScreen />;
   }
 
-  return children;
+  return (
+    <LocalAccountProfileProvider>
+      {children}
+    </LocalAccountProfileProvider>
+  );
 }
+
+LocalMsalAuth.propTypes = { children: PropTypes.node.isRequired };
 
 function Auth({ children }) {
   if (authenticationConfigurationError) {

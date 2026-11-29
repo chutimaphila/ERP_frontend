@@ -18,11 +18,15 @@ import { SettingsProvider } from 'src/context/SettingsContext';
 import { configureStore } from 'src/store';
 import { restoreSettings } from 'src/utils/settings';
 import { msalConfigured, msalInstance } from 'src/auth/msalConfig';
+import { registerMsalLoginResultBridge } from 'src/auth/msalLoginResultBridge';
 import App from './App';
+
 enableES5();
 
 const store = configureStore();
 const settings = restoreSettings();
+
+if (msalConfigured) registerMsalLoginResultBridge(msalInstance);
 
 const app = (
   <Provider store={store}>

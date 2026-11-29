@@ -48,6 +48,7 @@ describe('approved Driver Detail PDF content', () => {
     expect(html).toContain('VH002');
     expect(html).toContain('80-5678');
     expect(html).toContain('2026-11-21');
+    expect(html).toContain('ผู้จัดทำ: แผนก Safety Control');
     expect(html).not.toContain('PROHIBITED_PHONE');
     expect(html).not.toContain('PROHIBITED_DOCUMENT');
     expect(html).not.toContain('INTERNAL_PRIVATE_CODE');

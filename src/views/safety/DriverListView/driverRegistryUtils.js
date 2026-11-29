@@ -15,7 +15,11 @@ export function buildCustomerOptions(drivers = []) {
     }
   });
 
-  const options = Array.from(byCode.values());
+  const options = Array.from(byCode.values()).sort((left, right) => {
+    if (left.code === 'CL033') return 1;
+    if (right.code === 'CL033') return -1;
+    return left.label.localeCompare(right.label, undefined, { sensitivity: 'base' });
+  });
   const labelCounts = options.reduce((counts, customer) => ({
     ...counts,
     [customer.label]: (counts[customer.label] || 0) + 1

@@ -1,0 +1,155 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
+import PropTypes from 'prop-types';
+import { useMsal } from '@azure/msal-react';
+import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
+import {
+  exchangeAccountIdToken, logoutAccountProfile, restoreAccountProfile
+} from 'src/services/localAccountProfileService';
+
+const ProfileContext = createContext({ profile: null, status: 'loading', error: null });
+const nonceKey = 'safeop.local-profile.pending-nonce';
+const identityKey = (account) => (
+  account ? `${account.homeAccountId || ''}:${account.localAccountId || ''}:${account.tenantId || ''}` : ''
+);
+
+export function LocalAccountProfileProvider({ children }) {
+  const { instance, accounts, inProgress } = useMsal();
+  const [profile, setProfile] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState(null);
+  const handledResults = useRef(new Set());
+  const activeIdentity = identityKey(instance.getActiveAccount());
+  const profileIdentity = useRef('');
+
+  const clearProfile = useCallback(() => {
+    profileIdentity.current = '';
+    setProfile(null);
+    setError(null);
+  }, []);
+
+  useEffect(() => subscribeToMsalLoginResult((result) => {
+    if (process.env.NODE_ENV === 'development') {
+      console.info('[SAFE-OP] MSAL LOGIN_SUCCESS received');
+    }
+    let nonce;
+    try {
+      nonce = window.sessionStorage.getItem(nonceKey);
+      window.sessionStorage.removeItem(nonceKey);
+    } catch (storageError) {
+      setStatus('error');
+      setError('Unable to complete Microsoft sign in.');
+      return;
+    }
+    if (!nonce || !result.idToken || !result.account || !result.idTokenClaims
+        || result.idTokenClaims.nonce !== nonce || !result.idTokenClaims.email) {
+      setStatus('error');
+      setError('Microsoft sign in did not return a usable account profile.');
+      return;
+    }
+    const resultKey = `${result.uniqueId || result.account.homeAccountId}:${result.idTokenClaims.nonce || ''}`;
+    if (handledResults.current.has(resultKey)) return;
+    handledResults.current.add(resultKey);
+    const identity = identityKey(result.account);
+    clearProfile();
+    setStatus('loading');
+    if (process.env.NODE_ENV === 'development') {
+      console.info('[SAFE-OP] Profile exchange started');
+    }
+    exchangeAccountIdToken(result.idToken).then((nextProfile) => {
+      if (identityKey(instance.getActiveAccount()) !== identity) return;
+      profileIdentity.current = identity;
+      setProfile(nextProfile);
+      setStatus('ready');
+    }).catch((requestError) => {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('[SAFE-OP] Profile exchange failed', {
+          httpStatus: requestError.httpStatus || null,
+          errorCode: requestError.errorCode || 'PROFILE_EXCHANGE_ERROR'
+        });
+      }
+      if (identityKey(instance.getActiveAccount()) !== identity) return;
+      const statusCode = requestError.response && requestError.response.status;
+      let errorMessage = 'ไม่สามารถโหลดข้อมูลบัญชีได้ กรุณาลองเข้าสู่ระบบใหม่';
+      if (statusCode === 409) errorMessage = 'บัญชีผู้ใช้มีข้อมูลซ้ำ กรุณาติดต่อผู้ดูแลระบบ';
+      if (statusCode === 422) errorMessage = 'บัญชี Microsoft ไม่มี email claim ที่ระบบต้องใช้';
+      setError(errorMessage);
+      setStatus('error');
+    });
+  }), [clearProfile, instance]);
+
+  useEffect(() => {
+    if (inProgress !== 'none') return undefined;
+    const account = instance.getActiveAccount();
+    const identity = identityKey(account);
+    if (!identity) {
+      clearProfile();
+      setStatus(accounts.length > 1 ? 'ambiguous' : 'anonymous');
+      return undefined;
+    }
+    if (profileIdentity.current && profileIdentity.current !== identity) clearProfile();
+    try {
+      if (window.sessionStorage.getItem(nonceKey)) return undefined;
+    } catch (storageError) {
+      setStatus('error');
+      setError('Unable to restore account profile.');
+      return undefined;
+    }
+    let cancelled = false;
+    if (process.env.NODE_ENV === 'development') {
+      console.info('[SAFE-OP] Profile restore started');
+    }
+    restoreAccountProfile().then((nextProfile) => {
+      if (cancelled || identityKey(instance.getActiveAccount()) !== identity) return;
+      profileIdentity.current = identity;
+      setProfile(nextProfile);
+      setStatus('ready');
+      setError(null);
+    }).catch((requestError) => {
+      if (cancelled) return;
+      if (process.env.NODE_ENV === 'development') {
+        console.error('[SAFE-OP] Profile restore failed', {
+          httpStatus: requestError.response ? requestError.response.status : null,
+          errorCode: requestError.response ? `HTTP_${requestError.response.status}` : 'NETWORK_OR_CORS'
+        });
+      }
+      if (requestError.response && requestError.response.status === 401) {
+        clearProfile();
+        setStatus('expired');
+      } else if (requestError.response && requestError.response.status === 404) {
+        clearProfile();
+        setStatus('missing');
+      } else {
+        setStatus('error');
+        setError('ไม่สามารถเชื่อมต่อบริการข้อมูลบัญชีได้');
+      }
+    });
+    return () => { cancelled = true; };
+  }, [accounts, clearProfile, inProgress, instance, activeIdentity]);
+
+  const logout = useCallback(async () => {
+    clearProfile();
+    await logoutAccountProfile();
+  }, [clearProfile]);
+  const value = useMemo(() => ({
+    profile,
+    status,
+    error,
+    clearProfile,
+    logout
+  }), [
+    profile, status, error, clearProfile, logout
+  ]);
+  return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
+}
+
+LocalAccountProfileProvider.propTypes = { children: PropTypes.node.isRequired };
+
+export const useLocalAccountProfile = () => useContext(ProfileContext);

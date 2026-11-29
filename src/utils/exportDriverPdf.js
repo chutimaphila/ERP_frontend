@@ -48,6 +48,7 @@ export function exportSingleDriverPdf(driver) {
     'text-align:left;vertical-align:top}.label{width:30%;font-weight:bold;background:#f9fafb}',
     '</style></head><body>',
     '<h1>ข้อมูลพนักงานขับรถ</h1>',
+    '<p>ผู้จัดทำ: แผนก Safety Control</p>',
     `<p>รหัสพนักงาน: <strong>${escapeHtml(valueOrDash(driver.EMPLOYEE_CODE))
     }</strong> วันที่จัดทำ: ${escapeHtml(printDate)}</p>`,
     '<div class="section"><div class="section-title">ข้อมูลพนักงานและลูกค้า</div><table>',

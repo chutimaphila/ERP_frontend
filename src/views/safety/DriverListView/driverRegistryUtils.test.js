@@ -30,6 +30,16 @@ describe('Driver Registry customer and search helpers', () => {
     ]);
   });
 
+  it('sorts customers alphabetically and keeps CL033 last', () => {
+    const options = buildCustomerOptions([
+      { M_CUSTOMER: 'CL033', CUSTOMER_SHORT_NAME: 'Alpha' },
+      { M_CUSTOMER: 'C002', CUSTOMER_SHORT_NAME: 'zeta' },
+      { M_CUSTOMER: 'C001', CUSTOMER_SHORT_NAME: 'Beta' }
+    ]);
+
+    expect(options.map((customer) => customer.code)).toEqual(['C001', 'C002', 'CL033']);
+  });
+
   it.each([
     'Example Customer Limited',
     'EXAMPLE',

@@ -21,6 +21,7 @@ import { useMsal } from '@azure/msal-react';
 import { logout } from 'src/actions/accountActions';
 import { localMsalAuthEnabled } from 'src/auth/developmentAuth';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
+import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 
 const useStyles = makeStyles((theme) => ({
   avatar: {
@@ -29,7 +30,23 @@ const useStyles = makeStyles((theme) => ({
     marginRight: theme.spacing(1)
   },
   popover: {
-    width: 200
+    width: 260,
+    maxWidth: 'calc(100vw - 32px)',
+    padding: theme.spacing(1)
+  },
+  identity: {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: 0,
+    maxWidth: 220,
+    marginRight: theme.spacing(1.5)
+  },
+  identityValue: {
+    overflowWrap: 'anywhere'
+  },
+  accountButton: {
+    minWidth: 0,
+    textAlign: 'left'
   }
 }));
 
@@ -182,7 +199,10 @@ function LegacyAccount() {
   const history = useHistory();
   const ref = useRef(null);
   const dispatch = useDispatch();
-  const account = useSelector((state) => state.account);
+  const { user } = useSelector((state) => state.account);
+  const fullname = user.fullname || [user.firstName, user.lastName].filter(Boolean).join(' ') || '-';
+  const role = user.role || '-';
+  const position = user.posit || '-';
   const { enqueueSnackbar } = useSnackbar();
   const [isOpen, setOpen] = useState(false);
 
@@ -212,21 +232,26 @@ function LegacyAccount() {
         display="flex"
         alignItems="center"
         component={ButtonBase}
+        className={classes.accountButton}
         onClick={handleOpen}
         ref={ref}
       >
         <Avatar
           alt="User"
           className={classes.avatar}
-          src={account.user.avatar}
+          src={user.avatar}
         />
         <Hidden smDown>
-          <Typography
-            variant="h6"
-            color="inherit"
-          >
-            {`${account.user.firstName} ${account.user.lastName}`}
-          </Typography>
+          <Box className={classes.identity}>
+            <Typography variant="subtitle2" color="inherit" noWrap>
+              {fullname}
+            </Typography>
+            <Typography variant="caption" color="textSecondary" noWrap>
+              {role}
+              ·
+              {position}
+            </Typography>
+          </Box>
         </Hidden>
       </Box>
       <Menu
@@ -241,6 +266,17 @@ function LegacyAccount() {
         anchorEl={ref.current}
         open={isOpen}
       >
+        <Box className={classes.identity} px={1} py={0.5}>
+          <Typography className={classes.identityValue} variant="subtitle2">
+            {fullname}
+          </Typography>
+          <Typography className={classes.identityValue} variant="caption" color="textSecondary">
+            {`Role: ${role}`}
+          </Typography>
+          <Typography className={classes.identityValue} variant="caption" color="textSecondary">
+            {`Position: ${position}`}
+          </Typography>
+        </Box>
         <MenuItem
           component={RouterLink}
           to="/app/social/profile"
@@ -267,16 +303,27 @@ function LocalMsalAccount() {
   const { enqueueSnackbar } = useSnackbar();
   const [isOpen, setOpen] = useState(false);
   const { account, status } = useLocalMsalAccount();
+  const {
+    profile, status: profileStatus, error: profileError, logout: logoutProfile
+  } = useLocalAccountProfile();
+  const displayName = (profile && profile.fullname)
+    || (account && (account.name || account.username))
+    || 'Microsoft account';
   const { instance, inProgress } = useMsal();
 
   const handleLogout = async () => {
     setOpen(false);
-    await performLocalMsalLogout({
-      instance,
-      account,
-      interactionStatus: inProgress,
-      enqueueSnackbar
-    });
+    try {
+      await logoutProfile();
+      await performLocalMsalLogout({
+        instance,
+        account,
+        interactionStatus: inProgress,
+        enqueueSnackbar
+      });
+    } catch (logoutError) {
+      enqueueSnackbar('Unable to end account profile session', { variant: 'error' });
+    }
   };
 
   if (status !== 'authenticated') {
@@ -289,14 +336,20 @@ function LocalMsalAccount() {
         display="flex"
         alignItems="center"
         component={ButtonBase}
+        className={classes.accountButton}
         onClick={() => setOpen(true)}
         ref={ref}
       >
         <Avatar alt="Microsoft account" className={classes.avatar} />
         <Hidden smDown>
-          <Typography variant="h6" color="inherit">
-            {account.name || account.username || 'Microsoft account'}
-          </Typography>
+          <Box className={classes.identity}>
+            <Typography variant="subtitle2" color="inherit" noWrap>
+              {displayName}
+            </Typography>
+            <Typography variant="caption" color="textSecondary" noWrap>
+              {profile ? `${profile.role} · ${profile.posit}` : '- · -'}
+            </Typography>
+          </Box>
         </Hidden>
       </Box>
       <Menu
@@ -308,6 +361,19 @@ function LocalMsalAccount() {
         anchorEl={ref.current}
         open={isOpen}
       >
+        <Box className={classes.identity} px={1} py={0.5}>
+          <Typography className={classes.identityValue} variant="subtitle2">
+            {profile ? profile.fullname : displayName}
+          </Typography>
+          <Typography className={classes.identityValue} variant="caption" color="textSecondary">
+            {`Role: ${profile ? profile.role : '-'}`}
+          </Typography>
+          <Typography className={classes.identityValue} variant="caption" color="textSecondary">
+            {`Position: ${profile ? profile.posit : '-'}`}
+          </Typography>
+        </Box>
+        {profileError && <MenuItem disabled>{profileError}</MenuItem>}
+        {profileStatus === 'loading' && <MenuItem disabled>กำลังโหลดข้อมูลบัญชี...</MenuItem>}
         <MenuItem onClick={handleLogout}>Logout</MenuItem>
       </Menu>
     </>

@@ -197,7 +197,7 @@ function DriverDetailView() {
         <Box mt={3}>
           <Grid container spacing={3}>
             {/* 1. ข้อมูลส่วนตัวและสังกัด */}
-            <Grid item xs={12} md={6}>
+            <Grid item xs={12}>
               <Card>
                 <CardHeader title="1. ข้อมูลส่วนบุคคลและการจ้างงาน" />
                 <Divider />
@@ -234,66 +234,61 @@ function DriverDetailView() {
 
             {/* 2. ใบขับขี่ สุขภาพ และเอกสารสำคัญ */}
             <Grid item xs={12} md={6}>
-              <Grid container spacing={3}>
-                <Grid item xs={12}>
-                  <Card>
-                    <CardHeader title="2. ข้อมูลใบอนุญาตขับขี่และบัตรประชาชน" />
-                    <Divider />
-                    <CardContent>
-                      <Table size="small">
-                        <TableBody>
-                          <InfoRow
-                            label="เลขที่ใบอนุญาตขับขี่"
-                            value={driver.DRIVER_LC_NO}
-                          />
-                          <InfoRow
-                            label="ประเภทใบขับขี่"
-                            value={driver.DRIVER_LC_TYPE}
-                          />
-                          <InfoRow
-                            label="วันหมดอายุใบขับขี่"
-                            value={<ExpiryBadge status={licenseStatus} />}
-                          />
-                        </TableBody>
-                      </Table>
-                    </CardContent>
-                  </Card>
-                </Grid>
-
-                <Grid item xs={12}>
-                  <Card>
-                    <CardHeader title="3. ข้อมูลสุขภาพและเอกสารตรวจสุขภาพ" />
-                    <Divider />
-                    <CardContent>
-                      <Table size="small">
-                        <TableBody>
-                          <InfoRow
-                            label="วันที่ตรวจสุขภาพล่าสุด"
-                            value={driver.HEALTHCHECKUP_DATE}
-                          />
-                          <InfoRow
-                            label="สถานะเอกสารตรวจสุขภาพ"
-                            value="รอการเชื่อมต่อระบบเอกสาร ERP"
-                          />
-                          <InfoRow
-                            label="การดำเนินการ"
-                            value={(
-                              <Box display="flex" gridGap={8}>
-                                <Button disabled startIcon={<ViewIcon size={16} />}>
-                                  ดูเอกสาร
-                                </Button>
-                                <Button disabled startIcon={<DownloadIcon size={16} />}>
-                                  ดาวน์โหลด PDF
-                                </Button>
-                              </Box>
+              <Card>
+                <CardHeader title="2. ข้อมูลใบอนุญาตขับขี่และบัตรประชาชน" />
+                <Divider />
+                <CardContent>
+                  <Table size="small">
+                    <TableBody>
+                      <InfoRow
+                        label="เลขที่ใบอนุญาตขับขี่"
+                        value={driver.DRIVER_LC_NO}
+                      />
+                      <InfoRow
+                        label="ประเภทใบขับขี่"
+                        value={driver.DRIVER_LC_TYPE}
+                      />
+                      <InfoRow
+                        label="วันหมดอายุใบขับขี่"
+                        value={<ExpiryBadge status={licenseStatus} />}
+                      />
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <Card>
+                <CardHeader title="3. ข้อมูลสุขภาพและเอกสารตรวจสุขภาพ" />
+                <Divider />
+                <CardContent>
+                  <Table size="small">
+                    <TableBody>
+                      <InfoRow
+                        label="วันที่ตรวจสุขภาพล่าสุด"
+                        value={driver.HEALTHCHECKUP_DATE}
+                      />
+                      <InfoRow
+                        label="สถานะเอกสารตรวจสุขภาพ"
+                        value="รอการเชื่อมต่อระบบเอกสาร ERP"
+                      />
+                      <InfoRow
+                        label="การดำเนินการ"
+                        value={(
+                          <Box display="flex" gridGap={8}>
+                            <Button disabled startIcon={<ViewIcon size={16} />}>
+                              ดูเอกสาร
+                            </Button>
+                            <Button disabled startIcon={<DownloadIcon size={16} />}>
+                              ดาวน์โหลด PDF
+                            </Button>
+                          </Box>
                             )}
-                          />
-                        </TableBody>
-                      </Table>
-                    </CardContent>
-                  </Card>
-                </Grid>
-              </Grid>
+                      />
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
             </Grid>
             <Grid item xs={12}>
               <Card>
