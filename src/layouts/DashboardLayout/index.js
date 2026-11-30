@@ -12,7 +12,7 @@ const useStyles = makeStyles((theme) => ({
     overflow: 'hidden',
     width: '100%'
   },
-  wrapper: props => ({
+  wrapper: (props) => ({
     display: 'flex',
     flex: '1 1 auto',
     overflow: 'hidden',
@@ -41,13 +41,13 @@ function DashboardLayout({ children }) {
     <div className={classes.root}>
       <TopBar
         onMobileNavOpen={() => setMobileNavOpen(true)}
-        onDesktopNavToggle={() => setDesktopNavCollapsed(collapsed => !collapsed)}
+        onDesktopNavToggle={() => setDesktopNavCollapsed((collapsed) => !collapsed)}
       />
       <NavBar
         onMobileClose={() => setMobileNavOpen(false)}
         openMobile={isMobileNavOpen}
         collapsed={isDesktopNavCollapsed}
-        onDesktopToggle={() => setDesktopNavCollapsed(collapsed => !collapsed)}
+        onDesktopToggle={() => setDesktopNavCollapsed((collapsed) => !collapsed)}
       />
       <div className={classes.wrapper}>
         <div className={classes.contentContainer}>

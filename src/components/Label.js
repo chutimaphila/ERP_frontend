@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import clsx from 'clsx';
 import { fade, makeStyles } from '@material-ui/core';
 
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles((theme) => ({
   root: {
     fontFamily: theme.typography.fontFamily,
     alignItems: 'center',
@@ -43,7 +43,9 @@ const useStyles = makeStyles(theme => ({
   }
 }));
 
-function Label({ className, color, children, style, ...rest }) {
+function Label({
+  className, color, children, style, ...rest
+}) {
   const classes = useStyles();
 
   return (

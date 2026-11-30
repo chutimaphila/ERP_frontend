@@ -32,7 +32,7 @@ const companies = [
   }
 ];
 
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles((theme) => ({
   page: {
     minHeight: '100vh',
     display: 'flex',
@@ -245,7 +245,7 @@ function LoginView() {
                   3 นิติบุคคล
                 </Typography>
               </Box>
-              {companies.map(company => (
+              {companies.map((company) => (
                 <Box className={classes.companyCard} key={company.taxId}>
                   <Typography className={classes.companyName} variant="body2">
                     {company.name}
@@ -257,7 +257,9 @@ function LoginView() {
                     {company.address}
                   </Typography>
                   <Typography className={classes.taxId} variant="caption">
-                    เลขประจำตัวผู้เสียภาษี {company.taxId}
+                    เลขประจำตัวผู้เสียภาษี
+                    {' '}
+                    {company.taxId}
                   </Typography>
                 </Box>
               ))}
@@ -296,8 +298,11 @@ function LoginView() {
               <Box className={classes.policy}>
                 <LockOutlinedIcon className={classes.policyIcon} />
                 <Typography variant="caption">
-                  สงวนสิทธิ์เฉพาะบุคลากรในเครือ K-PATT Group โปรดใช้บัญชีองค์กร{' '}
-                  <strong>(@kpatt.co.th)</strong> เพื่อยืนยันตัวตน
+                  สงวนสิทธิ์เฉพาะบุคลากรในเครือ K-PATT Group โปรดใช้บัญชีองค์กร
+                  {' '}
+                  <strong>(@kpatt.co.th)</strong>
+                  {' '}
+                  เพื่อยืนยันตัวตน
                 </Typography>
               </Box>
             </Box>

@@ -3,7 +3,9 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import { useMsal } from '@azure/msal-react';
+import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
 import {
+  exchangeAccountIdToken,
   restoreAccountProfile
 } from 'src/services/localAccountProfileService';
 import {
@@ -69,6 +71,54 @@ describe('LocalAccountProfileProvider refresh restore', () => {
     });
 
     expect(restoreAccountProfile).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toBe('ready:Example User|Admin|Staff');
+  });
+
+  it('waits for the initial profile exchange instead of restoring before the session exists', async () => {
+    const account = {
+      homeAccountId: 'home-account',
+      localAccountId: 'local-account',
+      tenantId: 'tenant'
+    };
+    const profile = { fullname: 'Example User', role: 'Admin', posit: 'Staff' };
+    const instance = { getActiveAccount: jest.fn(() => account) };
+    const loginResult = {
+      uniqueId: 'login-result',
+      account,
+      idToken: 'fresh-id-token',
+      idTokenClaims: { nonce: 'expected-nonce', email: 'example@example.test' }
+    };
+    let resolveExchange;
+    window.sessionStorage.setItem('safeop.local-profile.pending-nonce', 'expected-nonce');
+    useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'none' });
+    exchangeAccountIdToken.mockReturnValue(new Promise((resolve) => {
+      resolveExchange = resolve;
+    }));
+    restoreAccountProfile.mockResolvedValue(profile);
+    subscribeToMsalLoginResult.mockImplementation((listener) => {
+      listener(loginResult);
+      return () => {};
+    });
+
+    await act(async () => {
+      ReactDOM.render(
+        <LocalAccountProfileProvider>
+          <ProfileConsumer />
+        </LocalAccountProfileProvider>,
+        container
+      );
+      await Promise.resolve();
+    });
+
+    expect(exchangeAccountIdToken).toHaveBeenCalledTimes(1);
+    expect(restoreAccountProfile).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveExchange(profile);
+      await Promise.resolve();
+    });
+
+    expect(restoreAccountProfile).not.toHaveBeenCalled();
     expect(container.textContent).toBe('ready:Example User|Admin|Staff');
   });
 });

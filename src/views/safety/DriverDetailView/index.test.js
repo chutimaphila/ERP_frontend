@@ -82,10 +82,12 @@ jest.mock('@material-ui/core', () => {
     Container: element('div'),
     Divider: () => actualReact.createElement('hr'),
     Grid: element('div'),
+    Hidden: ({ children }) => actualReact.createElement('div', null, children),
     Table: element('table'),
     TableBody: element('tbody'),
     TableCell: element('td'),
     TableRow: element('tr'),
+    TableContainer: element('div'),
     Typography: element('span'),
     makeStyles: () => () => ({})
   };
@@ -137,13 +139,23 @@ describe('DriverDetailView approved data presentation', () => {
   });
 
   afterEach(() => {
-    ReactDOM.unmountComponentAtNode(container);
+    act(() => {
+      ReactDOM.unmountComponentAtNode(container);
+    });
   });
 
   const renderResolved = async (driver) => {
-    getDriverByCode.mockResolvedValue(driver);
+    let resolveRequest;
+    getDriverByCode.mockReturnValue(new Promise((resolve) => {
+      resolveRequest = resolve;
+    }));
+
     await act(async () => {
       ReactDOM.render(<DriverDetailView />, container);
+    });
+
+    await act(async () => {
+      resolveRequest(driver);
       await Promise.resolve();
     });
   };

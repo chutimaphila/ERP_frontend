@@ -32,6 +32,7 @@ export function LocalAccountProfileProvider({ children }) {
   const handledResults = useRef(new Set());
   const activeIdentity = identityKey(instance.getActiveAccount());
   const profileIdentity = useRef('');
+  const profileExchangeIdentity = useRef('');
 
   const clearProfile = useCallback(() => {
     profileIdentity.current = '';
@@ -62,6 +63,7 @@ export function LocalAccountProfileProvider({ children }) {
     if (handledResults.current.has(resultKey)) return;
     handledResults.current.add(resultKey);
     const identity = identityKey(result.account);
+    profileExchangeIdentity.current = identity;
     clearProfile();
     setStatus('loading');
     if (IS_DEVELOPMENT) {
@@ -94,8 +96,15 @@ export function LocalAccountProfileProvider({ children }) {
     const account = instance.getActiveAccount();
     const identity = identityKey(account);
     if (!identity) {
+      profileExchangeIdentity.current = '';
       clearProfile();
       setStatus(accounts.length > 1 ? 'ambiguous' : 'anonymous');
+      return undefined;
+    }
+    if (profileExchangeIdentity.current && profileExchangeIdentity.current !== identity) {
+      profileExchangeIdentity.current = '';
+    }
+    if (profileExchangeIdentity.current === identity || profileIdentity.current === identity) {
       return undefined;
     }
     if (profileIdentity.current && profileIdentity.current !== identity) clearProfile();
