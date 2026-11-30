@@ -8,6 +8,7 @@ import React, {
   useState
 } from 'react';
 import PropTypes from 'prop-types';
+import { IS_DEVELOPMENT } from 'src/config';
 import { useMsal } from '@azure/msal-react';
 import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
 import {
@@ -39,7 +40,7 @@ export function LocalAccountProfileProvider({ children }) {
   }, []);
 
   useEffect(() => subscribeToMsalLoginResult((result) => {
-    if (process.env.NODE_ENV === 'development') {
+    if (IS_DEVELOPMENT) {
       console.info('[SAFE-OP] MSAL LOGIN_SUCCESS received');
     }
     let nonce;
@@ -63,7 +64,7 @@ export function LocalAccountProfileProvider({ children }) {
     const identity = identityKey(result.account);
     clearProfile();
     setStatus('loading');
-    if (process.env.NODE_ENV === 'development') {
+    if (IS_DEVELOPMENT) {
       console.info('[SAFE-OP] Profile exchange started');
     }
     exchangeAccountIdToken(result.idToken).then((nextProfile) => {
@@ -72,7 +73,7 @@ export function LocalAccountProfileProvider({ children }) {
       setProfile(nextProfile);
       setStatus('ready');
     }).catch((requestError) => {
-      if (process.env.NODE_ENV === 'development') {
+      if (IS_DEVELOPMENT) {
         console.error('[SAFE-OP] Profile exchange failed', {
           httpStatus: requestError.httpStatus || null,
           errorCode: requestError.errorCode || 'PROFILE_EXCHANGE_ERROR'
@@ -106,7 +107,7 @@ export function LocalAccountProfileProvider({ children }) {
       return undefined;
     }
     let cancelled = false;
-    if (process.env.NODE_ENV === 'development') {
+    if (IS_DEVELOPMENT) {
       console.info('[SAFE-OP] Profile restore started');
     }
     restoreAccountProfile().then((nextProfile) => {
@@ -117,7 +118,7 @@ export function LocalAccountProfileProvider({ children }) {
       setError(null);
     }).catch((requestError) => {
       if (cancelled) return;
-      if (process.env.NODE_ENV === 'development') {
+      if (IS_DEVELOPMENT) {
         console.error('[SAFE-OP] Profile restore failed', {
           httpStatus: requestError.response ? requestError.response.status : null,
           errorCode: requestError.response ? `HTTP_${requestError.response.status}` : 'NETWORK_OR_CORS'

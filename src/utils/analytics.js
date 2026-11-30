@@ -1,5 +1,7 @@
+import { GA_MEASUREMENT_ID, IS_PRODUCTION } from 'src/config';
+
 function track(...args) {
-  if (process.env.NODE_ENV !== 'production') {
+  if (!IS_PRODUCTION || !GA_MEASUREMENT_ID) {
     return;
   }
 
@@ -11,7 +13,7 @@ function track(...args) {
 }
 
 function pageview(props) {
-  track('config', process.env.REACT_APP_GA_MEASUREMENT_ID, props);
+  track('config', GA_MEASUREMENT_ID, props);
 }
 
 function event(type, props) {

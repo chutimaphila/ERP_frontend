@@ -14,16 +14,17 @@ import Account, {
 
 const mockEnqueueSnackbar = jest.fn();
 const mockProfileLogout = jest.fn().mockResolvedValue(undefined);
+const mockProfileContext = {
+  profile: { fullname: 'Example User', role: 'Admin', posit: 'Staff' },
+  status: 'ready',
+  error: null,
+  logout: mockProfileLogout
+};
 
 jest.mock('@azure/msal-react', () => ({ useMsal: jest.fn() }));
 jest.mock('src/auth/useLocalMsalAccount', () => jest.fn());
 jest.mock('src/context/LocalAccountProfileContext', () => ({
-  useLocalAccountProfile: () => ({
-    profile: { fullname: 'Example User', role: 'Admin', posit: 'Staff' },
-    status: 'ready',
-    error: null,
-    logout: mockProfileLogout
-  })
+  useLocalAccountProfile: () => mockProfileContext
 }));
 jest.mock('src/auth/developmentAuth', () => ({ localMsalAuthEnabled: true }));
 jest.mock('notistack', () => ({
@@ -60,6 +61,32 @@ const createMsalInstance = (logoutRedirect = jest.fn().mockResolvedValue(undefin
 });
 
 describe('local MSAL logout diagnostics', () => {
+  it('does not show profile restore errors or reauthentication action in the account menu', async () => {
+    const container = document.createElement('div');
+    mockProfileContext.status = 'expired';
+    mockProfileContext.error = 'ไม่สามารถโหลดข้อมูลบัญชีได้ กรุณาลองเข้าสู่ระบบใหม่';
+    useMsal.mockReturnValue({
+      instance: createMsalInstance(),
+      inProgress: 'none'
+    });
+    useLocalMsalAccount.mockReturnValue({
+      account: { homeAccountId: 'selected-account' },
+      status: 'authenticated'
+    });
+
+    await act(async () => {
+      ReactDOM.render(<Account />, container);
+    });
+
+    expect(container.textContent).not.toContain(mockProfileContext.error);
+    expect(container.textContent).not.toContain('ยืนยันตัวตนใหม่');
+    expect(container.textContent).toContain('Logout');
+
+    ReactDOM.unmountComponentAtNode(container);
+    mockProfileContext.status = 'ready';
+    mockProfileContext.error = null;
+  });
+
   it('passes the MsalProvider instance and selected account through the component boundary', async () => {
     const account = { homeAccountId: 'selected-account' };
     const logoutRedirect = jest.fn().mockResolvedValue(undefined);

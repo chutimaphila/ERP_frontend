@@ -21,6 +21,7 @@ import {
 import { developmentLogin } from 'src/actions/accountActions';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 import { beginAccountProfileReauthentication } from 'src/services/localAccountProfileService';
+import { IS_DEVELOPMENT } from 'src/config';
 
 const useStyles = makeStyles((theme) => ({
   root: {},
@@ -92,7 +93,7 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
       }
     } catch (loginError) {
       window.sessionStorage.removeItem('safeop.local-profile.pending-nonce');
-      if (localMsalAuthEnabled && process.env.NODE_ENV === 'development') {
+      if (localMsalAuthEnabled && IS_DEVELOPMENT) {
         console.error('[SAFE-OP] Microsoft sign-in failed', {
           stage: loginError.stage || 'msal_login_redirect',
           httpStatus: loginError.httpStatus || null,

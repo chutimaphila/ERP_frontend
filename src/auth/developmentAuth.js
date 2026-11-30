@@ -1,3 +1,10 @@
+import {
+  NODE_ENV,
+  DEV_MSAL_AUTH_FLAG,
+  DEV_AUTH_BYPASS_FLAG,
+  MSAL_CONFIGURATION
+} from 'src/config';
+
 const legacyMode = { mode: 'legacy', error: null };
 
 export const resolveAuthenticationMode = ({
@@ -49,14 +56,10 @@ export const resolveAuthenticationMode = ({
 export const isDevelopmentAuthEnabled = (nodeEnv, bypassFlag) => nodeEnv === 'development' && bypassFlag === 'true';
 
 const authenticationModeResult = resolveAuthenticationMode({
-  nodeEnv: process.env.NODE_ENV,
-  localMsalFlag: process.env.REACT_APP_DEV_MSAL_AUTH,
-  bypassFlag: process.env.REACT_APP_DEV_AUTH_BYPASS,
-  hasMsalConfiguration: Boolean(
-    process.env.REACT_APP_MSAL_CLIENT_ID
-      && process.env.REACT_APP_MSAL_TENANT_ID
-      && process.env.REACT_APP_MSAL_REDIRECT_URI
-  )
+  nodeEnv: NODE_ENV,
+  localMsalFlag: DEV_MSAL_AUTH_FLAG,
+  bypassFlag: DEV_AUTH_BYPASS_FLAG,
+  hasMsalConfiguration: MSAL_CONFIGURATION.configured
 });
 
 export const authenticationMode = authenticationModeResult.mode;

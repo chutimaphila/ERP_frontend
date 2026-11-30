@@ -22,6 +22,7 @@ import { logout } from 'src/actions/accountActions';
 import { localMsalAuthEnabled } from 'src/auth/developmentAuth';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
+import { IS_DEVELOPMENT } from 'src/config';
 
 const useStyles = makeStyles((theme) => ({
   avatar: {
@@ -164,7 +165,7 @@ export const performLocalMsalLogout = async ({
   account,
   interactionStatus,
   enqueueSnackbar,
-  isDevelopment = process.env.NODE_ENV === 'development',
+  isDevelopment = IS_DEVELOPMENT,
   logger
 }) => {
   try {
@@ -306,9 +307,7 @@ function LocalMsalAccount() {
   const {
     profile,
     status: profileStatus,
-    error: profileError,
-    logout: logoutProfile,
-    recoverSession
+    logout: logoutProfile
   } = useLocalAccountProfile();
   const displayName = (profile && profile.fullname)
     || (account && (account.name || account.username))
@@ -376,11 +375,7 @@ function LocalMsalAccount() {
             {`Position: ${profile ? profile.posit : '-'}`}
           </Typography>
         </Box>
-        {profileError && <MenuItem disabled>{profileError}</MenuItem>}
         {profileStatus === 'loading' && <MenuItem disabled>กำลังโหลดข้อมูลบัญชี...</MenuItem>}
-        {(profileStatus === 'expired' || profileStatus === 'missing') && (
-          <MenuItem onClick={recoverSession}>ยืนยันตัวตนใหม่</MenuItem>
-        )}
         <MenuItem onClick={handleLogout}>Logout</MenuItem>
       </Menu>
     </>

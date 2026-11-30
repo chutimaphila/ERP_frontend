@@ -9,7 +9,11 @@ import {
 } from './localAccountProfileService';
 
 jest.mock('axios', () => {
-  const client = { post: jest.fn(), get: jest.fn() };
+  const client = {
+    post: jest.fn(),
+    get: jest.fn(),
+    interceptors: { request: { use: jest.fn() } }
+  };
   return { create: jest.fn(() => client), mockClient: client };
 });
 

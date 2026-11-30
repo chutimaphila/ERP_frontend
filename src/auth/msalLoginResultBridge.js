@@ -1,4 +1,5 @@
 import { EventType } from '@azure/msal-browser';
+import { IS_DEVELOPMENT } from 'src/config';
 
 let pendingResult = null;
 const listeners = new Set();
@@ -12,7 +13,7 @@ export function registerMsalLoginResultBridge(instance) {
     listeners.forEach((listener) => listener(pendingResult));
     if (listeners.size) pendingResult = null;
   });
-  if (process.env.NODE_ENV === 'development') {
+  if (IS_DEVELOPMENT) {
     console.info('[SAFE-OP] MSAL login event listener registered');
   }
 }

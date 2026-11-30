@@ -1,17 +1,19 @@
 import { PublicClientApplication } from '@azure/msal-browser';
+import {
+  MSAL_CLIENT_ID as clientId,
+  MSAL_TENANT_ID as tenantId,
+  MSAL_REDIRECT_URI as redirectUri,
+  MSAL_CONFIGURATION
+} from 'src/config';
 
-const clientId = process.env.REACT_APP_MSAL_CLIENT_ID;
-const tenantId = process.env.REACT_APP_MSAL_TENANT_ID;
-const redirectUri = process.env.REACT_APP_MSAL_REDIRECT_URI;
-
-export const msalConfigured = Boolean(clientId && tenantId && redirectUri);
+export const msalConfigured = MSAL_CONFIGURATION.configured;
 
 export const msalInstance = msalConfigured
   ? new PublicClientApplication({
-      auth: {
-        clientId,
-        authority: `https://login.microsoftonline.com/${tenantId}`,
-        redirectUri
-      }
-    })
+    auth: {
+      clientId,
+      authority: `https://login.microsoftonline.com/${tenantId}`,
+      redirectUri
+    }
+  })
   : null;

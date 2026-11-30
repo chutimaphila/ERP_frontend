@@ -1,14 +1,20 @@
-import axios from 'axios';
+import createSafetyApiClient from 'src/utils/safetyApiClient';
+import { IS_DEVELOPMENT } from 'src/config';
 
-const API_BASE_URL = process.env.REACT_APP_SAFETY_API_URL || 'http://localhost:8000';
-const profileClient = axios.create({ baseURL: API_BASE_URL });
+const profileClient = createSafetyApiClient();
 const requestConfig = { withCredentials: true };
 
 function requestError(stage, error) {
   const wrapped = new Error('Account profile request failed.');
   wrapped.stage = stage;
   wrapped.httpStatus = error && error.response ? error.response.status : null;
-  wrapped.errorCode = wrapped.httpStatus ? `HTTP_${wrapped.httpStatus}` : 'NETWORK_OR_CORS';
+  if (error && error.code === 'API_CONFIGURATION_ERROR') {
+    wrapped.errorCode = 'API_CONFIGURATION_ERROR';
+  } else if (wrapped.httpStatus) {
+    wrapped.errorCode = `HTTP_${wrapped.httpStatus}`;
+  } else {
+    wrapped.errorCode = 'NETWORK_OR_CORS';
+  }
   return wrapped;
 }
 
@@ -59,7 +65,7 @@ export async function exchangeAccountIdToken(idToken) {
   const response = await profileClient.post('/auth/microsoft-profile-exchange.php', { id_token: idToken }, {
     ...requestConfig, headers: { 'Content-Type': 'application/json' }
   }).catch((error) => { throw requestError('profile_exchange', error); });
-  if (process.env.NODE_ENV === 'development') {
+  if (IS_DEVELOPMENT) {
     console.info('[SAFE-OP] Profile exchange response', { httpStatus: response.status });
   }
   return readProfile(response.data);
@@ -67,7 +73,7 @@ export async function exchangeAccountIdToken(idToken) {
 
 export async function restoreAccountProfile() {
   const response = await profileClient.get('/account/profile.php', requestConfig);
-  if (process.env.NODE_ENV === 'development') {
+  if (IS_DEVELOPMENT) {
     console.info('[SAFE-OP] Profile restore response', { httpStatus: response.status });
   }
   return readProfile(response.data);

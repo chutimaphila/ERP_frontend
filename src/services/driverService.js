@@ -1,9 +1,6 @@
-import axios from 'axios';
+import createSafetyApiClient from 'src/utils/safetyApiClient';
 
-const API_BASE_URL = process.env.REACT_APP_SAFETY_API_URL || 'http://localhost:8000';
-
-const safetyClient = axios.create({
-  baseURL: API_BASE_URL,
+const safetyClient = createSafetyApiClient({
   headers: {
     'Content-Type': 'application/json'
   }
