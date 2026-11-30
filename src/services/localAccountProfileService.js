@@ -40,6 +40,21 @@ export async function requestAccountChallenge() {
   return nonce;
 }
 
+export async function beginAccountProfileReauthentication(instance) {
+  const nonce = await requestAccountChallenge();
+  try {
+    window.sessionStorage.setItem('safeop.local-profile.pending-nonce', nonce);
+    await instance.loginRedirect({
+      scopes: ['openid', 'profile', 'email'],
+      nonce,
+      prompt: 'select_account'
+    });
+  } catch (error) {
+    window.sessionStorage.removeItem('safeop.local-profile.pending-nonce');
+    throw error;
+  }
+}
+
 export async function exchangeAccountIdToken(idToken) {
   const response = await profileClient.post('/auth/microsoft-profile-exchange.php', { id_token: idToken }, {
     ...requestConfig, headers: { 'Content-Type': 'application/json' }

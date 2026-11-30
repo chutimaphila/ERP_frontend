@@ -1,7 +1,11 @@
 /* global beforeEach, describe, expect, it, jest */
 import axios from 'axios';
 import {
-  exchangeAccountIdToken, logoutAccountProfile, requestAccountChallenge, restoreAccountProfile
+  beginAccountProfileReauthentication,
+  exchangeAccountIdToken,
+  logoutAccountProfile,
+  requestAccountChallenge,
+  restoreAccountProfile
 } from './localAccountProfileService';
 
 jest.mock('axios', () => {
@@ -17,6 +21,26 @@ describe('local account profile API service', () => {
     axios.mockClient.post.mockResolvedValue({ data: { status: 'success', data: { nonce: 'nonce-value' } } });
     await expect(requestAccountChallenge()).resolves.toBe('nonce-value');
     expect(axios.mockClient.post).toHaveBeenCalledWith('/auth/challenge.php', null, { withCredentials: true });
+  });
+
+  it('recovers expired profile session only through a fresh challenge and interactive redirect', async () => {
+    const instance = { loginRedirect: jest.fn().mockResolvedValue(undefined) };
+    axios.mockClient.post.mockResolvedValue({
+      data: { status: 'success', data: { nonce: 'fresh-nonce' } }
+    });
+    await beginAccountProfileReauthentication(instance);
+    expect(instance.loginRedirect).toHaveBeenCalledWith(expect.objectContaining({
+      nonce: 'fresh-nonce',
+      prompt: 'select_account'
+    }));
+    expect(axios.mockClient.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not redirect when a fresh challenge cannot be issued', async () => {
+    const instance = { loginRedirect: jest.fn() };
+    axios.mockClient.post.mockRejectedValue({ response: { status: 500 } });
+    await expect(beginAccountProfileReauthentication(instance)).rejects.toHaveProperty('httpStatus', 500);
+    expect(instance.loginRedirect).not.toHaveBeenCalled();
   });
 
   it('exchanges ID token once and maps profile response', async () => {

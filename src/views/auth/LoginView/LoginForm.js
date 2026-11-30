@@ -20,7 +20,7 @@ import {
 } from 'src/auth/developmentAuth';
 import { developmentLogin } from 'src/actions/accountActions';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
-import { requestAccountChallenge } from 'src/services/localAccountProfileService';
+import { beginAccountProfileReauthentication } from 'src/services/localAccountProfileService';
 
 const useStyles = makeStyles((theme) => ({
   root: {},
@@ -86,13 +86,7 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
 
     try {
       if (localMsalAuthEnabled) {
-        const nonce = await requestAccountChallenge();
-        window.sessionStorage.setItem('safeop.local-profile.pending-nonce', nonce);
-        await instance.loginRedirect({
-          scopes: ['openid', 'profile', 'email'],
-          nonce,
-          prompt: 'select_account'
-        });
+        await beginAccountProfileReauthentication(instance);
       } else {
         await instance.loginRedirect({ scopes: ['openid', 'profile', 'email'] });
       }

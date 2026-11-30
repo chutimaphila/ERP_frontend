@@ -304,7 +304,11 @@ function LocalMsalAccount() {
   const [isOpen, setOpen] = useState(false);
   const { account, status } = useLocalMsalAccount();
   const {
-    profile, status: profileStatus, error: profileError, logout: logoutProfile
+    profile,
+    status: profileStatus,
+    error: profileError,
+    logout: logoutProfile,
+    recoverSession
   } = useLocalAccountProfile();
   const displayName = (profile && profile.fullname)
     || (account && (account.name || account.username))
@@ -374,6 +378,9 @@ function LocalMsalAccount() {
         </Box>
         {profileError && <MenuItem disabled>{profileError}</MenuItem>}
         {profileStatus === 'loading' && <MenuItem disabled>กำลังโหลดข้อมูลบัญชี...</MenuItem>}
+        {(profileStatus === 'expired' || profileStatus === 'missing') && (
+          <MenuItem onClick={recoverSession}>ยืนยันตัวตนใหม่</MenuItem>
+        )}
         <MenuItem onClick={handleLogout}>Logout</MenuItem>
       </Menu>
     </>

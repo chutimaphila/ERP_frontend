@@ -11,7 +11,10 @@ import PropTypes from 'prop-types';
 import { useMsal } from '@azure/msal-react';
 import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
 import {
-  exchangeAccountIdToken, logoutAccountProfile, restoreAccountProfile
+  beginAccountProfileReauthentication,
+  exchangeAccountIdToken,
+  logoutAccountProfile,
+  restoreAccountProfile
 } from 'src/services/localAccountProfileService';
 
 const ProfileContext = createContext({ profile: null, status: 'loading', error: null });
@@ -138,14 +141,26 @@ export function LocalAccountProfileProvider({ children }) {
     clearProfile();
     await logoutAccountProfile();
   }, [clearProfile]);
+  const recoverSession = useCallback(async () => {
+    if (status === 'reauthenticating') return;
+    clearProfile();
+    setStatus('reauthenticating');
+    try {
+      await beginAccountProfileReauthentication(instance);
+    } catch (recoveryError) {
+      setStatus('expired');
+      setError('เซสชันหมดอายุ กรุณายืนยันตัวตนใหม่อีกครั้ง');
+    }
+  }, [clearProfile, instance, status]);
   const value = useMemo(() => ({
     profile,
     status,
     error,
     clearProfile,
-    logout
+    logout,
+    recoverSession
   }), [
-    profile, status, error, clearProfile, logout
+    profile, status, error, clearProfile, logout, recoverSession
   ]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }
