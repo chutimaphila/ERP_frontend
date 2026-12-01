@@ -1,53 +1,44 @@
-# SAFE-OP API Routing
+# คู่มือ API Routing ฝั่ง Frontend
 
-All frontend API requests use extensionless `/api/...` paths. The PHP backend
-route table owns the mapping from those public paths to PHP scripts.
+Frontend เรียก SAFE-OP API ด้วย `/api/...` โดยไม่ต่อท้าย `.php` ส่วน Backend เป็นผู้กำหนด mapping ไปยัง PHP entry point
 
-## Local development
+## การใช้งานในเครื่อง (Local)
 
-Create React App serves the frontend on `http://localhost:3000`. The CRA proxy
-in `package.json` forwards requests to `http://127.0.0.1:8000` without rewriting
-the request path. For example, a browser request to
-`http://localhost:3000/api/driver/search` reaches the backend as
-`/api/driver/search`.
+เปิด Terminal ฝั่ง Backend จาก repository root:
 
-Leave `REACT_APP_SAFETY_API_URL` unset or empty in local development. The
-development configuration always uses same-origin relative URLs, even if that
-variable is present in a local environment file. Start the PHP API using the
-backend team's approved local command and bind it to `127.0.0.1:8000`. The
-frontend start wrapper binds CRA to loopback. Start it with:
+```powershell
+php -S 127.0.0.1:8000 -t . router.php
+```
+
+เปิดอีก Terminal ที่ Frontend repository root:
 
 ```powershell
 npm start
 ```
 
-The proxy forwards `/api/...` requests and does not rewrite Microsoft OAuth
-URLs. Browser-visible requests remain same-origin, so the existing profile
-requests retain their credentialed cookie behavior.
+เปิด Browser ที่ `http://localhost:3000` ไม่ใช้ `127.0.0.1:3000` เพราะ Origin และ Microsoft Redirect URI ต้องตรงกับค่าที่ลงทะเบียน
 
-## Production
+CRA ใช้ `src/setupProxy.js` ส่ง canonical และ legacy API paths ไปยัง `http://127.0.0.1:8000` โดยรักษา path และ Origin เดิม (`changeOrigin: false`) ไม่ใช้ string proxy ใน `package.json` แล้ว ตัวอย่าง `/api/driver/search` จะไปถึง Backend ด้วย path เดิม Microsoft OAuth URLs ไม่ผ่าน proxy นี้
 
-Set `REACT_APP_SAFETY_API_URL` to the HTTPS API origin, for example
-`https://api.example.com`. Configure only the origin; do not append `/api` or
-an endpoint path. The frontend adds canonical `/api/...` paths itself. Build
-time configuration rejects a missing host, non-HTTPS production URL, or a URL
-with a path to prevent duplicate prefixes such as `/api/api/...`.
+Local development ใช้ relative URL แบบ same-origin ให้เว้น `REACT_APP_SAFETY_API_URL` ว่างไว้ Browser ส่ง cookie สำหรับ Local Profile ผ่าน proxy ตามปกติ ทั้งสอง server ใช้ loopback เท่านั้น
 
-## Verified routes used by the frontend
+## การใช้งาน Production
 
-| Method | Frontend path | Usage |
+กำหนด `REACT_APP_SAFETY_API_URL` เป็น HTTPS origin ที่ IT อนุมัติ เช่น `https://api.example.invalid` (ตัวอย่างเท่านั้น) ไม่ต่อท้าย `/api` หรือ endpoint path เพราะ Frontend เติม `/api/...` เอง ระบบตรวจค่าที่ไม่ถูกต้องตอน build และต้อง build ใหม่เมื่อเปลี่ยนค่า ไม่ใช้ CRA development proxy บน Production
+
+## API ที่ Frontend ใช้งาน
+
+| Method | Endpoint | การใช้งาน |
 |---|---|---|
-| GET | `/api/account/profile` | Restore local Microsoft profile session |
-| POST | `/api/account/logout` | End local Microsoft profile session |
-| POST | `/api/auth/challenge` | Obtain nonce challenge before Microsoft sign-in |
-| POST | `/api/auth/microsoft-profile-exchange` | Exchange the current Microsoft ID token |
-| GET | `/api/driver/search` | Driver Registry search |
-| GET | `/api/driver/get` | Driver Detail |
-| GET | `/api/driver/profile-image` | Driver Detail image |
-| GET | `/api/driver/health-check-document` | On-demand health document viewer |
+| GET | `/api/account/profile` | โหลด Local Profile หลัง Refresh |
+| POST | `/api/account/logout` | ล้าง Local Profile Session |
+| POST | `/api/auth/challenge` | ขอ nonce ก่อน Microsoft sign-in |
+| POST | `/api/auth/microsoft-profile-exchange` | แลก Microsoft ID token ครั้งเดียว |
+| GET | `/api/driver/search` | ค้นหารายชื่อพนักงานขับรถ |
+| GET | `/api/driver/get` | รายละเอียดพนักงาน |
+| GET | `/api/driver/profile-image` | โหลดรูปพนักงาน |
+| GET | `/api/driver/health-check-document` | เปิด PDF ตรวจสุขภาพเมื่อร้องขอ |
 
-The backend route table also defines `/api/driver/export`; the current
-frontend exports Registry data client-side and has no active request to that
-route. Legacy ERP login/profile and account settings requests keep their
-existing paths and behavior; their compatibility is outside the local
-Microsoft profile route contract.
+Backend มี `/api/driver/export` สำหรับ CSV แต่ Frontend ปัจจุบันสร้าง Excel จากข้อมูล Registry ฝั่ง client และสร้าง PDF รายบุคคลจาก Driver Detail ไม่ได้เรียก CSV route โดยตรง Legacy ERP login/profile และ account settings ยังใช้ contract เดิม ไม่ใช่ Local Profile API
+
+Production ต้องมี ERP authentication และ server-side authorization ก่อนเปิด Driver endpoints ส่วน File API ยังปิดอยู่ ดู [คู่มือส่งมอบ](it-handover.md) และ Backend `docs/api-routing.md` สำหรับ route map ทั้งหมด

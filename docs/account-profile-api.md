@@ -1,6 +1,6 @@
-# SAFE-OP Local Microsoft Account Profile API
+# คู่มือ Microsoft 365 และ Account Profile สำหรับ Local Development
 
-เอกสารนี้อธิบาย contract ที่ implement อยู่ใน backend ปัจจุบัน ใช้สำหรับ local development เท่านั้น ไม่ใช่ ERP authentication หรือ authorization policy
+เอกสารนี้อธิบาย ข้อกำหนด API ที่ Backend รองรับ ใช้สำหรับ local development เท่านั้น ไม่ใช่ ERP authentication หรือ authorization policy
 
 ## เปิดใช้งานในเครื่อง
 
@@ -26,19 +26,19 @@ DB_PASSWORD=<local-secret>
 
 Backend ตรวจ `m365_oid` เพิ่มเมื่อค่าในแถวนั้นไม่เป็น null/empty โดยเทียบกับ signed `oid` แบบไม่สนตัวพิมพ์เล็กใหญ่ หากไม่ตรงจะปฏิเสธ profile การ query ใช้ PDO connection ของ `kpattgroup_user` และ prepared statement; response มีเฉพาะ `fullname`, `role`, `posit`
 
-## Login และ exchange
+## ขั้นตอนเข้าสู่ระบบ
 
 ### 1. ขอ nonce challenge
 
 ```http
 POST /api/auth/challenge
 Origin: http://localhost:3000
-Cookie: SAFEOP_SESSION=<browser-session>
+Cookie: SAFEOP_PROFILE_SESSION=<browser-session>
 ```
 
 ไม่มี request body ใช้ `credentials: "include"` เมื่อเรียกผ่าน browser
 
-Response จริง:
+ตัวอย่าง Response ตาม Contract:
 
 ```json
 {
@@ -63,14 +63,14 @@ Frontend ต้องเริ่ม Microsoft sign-in ด้วย nonce จา
 POST /api/auth/microsoft-profile-exchange
 Origin: http://localhost:3000
 Content-Type: application/json
-Cookie: SAFEOP_SESSION=<browser-session>
+Cookie: SAFEOP_PROFILE_SESSION=<browser-session>
 
 {"id_token":"<Microsoft ID token>"}
 ```
 
 เรียกด้วย `credentials: "include"` ไม่มี `Authorization: Bearer` header Backend ตรวจ signature/JWKS, issuer, audience (`MICROSOFT_CLIENT_ID`), tenant (`MICROSOFT_TENANT_ID`), timestamps และ nonce; จากนั้น consume nonce ก่อน lookup ใช้ ID token เป็น assertion สำหรับ exchange ครั้งเดียว ไม่รับ token เดิมเป็น API credential ซ้ำ
 
-เมื่อพบ profile หนึ่งรายการ Response จริง:
+เมื่อพบ profile หนึ่งรายการ ตัวอย่าง Response ตาม Contract:
 
 ```json
 {
@@ -86,11 +86,11 @@ Cookie: SAFEOP_SESSION=<browser-session>
 
 Profile session มีเฉพาะ email, oid, tenant และเวลาหมดอายุ ไม่เก็บ ID token หรือ ERP access token ค่า role/posit เป็นค่าจากฐานข้อมูลและใช้เพื่อแสดงผลเท่านั้น
 
-## อ่าน profile หลัง refresh
+## โหลดข้อมูลบัญชีหลัง Refresh
 
 ```http
 GET /api/account/profile
-Cookie: SAFEOP_SESSION=<profile-session>
+Cookie: SAFEOP_PROFILE_SESSION=<profile-session>
 ```
 
 ส่ง `credentials: "include"` ไม่มี body หรือ token header Backend ตรวจ profile session, tenant ที่ตั้งไว้ และ lookup บัญชีอีกครั้ง จึงตอบด้วย envelope และ `data` รูปแบบเดียวกับ exchange
@@ -101,20 +101,20 @@ Cookie: SAFEOP_SESSION=<profile-session>
 
 อย่า restore profile ที่เก็บใน frontend ข้ามบัญชี ให้ถือ response จาก exchange หรือ GET profile ปัจจุบันเป็นข้อมูลแสดงผล และล้างข้อมูลใน memory/state เมื่อเริ่ม account switch หรือได้รับ 401
 
-## Logout
+## ออกจากระบบ (Logout)
 
 ```http
 POST /api/account/logout
 Origin: http://localhost:3000
 Content-Type: application/json
-Cookie: SAFEOP_SESSION=<browser-session>
+Cookie: SAFEOP_PROFILE_SESSION=<browser-session>
 
 {}
 ```
 
 ส่ง `credentials: "include"` และ `Content-Type: application/json` ซึ่งทำให้ browser ใช้ CORS preflight ตามปกติ Endpoint ตรวจ Origin ให้ตรง `FRONTEND_URL` และลบเฉพาะ local profile state หากมี session data อื่นจะหมุน session ID และคง data นั้นไว้; ถ้า profile session เป็น state เดียวจะลบ session และ expire cookie การ logout ซ้ำหรือไม่มี profile session แล้วถือว่าสำเร็จ
 
-Response จริง (ไม่มี `data`):
+ตัวอย่าง Response ตาม Contract (ไม่มี `data`):
 
 ```json
 {"status":"success","message":"Profile session logged out."}
@@ -126,13 +126,13 @@ Response จริง (ไม่มี `data`):
 
 - `config/core.php` อนุญาต CORS เฉพาะ Origin ที่ตรงกับ `FRONTEND_URL`, เปิด credentials และรองรับ methods `GET, POST, OPTIONS` กับ headers `Content-Type, Authorization, X-Requested-With` คำขอ preflight ตอบ 204
 - ใช้ PHP session cookie ไม่ใช่ LocalStorage: HttpOnly, path จาก `AUTH_COOKIE_PATH` (default `/`), domain จาก `AUTH_COOKIE_DOMAIN` (default ว่าง), SameSite จาก `AUTH_COOKIE_SAMESITE` (default `Lax`), Secure เมื่อ HTTPS/`AUTH_COOKIE_SECURE=true`/SameSite=None
-- ให้ frontend และ backend ใช้ hostname และ scheme เดียวกัน (เช่นทั้งคู่ใช้ `localhost` และ `http`) แม้ port ต่างกันได้ เพื่อให้ browser ส่ง session cookie กับ credentialed request ภายใต้ SameSite=Lax
-- ชื่อ cookie มาจาก `SESSION_NAME` หรือ `AUTH_SESSION_NAME`, default `SAFEOP_SESSION`; เป็น browser-session cookie (`lifetime=0`)
+- เปิด Browser ผ่าน `http://localhost:3000` เท่านั้น โดย CRA proxy ส่ง API ไป `127.0.0.1:8000` และรักษา Origin เดิม ดู [API Routing](api-routing.md)
+- Local Profile ใช้ชื่อ cookie จาก `AUTH_LOCAL_PROFILE_SESSION_NAME` (ค่าเริ่มต้น `SAFEOP_PROFILE_SESSION`) แยกจาก ERP session; เป็น browser-session cookie (`lifetime=0`)
 - Challenge default 300 วินาที; profile session idle default 1800 วินาที และ absolute default 3600 วินาที (`AUTH_SESSION_IDLE_TIMEOUT`, `AUTH_SESSION_ABSOLUTE_TIMEOUT`)
 - PHP session ID หมุนเมื่อสร้าง challenge และเมื่อสร้าง profile sessionสำเร็จ; logout หมุน ID หากต้องรักษา session data อื่นไว้ หรือทำลาย session เมื่อไม่มี data อื่น
-- Local profile session ไม่ทำให้ `AuthSession::authenticatedUser()` สำเร็จ จึงไม่ให้สิทธิ์เรียก Driver APIs หรือ ERP operations
+- Local Profile Session ไม่ใช่ ERP session และไม่ให้สิทธิ์ Driver API โดยทั่วไป ยกเว้น File API สองรายการที่มี Local Identity Allowlist แยกต่างหาก
 
-## Error contract จริง
+## HTTP Status และข้อความผิดพลาด
 
 ข้อผิดพลาดใช้รูปแบบจาก `sendResponse()` และไม่มี `data` เว้นแต่ระบุไว้:
 
@@ -176,4 +176,10 @@ Response จริง (ไม่มี `data`):
 - Frontend ต้องส่ง nonce ใน Microsoft sign-in request และคง cookie credentials ให้ตรง host/scheme; หาก MSAL flow ที่ใช้อยู่ไม่สามารถส่ง nonce แล้วได้ ID token ที่มี nonce กลับมา ต้องปรับ frontend exchange flow ก่อน
 - ห้ามบันทึก request body ของ exchange endpoint ใน reverse proxy/application logs เพราะมี ID token สำหรับ exchange ครั้งเดียว
 - PHP SAPI ที่ให้บริการ endpoints ต้องมี `session.save_path` ที่เขียนได้และจำกัดสิทธิ์; ในการตรวจ HTTP ภายในงานนี้ต้องกำหนด path ไปยัง temp directory เพราะ path ปริยายของ Laragon ใน sandbox เขียนไม่ได้
-- ไม่เชื่อมต่อ ERP จริงและไม่ยืนยันสิทธิ์ SELECT ของ runtime account กับฐาน production
+- Automated tests ใช้ข้อมูลจำลอง ส่วน Local Browser UAT ผ่านการทดสอบ Microsoft login และไฟล์ ERP จริงที่ได้รับอนุญาตแล้ว ไม่ได้ยืนยัน Production grants
+
+## การเข้าถึงไฟล์พนักงาน
+
+Local File API ต้องเปิด flag ฝั่ง Backend และใช้ tenant/object ID ที่ IT อนุมัติ ตรงกับ session ที่ผ่านการตรวจสอบแล้วเท่านั้น ไม่ใช้ role หรือ email จาก UI เป็นสิทธิ์เข้าถึงไฟล์ Production File API ยังปิดอยู่
+
+หมายเหตุ: Final Audit พบว่า challenge เมื่อปิด Local Profile อาจตอบ 409; ให้ IT ยืนยัน Production contract ก่อนเปิด route นี้

@@ -4,7 +4,7 @@
 
 This repository contains the SAFE-OP frontend only: Driver Information, Accident Report and Microsoft 365 sign-in UI. Backend authentication, ERP access and database operations belong to the backend repository.
 
-Established stack before repository separation (verify against package.json and lock file): React 16.13.1, react-scripts 3.4.1 (Create React App), Node.js 16.20.2, npm 8.19.4, Material Kit Pro React, Redux, React Router, @azure/msal-browser 2.39.0 and @azure/msal-react 1.5.13. Do not upgrade without approval.
+Established stack before repository separation (verify against package.json and lock file): React 16.13.1, react-scripts 3.4.4 resolved by the current lock file (the package manifest range begins at 3.4.1; Create React App), Node.js 16.20.2, npm 8.19.4, Material Kit Pro React, Redux, React Router, @azure/msal-browser 2.39.0 and @azure/msal-react 1.5.13. Do not upgrade without approval.
 
 ## Engineering workflow
 
