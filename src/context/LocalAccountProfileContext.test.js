@@ -55,7 +55,9 @@ describe('LocalAccountProfileProvider refresh restore', () => {
       localAccountId: 'local-account',
       tenantId: 'tenant'
     };
-    const profile = { fullname: 'Example User', role: 'Admin', posit: 'Staff' };
+    const profile = {
+      fullname: 'Example User', role: 'Admin', posit: 'Staff', permissions: ['driver.read']
+    };
     const instance = { getActiveAccount: jest.fn(() => account) };
     useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'none' });
     restoreAccountProfile.mockResolvedValue(profile);
@@ -80,7 +82,9 @@ describe('LocalAccountProfileProvider refresh restore', () => {
       localAccountId: 'local-account',
       tenantId: 'tenant'
     };
-    const profile = { fullname: 'Example User', role: 'Admin', posit: 'Staff' };
+    const profile = {
+      fullname: 'Example User', role: 'Admin', posit: 'Staff', permissions: ['driver.read']
+    };
     const instance = { getActiveAccount: jest.fn(() => account) };
     const loginResult = {
       uniqueId: 'login-result',

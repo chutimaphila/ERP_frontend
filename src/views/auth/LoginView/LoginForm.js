@@ -16,12 +16,14 @@ import MicrosoftIcon from 'src/components/MicrosoftIcon';
 import { msalConfigured } from 'src/auth/msalConfig';
 import {
   developmentAuthEnabled,
-  localMsalAuthEnabled
+  localMsalAuthEnabled,
+  productionErpAuthEnabled
 } from 'src/auth/developmentAuth';
 import { developmentLogin } from 'src/actions/accountActions';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 import { beginAccountProfileReauthentication } from 'src/services/localAccountProfileService';
 import { IS_DEVELOPMENT } from 'src/config';
+import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
 
 const useStyles = makeStyles((theme) => ({
   root: {},
@@ -75,8 +77,10 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
   const classes = useStyles();
   const { instance, inProgress } = useMsal();
   const isAuthenticated = useIsAuthenticated();
+  const erpAuth = useStandaloneErpAuth();
   const [error, setError] = useState('');
-  const isLoading = inProgress !== 'none';
+  const isLoading = inProgress !== 'none'
+    || (productionErpAuthEnabled && ['authenticating', 'logging-out'].includes(erpAuth.status));
 
   const handleLogin = async () => {
     if (isLoading) {
@@ -86,7 +90,9 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
     setError('');
 
     try {
-      if (localMsalAuthEnabled) {
+      if (productionErpAuthEnabled) {
+        await erpAuth.startLogin();
+      } else if (localMsalAuthEnabled) {
         await beginAccountProfileReauthentication(instance);
       } else {
         await instance.loginRedirect({ scopes: ['openid', 'profile', 'email'] });
@@ -100,7 +106,9 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
           errorCode: loginError.errorCode || 'MSAL_REDIRECT_ERROR'
         });
       }
-      setError('ไม่สามารถเริ่มการเข้าสู่ระบบ Microsoft ได้ กรุณาลองอีกครั้งหรือติดต่อผู้ดูแลระบบ');
+      if (!productionErpAuthEnabled) {
+        setError('ไม่สามารถเริ่มการเข้าสู่ระบบ Microsoft ได้ กรุณาลองอีกครั้งหรือติดต่อผู้ดูแลระบบ');
+      }
     }
   };
 
@@ -126,9 +134,14 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
       {localMsalAuthEnabled && (
         <LocalMsalAccountPicker onAccountSelected={handleLogin} />
       )}
-      {!localMsalAuthEnabled && isAuthenticated && (
+      {!localMsalAuthEnabled && !productionErpAuthEnabled && isAuthenticated && (
         <FormHelperText className={classes.helper}>
           ลงชื่อเข้าใช้ Microsoft สำเร็จแล้ว การเชื่อมต่อบัญชี SAFE-OP ยังไม่พร้อมใช้งาน
+        </FormHelperText>
+      )}
+      {(productionErpAuthEnabled && erpAuth.error) && (
+        <FormHelperText className={classes.helper} error>
+          {erpAuth.error}
         </FormHelperText>
       )}
       {error && (

@@ -19,10 +19,11 @@ import {
 import { AuthError } from '@azure/msal-browser';
 import { useMsal } from '@azure/msal-react';
 import { logout } from 'src/actions/accountActions';
-import { localMsalAuthEnabled } from 'src/auth/developmentAuth';
+import { localMsalAuthEnabled, productionErpAuthEnabled } from 'src/auth/developmentAuth';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 import { IS_DEVELOPMENT } from 'src/config';
+import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
 
 const useStyles = makeStyles((theme) => ({
   avatar: {
@@ -382,7 +383,84 @@ function LocalMsalAccount() {
   );
 }
 
+function StandaloneErpAccount() {
+  const classes = useStyles();
+  const ref = useRef(null);
+  const { enqueueSnackbar } = useSnackbar();
+  const [isOpen, setOpen] = useState(false);
+  const { instance } = useMsal();
+  const { user, logout: logoutErpSession } = useStandaloneErpAuth();
+  if (!user) return null;
+
+  const handleLogout = async () => {
+    setOpen(false);
+    try {
+      await logoutErpSession();
+    } catch (logoutError) {
+      enqueueSnackbar('ERP could not confirm logout. You remain signed in.', { variant: 'error' });
+      return;
+    }
+    try {
+      const configuration = instance.getConfiguration();
+      await instance.logoutRedirect({
+        account: instance.getActiveAccount(),
+        postLogoutRedirectUri: configuration.auth.redirectUri
+      });
+    } catch (logoutError) {
+      enqueueSnackbar('ERP session ended. Microsoft sign-out could not be completed.', { variant: 'warning' });
+    }
+  };
+
+  const fullname = user.fullname || 'ERP user';
+  return (
+    <>
+      <Box
+        display="flex"
+        alignItems="center"
+        component={ButtonBase}
+        className={classes.accountButton}
+        onClick={() => setOpen(true)}
+        ref={ref}
+      >
+        <Avatar alt="ERP user" className={classes.avatar} />
+        <Hidden smDown>
+          <Box className={classes.identity}>
+            <Typography variant="subtitle2" color="inherit" noWrap>{fullname}</Typography>
+            <Typography variant="caption" color="textSecondary" noWrap>
+              {user.role || '-'}
+              {' '}
+              ·
+              {user.posit || '-'}
+            </Typography>
+          </Box>
+        </Hidden>
+      </Box>
+      <Menu
+        onClose={() => setOpen(false)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        keepMounted
+        PaperProps={{ className: classes.popover }}
+        getContentAnchorEl={null}
+        anchorEl={ref.current}
+        open={isOpen}
+      >
+        <Box className={classes.identity} px={1} py={0.5}>
+          <Typography className={classes.identityValue} variant="subtitle2">{fullname}</Typography>
+          <Typography className={classes.identityValue} variant="caption" color="textSecondary">
+            {`Role: ${user.role || '-'}`}
+          </Typography>
+          <Typography className={classes.identityValue} variant="caption" color="textSecondary">
+            {`Position: ${user.posit || '-'}`}
+          </Typography>
+        </Box>
+        <MenuItem onClick={handleLogout}>Sign out of ERP</MenuItem>
+      </Menu>
+    </>
+  );
+}
+
 function Account() {
+  if (productionErpAuthEnabled) return <StandaloneErpAccount />;
   return localMsalAuthEnabled ? <LocalMsalAccount /> : <LegacyAccount />;
 }
 

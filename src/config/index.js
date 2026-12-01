@@ -91,6 +91,7 @@ export const MSAL_CONFIGURATION = resolveMsalConfiguration({
   redirectUri: MSAL_REDIRECT_URI
 });
 
+export const AUTH_CSRF_HEADER = readEnv('REACT_APP_AUTH_CSRF_HEADER') || 'X-CSRF-Token';
 export const DEV_MSAL_AUTH_FLAG = readEnv('REACT_APP_DEV_MSAL_AUTH');
 export const DEV_AUTH_BYPASS_FLAG = readEnv('REACT_APP_DEV_AUTH_BYPASS');
 export const GA_MEASUREMENT_ID = readEnv('REACT_APP_GA_MEASUREMENT_ID');

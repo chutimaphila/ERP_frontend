@@ -222,7 +222,7 @@ function LoginView() {
   const classes = useStyles();
 
   return (
-    <Page className={classes.page} title="Sign in | K-PATT Group System">
+    <Page className={classes.page} title="Sign in | ERP">
       <Box className={classes.shell}>
         <Container maxWidth="lg">
           <Card className={classes.card} elevation={0}>
@@ -275,7 +275,7 @@ function LoginView() {
                 Sign in
               </Typography>
               <Typography className={classes.loginSubtitle} variant="body1">
-                เข้าสู่ระบบ ERP Enterprise ด้วยบัญชี Microsoft 365 ขององค์กร
+                เข้าสู่ระบบ ERP ด้วยบัญชี Microsoft 365 ขององค์กร
               </Typography>
               <Box mt={3}>
                 <LoginForm
@@ -312,7 +312,7 @@ function LoginView() {
 
       <Container maxWidth="lg">
         <Typography className={classes.footer} component="footer">
-          © 2026 K-PATT Group Enterprise System
+          © 2026 K-PATT Group ERP
         </Typography>
       </Container>
     </Page>

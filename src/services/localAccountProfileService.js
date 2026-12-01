@@ -25,7 +25,12 @@ function readProfile(envelope) {
     || typeof data.posit !== 'string') {
     throw new Error('Account profile response is incomplete.');
   }
-  return { fullname: data.fullname, role: data.role, posit: data.posit };
+  const permissions = Array.isArray(data.permissions)
+    ? data.permissions.filter((permission) => typeof permission === 'string')
+    : [];
+  return {
+    fullname: data.fullname, role: data.role, posit: data.posit, permissions
+  };
 }
 
 export async function requestAccountChallenge() {

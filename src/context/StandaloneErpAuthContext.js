@@ -1,0 +1,267 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
+import PropTypes from 'prop-types';
+import { EventType, InteractionStatus } from '@azure/msal-browser';
+import { useMsal } from '@azure/msal-react';
+import { useHistory } from 'react-router-dom';
+import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
+import {
+  exchangeStandaloneErpIdToken,
+  logoutStandaloneErpSession,
+  requestStandaloneErpChallenge,
+  restoreStandaloneErpProfile
+} from 'src/services/standaloneErpAuthService';
+import { subscribeToDriverAuthorizationFailure } from 'src/utils/erpSessionEvents';
+
+const PENDING_NONCE_KEY = 'erp.standalone.pending-nonce';
+const AuthContext = createContext({
+  user: null,
+  status: 'loading',
+  error: null,
+  startLogin: async () => {},
+  restoreSession: async () => {},
+  logout: async () => {}
+});
+
+function authErrorMessage(error) {
+  if (error && error.status === 401) {
+    return 'Microsoft sign-in was not accepted for an eligible ERP account.';
+  }
+  if (error && error.status === 403) {
+    return 'The ERP authentication request was rejected. Check the configured application origin.';
+  }
+  if (error && error.status === 404) {
+    return 'ERP authentication is not enabled on this server.';
+  }
+  return 'Unable to connect to ERP authentication. Please try again later.';
+}
+
+function clearPendingNonce() {
+  try {
+    window.sessionStorage.removeItem(PENDING_NONCE_KEY);
+  } catch (storageError) {
+    // The nonce is short-lived and is never used as an authentication credential by itself.
+  }
+}
+
+export function StandaloneErpAuthProvider({ children }) {
+  const { instance, inProgress } = useMsal();
+  const history = useHistory();
+  const [user, setUser] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState(null);
+  const currentUser = useRef(null);
+  const restoreStarted = useRef(false);
+  const loginInProgress = useRef(false);
+  const loginResultHandled = useRef(new Set());
+  const loginResultSeen = useRef(false);
+
+  const clearUser = useCallback(() => {
+    currentUser.current = null;
+    setUser(null);
+  }, []);
+
+  const acceptProfile = useCallback((profile) => {
+    const previous = currentUser.current;
+    if (previous && previous.id !== profile.id) {
+      history.replace('/app');
+    }
+    currentUser.current = profile;
+    setUser(profile);
+    setStatus('authenticated');
+    setError(null);
+  }, [history]);
+
+  const restoreSession = useCallback(async ({ showLoading = true } = {}) => {
+    if (showLoading) setStatus('loading');
+    try {
+      const profile = await restoreStandaloneErpProfile();
+      acceptProfile(profile);
+      return profile;
+    } catch (restoreError) {
+      if (restoreError.status === 401 || restoreError.status === 404) {
+        clearUser();
+        setStatus('anonymous');
+        setError(null);
+      } else {
+        setStatus('error');
+        setError('Unable to verify the ERP application session.');
+      }
+      return null;
+    }
+  }, [acceptProfile, clearUser]);
+
+  const startLogin = useCallback(async () => {
+    if (loginInProgress.current) return;
+    loginInProgress.current = true;
+    loginResultSeen.current = false;
+    setError(null);
+    setStatus('authenticating');
+    try {
+      const nonce = await requestStandaloneErpChallenge();
+      window.sessionStorage.setItem(PENDING_NONCE_KEY, nonce);
+      await instance.loginRedirect({
+        scopes: ['openid', 'profile'],
+        nonce,
+        prompt: 'select_account'
+      });
+    } catch (loginError) {
+      clearPendingNonce();
+      loginInProgress.current = false;
+      setStatus('anonymous');
+      setError(authErrorMessage(loginError));
+    }
+  }, [instance]);
+
+  const handleLoginResult = useCallback(async (result) => {
+    const accountId = result && result.account && result.account.homeAccountId;
+    const resultId = result && (result.uniqueId || accountId);
+    const nonceClaim = result && result.idTokenClaims && result.idTokenClaims.nonce;
+    const resultKey = `${resultId || 'unknown'}:${nonceClaim || 'missing'}`;
+    if (loginResultHandled.current.has(resultKey)) return;
+    loginResultHandled.current.add(resultKey);
+    loginResultSeen.current = true;
+    loginInProgress.current = true;
+
+    let expectedNonce = null;
+    try {
+      expectedNonce = window.sessionStorage.getItem(PENDING_NONCE_KEY);
+      clearPendingNonce();
+    } catch (storageError) {
+      clearPendingNonce();
+    }
+
+    if (!expectedNonce || !result || !result.account || !result.idToken
+      || nonceClaim !== expectedNonce) {
+      loginInProgress.current = false;
+      setStatus('anonymous');
+      setError('Microsoft sign-in could not be verified. Please sign in again.');
+      return;
+    }
+
+    setStatus('authenticating');
+    setError(null);
+    try {
+      await exchangeStandaloneErpIdToken(result.idToken);
+      const profile = await restoreStandaloneErpProfile();
+      acceptProfile(profile);
+      history.replace('/app');
+    } catch (loginError) {
+      clearUser();
+      setStatus('anonymous');
+      setError(authErrorMessage(loginError));
+    } finally {
+      loginInProgress.current = false;
+    }
+  }, [acceptProfile, clearUser, history]);
+
+  useEffect(() => subscribeToMsalLoginResult(handleLoginResult), [handleLoginResult]);
+
+  useEffect(() => {
+    if (!instance || typeof instance.addEventCallback !== 'function') return undefined;
+    const callbackId = instance.addEventCallback((message) => {
+      if (message.eventType !== EventType.LOGIN_FAILURE) return;
+      let hasPendingNonce = false;
+      try {
+        hasPendingNonce = Boolean(window.sessionStorage.getItem(PENDING_NONCE_KEY));
+      } catch (storageError) {
+        hasPendingNonce = true;
+      }
+      if (!hasPendingNonce) return;
+      loginResultSeen.current = true;
+      loginInProgress.current = false;
+      clearPendingNonce();
+      setStatus('anonymous');
+      setError('Microsoft sign-in was cancelled or could not be completed.');
+    });
+    return () => {
+      if (callbackId) instance.removeEventCallback(callbackId);
+    };
+  }, [instance]);
+
+  useEffect(() => {
+    if (inProgress !== InteractionStatus.None || restoreStarted.current
+      || loginInProgress.current || loginResultSeen.current) return;
+    let pendingNonce = false;
+    try {
+      pendingNonce = Boolean(window.sessionStorage.getItem(PENDING_NONCE_KEY));
+    } catch (storageError) {
+      setStatus('error');
+      setError('Browser session storage is unavailable.');
+      restoreStarted.current = true;
+      return;
+    }
+    if (pendingNonce) return;
+    restoreStarted.current = true;
+    restoreSession();
+  }, [inProgress, restoreSession]);
+
+  useEffect(() => subscribeToDriverAuthorizationFailure((httpStatus) => {
+    if (httpStatus === 401) {
+      clearUser();
+      setStatus('anonymous');
+      setError(null);
+      return;
+    }
+    if (httpStatus === 403 && currentUser.current) {
+      const current = { ...currentUser.current, permissions: [] };
+      currentUser.current = current;
+      setUser(current);
+      restoreStandaloneErpProfile().then(acceptProfile).catch((profileError) => {
+        if (profileError.status === 401 || profileError.status === 404) {
+          clearUser();
+          setStatus('anonymous');
+          setError(null);
+        }
+      });
+    }
+  }), [acceptProfile, clearUser]);
+
+  const retryRestore = useCallback(() => {
+    restoreStarted.current = true;
+    setError(null);
+    return restoreSession();
+  }, [restoreSession]);
+
+  const logout = useCallback(async () => {
+    if (!currentUser.current) return false;
+    setStatus('logging-out');
+    try {
+      await logoutStandaloneErpSession(currentUser.current.csrfToken);
+    } catch (logoutError) {
+      setStatus('authenticated');
+      setError('ERP could not confirm logout. You remain signed in; please try again.');
+      throw logoutError;
+    }
+    clearPendingNonce();
+    clearUser();
+    setError(null);
+    setStatus('anonymous');
+    history.replace('/login');
+    return true;
+  }, [clearUser, history]);
+
+  const value = useMemo(() => ({
+    user,
+    status,
+    error,
+    startLogin,
+    restoreSession: retryRestore,
+    logout
+  }), [user, status, error, startLogin, retryRestore, logout]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+StandaloneErpAuthProvider.propTypes = {
+  children: PropTypes.node.isRequired
+};
+
+export const useStandaloneErpAuth = () => useContext(AuthContext);

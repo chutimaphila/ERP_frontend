@@ -12,12 +12,17 @@ jest.mock('axios', () => {
   const client = {
     post: jest.fn(),
     get: jest.fn(),
-    interceptors: { request: { use: jest.fn() } }
+    interceptors: { request: { use: jest.fn() }, response: { use: jest.fn() } }
   };
   return { create: jest.fn(() => client), mockClient: client };
 });
 
-const envelope = { status: 'success', data: { fullname: 'Example', role: 'Admin', posit: 'Staff' } };
+const envelope = {
+  status: 'success',
+  data: {
+    fullname: 'Example', role: 'Admin', posit: 'Staff', permissions: []
+  }
+};
 
 describe('local account profile API service', () => {
   beforeEach(() => jest.clearAllMocks());

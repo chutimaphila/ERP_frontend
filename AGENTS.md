@@ -50,11 +50,14 @@ Established stack before repository separation (verify against package.json and 
 
 ## Development checkpoint (update when status changes)
 
-- Before separation: Driver Information API (search/get/CSV) previously passed tests; MSAL configuration and provider integration exist. Post-separation regression is not yet verified.
-- Backend Phase A (Microsoft ID token validation) accepted with known limitations. ERP adapter (Phase B) and backend login/session orchestration (Phase C) are not yet implemented.
-- Current priority: repository separation and regression verification. Frontend authentication integration (Phase D) follows the agreed backend contract; do not start it prematurely.
-- Preserve completed Driver Information behavior. No production authentication readiness claim until integration and deployment verification are complete.
-
+- The application is ERP. SAFE-OP remains a business module; Driver Information is a SAFE-OP feature. Existing Driver Information search, detail, employee file access and client-side export behavior must remain intact.
+- Frontend Phase 4 authentication integration is implemented against Backend checkpoint `b87c809cd8eb4941986d6f99e824900484a29899`: Production uses Microsoft ID token challenge/exchange and a Backend-managed cookie session; the Backend profile response is the source of identity and effective permissions. The browser does not persist an ERP token or derive permissions from role names.
+- Local MSAL profile authentication and the development bypass remain development-only paths. Local Driver Information access continues to use Backend-provided `driver.read` permission and existing local file access behavior.
+- Driver Information navigation and routes require the Backend profile permission `driver.read`. Server-side API authorization remains authoritative.
+- Production authentication and file access are not enabled: Backend `DenyAllErpAccountEligibilityPolicy` remains enforced. Do not bypass it or claim Production readiness until IT approves eligibility and deployment configuration.
+- Production URL/redirect URI, API origin, CORS, cookie/session topology, CSRF origin/header, and upstream employee-file access remain pending IT confirmation. Microsoft Entra configuration was not changed.
+- Backend Local account profile now includes effective permissions by explicit approval, while remaining a Local profile session and not ERP authentication. Backend PHP CLI `REQUEST_METHOD` warning remains a Phase 5 review item.
+- Known limitations: PHP 8.1/Linux runtime compatibility and Production authentication have not been verified. Preserve dependency versions; no dependency upgrade is part of Phase 4.
 ## Repository Boundary
 
 - Expected repository root: E:\ERP_frontend

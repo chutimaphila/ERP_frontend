@@ -30,7 +30,7 @@ const Page = forwardRef(({
       {...rest}
     >
       <Helmet>
-        <title>{title}</title>
+        <title>{title ? `${title} | ERP` : 'ERP'}</title>
       </Helmet>
       {children}
     </div>

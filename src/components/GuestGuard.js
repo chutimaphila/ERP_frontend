@@ -5,45 +5,41 @@ import PropTypes from 'prop-types';
 import SplashScreen from 'src/components/SplashScreen';
 import {
   developmentAuthEnabled,
-  localMsalAuthEnabled
+  localMsalAuthEnabled,
+  productionErpAuthEnabled
 } from 'src/auth/developmentAuth';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
+import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
 
 function LegacyGuestGuard({ children }) {
   const account = useSelector((state) => state.account);
-
   const isDevelopmentUser = account.user && account.user.authenticationType === 'Development';
   const isAuthenticated = account.user && (!isDevelopmentUser || developmentAuthEnabled);
-
-  if (isAuthenticated) {
-    return <Redirect to="/app/account" />;
-  }
-
+  if (isAuthenticated) return <Redirect to="/app" />;
   return children;
 }
 
 function LocalMsalGuestGuard({ children }) {
   const { status } = useLocalMsalAccount();
+  if (status === 'loading') return <SplashScreen />;
+  if (status === 'authenticated') return <Redirect to="/app" />;
+  return children;
+}
 
-  if (status === 'loading') {
-    return <SplashScreen />;
-  }
-
-  if (status === 'authenticated') {
-    return <Redirect to="/app/safety/drivers" />;
-  }
-
+function ProductionErpGuestGuard({ children }) {
+  const auth = useStandaloneErpAuth();
+  if (['loading', 'authenticating', 'logging-out'].includes(auth.status)) return <SplashScreen />;
+  if (auth.status === 'authenticated') return <Redirect to="/app" />;
   return children;
 }
 
 function GuestGuard({ children }) {
+  if (productionErpAuthEnabled) {
+    return <ProductionErpGuestGuard>{children}</ProductionErpGuestGuard>;
+  }
   return localMsalAuthEnabled
     ? <LocalMsalGuestGuard>{children}</LocalMsalGuestGuard>
     : <LegacyGuestGuard>{children}</LegacyGuestGuard>;
 }
-
-GuestGuard.propTypes = {
-  children: PropTypes.any
-};
-
+GuestGuard.propTypes = { children: PropTypes.any };
 export default GuestGuard;

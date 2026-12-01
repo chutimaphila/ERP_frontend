@@ -2,7 +2,8 @@ import {
   NODE_ENV,
   DEV_MSAL_AUTH_FLAG,
   DEV_AUTH_BYPASS_FLAG,
-  MSAL_CONFIGURATION
+  MSAL_CONFIGURATION,
+  SAFETY_API_CONFIGURATION
 } from 'src/config';
 
 const legacyMode = { mode: 'legacy', error: null };
@@ -11,8 +12,27 @@ export const resolveAuthenticationMode = ({
   nodeEnv,
   localMsalFlag,
   bypassFlag,
-  hasMsalConfiguration
+  hasMsalConfiguration,
+  hasApiConfiguration = true,
+  msalConfigurationError = null,
+  apiConfigurationError = null
 }) => {
+  if (nodeEnv === 'production') {
+    if (!hasMsalConfiguration) {
+      return {
+        mode: 'production-erp',
+        error: msalConfigurationError || 'Production Microsoft authentication is not configured.'
+      };
+    }
+    if (!hasApiConfiguration) {
+      return {
+        mode: 'production-erp',
+        error: apiConfigurationError || 'Production ERP API is not configured.'
+      };
+    }
+    return { mode: 'production-erp', error: null };
+  }
+
   if (nodeEnv !== 'development') {
     return legacyMode;
   }
@@ -54,16 +74,21 @@ export const resolveAuthenticationMode = ({
 };
 
 export const isDevelopmentAuthEnabled = (nodeEnv, bypassFlag) => nodeEnv === 'development' && bypassFlag === 'true';
+export const isProductionErpAuthEnabled = (nodeEnv) => nodeEnv === 'production';
 
 const authenticationModeResult = resolveAuthenticationMode({
   nodeEnv: NODE_ENV,
   localMsalFlag: DEV_MSAL_AUTH_FLAG,
   bypassFlag: DEV_AUTH_BYPASS_FLAG,
-  hasMsalConfiguration: MSAL_CONFIGURATION.configured
+  hasMsalConfiguration: MSAL_CONFIGURATION.configured,
+  hasApiConfiguration: !SAFETY_API_CONFIGURATION.error,
+  msalConfigurationError: MSAL_CONFIGURATION.error,
+  apiConfigurationError: SAFETY_API_CONFIGURATION.error
 });
 
 export const authenticationMode = authenticationModeResult.mode;
 export const authenticationConfigurationError = authenticationModeResult.error;
+export const productionErpAuthEnabled = authenticationMode === 'production-erp';
 export const localMsalAuthEnabled = authenticationMode === 'local-msal';
 export const developmentAuthEnabled = authenticationMode === 'dev-bypass';
 
@@ -73,5 +98,6 @@ export const developmentUser = {
   lastName: 'User',
   email: 'dev@safe-op.local',
   authenticationType: 'Development',
-  role: 'Development'
+  role: 'Development',
+  permissions: ['driver.read']
 };

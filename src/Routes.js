@@ -51,6 +51,11 @@ const routesConfig = [
         path: '/app',
         component: () => <Redirect to="/app/safety/drivers" />
       },
+      {
+        exact: true,
+        path: '/app/access-denied',
+        component: lazy(() => import('src/views/pages/AccessDeniedView'))
+      },
       ...safetyRoutes,
       {
         component: () => <Redirect to="/404" />

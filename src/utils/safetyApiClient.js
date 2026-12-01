@@ -1,8 +1,13 @@
 import axios from 'axios';
 import { SAFETY_API_BASE_URL, SAFETY_API_CONFIGURATION_ERROR } from 'src/config';
+import { publishDriverAuthorizationFailure } from 'src/utils/erpSessionEvents';
 
 export function createSafetyApiClient(options = {}) {
-  const client = axios.create({ ...options, baseURL: SAFETY_API_BASE_URL || undefined });
+  const client = axios.create({
+    withCredentials: true,
+    ...options,
+    baseURL: SAFETY_API_BASE_URL || undefined
+  });
   client.interceptors.request.use((config) => {
     if (SAFETY_API_CONFIGURATION_ERROR) {
       const error = new Error(SAFETY_API_CONFIGURATION_ERROR);
@@ -11,6 +16,16 @@ export function createSafetyApiClient(options = {}) {
     }
     return config;
   });
+  client.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      const url = error && error.config && error.config.url;
+      if (error && error.response && /^\/api\/driver\/(?:search|get|export|profile-image|health-check-document)(?:\?|$)/.test(url || '')) {
+        publishDriverAuthorizationFailure(error.response.status);
+      }
+      return Promise.reject(error);
+    }
+  );
   return client;
 }
 

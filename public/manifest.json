@@ -1,6 +1,7 @@
 {
-  "short_name": "React App",
-  "name": "Create React App Sample",
+  "short_name": "ERP",
+  "name": "ERP — K-PATT Group",
+  "description": "ERP enterprise application with the SAFE-OP Driver Information module.",
   "icons": [
     {
       "src": "favicon.ico",
