@@ -74,6 +74,6 @@ Build output อยู่ใน `build/` ต้องกำหนด HTTPS API o
 
 ## สถานะความปลอดภัยและการส่งมอบ
 
-พร้อมส่งมอบเพื่อ Integration แต่ยังไม่พร้อม Production go-live: IT ต้องเชื่อม trusted ERP authentication, บังคับ authorization ฝั่ง Backend, assign role `Safety` / `AdminIT`, ตั้ง Server และอนุมัติ File API ก่อนเปิดใช้งานจริง Frontend route guard ไม่ใช่ security boundary
+พร้อมส่งมอบเพื่อ Integration แต่ยังไม่พร้อม Production go-live: IT ต้องเชื่อม trusted ERP authentication, บังคับ authorization ฝั่ง Backend, assign role `Admin` / `AdminIT` / `Safety`, ตั้ง Server และอนุมัติ File API ก่อนเปิดใช้งานจริง Frontend route guard ไม่ใช่ security boundary
 
 ผล `npm audit` พบ 246 vulnerabilities และ `npm audit --omit=dev` พบ 239 (21 critical) ต้องประเมินและแก้ไขหรืออนุมัติความเสี่ยงก่อน go-live ห้ามถือว่า build ผ่านแล้วปลอดภัย และไม่ควรใช้ `npm audit fix --force` โดยไม่มีแผน compatibility/regression review

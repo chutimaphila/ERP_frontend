@@ -82,7 +82,7 @@ Development PHP router รองรับ canonical routes และ legacy `.ph
 
 - Local Microsoft Account Profile flow (`challenge` → MSAL nonce → one-time ID token exchange → profile session cookie) ใช้สำหรับ local development เท่านั้น ไม่สร้าง ERP session และไม่ให้สิทธิ์ Driver API โดยทั่วไป ยกเว้น File API สองรายการภายใต้ local allowlist แยกต่างหาก
 - Production ต้องใช้ trusted ERP authentication/session context ที่มีอยู่จริง Backend ต้อง derive identity และ enforce role/permission เอง; frontend route/UI checks และ `role`/`posit` ที่แสดงผลไม่ใช่ security boundary
-- กำหนดชื่อ role แบบ case-sensitive เป็น `Safety` และ `AdminIT` แล้ว ส่วนการ assign role และ trusted ERP identity/session integration ยังเป็นงาน IT; backend authorization config ที่ว่างปฏิเสธ access โดย default ในเส้นทางที่เรียก policy
+- กำหนดชื่อ role แบบ case-sensitive ที่ได้รับ `driver.read` เป็น `Admin`, `AdminIT` และ `Safety` แล้ว ส่วนการ assign role และ trusted ERP identity/session integration ยังเป็นงาน IT; backend authorization config ที่ว่างปฏิเสธ access โดย default ในเส้นทางที่เรียก policy
 - ห้ามเปิด `ACCOUNT_PROFILE_LOCAL_M365_ENABLED` หรือ `DRIVER_FILE_INTEGRATION_ENABLED` ใน production; ห้ามนำ local test account, email, token, nonce หรือ local browser state ไปเป็น production identity
 - Driver File API ปัจจุบัน fail-closed ใน production; ต้องได้รับอนุมัติ production file access และเชื่อม trusted ERP auth/authorization ก่อน
 - Driver Support API key เป็น service credential ต้องเก็บใน backend secret store, rotate/revoke ได้ และห้ามอยู่ใน frontend bundle, Postman export หรือ log
@@ -163,7 +163,7 @@ Rollback: IT ต้องเก็บ known-good frontend build/backend release 
 ## ความปลอดภัยและข้อจำกัดที่ทราบ
 
 - Production authentication/authorization integration ของ Driver endpoints ยังไม่เสร็จตาม backend docs; อย่าเผยแพร่ endpoints ที่ไม่มีการ enforce authorization
-- IT ต้องกำหนด permission mapping และ assign role `Safety` / `AdminIT` ผ่าน ERP ที่เชื่อถือได้ ไม่ใช้ email หรือ Object ID override ใน Production
+- IT ต้องกำหนด permission mapping และ assign role `Admin` / `AdminIT` / `Safety` ผ่าน ERP ที่เชื่อถือได้ ไม่ใช้ email หรือ Object ID override ใน Production
 - Employee image/health document production integration ปิดอยู่; เอกสาร PDF เป็นข้อมูลอ่อนไหว ต้องอนุมัติ upstream permissions, retention/logging, MIME/size controls และ user authorization ก่อนเปิด
 - Driver Support ต้องมี production key ที่สุ่มอย่างปลอดภัย, secret storage, rotation/revocation, network restrictions, rate limit, duplicate-header enforcement และ authorization ใน consuming backend
 - npm audit มี advisories ตาม release evidence (239 vulnerabilities ใน dependency tree เมื่อใช้ `--omit=dev`, รวม 21 critical); เป็นผล inventory ไม่ใช่หลักฐานว่าแต่ละรายการ exploit ได้หรือไม่ได้ ห้ามกล่าวว่าแก้แล้วหรือ non-exploitable จนกว่าจะมี package-level assessment และ mitigation evidence
@@ -178,7 +178,7 @@ Rollback: IT ต้องเก็บ known-good frontend build/backend release 
 
 - [ ] ยืนยัน hosting topology, production domain/origins, deployment paths, PHP SAPI/version และ supported operating system
 - [ ] ผูก ERP trusted authentication/session context กับทุก Driver endpoint ที่เปิดเผย; ตรวจ authorization server-side สำหรับ search, detail, export และ file endpoints
-- [ ] กำหนด permission mapping และ assign role `Safety` / `AdminIT` ผ่าน ERP; ไม่ใช้ user override
+- [ ] กำหนด permission mapping และ assign role `Admin` / `AdminIT` / `Safety` ผ่าน ERP; ไม่ใช้ user override
 - [ ] อนุมัติ production employee image/health-document access, upstream file policy, data handling, limits, retention และ authorization
 - [ ] จัด provision SELECT-only database grants และยืนยัน database/table mapping กับ DBA โดยไม่เปิดเผย credentials
 - [ ] จัด production ERP API URL และ timeout policy; ยืนยัน backend-to-ERP authentication/response contract

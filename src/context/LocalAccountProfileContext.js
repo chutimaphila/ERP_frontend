@@ -33,6 +33,12 @@ export function LocalAccountProfileProvider({ children }) {
   const activeIdentity = identityKey(instance.getActiveAccount());
   const profileIdentity = useRef('');
   const profileExchangeIdentity = useRef('');
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const clearProfile = useCallback(() => {
     profileIdentity.current = '';
@@ -44,6 +50,13 @@ export function LocalAccountProfileProvider({ children }) {
     if (IS_DEVELOPMENT) {
       console.info('[SAFE-OP] MSAL LOGIN_SUCCESS received');
     }
+    if (!result || !result.idToken || !result.account || !result.idTokenClaims) {
+      setStatus('error');
+      setError('Microsoft sign in did not return a usable account profile.');
+      return;
+    }
+    const resultKey = `${result.uniqueId || result.account.homeAccountId}:${result.idTokenClaims.nonce || ''}`;
+    if (handledResults.current.has(resultKey)) return;
     let nonce;
     try {
       nonce = window.sessionStorage.getItem(nonceKey);
@@ -53,14 +66,11 @@ export function LocalAccountProfileProvider({ children }) {
       setError('Unable to complete Microsoft sign in.');
       return;
     }
-    if (!nonce || !result.idToken || !result.account || !result.idTokenClaims
-        || result.idTokenClaims.nonce !== nonce || !result.idTokenClaims.email) {
+    if (!nonce || result.idTokenClaims.nonce !== nonce || !result.idTokenClaims.email) {
       setStatus('error');
       setError('Microsoft sign in did not return a usable account profile.');
       return;
     }
-    const resultKey = `${result.uniqueId || result.account.homeAccountId}:${result.idTokenClaims.nonce || ''}`;
-    if (handledResults.current.has(resultKey)) return;
     handledResults.current.add(resultKey);
     const identity = identityKey(result.account);
     profileExchangeIdentity.current = identity;
@@ -70,7 +80,7 @@ export function LocalAccountProfileProvider({ children }) {
       console.info('[SAFE-OP] Profile exchange started');
     }
     exchangeAccountIdToken(result.idToken).then((nextProfile) => {
-      if (identityKey(instance.getActiveAccount()) !== identity) return;
+      if (!mounted.current || identityKey(instance.getActiveAccount()) !== identity) return;
       profileIdentity.current = identity;
       setProfile(nextProfile);
       setStatus('ready');
@@ -81,7 +91,7 @@ export function LocalAccountProfileProvider({ children }) {
           errorCode: requestError.errorCode || 'PROFILE_EXCHANGE_ERROR'
         });
       }
-      if (identityKey(instance.getActiveAccount()) !== identity) return;
+      if (!mounted.current || identityKey(instance.getActiveAccount()) !== identity) return;
       const statusCode = requestError.response && requestError.response.status;
       let errorMessage = 'ไม่สามารถโหลดข้อมูลบัญชีได้ กรุณาลองเข้าสู่ระบบใหม่';
       if (statusCode === 409) errorMessage = 'บัญชีผู้ใช้มีข้อมูลซ้ำ กรุณาติดต่อผู้ดูแลระบบ';
@@ -116,6 +126,7 @@ export function LocalAccountProfileProvider({ children }) {
       return undefined;
     }
     let cancelled = false;
+    setStatus('loading');
     if (IS_DEVELOPMENT) {
       console.info('[SAFE-OP] Profile restore started');
     }
@@ -149,7 +160,15 @@ export function LocalAccountProfileProvider({ children }) {
 
   const logout = useCallback(async () => {
     clearProfile();
-    await logoutAccountProfile();
+    setStatus('logging-out');
+    try {
+      await logoutAccountProfile();
+      setStatus('anonymous');
+    } catch (logoutError) {
+      setStatus('error');
+      setError('Unable to end the account profile session.');
+      throw logoutError;
+    }
   }, [clearProfile]);
   const recoverSession = useCallback(async () => {
     if (status === 'reauthenticating') return;
@@ -162,15 +181,16 @@ export function LocalAccountProfileProvider({ children }) {
       setError('เซสชันหมดอายุ กรุณายืนยันตัวตนใหม่อีกครั้ง');
     }
   }, [clearProfile, instance, status]);
+  const visibleProfile = profileIdentity.current === activeIdentity ? profile : null;
   const value = useMemo(() => ({
-    profile,
+    profile: visibleProfile,
     status,
     error,
     clearProfile,
     logout,
     recoverSession
   }), [
-    profile, status, error, clearProfile, logout, recoverSession
+    visibleProfile, status, error, clearProfile, logout, recoverSession
   ]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

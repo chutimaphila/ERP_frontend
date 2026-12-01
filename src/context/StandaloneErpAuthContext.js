@@ -62,6 +62,12 @@ export function StandaloneErpAuthProvider({ children }) {
   const loginInProgress = useRef(false);
   const loginResultHandled = useRef(new Set());
   const loginResultSeen = useRef(false);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const clearUser = useCallback(() => {
     currentUser.current = null;
@@ -83,9 +89,11 @@ export function StandaloneErpAuthProvider({ children }) {
     if (showLoading) setStatus('loading');
     try {
       const profile = await restoreStandaloneErpProfile();
+      if (!mounted.current) return null;
       acceptProfile(profile);
       return profile;
     } catch (restoreError) {
+      if (!mounted.current) return null;
       if (restoreError.status === 401 || restoreError.status === 404) {
         clearUser();
         setStatus('anonymous');
@@ -147,13 +155,17 @@ export function StandaloneErpAuthProvider({ children }) {
     }
 
     setStatus('authenticating');
+    clearUser();
     setError(null);
     try {
       await exchangeStandaloneErpIdToken(result.idToken);
+      if (!mounted.current) return;
       const profile = await restoreStandaloneErpProfile();
+      if (!mounted.current) return;
       acceptProfile(profile);
       history.replace('/app');
     } catch (loginError) {
+      if (!mounted.current) return;
       clearUser();
       setStatus('anonymous');
       setError(authErrorMessage(loginError));
@@ -214,7 +226,10 @@ export function StandaloneErpAuthProvider({ children }) {
       const current = { ...currentUser.current, permissions: [] };
       currentUser.current = current;
       setUser(current);
-      restoreStandaloneErpProfile().then(acceptProfile).catch((profileError) => {
+      restoreStandaloneErpProfile().then((profile) => {
+        if (mounted.current) acceptProfile(profile);
+      }).catch((profileError) => {
+        if (!mounted.current) return;
         if (profileError.status === 401 || profileError.status === 404) {
           clearUser();
           setStatus('anonymous');
@@ -236,10 +251,12 @@ export function StandaloneErpAuthProvider({ children }) {
     try {
       await logoutStandaloneErpSession(currentUser.current.csrfToken);
     } catch (logoutError) {
+      if (!mounted.current) throw logoutError;
       setStatus('authenticated');
       setError('ERP could not confirm logout. You remain signed in; please try again.');
       throw logoutError;
     }
+    if (!mounted.current) return true;
     clearPendingNonce();
     clearUser();
     setError(null);
