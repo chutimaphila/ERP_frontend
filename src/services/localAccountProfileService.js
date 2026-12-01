@@ -31,7 +31,7 @@ function readProfile(envelope) {
 export async function requestAccountChallenge() {
   let response;
   try {
-    response = await profileClient.post('/auth/challenge.php', null, requestConfig);
+    response = await profileClient.post('/api/auth/challenge', null, requestConfig);
   } catch (error) {
     throw requestError('challenge_request', error);
   }
@@ -62,7 +62,7 @@ export async function beginAccountProfileReauthentication(instance) {
 }
 
 export async function exchangeAccountIdToken(idToken) {
-  const response = await profileClient.post('/auth/microsoft-profile-exchange.php', { id_token: idToken }, {
+  const response = await profileClient.post('/api/auth/microsoft-profile-exchange', { id_token: idToken }, {
     ...requestConfig, headers: { 'Content-Type': 'application/json' }
   }).catch((error) => { throw requestError('profile_exchange', error); });
   if (IS_DEVELOPMENT) {
@@ -72,7 +72,7 @@ export async function exchangeAccountIdToken(idToken) {
 }
 
 export async function restoreAccountProfile() {
-  const response = await profileClient.get('/account/profile.php', requestConfig);
+  const response = await profileClient.get('/api/account/profile', requestConfig);
   if (IS_DEVELOPMENT) {
     console.info('[SAFE-OP] Profile restore response', { httpStatus: response.status });
   }
@@ -80,7 +80,7 @@ export async function restoreAccountProfile() {
 }
 
 export async function logoutAccountProfile() {
-  const response = await profileClient.post('/account/logout.php', {}, {
+  const response = await profileClient.post('/api/account/logout', {}, {
     ...requestConfig,
     headers: { 'Content-Type': 'application/json' }
   });

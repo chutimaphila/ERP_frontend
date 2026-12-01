@@ -69,7 +69,7 @@ export function normalizeDriver(item = {}) {
 }
 
 export async function fetchDrivers(params = {}) {
-  const response = await safetyClient.get('/driver/search.php', {
+  const response = await safetyClient.get('/api/driver/search', {
     params: {
       keyword: params.keyword ?? '',
       page: params.page ?? 1,
@@ -97,7 +97,7 @@ export async function fetchDrivers(params = {}) {
 }
 
 export async function getDriverByCode(code) {
-  const response = await safetyClient.get('/driver/get.php', {
+  const response = await safetyClient.get('/api/driver/get', {
     params: { code }
   });
 
@@ -109,9 +109,76 @@ export async function getDriverByCode(code) {
   return normalizeDriver(payload?.data || {});
 }
 
+function readBlobText(blob) {
+  if (typeof blob.text === 'function') return blob.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+}
+
+async function getDriverBinary(path, code, acceptedTypes) {
+  let response;
+  try {
+    response = await safetyClient.get(path, {
+      params: { code },
+      responseType: 'blob'
+    });
+  } catch (requestError) {
+    const responseBlob = requestError.response && requestError.response.data;
+    const errorHeaders = requestError.response && requestError.response.headers;
+    if (responseBlob instanceof Blob && /json/i.test(
+      errorHeaders ? errorHeaders['content-type'] : ''
+    )) {
+      try {
+        const payload = JSON.parse(await readBlobText(responseBlob));
+        requestError.message = payload.message || requestError.message;
+      } catch (parseError) {
+        // Keep the transport error when the error body is not valid JSON.
+      }
+    }
+    throw requestError;
+  }
+  const responseContentType = response.headers && response.headers['content-type'];
+  const contentType = String(responseContentType || '')
+    .split(';')[0].trim().toLowerCase();
+  const blob = response.data;
+  if (contentType === 'application/json' || contentType.endsWith('+json')) {
+    let payload = {};
+    try {
+      payload = JSON.parse(await readBlobText(blob));
+    } catch (error) {
+      payload = {};
+    }
+    const apiError = new Error(payload.message || 'Unsupported file response.');
+    apiError.status = response.status;
+    apiError.code = 'INVALID_FILE_RESPONSE';
+    throw apiError;
+  }
+  if (!acceptedTypes.includes(contentType) || !(blob instanceof Blob) || blob.size === 0) {
+    const error = new Error('Unsupported or empty file response.');
+    error.status = response.status;
+    error.code = 'INVALID_FILE_RESPONSE';
+    throw error;
+  }
+  return blob;
+}
+
+export const getDriverProfileImage = (code) => getDriverBinary(
+  '/api/driver/profile-image', code, ['image/jpeg', 'image/png', 'image/webp']
+);
+
+export const getDriverHealthCheckDocument = (code) => getDriverBinary(
+  '/api/driver/health-check-document', code, ['application/pdf']
+);
+
 export default {
   fetchDrivers,
   getDriverByCode,
+  getDriverProfileImage,
+  getDriverHealthCheckDocument,
   normalizeDriver,
   buildFullName
 };

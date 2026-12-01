@@ -1,4 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef
+} from 'react';
 import PropTypes from 'prop-types';
 import { useParams, useHistory } from 'react-router-dom';
 import {
@@ -11,27 +16,37 @@ import {
   CircularProgress,
   Container,
   Divider,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Grid,
   Hidden,
+  IconButton,
   Table,
   TableContainer,
   TableBody,
   TableCell,
   TableRow,
   Typography,
-  makeStyles
+  makeStyles,
+  useMediaQuery
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import {
-  Download as DownloadIcon,
   ArrowLeft as BackIcon,
   FileText as PdfIcon,
   Eye as ViewIcon,
-  User as UserIcon
+  User as UserIcon,
+  X as CloseIcon
 } from 'react-feather';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
-import { getDriverByCode, buildFullName } from 'src/services/driverService';
+import {
+  getDriverByCode,
+  getDriverProfileImage,
+  getDriverHealthCheckDocument,
+  buildFullName
+} from 'src/services/driverService';
 import { exportSingleDriverPdf } from 'src/utils/exportDriverPdf';
 import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 
@@ -97,6 +112,49 @@ const useStyles = makeStyles((theme) => ({
   vehicleValue: {
     textAlign: 'right',
     overflowWrap: 'anywhere'
+  },
+  profileImage: {
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    objectPosition: 'center top'
+  },
+  documentFrame: {
+    display: 'block',
+    width: '100%',
+    maxWidth: '100%',
+    height: '75vh',
+    minHeight: 320,
+    border: 0
+  },
+  documentPaper: {
+    '&.MuiDialog-paperWidthLg': {
+      maxHeight: 'calc(100% - 48px)',
+      [theme.breakpoints.down('sm')]: {
+        maxWidth: 'calc(100% - 32px)'
+      },
+      [theme.breakpoints.down('xs')]: {
+        width: '100%',
+        maxWidth: '100%',
+        height: '100%',
+        maxHeight: '100%',
+        margin: 0,
+        borderRadius: 0
+      }
+    }
+  },
+  documentContent: {
+    minWidth: 0,
+    overflowX: 'hidden',
+    [theme.breakpoints.down('xs')]: {
+      padding: theme.spacing(1.5)
+    }
+  },
+  mobileDocumentFrame: {
+    [theme.breakpoints.down('xs')]: {
+      height: 'calc(100vh - 112px)',
+      minHeight: 0
+    }
   }
 }));
 
@@ -119,12 +177,18 @@ function DriverDetailView() {
   const classes = useStyles();
   const history = useHistory();
   const isMountedRef = useIsMountedRef();
+  const { code } = useParams();
+  const isMobile = useMediaQuery((theme) => theme.breakpoints.down('xs'));
 
   const [driver, setDriver] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-
-  const { code } = useParams();
+  const [imageState, setImageState] = useState({ code: '', url: '', loading: false });
+  const [documentState, setDocumentState] = useState({ url: '', loading: false, error: '' });
+  const [documentAvailable, setDocumentAvailable] = useState(null);
+  const documentRequestCode = useRef('');
+  const activeCode = useRef(code);
+  activeCode.current = code;
 
   const loadDriverDetail = useCallback(async () => {
     if (!code) return;
@@ -150,6 +214,66 @@ function DriverDetailView() {
   useEffect(() => {
     loadDriverDetail();
   }, [loadDriverDetail]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let imageUrl = '';
+    setImageState({ code, url: '', loading: true });
+    setDocumentState({ url: '', loading: false, error: '' });
+    setDocumentAvailable(null);
+    documentRequestCode.current = '';
+    getDriverProfileImage(code).then((blob) => {
+      if (cancelled) return;
+      imageUrl = URL.createObjectURL(blob);
+      setImageState({ code, url: imageUrl, loading: false });
+    }).catch(() => {
+      if (!cancelled) setImageState({ code, url: '', loading: false });
+    });
+    return () => {
+      cancelled = true;
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+    };
+  }, [code]);
+
+  useEffect(() => () => {
+    if (documentState.url) URL.revokeObjectURL(documentState.url);
+  }, [documentState.url]);
+
+  const handleHealthDocument = async () => {
+    if (documentRequestCode.current === code || !code) return;
+    documentRequestCode.current = code;
+    setDocumentState({ url: '', loading: true, error: '' });
+    const requestedCode = code;
+    try {
+      const blob = await getDriverHealthCheckDocument(requestedCode);
+      if (activeCode.current !== requestedCode) return;
+      setDocumentAvailable(true);
+      setDocumentState({ url: URL.createObjectURL(blob), loading: false, error: '' });
+    } catch (error) {
+      if (activeCode.current !== requestedCode) return;
+      const statusCode = error.response ? error.response.status : error.status;
+      if (statusCode === 404) {
+        setDocumentAvailable(false);
+        setDocumentState({ url: '', loading: false, error: '' });
+        return;
+      }
+      let message = 'ไม่สามารถเชื่อมต่อบริการเอกสารได้';
+      if (statusCode === 401 || statusCode === 403) {
+        message = 'ไม่มีสิทธิ์เข้าถึงเอกสารนี้';
+      } else if (statusCode === 404) {
+        message = 'ไม่พบเอกสารตรวจสุขภาพ';
+      } else if (statusCode === 503) {
+        message = 'บริการเอกสารยังไม่พร้อมใช้งาน';
+      }
+      setDocumentState({ url: '', loading: false, error: message });
+    } finally {
+      if (documentRequestCode.current === requestedCode) documentRequestCode.current = '';
+    }
+  };
+
+  const closeHealthDocument = () => {
+    setDocumentState({ url: '', loading: false, error: '' });
+  };
 
   const handleBack = () => {
     history.push('/app/safety/drivers');
@@ -207,8 +331,14 @@ function DriverDetailView() {
               กลับไปทะเบียนรายชื่อ
             </Button>
             <Box display="flex" alignItems="center">
-              <Avatar className={classes.avatar}>
-                <UserIcon size={32} />
+              <Avatar
+                className={classes.avatar}
+                src={imageState.code === code ? imageState.url : ''}
+                imgProps={{ className: classes.profileImage }}
+              >
+                {imageState.loading && imageState.code === code
+                  ? <CircularProgress size={24} />
+                  : <UserIcon size={32} />}
               </Avatar>
               <Box ml={2}>
                 <Typography variant="h3" color="textPrimary">
@@ -318,24 +448,30 @@ function DriverDetailView() {
                         value={driver.HEALTHCHECKUP_DATE}
                       />
                       <InfoRow
-                        label="สถานะเอกสารตรวจสุขภาพ"
-                        value="รอการเชื่อมต่อระบบเอกสาร ERP"
-                      />
-                      <InfoRow
-                        label="การดำเนินการ"
-                        value={(
-                          <Box display="flex" gridGap={8}>
-                            <Button disabled startIcon={<ViewIcon size={16} />}>
-                              ดูเอกสาร
+                        label="เอกสารตรวจสุขภาพ"
+                        value={documentAvailable === false
+                          ? '-'
+                          : (
+                            <Button
+                              aria-label="View health-check document"
+                              title="ดูเอกสารตรวจสุขภาพ"
+                              color="primary"
+                              size="small"
+                              startIcon={<ViewIcon size={18} />}
+                              onClick={handleHealthDocument}
+                              disabled={documentState.loading}
+                            >
+                              {documentState.loading
+                                ? <CircularProgress size={16} />
+                                : 'ดูเอกสาร'}
                             </Button>
-                            <Button disabled startIcon={<DownloadIcon size={16} />}>
-                              ดาวน์โหลด PDF
-                            </Button>
-                          </Box>
-                            )}
+                          )}
                       />
                     </TableBody>
                   </Table>
+                  {documentState.error && (
+                    <Alert severity="warning">{documentState.error}</Alert>
+                  )}
                 </CardContent>
               </Card>
             </Grid>
@@ -406,6 +542,51 @@ function DriverDetailView() {
             {driver.UDATE || '-'}
           </Typography>
         </Box>
+        <Dialog
+          open={Boolean(documentState.url)}
+          onClose={closeHealthDocument}
+          disablePortal
+          fullScreen={isMobile}
+          fullWidth
+          maxWidth="lg"
+          scroll="paper"
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0
+          }}
+          PaperProps={{
+            className: classes.documentPaper
+          }}
+          BackdropProps={{
+            style: { position: 'absolute' }
+          }}
+          aria-labelledby="health-document-dialog-title"
+        >
+          <DialogTitle id="health-document-dialog-title">
+            <Box display="flex" alignItems="center" justifyContent="space-between">
+              <span>เอกสารตรวจสุขภาพ</span>
+              <IconButton
+                aria-label="Close PDF viewer"
+                onClick={closeHealthDocument}
+                size="small"
+              >
+                <CloseIcon size={20} />
+              </IconButton>
+            </Box>
+          </DialogTitle>
+          <DialogContent className={classes.documentContent} dividers>
+            {documentState.url && (
+              <iframe
+                className={`${classes.documentFrame} ${classes.mobileDocumentFrame}`}
+                src={documentState.url}
+                title="เอกสารตรวจสุขภาพ"
+              />
+            )}
+          </DialogContent>
+        </Dialog>
       </Container>
     </Page>
   );

@@ -26,6 +26,7 @@ const useStyles = makeStyles((theme) => ({
     overflow: 'hidden'
   },
   content: {
+    position: 'relative',
     flex: '1 1 auto',
     height: '100%',
     overflow: 'auto'

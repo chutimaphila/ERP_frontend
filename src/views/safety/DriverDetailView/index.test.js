@@ -2,13 +2,17 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import { getDriverByCode } from 'src/services/driverService';
+import {
+  getDriverByCode,
+  getDriverHealthCheckDocument,
+  getDriverProfileImage
+} from 'src/services/driverService';
 import { exportSingleDriverPdf } from 'src/utils/exportDriverPdf';
 import { evaluateLicense } from 'src/utils/expiryDate';
 import DriverDetailView from './index';
 
 const mockHistoryPush = jest.fn();
-const mockCode = 'public_CODE_012';
+let mockCode = 'public_CODE_012';
 const fixture = {
   CODE: mockCode,
   EMPLOYEE_CODE: '000123',
@@ -42,6 +46,8 @@ jest.mock('react-router-dom', () => ({
 }));
 jest.mock('src/services/driverService', () => ({
   getDriverByCode: jest.fn(),
+  getDriverHealthCheckDocument: jest.fn(),
+  getDriverProfileImage: jest.fn(),
   buildFullName: () => 'นาย สมชาย ตัวอย่าง'
 }));
 jest.mock('src/utils/exportDriverPdf', () => ({
@@ -71,8 +77,46 @@ jest.mock('@material-ui/core', () => {
   const element = (tag) => ({ children, ...props }) => (
     actualReact.createElement(tag, props, children)
   );
+  const DialogMock = ({
+    children,
+    open,
+    fullScreen,
+    disablePortal,
+    onClose,
+    style,
+    BackdropProps
+  }) => (open
+    ? actualReact.createElement(
+      'section',
+      {
+        'data-full-screen': fullScreen ? 'true' : 'false',
+        'data-disable-portal': disablePortal ? 'true' : 'false',
+        'data-root-position': style.position,
+        'data-backdrop-position': BackdropProps.style.position,
+        onKeyDown: (event) => {
+          if (event.key === 'Escape' && onClose) onClose(event, 'escapeKeyDown');
+        }
+      },
+      children
+    )
+    : null);
+  const AvatarMock = ({
+    children,
+    src,
+    imgProps,
+    ...props
+  }) => actualReact.createElement(
+    'div',
+    props,
+    src
+      ? actualReact.createElement('img', {
+        src,
+        ...imgProps
+      })
+      : children
+  );
   return {
-    Avatar: element('div'),
+    Avatar: AvatarMock,
     Box: element('div'),
     Button: element('button'),
     Card: element('section'),
@@ -80,16 +124,21 @@ jest.mock('@material-ui/core', () => {
     CardHeader: ({ title }) => actualReact.createElement('h2', null, title),
     CircularProgress: () => actualReact.createElement('span', null, 'loading'),
     Container: element('div'),
+    Dialog: DialogMock,
+    DialogContent: element('div'),
+    DialogTitle: element('h3'),
     Divider: () => actualReact.createElement('hr'),
     Grid: element('div'),
     Hidden: ({ children }) => actualReact.createElement('div', null, children),
+    IconButton: element('button'),
     Table: element('table'),
     TableBody: element('tbody'),
     TableCell: element('td'),
     TableRow: element('tr'),
     TableContainer: element('div'),
     Typography: element('span'),
-    makeStyles: () => () => ({})
+    useMediaQuery: () => global.window.innerWidth < 600,
+    makeStyles: () => () => ({ profileImage: 'profile-image' })
   };
 });
 jest.mock('@material-ui/lab', () => {
@@ -103,13 +152,17 @@ jest.mock('@material-ui/lab', () => {
   AlertMock.propTypes = { children: PropTypesForLab.node };
   return { Alert: AlertMock };
 });
-jest.mock('react-feather', () => ({
-  ArrowLeft: () => null,
-  Download: () => null,
-  Eye: () => null,
-  FileText: () => null,
-  User: () => null
-}));
+jest.mock('react-feather', () => {
+  const ReactForIcons = jest.requireActual('react');
+  return {
+    ArrowLeft: () => null,
+    Download: () => null,
+    Eye: () => null,
+    FileText: () => null,
+    User: () => ReactForIcons.createElement('span', { 'data-testid': 'default-driver-avatar' }),
+    X: () => null
+  };
+});
 jest.mock('src/utils/expiryDate', () => {
   const ReactForExpiry = jest.requireActual('react');
   const PropTypesForExpiry = jest.requireActual('prop-types');
@@ -132,9 +185,16 @@ describe('DriverDetailView approved data presentation', () => {
   let container;
 
   beforeEach(() => {
+    mockCode = 'public_CODE_012';
+    window.innerWidth = 1024;
     container = document.createElement('div');
     mockHistoryPush.mockClear();
     getDriverByCode.mockReset();
+    getDriverHealthCheckDocument.mockReset();
+    getDriverProfileImage.mockReset();
+    getDriverProfileImage.mockRejectedValue(new Error('synthetic image unavailable'));
+    URL.createObjectURL = jest.fn(() => 'blob:synthetic-file');
+    URL.revokeObjectURL = jest.fn();
     exportSingleDriverPdf.mockClear();
   });
 
@@ -197,17 +257,13 @@ describe('DriverDetailView approved data presentation', () => {
       .forEach((label) => expect(container.textContent).not.toContain(label));
   });
 
-  it('shows disabled health document actions and the linked vehicle details', async () => {
+  it('shows an enabled health document action and the linked vehicle details', async () => {
     await renderResolved(fixture);
-    const viewButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent.includes('ดูเอกสาร')
-    );
-    const downloadButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent.includes('ดาวน์โหลด PDF')
-    );
-    expect(viewButton.disabled).toBe(true);
-    expect(downloadButton.disabled).toBe(true);
-    expect(container.textContent).toContain('รอการเชื่อมต่อระบบเอกสาร ERP');
+    const viewButton = container.querySelector('[aria-label="View health-check document"]');
+    expect(container.textContent).toContain('เอกสารตรวจสุขภาพ');
+    expect(container.textContent).not.toContain('สถานะเอกสารตรวจสุขภาพ');
+    expect(viewButton.textContent).toContain('ดูเอกสาร');
+    expect(viewButton.disabled).toBe(false);
     expect(container.textContent).toContain('VH001');
     expect(container.textContent).toContain('70-1234');
     expect(container.textContent).toContain('Chonburi');
@@ -263,17 +319,16 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).not.toContain('ALIAS_SENTINEL');
   });
 
-  it('does not trigger navigation or PDF export from disabled document buttons', async () => {
+  it('requests the health document only after the user opens it', async () => {
     await renderResolved(fixture);
-    const buttons = Array.from(container.querySelectorAll('button'));
-    const viewButton = buttons.find((button) => button.textContent.includes('ดูเอกสาร'));
-    const downloadButton = buttons.find((button) => button.textContent.includes('ดาวน์โหลด PDF'));
+    const viewButton = container.querySelector('[aria-label="View health-check document"]');
     await act(async () => {
       Simulate.click(viewButton);
-      Simulate.click(downloadButton);
+      await Promise.resolve();
     });
     expect(mockHistoryPush).not.toHaveBeenCalled();
     expect(exportSingleDriverPdf).not.toHaveBeenCalled();
+    expect(getDriverHealthCheckDocument).toHaveBeenCalledWith(mockCode);
   });
 
   it.each([
@@ -306,6 +361,160 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).toContain('loading');
     await act(async () => resolveRequest(fixture));
     expect(container.textContent).toContain(fixture.FULL_NAME);
+  });
+
+  it('loads a detail image and revokes its object URL when the view unmounts', async () => {
+    getDriverProfileImage.mockResolvedValue(new Blob(['synthetic image'], { type: 'image/png' }));
+    await renderResolved(fixture);
+
+    expect(getDriverProfileImage).toHaveBeenCalledWith(mockCode);
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+    const profileImage = container.querySelector('img[src="blob:synthetic-file"]');
+    expect(profileImage).toBeTruthy();
+    expect(profileImage.className).toBe('profile-image');
+
+    await act(async () => ReactDOM.unmountComponentAtNode(container));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
+  });
+
+  it('keeps the default Avatar when the profile image request fails', async () => {
+    await renderResolved(fixture);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('[data-testid="default-driver-avatar"]')).toBeTruthy();
+  });
+
+  it('opens a PDF viewer on demand and revokes its object URL on unmount', async () => {
+    getDriverHealthCheckDocument.mockResolvedValue(
+      new Blob(['%PDF synthetic'], { type: 'application/pdf' })
+    );
+    await renderResolved(fixture);
+    const button = container.querySelector('[aria-label="View health-check document"]');
+
+    await act(async () => {
+      Simulate.click(button);
+      await Promise.resolve();
+    });
+
+    expect(getDriverHealthCheckDocument).toHaveBeenCalledTimes(1);
+    expect(getDriverHealthCheckDocument).toHaveBeenCalledWith(mockCode);
+    expect(container.querySelector('iframe').getAttribute('src')).toBe('blob:synthetic-file');
+    await act(async () => ReactDOM.unmountComponentAtNode(container));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
+  });
+
+  it.each([
+    [1920, false],
+    [1440, false],
+    [1024, false],
+    [768, false],
+    [390, true],
+    [320, true]
+  ])('uses the mobile full-screen viewer at %s px', async (viewportWidth, fullScreen) => {
+    window.innerWidth = viewportWidth;
+    getDriverHealthCheckDocument.mockResolvedValue(
+      new Blob(['%PDF synthetic'], { type: 'application/pdf' })
+    );
+    await renderResolved(fixture);
+    const button = container.querySelector('[aria-label="View health-check document"]');
+    await act(async () => {
+      Simulate.click(button);
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('[data-full-screen]')
+      .getAttribute('data-full-screen')).toBe(fullScreen ? 'true' : 'false');
+    expect(container.querySelector('[data-disable-portal]').getAttribute('data-disable-portal'))
+      .toBe('true');
+    expect(container.querySelector('[data-root-position]').getAttribute('data-root-position'))
+      .toBe('absolute');
+    expect(container.querySelector('[data-backdrop-position]').getAttribute('data-backdrop-position'))
+      .toBe('absolute');
+  });
+
+  it('closes the PDF viewer using its accessible close button', async () => {
+    getDriverHealthCheckDocument.mockResolvedValue(
+      new Blob(['%PDF synthetic'], { type: 'application/pdf' })
+    );
+    await renderResolved(fixture);
+    const viewButton = container.querySelector('[aria-label="View health-check document"]');
+    await act(async () => {
+      Simulate.click(viewButton);
+      await Promise.resolve();
+    });
+    const closeButton = container.querySelector('[aria-label="Close PDF viewer"]');
+    expect(closeButton).toBeTruthy();
+    await act(async () => Simulate.click(closeButton));
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
+  });
+
+  it('keeps Escape-to-close enabled for the PDF viewer', async () => {
+    getDriverHealthCheckDocument.mockResolvedValue(
+      new Blob(['%PDF synthetic'], { type: 'application/pdf' })
+    );
+    await renderResolved(fixture);
+    const viewButton = container.querySelector('[aria-label="View health-check document"]');
+    await act(async () => {
+      Simulate.click(viewButton);
+      await Promise.resolve();
+    });
+
+    await act(async () => Simulate.keyDown(container.querySelector('[data-full-screen]'), { key: 'Escape' }));
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
+  });
+
+  it('de-duplicates concurrent health document requests', async () => {
+    let resolveDocument;
+    getDriverHealthCheckDocument.mockReturnValue(new Promise((resolve) => {
+      resolveDocument = resolve;
+    }));
+    await renderResolved(fixture);
+    const button = container.querySelector('[aria-label="View health-check document"]');
+
+    await act(async () => {
+      Simulate.click(button);
+      Simulate.click(button);
+    });
+    expect(getDriverHealthCheckDocument).toHaveBeenCalledTimes(1);
+
+    await act(async () => resolveDocument(new Blob(['%PDF synthetic'], { type: 'application/pdf' })));
+  });
+
+  it('ignores a document response for a previous driver CODE', async () => {
+    let resolveDocument;
+    getDriverHealthCheckDocument.mockReturnValue(new Promise((resolve) => {
+      resolveDocument = resolve;
+    }));
+    await renderResolved(fixture);
+    const button = container.querySelector('[aria-label="View health-check document"]');
+    await act(async () => Simulate.click(button));
+
+    mockCode = 'NEXT_SYNTHETIC_CODE';
+    getDriverByCode.mockResolvedValue({ ...fixture, CODE: mockCode });
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView />, container);
+    });
+    await act(async () => resolveDocument(new Blob(['%PDF synthetic'], { type: 'application/pdf' })));
+
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('shows a safe message when the requested health document is unavailable', async () => {
+    getDriverHealthCheckDocument.mockRejectedValue({ response: { status: 404 } });
+    await renderResolved(fixture);
+    const button = container.querySelector('[aria-label="View health-check document"]');
+
+    await act(async () => {
+      Simulate.click(button);
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain('เอกสารตรวจสุขภาพ');
+    expect(container.textContent).not.toContain('ไม่พบเอกสารตรวจสุขภาพ');
+    expect(container.querySelector('[aria-label="View health-check document"]')).toBeNull();
+    expect(container.textContent).toContain('-');
   });
 
   it('shows service error with back navigation available', async () => {

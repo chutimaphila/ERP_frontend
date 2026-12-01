@@ -2,10 +2,10 @@
 import { resolveMsalConfiguration, resolveSafetyApiConfiguration } from './index';
 
 describe('frontend environment configuration', () => {
-  it('uses the local API default only in development', () => {
-    expect(resolveSafetyApiConfiguration('development', '')).toEqual({
-      baseUrl: 'http://localhost:8000', error: null
-    });
+  it('uses relative canonical API paths in development regardless of configured host', () => {
+    expect(resolveSafetyApiConfiguration('development', '')).toEqual({ baseUrl: '', error: null });
+    expect(resolveSafetyApiConfiguration('development', 'http://127.0.0.1:8000'))
+      .toEqual({ baseUrl: '', error: null });
     expect(resolveSafetyApiConfiguration('production', '')).toEqual({
       baseUrl: '', error: expect.stringContaining('REACT_APP_SAFETY_API_URL')
     });
@@ -17,6 +17,8 @@ describe('frontend environment configuration', () => {
     expect(resolveSafetyApiConfiguration('production', 'https://127.0.0.2:8000').error).toBeTruthy();
     expect(resolveSafetyApiConfiguration('production', 'https://api.example.com/').baseUrl)
       .toBe('https://api.example.com');
+    expect(resolveSafetyApiConfiguration('production', 'https://api.example.com/api').error)
+      .toContain('without a path');
   });
 
   it('allows MSAL to be omitted but validates configured redirects', () => {

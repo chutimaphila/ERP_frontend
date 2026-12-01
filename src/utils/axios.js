@@ -1,5 +1,5 @@
-import axios from 'axios';
+import createSafetyApiClient from 'src/utils/safetyApiClient';
 
-const instance = axios.create();
+const instance = createSafetyApiClient();
 
 export default instance;

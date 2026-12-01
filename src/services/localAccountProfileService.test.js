@@ -24,7 +24,7 @@ describe('local account profile API service', () => {
   it('requests challenge and returns data.nonce with credentials', async () => {
     axios.mockClient.post.mockResolvedValue({ data: { status: 'success', data: { nonce: 'nonce-value' } } });
     await expect(requestAccountChallenge()).resolves.toBe('nonce-value');
-    expect(axios.mockClient.post).toHaveBeenCalledWith('/auth/challenge.php', null, { withCredentials: true });
+    expect(axios.mockClient.post).toHaveBeenCalledWith('/api/auth/challenge', null, { withCredentials: true });
   });
 
   it('recovers expired profile session only through a fresh challenge and interactive redirect', async () => {
@@ -51,7 +51,7 @@ describe('local account profile API service', () => {
     axios.mockClient.post.mockResolvedValue({ data: envelope });
     await expect(exchangeAccountIdToken('fresh-id-token')).resolves.toEqual(envelope.data);
     expect(axios.mockClient.post).toHaveBeenCalledTimes(1);
-    expect(axios.mockClient.post).toHaveBeenCalledWith('/auth/microsoft-profile-exchange.php', {
+    expect(axios.mockClient.post).toHaveBeenCalledWith('/api/auth/microsoft-profile-exchange', {
       id_token: 'fresh-id-token'
     }, expect.objectContaining({ withCredentials: true }));
   });
@@ -59,13 +59,13 @@ describe('local account profile API service', () => {
   it('restores profile with the session cookie and no token payload', async () => {
     axios.mockClient.get.mockResolvedValue({ data: envelope });
     await expect(restoreAccountProfile()).resolves.toEqual(envelope.data);
-    expect(axios.mockClient.get).toHaveBeenCalledWith('/account/profile.php', { withCredentials: true });
+    expect(axios.mockClient.get).toHaveBeenCalledWith('/api/account/profile', { withCredentials: true });
   });
 
   it('logs out the backend profile session with credentials', async () => {
     axios.mockClient.post.mockResolvedValue({ data: { status: 'success' } });
     await expect(logoutAccountProfile()).resolves.toBeUndefined();
-    expect(axios.mockClient.post).toHaveBeenCalledWith('/account/logout.php', {}, expect.objectContaining({
+    expect(axios.mockClient.post).toHaveBeenCalledWith('/api/account/logout', {}, expect.objectContaining({
       withCredentials: true,
       headers: { 'Content-Type': 'application/json' }
     }));

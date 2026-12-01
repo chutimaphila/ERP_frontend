@@ -39,8 +39,8 @@ function resolveUrl(value, { nodeEnv, requireHttps = false } = {}) {
 }
 
 export function resolveSafetyApiConfiguration(nodeEnv, configuredUrl) {
-  if (!configuredUrl && nodeEnv === 'development') {
-    return { baseUrl: 'http://localhost:8000', error: null };
+  if (nodeEnv === 'development') {
+    return { baseUrl: '', error: null };
   }
   if (!configuredUrl) {
     return { baseUrl: '', error: 'REACT_APP_SAFETY_API_URL is required outside local development.' };
@@ -49,6 +49,10 @@ export function resolveSafetyApiConfiguration(nodeEnv, configuredUrl) {
     nodeEnv,
     requireHttps: nodeEnv === 'production'
   });
+  if (result.error) return { baseUrl: '', error: result.error };
+  if (new URL(result.url).pathname !== '/') {
+    return { baseUrl: '', error: 'REACT_APP_SAFETY_API_URL must be an API host without a path.' };
+  }
   return { baseUrl: result.url, error: result.error };
 }
 

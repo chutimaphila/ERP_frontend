@@ -300,7 +300,7 @@ function LoginView() {
                 <Typography variant="caption">
                   สงวนสิทธิ์เฉพาะบุคลากรในเครือ K-PATT Group โปรดใช้บัญชีองค์กร
                   {' '}
-                  <strong>(@kpatt.co.th)</strong>
+                  <strong>(@khungpattana.com)</strong>
                   {' '}
                   เพื่อยืนยันตัวตน
                 </Typography>
