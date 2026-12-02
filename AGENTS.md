@@ -1,8 +1,17 @@
-# SAFE-OP Frontend — AGENTS.md
+# ERP Frontend — AGENTS.md
+
+## ERP application modules
+
+- ERP is one application with three business modules: SAFE-OP, Vehicle Inspection, and K-PATT + KPI.
+- Shared frontend/backend infrastructure, authentication, authorization, layout, and configuration belong to the ERP application. Keep each module's business logic isolated.
+- SAFE-OP remains an existing module. Preserve its routes, Driver Information behavior, and `driver.read` permission contract.
+- Vehicle Inspection is an active frontend development scope under `src/views/vehicleInspection/`. The current Phase 1 scope is structural placeholders only; do not add inspection behavior, API calls, data fields, navigation entries, active routes, roles, or permissions until approved requirements exist.
+- K-PATT + KPI is planned and has no implementation scope yet.
+- Do not use SAFE-OP endpoints, business rules, or `driver.read` permission to implement Vehicle Inspection.
 
 ## Scope and stack
 
-This repository contains the SAFE-OP frontend only: Driver Information, Accident Report and Microsoft 365 sign-in UI. Backend authentication, ERP access and database operations belong to the backend repository.
+This repository contains the ERP frontend, including SAFE-OP, Vehicle Inspection, and planned K-PATT + KPI modules. Backend authentication, ERP access and database operations belong to the backend repository.
 
 Established stack before repository separation (verify against package.json and lock file): React 16.13.1, react-scripts 3.4.4 resolved by the current lock file (the package manifest range begins at 3.4.1; Create React App), Node.js 16.20.2, npm 8.19.4, Material Kit Pro React, Redux, React Router, @azure/msal-browser 2.39.0 and @azure/msal-react 1.5.13. Do not upgrade without approval.
 
