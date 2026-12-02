@@ -7,6 +7,7 @@ import LoadingScreen from 'src/components/LoadingScreen';
 import AuthGuard from 'src/components/AuthGuard';
 import GuestGuard from 'src/components/GuestGuard';
 import safetyRoutes from 'src/views/safety/routes';
+import vehicleInspectionRoutes from 'src/views/vehicleInspection/routes';
 
 const routesConfig = [
   {
@@ -57,6 +58,7 @@ const routesConfig = [
         component: lazy(() => import('src/views/pages/AccessDeniedView'))
       },
       ...safetyRoutes,
+      ...vehicleInspectionRoutes,
       {
         component: () => <Redirect to="/404" />
       }

@@ -75,3 +75,15 @@ Established stack before repository separation (verify against package.json and 
 - Do not modify E:\ERP_backend or E:\safety-officer.
 - Stop and report if the repository root is incorrect.
 - Never discard existing uncommitted changes.
+
+## Vehicle Inspection Responsive Design Requirements
+
+- All Vehicle Inspection views must support desktop, tablet, and mobile devices.
+- Preserve existing ERP responsive behavior and use the existing Material UI v4 theme breakpoints, spacing, layouts, and shared components.
+- Follow a mobile-first approach for field inspection workflows.
+- Forms, filters, tables, and cards must adapt to available screen width; use responsive tables or mobile card layouts for record lists.
+- Inputs and action buttons must be touch-friendly, with full-width actions on narrow screens when appropriate.
+- Prevent unintended page-level horizontal overflow and ensure long Thai text wraps without clipping or breaking the layout.
+- Loading, empty, success, and error states must remain readable and responsive.
+- Verify responsive behavior at representative mobile, tablet, and desktop widths before committing UI changes.
+- Do not modify shared ERP layout or introduce regressions to SAFE-OP or existing ERP layouts without approval.

@@ -1,4 +1,12 @@
-// Keep Vehicle Inspection routes inactive until module permissions and access rules are approved.
-const vehicleInspectionRoutes = [];
+import { lazy } from 'react';
+
+// Temporary authenticated preview for local UI review; never include it in production.
+const vehicleInspectionRoutes = process.env.NODE_ENV === 'development'
+  ? [{
+    exact: true,
+    path: '/app/vehicle-inspection/preview',
+    component: lazy(() => import('./FactoryInspectionView'))
+  }]
+  : [];
 
 export default vehicleInspectionRoutes;
