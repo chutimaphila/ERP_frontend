@@ -1,4 +1,4 @@
-# SAFE-OP Frontend
+# ERP Frontend — SAFE-OP Driver Information
 
 ระบบ Driver Information สำหรับเจ้าหน้าที่ความปลอดภัย (จป.) เชื่อมข้อมูลจาก ERP แบบอ่านอย่างเดียว (Read-only) พัฒนาด้วย React และ Material Kit Pro React
 
@@ -64,7 +64,7 @@ npm run build
 
 Build output อยู่ใน `build/` ต้องกำหนด HTTPS API origin และค่าที่ IT อนุมัติก่อน build จริง ปิด development authentication flags ใน Production และไม่ใช้ CRA proxy บน Server
 
-ผล Release ล่าสุดที่ได้รับ: Frontend 123/123 tests ผ่าน, ESLint 0 errors / 9 warnings, build ผ่านด้วย synthetic configuration และ Local UAT 25/25 ตาม Checklist ที่ผู้พัฒนายืนยัน ไม่ได้รันซ้ำในงานเอกสารนี้
+ผล verification ของ source checkpoint `b1f8b712022239547d6c14d522943af94bcafe4a` ที่รันวันที่ 2 ธันวาคม 2026: Jest 18 suites / 145 tests ผ่าน, ESLint 0 errors / 9 warnings, synthetic production build ผ่าน และ `npm audit` รายงาน 246 vulnerability findings (เมื่อใช้ `--omit=dev` เหลือ 239) ตัวเลข audit เป็น dependency inventory ไม่ใช่ข้อยืนยันว่าแต่ละ finding อยู่ใน bundle หรือ exploit ได้; ต้องให้ IT/security triage ก่อน go-live ส่วน Browser UAT 25/25 เป็นผลที่ผู้ทดสอบรายงานก่อนหน้านี้และไม่ได้รันซ้ำใน verification รอบนี้
 
 ## เอกสารสำหรับนักพัฒนาและ IT
 
@@ -74,6 +74,8 @@ Build output อยู่ใน `build/` ต้องกำหนด HTTPS API o
 
 ## สถานะความปลอดภัยและการส่งมอบ
 
-พร้อมส่งมอบเพื่อ Integration แต่ยังไม่พร้อม Production go-live: IT ต้องเชื่อม trusted ERP authentication, บังคับ authorization ฝั่ง Backend, assign role `Admin` / `AdminIT` / `Safety`, ตั้ง Server และอนุมัติ File API ก่อนเปิดใช้งานจริง Frontend route guard ไม่ใช่ security boundary
+ส่งมอบเพื่อให้ IT เตรียม integration ได้ แต่ยังไม่อนุมัติ Production go-live: Backend ใช้ Microsoft ID token challenge/exchange และ session cookie; `STANDALONE_ERP_AUTH_ENABLED=false` และ `ERP_ACCOUNT_ELIGIBILITY_POLICY=deny_all` เป็นค่าเริ่มต้น Production ใช้ registration `TEAMKPNSYSTEM`; Local development ใช้ Development App Registration แยกต่างหาก IT ต้องยืนยัน URL, redirect URI, cookie/CORS/CSRF/session topology และอนุมัตินโยบาย `mapped_user` ก่อนเปิด authentication
 
-ผล `npm audit` พบ 246 vulnerabilities และ `npm audit --omit=dev` พบ 239 (21 critical) ต้องประเมินและแก้ไขหรืออนุมัติความเสี่ยงก่อน go-live ห้ามถือว่า build ผ่านแล้วปลอดภัย และไม่ควรใช้ `npm audit fix --force` โดยไม่มีแผน compatibility/regression review
+Backend เป็นผู้คำนวณ effective permissions; role `Admin`, `AdminIT` และ `Safety` ได้ `driver.read` ส่วน role อื่นถูกปฏิเสธ Frontend route guard เป็นเพียง UX control ไม่ใช่ security boundary Employee File integration ปิดโดยค่าเริ่มต้นและยังรอหลักฐาน/อนุมัติ upstream file access
+
+ผล audit วันที่ 2 ธันวาคม 2026: `npm audit` พบ 246 findings (9 low, 129 moderate, 87 high, 21 critical); `npm audit --omit=dev` พบ 239 (9 low, 129 moderate, 80 high, 21 critical) และคืน exit code 1 ตาม findings ห้ามถือว่าการ build ผ่านยืนยันความปลอดภัยของ dependencies ต้องให้ IT/security ตรวจ advisory, dependency path และผลกระทบต่อ shipped bundle ก่อน go-live ไม่มีการรัน `npm audit fix`

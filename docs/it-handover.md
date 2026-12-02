@@ -1,4 +1,4 @@
-# SAFE-OP — คู่มือ Deployment และส่งมอบระบบให้ IT
+# ERP / SAFE-OP — คู่มือ Deployment และส่งมอบระบบให้ IT
 
 เอกสารนี้เป็นจุดเริ่มต้นสำหรับทีม IT ในการรวมระบบ เตรียม deployment และรับช่วงดูแล SAFE-OP ระหว่าง frontend และ backend โดยอ้างอิง API/configuration contract จากเอกสารของแต่ละ repository เอกสารนี้ไม่อนุมัติ production go-live และไม่กำหนด hostname, web server, deployment directory หรือ secret ที่ยังไม่ได้รับการยืนยัน
 
@@ -6,21 +6,22 @@
 
 | รายการ | สถานะ |
 | --- | --- |
-| Frontend repository | branch `main`, commit `f5a9be0c489fbd7ee1dcddba1d73813ba08a0f2a` |
-| Backend repository | branch `main`, commit `9235808859377d4b7d88a2226979b8bbafeda658` |
-| Working tree ขณะตรวจ | ทั้งสอง repository สะอาด |
-| Frontend regression | release evidence ที่ได้รับ: 123/123 tests passed |
-| Backend regression | release evidence ที่ได้รับ: 32/32 test files passed; PHP lint 92/92 files passed |
-| Frontend production build | release evidence ที่ได้รับ: build ผ่านด้วย synthetic configuration; ไม่ใช่ production configuration |
-| Composer audit | release evidence ที่ได้รับ: ไม่พบ security vulnerability advisories |
-| npm audit | release evidence ที่ได้รับ: 246 vulnerabilities; `--omit=dev`: 239 (9 low, 129 moderate, 80 high, 21 critical) |
-| Local browser UAT | 25/25 รายการตาม Checklist ที่ผู้พัฒนายืนยัน รวม Export Excel, Microsoft login, รูปพนักงาน และ PDF ตรวจสุขภาพ |
+| Frontend source checkpoint ก่อนแก้เอกสาร | `main`, `b1f8b712022239547d6c14d522943af94bcafe4a`; working tree สะอาด |
+| Backend source checkpoint ก่อนแก้เอกสาร | `main`, `f948a7bdb54d7a6cb535499dd9122f9a6cfeedd2`; working tree สะอาด |
+| Frontend regression (2 Dec 2026) | 18 Jest suites / 145 tests passed, exit 0 |
+| Frontend ESLint | 0 errors, 9 `no-console` warnings, exit 0 |
+| Frontend build | Isolated temporary copy without `.env*` files and with placeholder-only values compiled successfully, exit 0; มี Browserslist database warning |
+| Backend regression (2 Dec 2026) | 41/41 `*Test.php` scripts passed, exit 0 |
+| PHP lint / Composer platform | 109/109 PHP files passed; platform requirements passed on PHP 8.4.27, exit 0 |
+| Composer audit | ไม่พบ security vulnerability advisories, exit 0 |
+| npm audit | 246 findings: 9 low, 129 moderate, 87 high, 21 critical; `--omit=dev`: 239 findings: 9 low, 129 moderate, 80 high, 21 critical; ทั้งสองคำสั่งคืน exit 1 ตาม findings |
+| Browser / Production UAT | ไม่ได้รันใน Phase 6; UAT 25/25 เป็นหลักฐานที่ผู้ทดสอบรายงานก่อนหน้า ไม่ใช่ผลรอบนี้ |
 
-Commit hashes เป็น Source Code checkpoint จากรายงาน Git ก่อนแก้เอกสาร ไม่ใช่ commit เอกสารล่าสุด ส่วนตัวเลข tests, audits, build และ browser UAT เป็นผล release ที่ผู้ร้องขอส่งมา ไม่ได้รันซ้ำในงานเอกสารนี้ ควรแนบ CI/test report และ audit report ต้นฉบับเข้ากับ release record ก่อนอนุมัติ go-live
+Commit hashes เป็น source checkpoints ก่อนเริ่มแก้เอกสาร Phase 6; เอกสารที่แก้รอบนี้ยังไม่ commit ทั้งสอง working tree จึงมี documentation changes เพิ่ม ผล test/build เป็น local Windows verification บน Node.js 16.20.2, npm 8.19.4 และ PHP 8.4.27 เท่านั้น ไม่ยืนยัน PHP 8.1/Linux หรือ Production configuration
 
 ## ภาพรวมระบบและขอบเขต
 
-- SAFE-OP เป็นโมดูล Driver Information แบบ read-only สำหรับเชื่อมเข้ากับ ERP เดิม ครอบคลุม Driver Registry, Driver Detail, Excel export ฝั่ง Frontend, PDF รายบุคคล, CSV API ฝั่ง Backend, รูปพนักงาน และเอกสารตรวจสุขภาพ ตาม API ที่มีอยู่
+- ERP เป็น application; SAFE-OP เป็น business module และ Driver Information เป็น protected feature แบบ read-only ครอบคลุม Registry, Detail, Excel export ฝั่ง Frontend, PDF รายบุคคล, CSV API ฝั่ง Backend, รูปพนักงาน และเอกสารตรวจสุขภาพตาม API ที่มีอยู่
 - Accident Report ถูกนำออกจากขอบเขตระบบแล้ว
 - Frontend เป็น React single-page application ที่เรียก API ผ่าน canonical `/api/...` paths; local development ใช้ `src/setupProxy.js` ส่ง API ไป backend loopback โดยรักษา Origin เดิม ส่วน production routing ต้องตั้งโดย IT
 - Backend เป็น PHP API โดยแยก driver queries, ERP API client, Microsoft token validation, session/profile behavior, file proxy และ Driver Support service endpoint ออกจาก frontend
@@ -28,16 +29,23 @@ Commit hashes เป็น Source Code checkpoint จากรายงาน Gi
 - Driver Search เชื่อมข้อมูล `kpattgroup_admin.employee_mt` และ customer mapping ผ่าน `employee_mt.M_CUSTOMER` ไป `customer_data.CODE`; Vehicle relation ใช้ `kpattgroup_vehicles.vehicles_data` และ `DRIVER_CODE`; Account Profile local lookup อ่าน `kpattgroup_user.users` ด้วย normalized email และตรวจ `m365_oid` เมื่อมีค่า รายละเอียดและ field contract ให้ยึด backend source/API docs ไม่ใช้เอกสารนี้แทน schema migration หรือสิทธิ์ฐานข้อมูล
 - Driver Support เป็น API แบบ server-to-server ใช้ `X-API-Key`; consuming backend ต้องผูกพนักงานกับ authenticated identity และ enforce authorization เอง ห้ามส่ง key ไป browser
 
+### Standalone deployment กับ ERP integration
+
+- Standalone deployment คือการ deploy Frontend SPA และ Backend API เป็น service ที่แยกจาก ERP แต่เชื่อม ERP API/ฐานข้อมูลแบบ read-only; Backend มี standalone ERP authentication/session contract ของตัวเอง
+- การนำ SAFE-OP ไปฝังใน ERP เดิมต้องยืนยัน trusted ERP SSO/session contract, origin, route mounting และ cookie topology แยกต่างหาก; การมี standalone flow ไม่ได้ยืนยันว่า ERP เดิมเชื่อมแล้ว
+- ห้ามใช้ Local Microsoft profile cookie หรือ development bypass เป็น Production identity; Frontend permissions ใช้ควบคุม menu/route เพื่อ UX เท่านั้น Backend เป็น authorization authority
+
 ### Technology และ runtime
 
 | ส่วน | Version / compatibility |
 | --- | --- |
 | Frontend | React 16.13.1, React DOM 16.13.1, installed/locked `react-scripts` 3.4.4 (manifest range begins at 3.4.1), Material UI v4 (`@material-ui/core` 4.9.9), React Router v5 |
 | Microsoft SPA | `@azure/msal-browser` 2.39.0, `@azure/msal-react` 1.5.13 |
-| Frontend build runtime | Node.js 16.20.2, npm 8.19.4 ตาม release baseline ที่ส่งมา; ตรวจค่า exact ใน release runner ก่อน build |
-| Backend | PHP `^8.1`; backend AGENTS ระบุ local CLI 8.4.27; PHP 8.1 runtime และ Linux production runtime ยังไม่ผ่านการยืนยันใน release evidence |
-| Backend libraries | `firebase/php-jwt` 7.2.2, `vlucas/phpdotenv` 5.x (ตรวจ exact version จาก Backend `composer.lock` ก่อน deploy) |
-| PHP extensions ที่ source ใช้ | PDO MySQL (`pdo_mysql`), `mbstring`, `curl`, `openssl`, `session`, `json`; ตรวจเปิดใช้จริงบน target PHP SAPI ก่อน deploy |
+| Frontend build runtime | Node.js 16.20.2 และ npm 8.19.4 (ยืนยัน executable และ version ใน Phase 6) |
+| Composer | Composer 2.11.2 บน local verification runner; ใช้ project lockfile |
+| Backend runtime | PHP `^8.1`; ตรวจจริงบน Windows PHP 8.4.27; PHP 8.1 และ Linux ยังไม่ได้ทดสอบ |
+| Backend libraries | `firebase/php-jwt` 7.2.2, `vlucas/phpdotenv` 5.8.0 ตาม `composer.lock` |
+| PHP extensions | ตรวจ source/docs แล้วต้องมี `pdo_mysql`, `mbstring`, `curl`, `openssl`, `session`, `json`; Composer platform check เพิ่มเติมตรวจ `iconv`, `pcre` และ PHP version บนเครื่องปัจจุบัน |
 
 Version ฝั่ง JavaScript อ้างอิง package manifest/lockfile ที่ตรวจใน repository; dependency range ใน `package.json` ไม่ได้ยืนยัน package ที่ติดตั้งใน production runtime
 
@@ -65,15 +73,16 @@ Backend docs ที่มี deployment detail อยู่แล้วควร
 
 | Method | Canonical path | การใช้งาน / boundary |
 | --- | --- | --- |
-| `GET` | `/api/driver/search` | Registry search; backend ต้อง enforce user authorization ก่อนเปิด production |
-| `GET` | `/api/driver/get` | Driver Detail; รับ identifier ตาม API contract |
-| `GET` | `/api/driver/export` | Backend CSV route; frontend release ใช้ export client-side ตาม implementation ปัจจุบัน |
-| `GET` | `/api/driver/profile-image` | รูปพนักงานแบบ on-demand; file feature production ปิดอยู่ |
-| `GET` | `/api/driver/health-check-document` | PDF ตรวจสุขภาพแบบ on-demand; file feature production ปิดอยู่ |
-| `POST` | `/api/auth/challenge` | Local M365 pre-auth nonce เท่านั้น |
-| `POST` | `/api/auth/microsoft-profile-exchange` | Local M365 ID token exchange; production ปิด |
-| `GET` | `/api/account/profile` | Restore local profile-only session; production ปิด |
-| `POST` | `/api/account/logout` | Logout local profile-only session; production ปิด |
+| `GET` | `/api/driver/search` | Search; Backend revalidates standalone identity, eligibility and role permission |
+| `GET` | `/api/driver/get` | Detail; protected ด้วย middleware เดียวกัน |
+| `GET` | `/api/driver/export` | Backend CSV route; Frontend export ที่ใช้ใน Registry เป็น client-side Excel |
+| `GET` | `/api/driver/profile-image` | Binary image; production integration ปิดโดย default และต้องอนุมัติ upstream access |
+| `GET` | `/api/driver/health-check-document` | PDF; production integration ปิดโดย default และต้องอนุมัติ upstream access |
+| `POST` | `/api/auth/challenge` | One-time nonce challenge ของ standalone flow; endpoint unavailable เมื่อ auth ปิด |
+| `POST` | `/api/auth/microsoft-login` | Production standalone ID token exchange เมื่อ IT เปิดใช้งาน |
+| `POST` | `/api/auth/microsoft-profile-exchange` | Local M365 profile-only exchange เท่านั้น |
+| `GET` | `/api/account/profile` | Restore Local profile หรือ Production standalone profile ตาม mode |
+| `POST` | `/api/account/logout` | Logout Local profile หรือ Production standalone session ตาม mode |
 | `GET` | `/api/driver-support/driver`, `/vehicle`, `/vehicles` | Service-to-service endpoints; API key ฝั่ง server เท่านั้น |
 
 Development PHP router รองรับ canonical routes และ legacy `.php` paths; production web server ยังไม่ได้เลือก ต้อง map path แบบ exact และไม่ redirect POST requests รายละเอียด method, input fields, response fields และ HTTP errors อยู่ใน API docs รายไฟล์ ไม่ควรอนุมานจากตารางย่อนี้
@@ -81,10 +90,13 @@ Development PHP router รองรับ canonical routes และ legacy `.ph
 ### ขอบเขตการยืนยันตัวตนและสิทธิ์
 
 - Local Microsoft Account Profile flow (`challenge` → MSAL nonce → one-time ID token exchange → profile session cookie) ใช้สำหรับ local development เท่านั้น ไม่สร้าง ERP session และไม่ให้สิทธิ์ Driver API โดยทั่วไป ยกเว้น File API สองรายการภายใต้ local allowlist แยกต่างหาก
-- Production ต้องใช้ trusted ERP authentication/session context ที่มีอยู่จริง Backend ต้อง derive identity และ enforce role/permission เอง; frontend route/UI checks และ `role`/`posit` ที่แสดงผลไม่ใช่ security boundary
-- กำหนดชื่อ role แบบ case-sensitive ที่ได้รับ `driver.read` เป็น `Admin`, `AdminIT` และ `Safety` แล้ว ส่วนการ assign role และ trusted ERP identity/session integration ยังเป็นงาน IT; backend authorization config ที่ว่างปฏิเสธ access โดย default ในเส้นทางที่เรียก policy
+- Production standalone flow ตรวจ Microsoft ID token, tenant, audience, challenge nonce และ replay; ค้น mapping ด้วย verified tenant/object ID แล้วออก Backend-managed HttpOnly cookie session ไม่มี ERP token ใน browser storage
+- `STANDALONE_ERP_AUTH_ENABLED=false` และ `ERP_ACCOUNT_ELIGIBILITY_POLICY=deny_all` เป็นค่าเริ่มต้น Production `mapped_user` ให้ผู้ใช้ที่ map กับ ERP row ได้หนึ่งรายการผ่าน eligibility โดยไม่กรอง role แต่ schema ไม่มี status/active field; IT ต้องยอมรับข้อจำกัดนี้ก่อนตั้งค่า `mapped_user`
+- ทุก mapped user ที่ผ่าน eligibility ใช้ระบบได้; เฉพาะ role แบบ exact/case-sensitive `Admin`, `AdminIT`, `Safety` ได้ `driver.read`; role อื่นถูกปฏิเสธจาก Driver Information APIs
+- Profile/Driver requests revalidate mapping/role และ session expiration; cookie, Origin, CORS และ CSRF ใช้ contract ใน Backend docs การ logout ของ application ไม่เท่ากับ Microsoft sign-out
+- Frontend route/UI checks และ `role`/`posit` ที่แสดงผลไม่ใช่ security boundary
 - ห้ามเปิด `ACCOUNT_PROFILE_LOCAL_M365_ENABLED` หรือ `DRIVER_FILE_INTEGRATION_ENABLED` ใน production; ห้ามนำ local test account, email, token, nonce หรือ local browser state ไปเป็น production identity
-- Driver File API ปัจจุบัน fail-closed ใน production; ต้องได้รับอนุมัติ production file access และเชื่อม trusted ERP auth/authorization ก่อน
+- Driver File feature gate ปิดโดย default; แม้จะผ่าน user authorization แล้ว IT ยังต้องยืนยันว่า upstream employee-file endpoints มีการป้องกันที่เหมาะสม เพราะหลักฐาน upstream authentication/authorization ยังไม่พร้อม
 - Driver Support API key เป็น service credential ต้องเก็บใน backend secret store, rotate/revoke ได้ และห้ามอยู่ใน frontend bundle, Postman export หรือ log
 
 ## ขั้นตอนเตรียม Deployment
@@ -121,16 +133,19 @@ Frontend เป็น static build จาก `build/`; จัดวางตา�
 
 ### Backend configuration และ PHP runtime
 
-ใช้ backend `.env.example` และ `docs/backend-configuration.md` เป็น reference โดย provision ค่าจริงจาก IT secret/config management เท่านั้น กลุ่มสำคัญประกอบด้วย `APP_ENV`, `DB_*`, `ERP_API_BASE_URL`, `FRONTEND_URL`, `SESSION_*`, `AUTH_*`, `MICROSOFT_*`, `DRIVER_SUPPORT_*` และ `DRIVER_FILE_INTEGRATION_ENABLED` อย่าคัดลอก local values ไป production
+ใช้ Frontend `.env.production.example` และ Backend `.env.production.example` เป็นรายการชื่อตัวแปรเท่านั้น; provision ค่าจริงจาก IT secret/config management โดยไม่เปิดหรือคัดลอก `.env` จริง กลุ่ม Frontend ได้แก่ `REACT_APP_SAFETY_API_URL`, `REACT_APP_MSAL_CLIENT_ID`, `REACT_APP_MSAL_TENANT_ID`, `REACT_APP_MSAL_REDIRECT_URI`, `REACT_APP_AUTH_CSRF_HEADER`, `REACT_APP_DEV_MSAL_AUTH`, `REACT_APP_DEV_AUTH_BYPASS`, `REACT_APP_GA_MEASUREMENT_ID` กลุ่ม Backend ได้แก่ `APP_ENV`, `DB_*`, `ERP_API_BASE_URL`, `ERP_API_TIMEOUT`, `FRONTEND_URL`, `SESSION_*`, `AUTH_*`, `MICROSOFT_*`, `STANDALONE_ERP_AUTH_ENABLED`, `ERP_ACCOUNT_ELIGIBILITY_POLICY`, `ACCOUNT_PROFILE_LOCAL_M365_ENABLED`, `DRIVER_FILE_INTEGRATION_ENABLED` และ `DRIVER_SUPPORT_*` ยึดค่าที่อนุมัติและคำอธิบายในตัวอย่าง/Backend configuration docs; อย่าคัดลอก Local values ไป Production
 
 ก่อนเปิด traffic ให้ตรวจ:
 
 - PHP runtime รองรับ `^8.1` และเปิด extensions ที่โค้ดใช้: `pdo_mysql`, `mbstring`, `curl`, `openssl`, `session`, `json`; ตรวจ Composer platform requirements บน PHP SAPI เดียวกับ web request
 - `APP_ENV` เป็น `production`; local-only account profile และ file integrations คงปิด; Driver Support คงปิดจนมีอนุมัติ production ครบ
+- Production Frontend ใช้ app registration `TEAMKPNSYSTEM`; Local ใช้ Development App Registration แยกกัน ตั้ง client/tenant IDs ให้ตรง environment และลงทะเบียน redirect URI ที่ตรงกับ `REACT_APP_MSAL_REDIRECT_URI` บน app registration ที่ถูกต้อง ห้ามใส่ client secret ใน SPA
+- คง `STANDALONE_ERP_AUTH_ENABLED=false` และ `ERP_ACCOUNT_ELIGIBILITY_POLICY=deny_all` จนกว่าจะอนุมัติเปิด Production แยกเป็น change record; `mapped_user` ต้องได้รับการอนุมัติจาก IT เนื่องจากไม่มีสถานะ active ใน user schema
 - `DB_USERNAME` เป็น least-privilege/read-only account สำหรับ query ERP ที่อนุมัติ; ห้ามให้ write/schema privileges
 - `ERP_API_BASE_URL` เป็น HTTPS origin ตามที่ IT จัดให้; `FRONTEND_URL` เป็น HTTPS origin ที่ตรงตัว ไม่มี path/query/trailing path และ CORS อนุญาตเฉพาะ origin ที่อนุมัติ
 - TLS ใช้ทั้ง browser-to-server และ backend upstream requests; หากมี reverse proxy ให้กำหนด trusted proxy headers, HTTPS enforcement, request size/timeouts, rate limits และการกรอง duplicate security headers
 - PHP `session.save_path` เขียนได้เฉพาะ runtime identity และอยู่นอก public document root; กำหนด `MICROSOFT_JWKS_CACHE_DIR` เป็น absolute path นอก document root ด้วย restricted permissions
+- สำหรับหลาย PHP workers/nodes ให้ IT ยืนยันว่า session store ใช้ร่วมกันหรือมี routing แบบ sticky ที่เหมาะสม; ห้ามสมมติว่า local filesystem session files แชร์ข้าม host ได้
 - Log และ monitoring ต้อง redact cookies, authorization headers, API keys, ID token, employee data และ upstream document references
 
 ### Web-server routing และ public document root
@@ -146,6 +161,42 @@ Production server ยังไม่ได้เลือกและไม่�
 
 มีเพียง runtime directories ที่จำเป็นต้อง writable โดย web/PHP process: PHP session storage และ absolute JWKS cache directory ที่อยู่นอก document root ควรสร้างโดย deployment automation/IT และจำกัด permission ตาม service identity ไม่มีการยืนยัน path ของ production log/cache/upload ที่เฉพาะเจาะจงใน release นี้; ห้ามเดา path หรือเปิด writable permission แบบกว้าง
 
+ตัวอย่างตรวจสอบบน Linux หลัง IT กำหนด path (แทน placeholder ผ่าน deployment configuration; ห้ามนำ secret/path ส่วนตัวลง Git):
+
+```sh
+php -v
+php --ini
+php -m
+php -i | grep -E 'session.save_path|session.use_strict_mode|session.use_only_cookies'
+composer check-platform-reqs
+stat -c '%U:%G %a %n' "$SESSION_DIR" "$JWKS_CACHE_DIR"
+test -w "$SESSION_DIR" && test -w "$JWKS_CACHE_DIR"
+```
+
+PHP 8.1/Linux compatibility ยังไม่ได้รันใน environment นี้; IT ต้องรัน checks บน PHP SAPI ที่ให้บริการ HTTP จริง รวมถึง `composer install --no-dev --prefer-dist --optimize-autoloader`, PHP lint และ Backend test scripts ก่อนเปิด traffic ตัวอย่างคำสั่งตรวจหลังติดตั้ง dependencies:
+
+```sh
+composer check-platform-reqs
+composer audit --locked
+find . -path ./vendor -prune -o -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+for file in tests/*Test.php; do php "$file" || exit 1; done
+php -r '$p=ini_get("session.save_path"); echo (is_string($p) && is_writable($p)) ? "session path writable\n" : "session path unavailable\n";'
+php -r '$p=$_ENV["MICROSOFT_JWKS_CACHE_DIR"] ?? ""; echo (is_string($p) && $p !== "" && is_writable($p)) ? "JWKS cache writable\n" : "JWKS cache unavailable\n";'
+```
+
+Frontend CI/deployment checks ใช้ lockfile และ runtime ที่อนุมัติ; production build variables เป็น public browser configuration และห้ามมี secrets:
+
+```sh
+node --version
+npm --version
+npm ci
+npm run lint
+npm test -- --watchAll=false --runInBand
+npm run build
+npm audit
+npm audit --omit=dev
+```
+
 ### Smoke test และ rollback
 
 Smoke test หลัง deploy ใน environment ที่ได้รับอนุมัติ:
@@ -154,7 +205,7 @@ Smoke test หลัง deploy ใน environment ที่ได้รับอ
 2. เรียก canonical API แบบ unauthenticated ตาม policy แล้วตรวจ expected status/error envelope; ยืนยัน unknown route เป็น 404 และ internal files เข้าจาก HTTP ไม่ได้
 3. ตรวจ Driver Search/Detail ด้วยผู้ใช้ที่ผ่าน ERP auth และได้รับสิทธิ์ โดยตรวจ leading zeros, filter, pagination และ CSV behavior โดยไม่เก็บข้อมูลบุคคลใน test artifact
 4. ตรวจ image/PDF เฉพาะหลัง IT อนุมัติ trusted file integration; ยืนยัน no-store, MIME, size limit, access denial และไม่มี reference/token ใน browser response/log
-5. ทดสอบ login/logout/session expiry และ role denial ตาม production ERP contract; local M365 profile endpoints ต้องยัง unavailable ใน production
+5. ก่อนอนุมัติเปิด authentication ให้ยืนยัน endpoints ตอบ unavailable เมื่อ flag ปิด; หลังได้รับอนุมัติจึงทดสอบ TEAMKPNSYSTEM login/logout/session expiry และ role denial ด้วย test identities ที่ IT จัดเตรียม Local M365 profile exchange ต้อง unavailable ใน production
 6. หากใช้ Driver Support ให้ทดสอบจาก consuming backend ด้วย secret จาก secret store; ยืนยัน frontend ไม่เห็น API key และ consumer enforce driver-level authorization
 7. บันทึกผล, timestamp, deployment commit, config version identifier (ห้าม secret) และผู้อนุมัติ
 
@@ -162,31 +213,61 @@ Rollback: IT ต้องเก็บ known-good frontend build/backend release 
 
 ## ความปลอดภัยและข้อจำกัดที่ทราบ
 
-- Production authentication/authorization integration ของ Driver endpoints ยังไม่เสร็จตาม backend docs; อย่าเผยแพร่ endpoints ที่ไม่มีการ enforce authorization
-- IT ต้องกำหนด permission mapping และ assign role `Admin` / `AdminIT` / `Safety` ผ่าน ERP ที่เชื่อถือได้ ไม่ใช้ email หรือ Object ID override ใน Production
-- Employee image/health document production integration ปิดอยู่; เอกสาร PDF เป็นข้อมูลอ่อนไหว ต้องอนุมัติ upstream permissions, retention/logging, MIME/size controls และ user authorization ก่อนเปิด
+- Production authentication/authorization implementation มีอยู่แต่ปิดด้วย `STANDALONE_ERP_AUTH_ENABLED=false`; ไม่มี Production sign-in/runtime verification ใน Phase 6
+- Eligibility `mapped_user` ใช้ unique verified `m365_oid` mapping แต่ไม่ตรวจ account active status; ต้องมี IT approval หรือมี authoritative eligibility contract แยกต่างหากก่อนเปิด
+- Driver permission ใช้ exact roles `Admin`, `AdminIT`, `Safety`; Role changes/mapping are re-read per protected request; Frontend display values are not trusted for access control
+- Employee image/health document Production feature ปิดโดย default; upstream ERP file authentication/authorization ยังไม่มีหลักฐานยืนยัน แม้ backend จะตรวจ user/session/role, MIME, size และ references ก่อน proxy ก็ตาม ห้ามเปิดจน upstream owner ยืนยัน policy และ connectivity
 - Driver Support ต้องมี production key ที่สุ่มอย่างปลอดภัย, secret storage, rotation/revocation, network restrictions, rate limit, duplicate-header enforcement และ authorization ใน consuming backend
-- npm audit มี advisories ตาม release evidence (239 vulnerabilities ใน dependency tree เมื่อใช้ `--omit=dev`, รวม 21 critical); เป็นผล inventory ไม่ใช่หลักฐานว่าแต่ละรายการ exploit ได้หรือไม่ได้ ห้ามกล่าวว่าแก้แล้วหรือ non-exploitable จนกว่าจะมี package-level assessment และ mitigation evidence
+- npm audit รอบนี้พบ 246 findings (9 low, 129 moderate, 87 high, 21 critical); `--omit=dev` พบ 239 (9 low, 129 moderate, 80 high, 21 critical) `--omit=dev` ยังรวม CRA/build-time package ที่ประกาศใน `dependencies`; จำนวนนี้จึงไม่ใช่จำนวน vulnerability ใน shipped JavaScript bundle ให้ IT/security ทำ package-path, reachability และ remediation/risk acceptance review ก่อน go-live
 - Legacy stack (React 16, CRA 3, Material UI 4 และ PHP target floor 8.1) มีข้อจำกัด compatibility/support; การอัปเกรดต้องเป็นงาน change แยกพร้อม regression/security review ไม่อยู่ใน release นี้
-- Backend docs ระบุ PHP 8.1 และ Linux runtime ยังไม่ผ่าน verification; Composer audit ที่ผู้พัฒนารันภายหลังไม่พบ advisory; ควรตรวจซ้ำก่อน go-live
-- เอกสาร Backend ได้ปรับเงื่อนไข File API ให้ตรงกันแล้วตามรายงานล่าสุด: local profile session + loopback + tenant/object allowlist ที่ IT อนุมัติ; Production ตอบ 503 แม้เปิด flag
+- Backend ใช้ PHP `^8.1`; รอบนี้ตรวจจริงเฉพาะ Windows PHP 8.4.27, Composer platform check ผ่านและ `composer audit` ไม่พบ advisory ณ 2 ธันวาคม 2026; PHP 8.1/Linux SAPI ยังไม่ผ่าน verification
+- ESLint ผ่าน 0 errors / 9 `no-console` warnings จาก sanitized development diagnostics; Jest มี Material UI mock DOM prop warnings ที่บันทึกเป็น TD-DET-016 และ Browserslist เตือน `caniuse-lite` เก่าใน build ทั้งสองรายการยังไม่ใช่การยืนยันว่า Browser Console ปลอด warning ใหม่
+- Local File API ใช้ Local profile session + loopback + tenant/object allowlist; Production feature gate ปิดโดย default การเปิด flag เพียงค่าเดียวไม่เพียงพอ และยังไม่มีหลักฐานยืนยัน upstream ERP file authentication/authorization
 - API contract และ API docs ไม่แทนการตรวจ schema/permissions ใน production database; การตรวจครั้งนี้ไม่เชื่อมฐานข้อมูล production
+
+### สถานะ Dependency Security
+
+| กลุ่ม | ผลที่ยืนยันได้ | สิ่งที่ยังไม่ยืนยัน |
+|---|---|---|
+| Frontend application dependencies | `npm audit --omit=dev` รายงาน 239 findings ใน dependency graph ที่ไม่ใช่ `devDependencies` | ไม่ได้ยืนยันว่าแต่ละ dependency ถูกนำเข้า shipped bundle หรือ path นั้นเรียกใช้ได้จาก feature จริง |
+| Frontend development dependencies | Full `npm audit` รายงาน 246 findings; เพิ่มจาก `--omit=dev` อีก 7 findings ใน aggregate | ต้องตรวจราย package/advisory และแยก dependency path ก่อนตัดสิน remediation |
+| Build-time dependencies | `react-scripts` 3.4.4 ถูกประกาศใต้ `dependencies`; จึงยังรวมอยู่ใน `--omit=dev` tree แม้จะใช้ใน build | จำนวนจาก `--omit=dev` ไม่ใช่จำนวน runtime code ที่อยู่ใน JS bundle |
+| Backend Composer dependencies | `composer audit --locked` ไม่พบ advisory ใน run นี้ | ไม่ยืนยัน PHP 8.1/Linux runtime compatibility หรือความเสี่ยงของระบบอื่นที่ไม่อยู่ใน lockfile |
+
+NPM audit ยืนยัน advisory findings ใน dependency graph ตาม registry ณ วันที่ 2 ธันวาคม 2026 ตัวอย่าง direct findings ที่รายงาน ได้แก่ `axios`, `chart.js`, `draft-js`, `js-cookie`, `jsonwebtoken`, `lodash`, `moment`, `prismjs`, `react-markdown` และ `react-scripts` ระดับ High; `react-quill` และ `uuid` ระดับ Moderate ส่วน `eslint`, `eslint-plugin-mdx` และ `mdx-loader` เป็น Dev dependency findings ระดับ High รายงานระบุว่า fix หลายรายการต้องใช้ major upgrade และ `react-draft-wysiwyg` ไม่มี automatic fix
+
+นี่เป็น verified advisory match กับ package graph ไม่ใช่ข้อยืนยัน exploitability/reachability ใน shipped bundle และยังไม่ได้ review advisory ทีละรายการหรือเส้นทางเรียกใช้ ห้ามปิด finding ด้วยการอัปเกรดอัตโนมัติ ให้ security owner จัดทำ remediation plan ที่เข้ากันกับ React 16/CRA 3 หรือ formal risk acceptance พร้อม owner และ deadline ก่อน go-live
+
+### Troubleshooting
+
+| อาการ | จุดตรวจสอบ |
+|---|---|
+| Frontend แจ้ง API URL configuration invalid | ตรวจ `REACT_APP_SAFETY_API_URL` ให้เป็น HTTPS origin ไม่มี path/query/credentials และ rebuild หลังแก้ค่า |
+| Microsoft login ตอบ `404` | ตรวจ `STANDALONE_ERP_AUTH_ENABLED`; ค่าเริ่มต้นปิดและต้องไม่เปลี่ยนโดยไม่มี IT approval |
+| Microsoft login ตอบ `401` | ตรวจ TEAMKPNSYSTEM tenant/audience, ID token, one-time challenge nonce และ exact unique `m365_oid` mapping; ห้ามใช้ token เก่าหรือแก้ role ที่ Frontend |
+| API ตอบ `403` | ตรวจ exact `FRONTEND_URL`/Origin, CSRF header สำหรับ logout, หรือ permission `driver.read` จาก Backend profile; ห้ามแก้ด้วย Frontend-only role override |
+| Profile/Driver session กลับเป็น unauthenticated | ตรวจ PHP session cookie attributes, secure HTTPS topology, shared session storage/load balancing, session expiration และ identity mapping refresh |
+| รูปหรือ PDF ตอบ `503` | ตรวจ `DRIVER_FILE_INTEGRATION_ENABLED`, standalone auth/policy configuration และการอนุมัติ upstream file access; อย่าเปิด feature โดยไม่ตรวจ upstream authorization |
+| API route ตอบ `404` ใน Production | ตรวจ exact canonical route mapping และยืนยันว่า web server ไม่ redirect method/URI; ห้ามใช้ development `router.php` เป็น access control |
+| Audit exit code เป็น `1` | npm audit คืน non-zero เมื่อพบ advisory findings; บันทึก report/owner และ disposition อย่ารัน `npm audit fix` โดยอัตโนมัติ |
 
 ## IT handover checklist
 
 ### IT-owned responsibilities ก่อน deployment
 
 - [ ] ยืนยัน hosting topology, production domain/origins, deployment paths, PHP SAPI/version และ supported operating system
-- [ ] ผูก ERP trusted authentication/session context กับทุก Driver endpoint ที่เปิดเผย; ตรวจ authorization server-side สำหรับ search, detail, export และ file endpoints
-- [ ] กำหนด permission mapping และ assign role `Admin` / `AdminIT` / `Safety` ผ่าน ERP; ไม่ใช้ user override
-- [ ] อนุมัติ production employee image/health-document access, upstream file policy, data handling, limits, retention และ authorization
+- [ ] ยืนยัน topology ว่าจะ deploy standalone หรือ integrate เข้า ERP เดิม; ถ้า integrate ต้องยืนยัน ERP SSO/session contract แยกจาก standalone Backend flow
+- [ ] ยืนยัน `TEAMKPNSYSTEM` app registration, public client/tenant IDs, exact HTTPS redirect URI, logout URI และ ownership ของ Entra configuration
+- [ ] อนุมัติ account eligibility: ตรวจ unique `users.m365_oid` mapping, ยอมรับข้อจำกัดไม่มี active-status หรือกำหนด authoritative rule ก่อนเปลี่ยนจาก `deny_all` เป็น `mapped_user`; เปิด `STANDALONE_ERP_AUTH_ENABLED` เฉพาะ change ที่ได้รับอนุมัติ
+- [ ] ตรวจ server-side authorization สำหรับ Search, Detail, Export และ file endpoints; ยืนยันเฉพาะ roles `Admin` / `AdminIT` / `Safety` ได้ `driver.read`
+- [ ] อนุมัติ employee image/health-document upstream authentication/authorization, data handling, limits, retention และ audit ก่อนเปิด file integration
 - [ ] จัด provision SELECT-only database grants และยืนยัน database/table mapping กับ DBA โดยไม่เปิดเผย credentials
 - [ ] จัด production ERP API URL และ timeout policy; ยืนยัน backend-to-ERP authentication/response contract
 - [ ] กำหนด production frontend CORS origin, HTTPS/TLS, cookie/session flags, CSRF behavior และ trusted proxy behavior
 - [ ] กำหนด document root/routing allowlist, internal-file denial, writable paths, ownership/permissions, backups, monitoring และ log redaction
 - [ ] อนุมัติ/จัดการ Driver Support production key ผ่าน secret manager พร้อม rotation/revocation, network restrictions และ consumer authorization
 - [ ] ให้ security team triage npm advisories ทั้งหมด รวมถึง critical; เลือก remediation หรือบันทึก formal risk acceptance ก่อน go-live
-- [ ] ยืนยัน PHP 8.1+/Linux compatibility และ extension availability บน target host; รัน Composer platform checks และ smoke tests
+- [ ] ยืนยัน PHP `^8.1`, Linux SAPI compatibility และ extension availability บน target host; รัน Composer platform checks, all backend tests, PHP lint และ smoke tests
 - [ ] เลือก production build-time frontend config จาก approved values โดยไม่ใช้ local M365 profile flow หรือ development bypass
 
 ### เกณฑ์รับมอบระบบ
@@ -199,7 +280,7 @@ Rollback: IT ต้องเก็บ known-good frontend build/backend release 
 
 ### เกณฑ์อนุมัติเปิดใช้งานจริง
 
-Go-live ต้องมีการอนุมัติแยกจาก handover: server-side authentication และ authorization พร้อม, roles ที่อนุมัติแล้ว, file policy อนุมัติแล้วหรือปิด, deployment config/HTTPS/CORS/document-root ผ่าน review, vulnerability disposition อนุมัติ, production smoke tests ผ่าน และ business/IT owners ลงนาม acceptance
+Go-live ต้องมีการอนุมัติแยกจาก handover: `mapped_user`/eligibility rule ได้รับการอนุมัติ, Production authentication flag เปิดด้วย change approval, TEAMKPNSYSTEM redirect/config ถูกยืนยัน, server-side authorization ผ่าน, file integration อนุมัติหรือปิด, deployment config/HTTPS/CORS/CSRF/session/document-root ผ่าน review, npm findings มี remediation หรือ formal risk acceptance, PHP 8.1/Linux checks และ Production UAT ผ่าน และ business/IT owners ลงนาม acceptance
 
 ## ข้อมูล deployment ที่ยังขาด
 

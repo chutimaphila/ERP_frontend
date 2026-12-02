@@ -18,7 +18,7 @@ DB_USERNAME=<read-only-account>
 DB_PASSWORD=<local-secret>
 ```
 
-`ACCOUNT_PROFILE_LOCAL_M365_ENABLED` ใน `.env.example` เป็น `false` โดยค่าเริ่มต้น Endpoint สำหรับ exchange, profile และ logout จะตอบ 404 ถ้า `APP_ENV` ไม่ใช่ `local` หรือ flag ไม่ใช่ `true` Production SAFE-OP ต้องใช้ ERP authentication ที่มีอยู่
+`ACCOUNT_PROFILE_LOCAL_M365_ENABLED` ใน `.env.example` เป็น `false` โดยค่าเริ่มต้น Endpoint สำหรับ exchange, profile และ logout จะตอบ 404 ถ้า `APP_ENV` ไม่ใช่ `local` หรือ flag ไม่ใช่ `true` Production ใช้ standalone ERP authentication ตาม [คู่มือ Phase 4](phase4-erp-authentication.md); Local profile session ไม่ใช่ Production ERP session
 
 `FRONTEND_URL` ต้องเป็น frontend origin ตรงตัว เช่น `http://localhost:3000` ไม่มี path หรือ slash ต่อท้าย เพราะ CORS ใช้ string นี้แบบ exact match
 

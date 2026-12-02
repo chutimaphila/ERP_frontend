@@ -30,10 +30,11 @@ Local development ใช้ relative URL แบบ same-origin ให้เว�
 
 | Method | Endpoint | การใช้งาน |
 |---|---|---|
-| GET | `/api/account/profile` | โหลด Local Profile หลัง Refresh |
-| POST | `/api/account/logout` | ล้าง Local Profile Session |
-| POST | `/api/auth/challenge` | ขอ nonce ก่อน Microsoft sign-in |
-| POST | `/api/auth/microsoft-profile-exchange` | แลก Microsoft ID token ครั้งเดียว |
+| GET | `/api/account/profile` | Restore Local profile หรือ standalone ERP profile ตาม mode ของ Backend |
+| POST | `/api/account/logout` | Logout Local profile หรือ standalone ERP session ตาม mode |
+| POST | `/api/auth/challenge` | ขอ one-time nonce ก่อน Microsoft sign-in ทั้ง Local และ standalone mode |
+| POST | `/api/auth/microsoft-profile-exchange` | แลก Microsoft ID token สำหรับ Local development เท่านั้น |
+| POST | `/api/auth/microsoft-login` | แลก ID token เป็น standalone ERP session เมื่อ Production authentication เปิดใช้งาน |
 | GET | `/api/driver/search` | ค้นหารายชื่อพนักงานขับรถ |
 | GET | `/api/driver/get` | รายละเอียดพนักงาน |
 | GET | `/api/driver/profile-image` | โหลดรูปพนักงาน |
@@ -41,4 +42,4 @@ Local development ใช้ relative URL แบบ same-origin ให้เว�
 
 Backend มี `/api/driver/export` สำหรับ CSV แต่ Frontend ปัจจุบันสร้าง Excel จากข้อมูล Registry ฝั่ง client และสร้าง PDF รายบุคคลจาก Driver Detail ไม่ได้เรียก CSV route โดยตรง Legacy ERP login/profile และ account settings ยังใช้ contract เดิม ไม่ใช่ Local Profile API
 
-Production ต้องมี ERP authentication และ server-side authorization ก่อนเปิด Driver endpoints ส่วน File API ยังปิดอยู่ ดู [คู่มือส่งมอบ](it-handover.md) และ Backend `docs/api-routing.md` สำหรับ route map ทั้งหมด
+Production มี standalone ERP authentication แบบ Backend-managed cookie session โดยปิดไว้เป็นค่าเริ่มต้น; Driver routes ตรวจ identity, eligibility และ `driver.read` ฝั่ง Backend เมื่อเปิดใช้ ส่วน Employee File integration ปิดโดยค่าเริ่มต้นและต้องอนุมัติ upstream file access แยกต่างหาก ดู [คู่มือส่งมอบ](it-handover.md) และ Backend `docs/api-routing.md` สำหรับ route map ทั้งหมด
