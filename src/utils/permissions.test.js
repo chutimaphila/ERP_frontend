@@ -1,5 +1,9 @@
 /* global describe, expect, it */
-import { canReadDriverInformation, hasPermission } from './permissions';
+import {
+  canReadDriverInformation,
+  canReadVehicleInspection,
+  hasPermission
+} from './permissions';
 
 describe('server supplied ERP permissions', () => {
   it('allows Driver Information only when the backend profile grants driver.read', () => {
@@ -12,5 +16,12 @@ describe('server supplied ERP permissions', () => {
     expect(canReadDriverInformation({ role: 'AdminIT' })).toBe(false);
     expect(canReadDriverInformation({ role: 'Safety', permissions: 'driver.read' })).toBe(false);
     expect(hasPermission(['driver.read'], 'driver.export')).toBe(false);
+  });
+
+  it('requires the Backend supplied vehicle.read permission independently of driver.read', () => {
+    expect(canReadVehicleInspection({ permissions: ['vehicle.read'] })).toBe(true);
+    expect(canReadVehicleInspection({ permissions: ['driver.read'] })).toBe(false);
+    expect(canReadVehicleInspection({ role: 'Maintenance', permissions: [] })).toBe(false);
+    expect(canReadVehicleInspection(null)).toBe(false);
   });
 });

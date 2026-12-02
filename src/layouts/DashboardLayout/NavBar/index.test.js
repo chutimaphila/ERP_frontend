@@ -47,4 +47,24 @@ describe('Driver Information navigation permission rendering', () => {
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     expect(container.querySelector('a[href="/app/safety/drivers"]')).toBeNull();
   });
+
+  it('renders Vehicle Inspection only when vehicle.read is granted by Backend profile', () => {
+    useCurrentAppUser.mockReturnValue({ permissions: ['vehicle.read'] });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.querySelector('a[href="/app/vehicle-inspection"]')).not.toBeNull();
+    expect(container.textContent).toContain('MAINTENANCE');
+    expect(container.textContent).not.toContain('ประวัติการตรวจเช็ค');
+
+    useCurrentAppUser.mockReturnValue({ permissions: ['driver.read'] });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.querySelector('a[href="/app/vehicle-inspection"]')).toBeNull();
+    expect(container.querySelector('a[href="/app/safety/drivers"]')).not.toBeNull();
+  });
+
+  it('hides protected navigation while the profile permissions are unresolved', () => {
+    useCurrentAppUser.mockReturnValue(null);
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.querySelector('a[href="/app/vehicle-inspection"]')).toBeNull();
+    expect(container.querySelector('a[href="/app/safety/drivers"]')).toBeNull();
+  });
 });

@@ -13,20 +13,28 @@ const loadRoutesForEnvironment = (environment) => {
   }
 };
 
-describe('Vehicle Inspection preview routes', () => {
-  it('registers the temporary preview only in development', () => {
+describe('Vehicle Inspection routes', () => {
+  it('registers the official real API route and development-only mock preview', () => {
     const routes = loadRoutesForEnvironment('development');
 
-    expect(routes).toHaveLength(1);
-    expect(routes[0].path).toBe('/app/vehicle-inspection/preview');
+    expect(routes).toHaveLength(2);
+    expect(routes[0].path).toBe('/app/vehicle-inspection');
     expect(routes[0].exact).toBe(true);
+    expect(routes[0].guard).toBeDefined();
     expect(routes[0].component).toBeDefined();
+    expect(routes[1].path).toBe('/app/vehicle-inspection/preview');
+    expect(routes[1].exact).toBe(true);
+    expect(routes[1].component).toBeDefined();
+    expect(routes.some((route) => route.path.includes('lookup-preview'))).toBe(false);
   });
 
   it.each(['production', 'test', 'development-server-other'])(
-    'does not register the preview for NODE_ENV=%s',
+    'registers only the official route for NODE_ENV=%s',
     (environment) => {
-      expect(loadRoutesForEnvironment(environment)).toEqual([]);
+      const routes = loadRoutesForEnvironment(environment);
+      expect(routes).toHaveLength(1);
+      expect(routes[0].path).toBe('/app/vehicle-inspection');
+      expect(routes[0].guard).toBeDefined();
     }
   );
 });

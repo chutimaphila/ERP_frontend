@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   Box,
   Button,
@@ -13,7 +14,7 @@ import {
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
-import searchMockVehicleByPlate from './vehicleLookupMock';
+import getVehicleByPlate from 'src/services/vehicleInspectionService';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -33,6 +34,16 @@ const useStyles = makeStyles((theme) => ({
     maxWidth: '100%',
     minWidth: 0
   },
+  fieldCard: {
+    boxSizing: 'border-box',
+    backgroundColor: theme.palette.background.default,
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.spacing(1),
+    height: '100%',
+    minWidth: 0,
+    overflowWrap: 'anywhere',
+    padding: theme.spacing(1.5)
+  },
   fieldLabel: {
     color: theme.palette.text.secondary,
     marginBottom: theme.spacing(0.5)
@@ -40,6 +51,13 @@ const useStyles = makeStyles((theme) => ({
   fieldValue: {
     minWidth: 0,
     overflowWrap: 'anywhere'
+  },
+  customerShortName: {
+    fontWeight: theme.typography.fontWeightMedium
+  },
+  registrationValue: {
+    color: theme.palette.primary.dark,
+    fontWeight: theme.typography.fontWeightMedium
   },
   loading: {
     display: 'flex',
@@ -78,13 +96,40 @@ const vehicleFields = [
   { key: 'drivingLicenseType', label: 'ประเภทใบขับขี่' }
 ];
 
-function FactoryInspectionView() {
+function hasText(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function getLookupErrorMessage(error) {
+  if (error && error.code === 'INVALID_REGISTRATION') {
+    return 'ทะเบียนรถไม่ถูกต้อง กรุณาตรวจสอบข้อมูลและลองอีกครั้ง';
+  }
+  if (error && error.code === 'AUTHENTICATION_REQUIRED') {
+    return 'ไม่พบ ERP session หรือ session หมดอายุ กรุณาเข้าสู่ระบบใหม่';
+  }
+  if (error && error.code === 'ACCESS_FORBIDDEN') {
+    return 'บัญชีนี้ไม่มีสิทธิ์ vehicle.read สำหรับค้นหายานพาหนะ';
+  }
+  if (error && error.code === 'INVALID_RESPONSE') {
+    return 'ระบบส่งข้อมูลยานพาหนะกลับมาในรูปแบบที่ไม่ถูกต้อง';
+  }
+  if (error && error.code === 'API_CONFIGURATION_ERROR') {
+    return 'การตั้งค่าการเชื่อมต่อ API ไม่พร้อมใช้งาน';
+  }
+  if (error && (error.code === 'SERVER_ERROR' || error.status === 500)) {
+    return 'ระบบค้นหายานพาหนะขัดข้อง กรุณาลองใหม่ภายหลัง';
+  }
+  return 'ไม่สามารถเชื่อมต่อระบบค้นหายานพาหนะได้ กรุณาลองอีกครั้ง';
+}
+
+function FactoryInspectionView({ lookupVehicle, mockPreview }) {
   const classes = useStyles();
   const requestSequence = useRef(0);
   const [registrationPlate, setRegistrationPlate] = useState('');
   const [lookupState, setLookupState] = useState('initial');
   const [vehicle, setVehicle] = useState(null);
   const [validationError, setValidationError] = useState('');
+  const [lookupErrorMessage, setLookupErrorMessage] = useState('');
 
   const handlePlateChange = (event) => {
     requestSequence.current += 1;
@@ -92,19 +137,30 @@ function FactoryInspectionView() {
     setLookupState('initial');
     setVehicle(null);
     setValidationError('');
+    setLookupErrorMessage('');
   };
 
   const handleSearch = async (event) => {
     event.preventDefault();
+    if (lookupState === 'loading') return;
+
     const normalizedPlate = registrationPlate.trim();
 
     setVehicle(null);
     setValidationError('');
+    setLookupErrorMessage('');
     if (!normalizedPlate) {
       requestSequence.current += 1;
       setRegistrationPlate('');
       setLookupState('initial');
       setValidationError('กรุณากรอกทะเบียนรถ');
+      return;
+    }
+
+    if (Array.from(normalizedPlate).length > 50) {
+      requestSequence.current += 1;
+      setLookupState('initial');
+      setValidationError('ทะเบียนรถต้องมีความยาวไม่เกิน 50 ตัวอักษร');
       return;
     }
 
@@ -114,7 +170,7 @@ function FactoryInspectionView() {
     setLookupState('loading');
 
     try {
-      const result = await searchMockVehicleByPlate(normalizedPlate);
+      const result = await lookupVehicle(normalizedPlate);
       if (requestSequence.current !== requestId) return;
 
       if (!result) {
@@ -126,6 +182,7 @@ function FactoryInspectionView() {
       setLookupState('success');
     } catch (error) {
       if (requestSequence.current !== requestId) return;
+      setLookupErrorMessage(getLookupErrorMessage(error));
       setLookupState('error');
     }
   };
@@ -136,15 +193,23 @@ function FactoryInspectionView() {
     setLookupState('initial');
     setVehicle(null);
     setValidationError('');
+    setLookupErrorMessage('');
   };
 
-  const missingFields = vehicleFields.filter((field) => (
-    !vehicle || !String(vehicle[field.key] || '').trim()
+  const hasCustomerNames = Boolean(vehicle && (
+    hasText(vehicle.customerFactory) || hasText(vehicle.customerShortName)
   ));
+  const missingFields = vehicleFields.filter((field) => {
+    if (!vehicle) return true;
+    if (field.key === 'customerFactory') {
+      return !hasCustomerNames;
+    }
+    return !hasText(vehicle[field.key]);
+  });
 
   return (
     <Page className={classes.root} title="ตรวจเช็คยานพาหนะ">
-      <Container maxWidth="md">
+      <Container maxWidth={false} data-testid="vehicle-view-container">
         <Box mb={3}>
           <Typography variant="h3" color="textPrimary">
             ตรวจเช็คยานพาหนะ
@@ -154,15 +219,17 @@ function FactoryInspectionView() {
           </Typography>
         </Box>
 
-        <Alert className={classes.responsiveAlert} severity="info">
-          หน้าจอนี้ใช้ข้อมูลจำลองสำหรับพัฒนาเท่านั้น ยังไม่ได้เชื่อมต่อฐานข้อมูลหรือระบบจริง
-        </Alert>
+        {mockPreview && (
+          <Alert className={classes.responsiveAlert} severity="info">
+            Preview นี้ใช้ข้อมูลจำลองเท่านั้น ไม่ได้เรียก Vehicle Lookup API หรือข้อมูลจากระบบจริง
+          </Alert>
+        )}
 
         <Card className={classes.card}>
           <CardContent>
             <form onSubmit={handleSearch} noValidate>
-              <Grid container spacing={2} alignItems="flex-start">
-                <Grid item xs={12} sm={9}>
+              <Grid container spacing={2} alignItems="center">
+                <Grid item xs={12} md={8}>
                   <TextField
                     fullWidth
                     id="vehicle-registration-plate"
@@ -175,7 +242,20 @@ function FactoryInspectionView() {
                     inputProps={{ 'aria-label': 'ทะเบียนรถ' }}
                   />
                 </Grid>
-                <Grid item xs={12} sm={3}>
+                <Grid item xs={6} md={2}>
+                  <Button
+                    className={classes.resetButton}
+                    fullWidth
+                    type="button"
+                    color="default"
+                    variant="outlined"
+                    onClick={handleReset}
+                    disabled={lookupState === 'initial' && !registrationPlate && !validationError}
+                  >
+                    ล้างการค้นหา
+                  </Button>
+                </Grid>
+                <Grid item xs={6} md={2}>
                   <Button
                     className={classes.searchButton}
                     fullWidth
@@ -185,18 +265,6 @@ function FactoryInspectionView() {
                     disabled={lookupState === 'loading'}
                   >
                     ค้นหา
-                  </Button>
-                </Grid>
-                <Grid item xs={12}>
-                  <Button
-                    className={classes.resetButton}
-                    type="button"
-                    color="default"
-                    variant="outlined"
-                    onClick={handleReset}
-                    disabled={lookupState === 'initial' && !registrationPlate && !validationError}
-                  >
-                    ล้างการค้นหา
                   </Button>
                 </Grid>
               </Grid>
@@ -209,7 +277,7 @@ function FactoryInspectionView() {
             <CardContent className={classes.loading}>
               <CircularProgress size={22} aria-label="กำลังค้นหาทะเบียนรถ" />
               <Typography className={classes.loadingText} variant="body2" color="textSecondary">
-                กำลังค้นหาข้อมูลยานพาหนะจำลอง...
+                กำลังค้นหาข้อมูลยานพาหนะ...
               </Typography>
             </CardContent>
           </Card>
@@ -218,7 +286,7 @@ function FactoryInspectionView() {
         {lookupState === 'not-found' && (
           <Box className={classes.card}>
             <Alert className={classes.responsiveAlert} severity="warning">
-              ไม่พบข้อมูลทะเบียนรถในชุดข้อมูลจำลอง
+              ไม่พบข้อมูลทะเบียนรถในระบบ
             </Alert>
           </Box>
         )}
@@ -226,7 +294,7 @@ function FactoryInspectionView() {
         {lookupState === 'error' && (
           <Box className={classes.card}>
             <Alert className={classes.responsiveAlert} severity="error">
-              เกิดข้อผิดพลาดระหว่างค้นหาข้อมูลจำลอง กรุณาลองอีกครั้ง
+              {lookupErrorMessage}
             </Alert>
           </Box>
         )}
@@ -240,13 +308,46 @@ function FactoryInspectionView() {
                 </Typography>
                 <Grid container spacing={2}>
                   {vehicleFields.map((field) => (
-                    <Grid item xs={12} sm={6} key={field.key}>
-                      <Typography className={classes.fieldLabel} variant="body2">
-                        {field.label}
-                      </Typography>
-                      <Typography className={classes.fieldValue} variant="body1" color="textPrimary">
-                        {vehicle[field.key] || '-'}
-                      </Typography>
+                    <Grid item xs={12} sm={6} lg={3} key={field.key}>
+                      <Box className={classes.fieldCard} data-testid={`vehicle-field-${field.key}`}>
+                        <Typography className={classes.fieldLabel} variant="body2">
+                          {field.label}
+                        </Typography>
+                        {field.key === 'customerFactory' ? (
+                          <>
+                            {hasText(vehicle.customerShortName) && (
+                              <Typography
+                                className={`${classes.fieldValue} ${classes.customerShortName}`}
+                                variant="subtitle2"
+                                color="primary"
+                              >
+                                {vehicle.customerShortName}
+                              </Typography>
+                            )}
+                            {hasText(vehicle.customerFactory)
+                              && vehicle.customerFactory.trim() !== (vehicle.customerShortName || '').trim()
+                              && (
+                                <Typography className={classes.fieldValue} variant="body1" color="textPrimary">
+                                  {vehicle.customerFactory}
+                                </Typography>
+                              )}
+                            {!hasCustomerNames && (
+                              <Typography className={classes.fieldValue} variant="body1" color="textPrimary">
+                                -
+                              </Typography>
+                            )}
+                          </>
+                        ) : (
+                          <Typography
+                            className={`${classes.fieldValue} ${field.key === 'registrationPlate'
+                              ? classes.registrationValue : ''}`}
+                            variant="body1"
+                            color="textPrimary"
+                          >
+                            {vehicle[field.key] || '-'}
+                          </Typography>
+                        )}
+                      </Box>
                     </Grid>
                   ))}
                 </Grid>
@@ -279,5 +380,15 @@ function FactoryInspectionView() {
     </Page>
   );
 }
+
+FactoryInspectionView.propTypes = {
+  lookupVehicle: PropTypes.func,
+  mockPreview: PropTypes.bool
+};
+
+FactoryInspectionView.defaultProps = {
+  lookupVehicle: getVehicleByPlate,
+  mockPreview: false
+};
 
 export default FactoryInspectionView;

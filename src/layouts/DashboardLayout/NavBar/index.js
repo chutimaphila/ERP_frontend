@@ -17,9 +17,10 @@ import {
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
+import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
 import Logo from 'src/components/Logo';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
-import { canReadDriverInformation } from 'src/utils/permissions';
+import { canReadDriverInformation, canReadVehicleInspection } from 'src/utils/permissions';
 import NavItem from './NavItem';
 
 const useStyles = makeStyles((theme) => ({
@@ -74,7 +75,10 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
   const classes = useStyles();
   const location = useLocation();
   const [isSectionExpanded, setSectionExpanded] = React.useState(true);
-  const canOpenDriverInformation = canReadDriverInformation(useCurrentAppUser());
+  const [isMaintenanceExpanded, setMaintenanceExpanded] = React.useState(true);
+  const currentUser = useCurrentAppUser();
+  const canOpenDriverInformation = canReadDriverInformation(currentUser);
+  const canOpenVehicleInspection = canReadVehicleInspection(currentUser);
 
   useEffect(() => {
     if (openMobile && onMobileClose) onMobileClose();
@@ -88,6 +92,15 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
       href="/app/safety/drivers"
       icon={DriveEtaOutlinedIcon}
       title="ข้อมูลพนักงานขับรถ"
+    />
+  );
+
+  const vehicleInspectionLink = (
+    <NavItem
+      depth={0}
+      href="/app/vehicle-inspection"
+      icon={BuildOutlinedIcon}
+      title="ตรวจเช็คยานพาหนะ"
     />
   );
 
@@ -124,6 +137,20 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
             )}
             {canOpenDriverInformation && ((!collapsed && isSectionExpanded) || collapsed)
               ? driverRegistryLink : null}
+            {canOpenVehicleInspection && !collapsed && (
+              <IconButton
+                className={classes.sectionButton}
+                aria-label="Toggle MAINTENANCE section"
+                onClick={() => setMaintenanceExpanded((expanded) => !expanded)}
+              >
+                <ListSubheader disableGutters disableSticky className={classes.sectionTitle}>
+                  MAINTENANCE
+                </ListSubheader>
+                {isMaintenanceExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+              </IconButton>
+            )}
+            {canOpenVehicleInspection && ((!collapsed && isMaintenanceExpanded) || collapsed)
+              ? vehicleInspectionLink : null}
           </List>
         </Box>
       </PerfectScrollbar>

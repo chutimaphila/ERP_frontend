@@ -1,12 +1,22 @@
 import { lazy } from 'react';
+import VehiclePermissionGuard from 'src/components/VehiclePermissionGuard';
 
-// Temporary authenticated preview for local UI review; never include it in production.
-const vehicleInspectionRoutes = process.env.NODE_ENV === 'development'
-  ? [{
+const vehicleInspectionRoutes = [
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection',
+    component: lazy(() => import('./FactoryInspectionView'))
+  }
+];
+
+// Synthetic UI preview is temporary and available only in development.
+if (process.env.NODE_ENV === 'development') {
+  vehicleInspectionRoutes.push({
     exact: true,
     path: '/app/vehicle-inspection/preview',
-    component: lazy(() => import('./FactoryInspectionView'))
-  }]
-  : [];
+    component: lazy(() => import('./FactoryInspectionPreviewView'))
+  });
+}
 
 export default vehicleInspectionRoutes;
