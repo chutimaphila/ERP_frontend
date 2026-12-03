@@ -1,5 +1,6 @@
 /* global afterEach, beforeEach, describe, expect, it, jest */
 import {
+  getDriverEmployeeDocument,
   getDriverHealthCheckDocument,
   getDriverProfileImage
 } from './driverService';
@@ -49,6 +50,68 @@ describe('Driver binary file service', () => {
       { params: { healthcheck_file: 'SYNTHETIC-CODE' }, responseType: 'blob' }
     );
   });
+
+  it.each([
+    [
+      'criminalrecord',
+      '/api/download/employee_criminalrecord',
+      'criminalrecord_file',
+      'application/pdf'
+    ],
+    [
+      'drivinglicense',
+      '/api/download/employee_drivinglicense',
+      'drivinglicense',
+      'image/jpeg'
+    ]
+  ])(
+    'requests %s with its download parameter and preserves the employee code',
+    async (type, path, parameterName, contentType) => {
+      const file = new Blob(['synthetic document'], { type: contentType });
+      global.driverBinaryMockGet.mockResolvedValue({
+        data: file,
+        status: 200,
+        headers: { 'content-type': contentType }
+      });
+
+      await expect(getDriverEmployeeDocument('000123', type)).resolves.toBe(file);
+      expect(global.driverBinaryMockGet).toHaveBeenCalledWith(path, {
+        params: { [parameterName]: '000123' },
+        responseType: 'blob'
+      });
+    }
+  );
+
+  it('rejects unsupported employee document types before making a request', async () => {
+    await expect(getDriverEmployeeDocument('000123', 'medical')).rejects.toThrow(
+      'Invalid employee document type.'
+    );
+    expect(global.driverBinaryMockGet).not.toHaveBeenCalled();
+  });
+
+  it('preserves authorization failures for employee document downloads', async () => {
+    global.driverBinaryMockGet.mockRejectedValue({ response: { status: 403 } });
+
+    await expect(getDriverEmployeeDocument('000123', 'drivinglicense'))
+      .rejects.toHaveProperty('response.status', 403);
+    expect(global.driverBinaryMockGet).toHaveBeenCalledWith(
+      '/api/download/employee_drivinglicense',
+      { params: { drivinglicense: '000123' }, responseType: 'blob' }
+    );
+  });
+
+  it.each(['text/html', 'application/json', 'image/gif'])(
+    'rejects unsupported employee document response type %s', async (contentType) => {
+      global.driverBinaryMockGet.mockResolvedValue({
+        data: new Blob(['synthetic body']),
+        status: 200,
+        headers: { 'content-type': contentType }
+      });
+
+      await expect(getDriverEmployeeDocument('000123', 'criminalrecord'))
+        .rejects.toHaveProperty('code', 'INVALID_FILE_RESPONSE');
+    }
+  );
 
   it.each(['text/html', 'application/json', 'image/gif'])(
     'rejects unsupported profile image response type %s', async (contentType) => {

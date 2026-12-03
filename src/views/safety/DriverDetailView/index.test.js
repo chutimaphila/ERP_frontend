@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import {
   getDriverByCode,
+  getDriverEmployeeDocument,
   getDriverHealthCheckDocument,
   getDriverProfileImage
 } from 'src/services/driverService';
@@ -25,10 +26,15 @@ const fixture = {
   DRIVER_LC_TYPE: 'ท.2',
   DRIVER_LC_EXP: '2099-12-31',
   HEALTHCHECKUP_DATE: '2026-06-15',
+  REGISTOR: '2560-04-01',
   M_CUSTOMER: 'TEST-CUSTOMER',
   UDATE: '2026-11-28 09:00:00',
   CUSTOMER_FULL_NAME: 'Example Customer Ltd.',
   CUSTOMER_SHORT_NAME: 'EXAMPLE',
+  documents: {
+    criminalRecord: { available: true },
+    drivingLicense: { available: false }
+  },
   vehicles: [
     {
       VH_CODE: 'VH001',
@@ -46,6 +52,7 @@ jest.mock('react-router-dom', () => ({
 }));
 jest.mock('src/services/driverService', () => ({
   getDriverByCode: jest.fn(),
+  getDriverEmployeeDocument: jest.fn(),
   getDriverHealthCheckDocument: jest.fn(),
   getDriverProfileImage: jest.fn(),
   buildFullName: () => 'นาย สมชาย ตัวอย่าง'
@@ -138,7 +145,13 @@ jest.mock('@material-ui/core', () => {
     TableContainer: element('div'),
     Typography: element('span'),
     useMediaQuery: () => global.window.innerWidth < 600,
-    makeStyles: () => () => ({ profileImage: 'profile-image' })
+    makeStyles: () => () => ({
+      profileImage: 'profile-image',
+      registrationPlate: 'registration-plate',
+      registrationPlateText: 'registration-plate-text',
+      registrationProvince: 'registration-province',
+      documentImage: 'document-image'
+    })
   };
 });
 jest.mock('@material-ui/lab', () => {
@@ -159,6 +172,8 @@ jest.mock('react-feather', () => {
     Download: () => null,
     Eye: () => null,
     FileText: () => null,
+    CreditCard: () => null,
+    Shield: () => null,
     User: () => ReactForIcons.createElement('span', { 'data-testid': 'default-driver-avatar' }),
     X: () => null
   };
@@ -190,6 +205,7 @@ describe('DriverDetailView approved data presentation', () => {
     container = document.createElement('div');
     mockHistoryPush.mockClear();
     getDriverByCode.mockReset();
+    getDriverEmployeeDocument.mockReset();
     getDriverHealthCheckDocument.mockReset();
     getDriverProfileImage.mockReset();
     getDriverProfileImage.mockRejectedValue(new Error('synthetic image unavailable'));
@@ -202,6 +218,7 @@ describe('DriverDetailView approved data presentation', () => {
     act(() => {
       ReactDOM.unmountComponentAtNode(container);
     });
+    jest.restoreAllMocks();
   });
 
   const renderResolved = async (driver) => {
@@ -220,29 +237,50 @@ describe('DriverDetailView approved data presentation', () => {
     });
   };
 
-  it('loads by route CODE and renders approved fields, identifiers, UDATE and PDF action', async () => {
-    await renderResolved(fixture);
-    expect(getDriverByCode).toHaveBeenCalledWith(mockCode);
-    expect(getDriverByCode).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toContain('000123');
-    expect(container.textContent).toContain(fixture.FULL_NAME);
-    expect(container.textContent).toContain('0000123456');
-    expect(container.textContent).toContain(fixture.HEALTHCHECKUP_DATE);
-    expect(container.textContent).toContain(fixture.UDATE);
-    expect(container.textContent).toContain('TEST-CUSTOMER');
-    expect(container.textContent).toContain('Example Customer Ltd.');
-    expect(container.textContent).toContain('EXAMPLE');
-    const pdfButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent.includes('PDF รายคน')
-    );
-    expect(pdfButton).toBeTruthy();
-    await act(async () => Simulate.click(pdfButton));
-    expect(exportSingleDriverPdf).toHaveBeenCalledWith(fixture);
-  });
+  it(
+    'loads by route CODE and renders approved fields, identifiers, UDATE and PDF action',
+    async () => {
+      await renderResolved(fixture);
+      expect(getDriverByCode).toHaveBeenCalledWith(mockCode);
+      expect(getDriverByCode).toHaveBeenCalledTimes(1);
+      expect(container.textContent).toContain('000123');
+      expect(container.textContent).toContain(fixture.FULL_NAME);
+      expect(container.textContent).toContain('0000123456');
+      expect(container.textContent).toContain(fixture.HEALTHCHECKUP_DATE);
+      expect(container.textContent).toContain(fixture.UDATE);
+      expect(container.textContent).toContain('TEST-CUSTOMER');
+      expect(container.textContent).toContain('Example Customer Ltd.');
+      expect(container.textContent).toContain('EXAMPLE');
+      expect(container.textContent).toContain('01/04/2560');
+      expect(container.textContent).toContain('วันที่เริ่มงาน');
+      const pdfButton = Array.from(container.querySelectorAll('button')).find(
+        (button) => button.textContent.includes('PDF')
+      expect(pdfButton).toBeTruthy();
+      await act(async () => Simulate.click(pdfButton));
+      expect(exportSingleDriverPdf).toHaveBeenCalledWith(fixture);
+    }
+  );
+
+  it.each(['2560-04-01', '2017-04-01'])(
+    'displays Buddhist calendar start dates consistently for API year %s',
+    async (REGISTOR) => {
+      await renderResolved({ ...fixture, REGISTOR });
+      expect(container.textContent).toContain('01/04/2560');
+    }
+  );
+
+  it.each([null, '', '0000-00-00', '0000-00-00 00:00:00'])(
+    'shows a missing marker for an empty or zero employment date (%s)',
+    async (REGISTOR) => {
+      await renderResolved({ ...fixture, REGISTOR });
+      expect(container.textContent).toContain('วันที่เริ่มงาน');
+      expect(container.textContent).not.toContain('01/04/2560');
+    }
+  );
 
   it('does not render prohibited fields, document references or unsupported aliases', async () => {
     const sentinels = Object.fromEntries([
-      'ID', 'RFID', 'EnglishTitlename', 'EnglishFirstname', 'EnglishLastname', 'REGISTOR',
+      'ID', 'RFID', 'EnglishTitlename', 'EnglishFirstname', 'EnglishLastname',
       'IDCARD_EXP', 'TEL', 'ADDRESS', 'DISTRICTS', 'AMPHURES', 'PROVINCES', 'ZIPCODE',
       'DRIVER_LC_ISSUE', 'DRIVER_LC_ISSUE_LOCA', 'CRIMINALRECORD_NAME', 'PROFILEIMAGE_NAME',
       'IDCARD_NAME', 'DRIVINGLICENSE_NAME', 'RESIGN', 'HEALTHCHECKUP_NAME', 'FACTORY_NAME',
@@ -251,23 +289,28 @@ describe('DriverDetailView approved data presentation', () => {
     await renderResolved({ ...fixture, ...sentinels });
     Object.values(sentinels).forEach((value) => expect(container.textContent).not.toContain(value));
     [
-      'RFID', 'เบอร์โทรศัพท์', 'วันที่เริ่มงาน', 'ที่อยู่ตามทะเบียนบ้าน',
-      'สำเนาบัตรประชาชน', 'ประวัติอาชญากรรม'
+      'RFID', 'เบอร์โทรศัพท์', 'อายุงาน', 'ที่อยู่ตามทะเบียนบ้าน',
+      'สำเนาบัตรประชาชน'
     ]
       .forEach((label) => expect(container.textContent).not.toContain(label));
   });
 
-  it('shows an enabled health document action and the linked vehicle details', async () => {
+  it('shows health and employee document actions with linked vehicle details', async () => {
     await renderResolved(fixture);
     const viewButton = container.querySelector('[aria-label="View health-check document"]');
     expect(container.textContent).toContain('เอกสารตรวจสุขภาพ');
     expect(container.textContent).not.toContain('สถานะเอกสารตรวจสุขภาพ');
     expect(viewButton.textContent).toContain('ดูเอกสาร');
     expect(viewButton.disabled).toBe(false);
+    expect(container.textContent).toContain('เอกสารพนักงาน');
+    expect(container.textContent).toContain('ใบขับขี่');
+    expect(container.textContent).toContain('ประวัติอาชญากรรม');
+    expect(container.textContent).toContain('ไม่มีเอกสารในระบบ');
     expect(container.textContent).toContain('VH001');
     expect(container.textContent).toContain('70-1234');
     expect(container.textContent).toContain('Chonburi');
     expect(container.textContent).toContain('Truck');
+    expect(container.querySelector('[aria-label="View driving license document"]')).toBeNull();
   });
 
   it('renders multiple vehicles and an empty state without claiming assignments', async () => {
@@ -293,6 +336,38 @@ describe('DriverDetailView approved data presentation', () => {
     await renderResolved({ ...fixture, vehicles: [] });
     expect(container.textContent).toContain('ไม่มีข้อมูลยานพาหนะที่เชื่อมโยงในระบบ');
   });
+
+  it(
+    'keeps vehicle associations and plate province together when vehicle codes repeat',
+    async () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const vehicles = [
+        {
+          VH_CODE: 'DUPLICATE',
+          VH_REGIS_PLATE: '70-1234',
+          VH_REGIS_PROVINCE: 'ชลบุรี',
+          VH_TYPE: 'Truck'
+        },
+        {
+          VH_CODE: 'DUPLICATE',
+          VH_REGIS_PLATE: '80-5678',
+          VH_REGIS_PROVINCE: 'ระยอง',
+          VH_TYPE: 'Van'
+        }
+      ];
+      await renderResolved({ ...fixture, vehicles });
+      const rows = Array.from(container.querySelectorAll('tbody tr')).slice(1);
+      expect(rows).toHaveLength(2);
+      expect(rows[0].textContent).toContain('70-1234');
+      expect(rows[0].textContent).toContain('Truck');
+      expect(rows[1].textContent).toContain('80-5678');
+      expect(rows[1].textContent).toContain('Van');
+      expect(rows[0].querySelector('.registration-province').textContent).toBe('ชลบุรี');
+      expect(rows[1].querySelector('.registration-province').textContent).toBe('ระยอง');
+      expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(/same key/i);
+      consoleError.mockRestore();
+    }
+  );
 
   it('uses M_CUSTOMER without FACTORY_NAME fallback and keeps optional values safe', async () => {
     const driver = {
@@ -329,6 +404,91 @@ describe('DriverDetailView approved data presentation', () => {
     expect(mockHistoryPush).not.toHaveBeenCalled();
     expect(exportSingleDriverPdf).not.toHaveBeenCalled();
     expect(getDriverHealthCheckDocument).toHaveBeenCalledWith(mockCode);
+  });
+
+  it(
+    'requests criminal record only after click and preserves the employee code string',
+    async () => {
+      getDriverEmployeeDocument.mockResolvedValue(
+        new Blob(['%PDF synthetic'], { type: 'application/pdf' })
+      );
+      await renderResolved(fixture);
+      expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
+      const button = container.querySelector('[aria-label="View criminal record document"]');
+      await act(async () => {
+        Simulate.click(button);
+        await Promise.resolve();
+      });
+      expect(getDriverEmployeeDocument).toHaveBeenCalledTimes(1);
+      expect(getDriverEmployeeDocument).toHaveBeenCalledWith('000123', 'criminalrecord');
+      expect(container.querySelector('iframe').title).toBe('ประวัติอาชญากรรม');
+    }
+  );
+
+  it(
+    'opens a supported driving license image in the existing viewer and closes it cleanly',
+    async () => {
+      const image = new Blob(['synthetic image'], { type: 'image/png' });
+      getDriverEmployeeDocument.mockResolvedValue(image);
+      await renderResolved({
+        ...fixture,
+        documents: {
+          ...fixture.documents,
+          drivingLicense: { available: true }
+        }
+      });
+      const button = container.querySelector('[aria-label="View driving license document"]');
+      expect(button).toBeTruthy();
+      await act(async () => {
+        Simulate.click(button);
+        await Promise.resolve();
+      });
+      expect(getDriverEmployeeDocument).toHaveBeenCalledWith('000123', 'drivinglicense');
+      expect(
+        container.querySelector('img[src="blob:synthetic-file"][alt="ใบขับขี่"]')
+      ).toBeTruthy();
+      await act(async () => Simulate.click(
+        container.querySelector('[aria-label="Close PDF viewer"]')
+      ));
+      expect(
+        container.querySelector('img[src="blob:synthetic-file"][alt="ใบขับขี่"]')
+      ).toBeNull();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
+    }
+  );
+
+  it('does not request documents marked unavailable by the detail response', async () => {
+    await renderResolved({
+      ...fixture,
+      documents: {
+        criminalRecord: { available: false },
+        drivingLicense: { available: false }
+      }
+    });
+    expect(container.querySelector('[aria-label="View criminal record document"]')).toBeNull();
+    expect(container.querySelector('[aria-label="View driving license document"]')).toBeNull();
+    expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
+  });
+
+  it('shows a safe authorization error for a failed employee document request', async () => {
+    getDriverEmployeeDocument.mockRejectedValue({ response: { status: 403 } });
+    await renderResolved(fixture);
+    const button = container.querySelector('[aria-label="View criminal record document"]');
+    await act(async () => {
+      Simulate.click(button);
+      await Promise.resolve();
+    });
+    expect(container.querySelector('[role="alert"]').textContent)
+      .toBe('ไม่มีสิทธิ์เข้าถึงเอกสารนี้');
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('keeps the document action available when older detail data has no metadata', async () => {
+    await renderResolved({ ...fixture, documents: undefined });
+    expect(container.querySelector('[aria-label="View criminal record document"]'))
+      .toBeTruthy();
+    expect(container.querySelector('[aria-label="View driving license document"]'))
+      .toBeTruthy();
   });
 
   it.each([
@@ -427,7 +587,9 @@ describe('DriverDetailView approved data presentation', () => {
       .toBe('true');
     expect(container.querySelector('[data-root-position]').getAttribute('data-root-position'))
       .toBe('absolute');
-    expect(container.querySelector('[data-backdrop-position]').getAttribute('data-backdrop-position'))
+    expect(
+      container.querySelector('[data-backdrop-position]').getAttribute('data-backdrop-position')
+    )
       .toBe('absolute');
   });
 
@@ -459,7 +621,10 @@ describe('DriverDetailView approved data presentation', () => {
       await Promise.resolve();
     });
 
-    await act(async () => Simulate.keyDown(container.querySelector('[data-full-screen]'), { key: 'Escape' }));
+    await act(async () => Simulate.keyDown(
+      container.querySelector('[data-full-screen]'),
+      { key: 'Escape' }
+    ));
     expect(container.querySelector('iframe')).toBeNull();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
   });
@@ -478,7 +643,9 @@ describe('DriverDetailView approved data presentation', () => {
     });
     expect(getDriverHealthCheckDocument).toHaveBeenCalledTimes(1);
 
-    await act(async () => resolveDocument(new Blob(['%PDF synthetic'], { type: 'application/pdf' })));
+    await act(async () => resolveDocument(
+      new Blob(['%PDF synthetic'], { type: 'application/pdf' })
+    ));
   });
 
   it('ignores a document response for a previous driver CODE', async () => {
@@ -495,7 +662,9 @@ describe('DriverDetailView approved data presentation', () => {
     await act(async () => {
       ReactDOM.render(<DriverDetailView />, container);
     });
-    await act(async () => resolveDocument(new Blob(['%PDF synthetic'], { type: 'application/pdf' })));
+    await act(async () => resolveDocument(
+      new Blob(['%PDF synthetic'], { type: 'application/pdf' })
+    ));
 
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     expect(container.querySelector('iframe')).toBeNull();

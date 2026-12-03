@@ -1,4 +1,5 @@
 import { DRIVER_EXPORT_COLUMNS } from 'src/components/ExportReportModal';
+import { evaluateLicense } from 'src/utils/expiryDate';
 
 function buildFullName(driver = {}) {
   if (driver.FULL_NAME && String(driver.FULL_NAME).trim()) {
@@ -30,6 +31,10 @@ function getDriverExportValue(driver = {}, key) {
   switch (key) {
     case 'FULL_NAME':
       return buildFullName(driver);
+    case 'LICENSE_STATUS': {
+      const status = evaluateLicense(driver.DRIVER_LC_EXP);
+      return status.code === 'VALID' ? 'ปกติ' : status.label;
+    }
     default:
       return driver[key] !== undefined && driver[key] !== null && String(driver[key]).trim() !== ''
         ? String(driver[key]).trim()

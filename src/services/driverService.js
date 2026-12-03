@@ -30,7 +30,12 @@ export function normalizeDriver(item = {}) {
   const code = source.CODE;
   const employeeCode = source.EMPLOYEE_CODE;
 
-  if (typeof code !== 'string' || !code.trim() || code.trim().length > 64 || !/^[a-zA-Z0-9_-]+$/.test(code.trim())) {
+  if (
+    typeof code !== 'string'
+    || !code.trim()
+    || code.trim().length > 64
+    || !/^[a-zA-Z0-9_-]+$/.test(code.trim())
+  ) {
     throw new Error('Invalid driver CODE.');
   }
   if (typeof employeeCode !== 'string' || !employeeCode.trim()) {
@@ -53,6 +58,20 @@ export function normalizeDriver(item = {}) {
     UDATE: Object.prototype.hasOwnProperty.call(source, 'UDATE') ? source.UDATE : null,
     CUSTOMER_FULL_NAME: source.CUSTOMER_FULL_NAME ?? null,
     CUSTOMER_SHORT_NAME: source.CUSTOMER_SHORT_NAME ?? null,
+    REGISTOR: Object.prototype.hasOwnProperty.call(source, 'REGISTOR')
+      ? source.REGISTOR
+      : null,
+    documents: source.documents && typeof source.documents === 'object'
+      && !Array.isArray(source.documents)
+      ? {
+        criminalRecord: typeof source.documents.criminalRecord?.available === 'boolean'
+          ? { available: source.documents.criminalRecord.available }
+          : null,
+        drivingLicense: typeof source.documents.drivingLicense?.available === 'boolean'
+          ? { available: source.documents.drivingLicense.available }
+          : null
+      }
+      : null,
     vehicles: Array.isArray(source.vehicles)
       ? source.vehicles
         .filter((vehicle) => vehicle && typeof vehicle === 'object' && !Array.isArray(vehicle))
@@ -124,28 +143,7 @@ function readBlobText(blob) {
   });
 }
 
-async function getDriverBinary(path, parameterName, value, acceptedTypes) {
-  let response;
-  try {
-    response = await safetyClient.get(path, {
-      params: { [parameterName]: value },
-      responseType: 'blob'
-    });
-  } catch (requestError) {
-    const responseBlob = requestError.response && requestError.response.data;
-    const errorHeaders = requestError.response && requestError.response.headers;
-    if (responseBlob instanceof Blob && /json/i.test(
-      errorHeaders ? errorHeaders['content-type'] : ''
-    )) {
-      try {
-        const payload = JSON.parse(await readBlobText(responseBlob));
-        requestError.message = payload.message || requestError.message;
-      } catch (parseError) {
-        // Keep the transport error when the error body is not valid JSON.
-      }
-    }
-    throw requestError;
-  }
+async function validateDriverBinaryResponse(response, acceptedTypes) {
   const responseContentType = response.headers && response.headers['content-type'];
   const contentType = String(responseContentType || '')
     .split(';')[0].trim().toLowerCase();
@@ -171,6 +169,35 @@ async function getDriverBinary(path, parameterName, value, acceptedTypes) {
   return blob;
 }
 
+async function getDriverBinaryWithParams(path, params, acceptedTypes) {
+  let response;
+  try {
+    response = await safetyClient.get(path, {
+      params,
+      responseType: 'blob'
+    });
+  } catch (requestError) {
+    const responseBlob = requestError.response && requestError.response.data;
+    const errorHeaders = requestError.response && requestError.response.headers;
+    if (responseBlob instanceof Blob && /json/i.test(
+      errorHeaders ? errorHeaders['content-type'] : ''
+    )) {
+      try {
+        const payload = JSON.parse(await readBlobText(responseBlob));
+        requestError.message = payload.message || requestError.message;
+      } catch (parseError) {
+        // Keep the transport error when the error body is not valid JSON.
+      }
+    }
+    throw requestError;
+  }
+  return validateDriverBinaryResponse(response, acceptedTypes);
+}
+
+async function getDriverBinary(path, parameterName, value, acceptedTypes) {
+  return getDriverBinaryWithParams(path, { [parameterName]: value }, acceptedTypes);
+}
+
 export const getDriverProfileImage = (code) => getDriverBinary(
   '/api/download/employee_profile', 'profile', code, ['image/jpeg', 'image/png', 'image/webp']
 );
@@ -179,11 +206,39 @@ export const getDriverHealthCheckDocument = (code) => getDriverBinary(
   '/api/download/employee_healthcheckup', 'healthcheck_file', code, ['application/pdf']
 );
 
+export async function getDriverEmployeeDocument(employeeCode, type) {
+  if (typeof employeeCode !== 'string' || !employeeCode.trim()) {
+    throw new Error('Invalid employee code.');
+  }
+  const documentRequests = {
+    drivinglicense: {
+      path: '/api/download/employee_drivinglicense',
+      parameterName: 'drivinglicense'
+    },
+    criminalrecord: {
+      path: '/api/download/employee_criminalrecord',
+      parameterName: 'criminalrecord_file'
+    }
+  };
+  const documentRequest = documentRequests[type];
+  if (!documentRequest) {
+    throw new Error('Invalid employee document type.');
+  }
+
+  return getDriverBinary(
+    documentRequest.path,
+    documentRequest.parameterName,
+    employeeCode,
+    ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+  );
+}
+
 export default {
   fetchDrivers,
   getDriverByCode,
   getDriverProfileImage,
   getDriverHealthCheckDocument,
+  getDriverEmployeeDocument,
   normalizeDriver,
   buildFullName
 };
