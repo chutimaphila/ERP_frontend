@@ -17,6 +17,12 @@ if (process.env.NODE_ENV === 'development') {
     path: '/app/vehicle-inspection/preview',
     component: lazy(() => import('./FactoryInspectionPreviewView'))
   });
+  vehicleInspectionRoutes.push({
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/workflow-preview',
+    component: lazy(() => import('./FactoryInspectionWorkflowPreviewView'))
+  });
 }
 
 export default vehicleInspectionRoutes;
