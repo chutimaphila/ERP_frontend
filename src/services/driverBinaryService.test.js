@@ -20,7 +20,7 @@ describe('Driver binary file service', () => {
     delete global.driverBinaryMockGet;
   });
 
-  it('requests a supported profile image through the shared API client with CODE', async () => {
+  it('requests a supported profile image with the profile query parameter', async () => {
     const image = new Blob(['synthetic image'], { type: 'image/png' });
     global.driverBinaryMockGet.mockResolvedValue({
       data: image,
@@ -29,8 +29,8 @@ describe('Driver binary file service', () => {
     });
 
     await expect(getDriverProfileImage('SYNTHETIC-CODE')).resolves.toBe(image);
-    expect(global.driverBinaryMockGet).toHaveBeenCalledWith('/api/driver/profile-image', {
-      params: { code: 'SYNTHETIC-CODE' },
+    expect(global.driverBinaryMockGet).toHaveBeenCalledWith('/api/download/employee_profile', {
+      params: { profile: 'SYNTHETIC-CODE' },
       responseType: 'blob'
     });
   });
@@ -45,8 +45,8 @@ describe('Driver binary file service', () => {
 
     await expect(getDriverHealthCheckDocument('SYNTHETIC-CODE')).resolves.toBe(pdf);
     expect(global.driverBinaryMockGet).toHaveBeenCalledWith(
-      '/api/driver/health-check-document',
-      { params: { code: 'SYNTHETIC-CODE' }, responseType: 'blob' }
+      '/api/download/employee_healthcheckup',
+      { params: { healthcheck_file: 'SYNTHETIC-CODE' }, responseType: 'blob' }
     );
   });
 

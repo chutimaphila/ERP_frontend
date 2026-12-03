@@ -20,7 +20,9 @@ export function createSafetyApiClient(options = {}) {
     (response) => response,
     (error) => {
       const url = error && error.config && error.config.url;
-      if (error && error.response && /^\/api\/driver\/(?:search|get|export|profile-image|health-check-document)(?:\?|$)/.test(url || '')) {
+      const isDriverRoute = /^\/api\/driver\/(?:read(?:\.php)?|search|get|export|profile-image|health-check-document)(?:\?|$)/.test(url || '');
+      const isEmployeeFileRoute = /^\/api\/download\/(?:employee_profile|employee_healthcheckup)(?:\?|$)/.test(url || '');
+      if (error && error.response && (isDriverRoute || isEmployeeFileRoute)) {
         publishDriverAuthorizationFailure(error.response.status);
       }
       return Promise.reject(error);

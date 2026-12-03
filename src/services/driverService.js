@@ -69,13 +69,18 @@ export function normalizeDriver(item = {}) {
 }
 
 export async function fetchDrivers(params = {}) {
-  const response = await safetyClient.get('/api/driver/search', {
-    params: {
-      keyword: params.keyword ?? '',
-      page: params.page ?? 1,
-      limit: params.limit ?? 1000
-    }
-  });
+  const query = {};
+  const keyword = params.keyword ?? '';
+  const page = params.page ?? 1;
+  const limit = params.limit ?? 1000;
+
+  if (typeof keyword !== 'string' || keyword.trim() !== '') query.keyword = keyword;
+  if (page !== 1 && page !== '1') query.page = page;
+  if (limit !== 1000 && limit !== '1000') query.limit = limit;
+
+  const response = Object.keys(query).length > 0
+    ? await safetyClient.get('/api/driver/read', { params: query })
+    : await safetyClient.get('/api/driver/read');
 
   const payload = response.data;
 
@@ -119,11 +124,11 @@ function readBlobText(blob) {
   });
 }
 
-async function getDriverBinary(path, code, acceptedTypes) {
+async function getDriverBinary(path, parameterName, value, acceptedTypes) {
   let response;
   try {
     response = await safetyClient.get(path, {
-      params: { code },
+      params: { [parameterName]: value },
       responseType: 'blob'
     });
   } catch (requestError) {
@@ -167,11 +172,11 @@ async function getDriverBinary(path, code, acceptedTypes) {
 }
 
 export const getDriverProfileImage = (code) => getDriverBinary(
-  '/api/driver/profile-image', code, ['image/jpeg', 'image/png', 'image/webp']
+  '/api/download/employee_profile', 'profile', code, ['image/jpeg', 'image/png', 'image/webp']
 );
 
 export const getDriverHealthCheckDocument = (code) => getDriverBinary(
-  '/api/driver/health-check-document', code, ['application/pdf']
+  '/api/download/employee_healthcheckup', 'healthcheck_file', code, ['application/pdf']
 );
 
 export default {
