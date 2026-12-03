@@ -179,7 +179,7 @@ describe('LocalAccountProfileProvider refresh restore', () => {
       return () => {};
     });
     window.sessionStorage.setItem('safeop.local-profile.pending-nonce', 'expected-nonce');
-    useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'none' });
+    useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'login' });
 
     act(() => {
       ReactDOM.render(
@@ -266,7 +266,7 @@ describe('LocalAccountProfileProvider refresh restore', () => {
       resolveExchange = resolve;
     }));
     window.sessionStorage.setItem('safeop.local-profile.pending-nonce', 'late-nonce');
-    useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'none' });
+    useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'login' });
 
     act(() => {
       ReactDOM.render(
@@ -311,6 +311,24 @@ describe('LocalAccountProfileProvider refresh restore', () => {
     });
     expect(beginAccountProfileReauthentication).toHaveBeenCalledTimes(1);
     expect(beginAccountProfileReauthentication).toHaveBeenCalledWith(instance);
+  });
+
+  it('clears a stale nonce, restores once, and resolves an invalid backend profile to expired', async () => {
+    const account = { homeAccountId: 'home-account', localAccountId: 'local-account', tenantId: 'tenant' };
+    const instance = { getActiveAccount: jest.fn(() => account) };
+    window.sessionStorage.setItem('safeop.local-profile.pending-nonce', 'stale-synthetic-nonce');
+    restoreAccountProfile.mockRejectedValueOnce({ response: { status: 401 } });
+    useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'none' });
+    await act(async () => {
+      ReactDOM.render(
+        <LocalAccountProfileProvider><ProfileConsumer /></LocalAccountProfileProvider>,
+        container
+      );
+      await Promise.resolve();
+    });
+    expect(restoreAccountProfile).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem('safeop.local-profile.pending-nonce')).toBeNull();
+    expect(container.textContent).toBe('expired:empty');
   });
 
   it('clears profile state on logout and reports backend logout failures', async () => {

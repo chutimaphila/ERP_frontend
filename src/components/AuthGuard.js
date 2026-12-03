@@ -10,6 +10,7 @@ import {
 } from 'src/auth/developmentAuth';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
+import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 import { Button, Box, Typography } from '@material-ui/core';
 
 function LegacyAuthGuard({ children }) {
@@ -21,9 +22,21 @@ function LegacyAuthGuard({ children }) {
 }
 
 function LocalMsalAuthGuard({ children }) {
-  const { status } = useLocalMsalAccount();
-  if (status === 'loading') return <SplashScreen />;
-  if (status !== 'authenticated') return <Redirect to="/login" />;
+  const { status: msalStatus } = useLocalMsalAccount();
+  const { status: profileStatus } = useLocalAccountProfile();
+  if (msalStatus === 'loading' || ['loading', 'reauthenticating', 'logging-out'].includes(profileStatus)) {
+    return <SplashScreen />;
+  }
+  if (msalStatus !== 'authenticated' || ['expired', 'missing', 'anonymous'].includes(profileStatus)) {
+    return <Redirect to="/login" />;
+  }
+  if (profileStatus === 'error') {
+    return (
+      <Box role="alert" p={4}>
+        <Typography>Unable to verify the account profile. Reload the page to try again.</Typography>
+      </Box>
+    );
+  }
   return children;
 }
 

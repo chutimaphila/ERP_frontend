@@ -102,6 +102,18 @@ describe('Standalone ERP authentication lifecycle', () => {
     expect(container.textContent).toBe('authenticated:driver.read:');
   });
 
+  it('clears a stale pending nonce and ends loading when the Backend profile session is invalid', async () => {
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'stale-synthetic-nonce');
+    restoreStandaloneErpProfile.mockRejectedValueOnce({ status: 401 });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
+    expect(container.textContent).toBe('anonymous:anonymous:');
+  });
+
   it('removes both MSAL and authorization listeners on unmount', () => {
     renderProvider();
     act(() => { ReactDOM.unmountComponentAtNode(container); });
