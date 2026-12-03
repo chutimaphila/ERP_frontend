@@ -119,7 +119,7 @@ export function LocalAccountProfileProvider({ children }) {
     }
     if (profileIdentity.current && profileIdentity.current !== identity) clearProfile();
     try {
-      if (window.sessionStorage.getItem(nonceKey)) return undefined;
+      if (window.sessionStorage.getItem(nonceKey)) window.sessionStorage.removeItem(nonceKey);
     } catch (storageError) {
       setStatus('error');
       setError('Unable to restore account profile.');

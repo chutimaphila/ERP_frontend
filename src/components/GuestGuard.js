@@ -10,6 +10,7 @@ import {
 } from 'src/auth/developmentAuth';
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
+import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 
 function LegacyGuestGuard({ children }) {
   const account = useSelector((state) => state.account);
@@ -20,9 +21,15 @@ function LegacyGuestGuard({ children }) {
 }
 
 function LocalMsalGuestGuard({ children }) {
-  const { status } = useLocalMsalAccount();
-  if (status === 'loading') return <SplashScreen />;
-  if (status === 'authenticated') return <Redirect to="/app" />;
+  const { status: msalStatus } = useLocalMsalAccount();
+  const { status: profileStatus } = useLocalAccountProfile();
+  if (msalStatus === 'loading' || (msalStatus === 'authenticated'
+    && ['loading', 'reauthenticating', 'logging-out'].includes(profileStatus))) {
+    return <SplashScreen />;
+  }
+  if (msalStatus === 'authenticated' && profileStatus === 'ready') {
+    return <Redirect to="/app" />;
+  }
   return children;
 }
 

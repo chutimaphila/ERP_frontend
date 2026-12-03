@@ -5,7 +5,7 @@ const approvedFields = [
   'CODE', 'EMPLOYEE_CODE', 'TITLE_NAME', 'FNAME', 'LNAME', 'EMPLOYEE_TYPE',
   'POSIT', 'DRIVER_LC_NO', 'DRIVER_LC_TYPE', 'DRIVER_LC_EXP',
   'HEALTHCHECKUP_DATE', 'M_CUSTOMER', 'UDATE', 'CUSTOMER_FULL_NAME',
-  'CUSTOMER_SHORT_NAME', 'vehicles'
+  'CUSTOMER_SHORT_NAME', 'REGISTOR', 'documents', 'vehicles'
 ];
 
 const fixture = {
@@ -53,6 +53,38 @@ describe('normalizeDriver approved contract', () => {
     expect(withNull.UDATE).toBeNull();
     expect(withNull.FNAME).toBeNull();
     expect(normalizeDriver(missing).UDATE).toBeNull();
+    expect(normalizeDriver(missing).REGISTOR).toBeNull();
+    expect(normalizeDriver(missing).documents).toBeNull();
+  });
+
+  it('preserves REGISTOR and only approved document availability metadata', () => {
+    const result = normalizeDriver({
+      ...fixture,
+      REGISTOR: '2560-04-01',
+      documents: {
+        criminalRecord: { available: true, reference: 'must not pass through' },
+        drivingLicense: { available: false },
+        unknown: { available: true }
+      }
+    });
+
+    expect(result.REGISTOR).toBe('2560-04-01');
+    expect(result.documents).toEqual({
+      criminalRecord: { available: true },
+      drivingLicense: { available: false }
+    });
+  });
+
+  it('does not infer document availability from malformed metadata', () => {
+    const result = normalizeDriver({
+      ...fixture,
+      documents: {
+        criminalRecord: { available: 'true' },
+        drivingLicense: null
+      }
+    });
+
+    expect(result.documents).toEqual({ criminalRecord: null, drivingLicense: null });
   });
 
   it('normalizes customer and multiple vehicle fields without retaining raw vehicle data', () => {

@@ -210,7 +210,7 @@ export function StandaloneErpAuthProvider({ children }) {
       restoreStarted.current = true;
       return;
     }
-    if (pendingNonce) return;
+    if (pendingNonce) clearPendingNonce();
     restoreStarted.current = true;
     restoreSession();
   }, [inProgress, restoreSession]);

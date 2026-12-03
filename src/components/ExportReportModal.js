@@ -4,47 +4,174 @@ import {
   Box,
   Button,
   Checkbox,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   FormControl,
   FormControlLabel,
   FormGroup,
-  FormLabel,
   Grid,
   Radio,
   RadioGroup,
   Typography
 } from '@material-ui/core';
-import { Download as DownloadIcon } from 'react-feather';
+import { makeStyles } from '@material-ui/core/styles';
+import clsx from 'clsx';
+import { FileText as ExportIcon, Download as DownloadIcon } from 'react-feather';
+
+const useStyles = makeStyles((theme) => ({
+  paper: {
+    borderRadius: 16,
+    overflow: 'hidden'
+  },
+  title: {
+    padding: theme.spacing(2.5, 3),
+    borderBottom: `1px solid ${theme.palette.divider}`
+  },
+  titleRow: { display: 'flex', alignItems: 'center' },
+  titleIcon: {
+    width: 42,
+    height: 42,
+    flex: '0 0 auto',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    color: theme.palette.primary.main,
+    backgroundColor: '#E3F2F8',
+    marginRight: theme.spacing(1.5),
+    '& svg': { width: 22, height: 22 }
+  },
+  titleText: { fontWeight: 700 },
+  subtitle: { color: theme.palette.text.secondary, marginTop: theme.spacing(0.25) },
+  content: {
+    padding: theme.spacing(2.5, 3),
+    backgroundColor: '#F8FAFB',
+    maxHeight: '70vh',
+    overflowY: 'auto'
+  },
+  step: { marginBottom: theme.spacing(2.5) },
+  stepHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing(1.25)
+  },
+  stepTitle: { fontWeight: 700, color: theme.palette.text.primary },
+  scopeOption: {
+    width: '100%',
+    margin: theme.spacing(0, 0, 1),
+    padding: theme.spacing(0.5, 1),
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    '& .MuiFormControlLabel-label': { fontSize: 14 },
+    '& .MuiRadio-colorPrimary.Mui-checked': { color: theme.palette.primary.main }
+  },
+  scopeSelected: {
+    borderColor: theme.palette.primary.main,
+    backgroundColor: '#F0F8FA'
+  },
+  columnGroup: {
+    padding: theme.spacing(1.5),
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    height: '100%'
+  },
+  groupTitle: {
+    fontSize: 12,
+    fontWeight: 700,
+    color: theme.palette.primary.dark,
+    marginBottom: theme.spacing(0.5)
+  },
+  columnOption: {
+    display: 'flex',
+    alignItems: 'center',
+    width: '100%',
+    minHeight: 36,
+    margin: 0,
+    borderRadius: 7,
+    '& .MuiCheckbox-root': { padding: theme.spacing(0.75) },
+    '& .MuiFormControlLabel-label': { fontSize: 13 }
+  },
+  columnOptionSelected: { backgroundColor: '#F0F8FA' },
+  actions: {
+    padding: theme.spacing(1.5, 3),
+    borderTop: `1px solid ${theme.palette.divider}`,
+    backgroundColor: '#fff'
+  },
+  cancelButton: { color: theme.palette.text.secondary },
+  submitButton: { borderRadius: 9, paddingLeft: theme.spacing(2), paddingRight: theme.spacing(2) }
+}));
 
 export const DRIVER_EXPORT_COLUMNS = [
-  { key: 'EMPLOYEE_CODE', label: 'รหัสพนักงาน', defaultChecked: true },
-  { key: 'FULL_NAME', label: 'ชื่อ-นามสกุล', defaultChecked: true },
-  { key: 'EMPLOYEE_TYPE', label: 'ประเภทพนักงาน', defaultChecked: false },
-  { key: 'POSIT', label: 'ตำแหน่ง', defaultChecked: true },
-  { key: 'DRIVER_LC_NO', label: 'เลขที่ใบขับขี่', defaultChecked: true },
-  { key: 'DRIVER_LC_TYPE', label: 'ประเภทใบขับขี่', defaultChecked: true },
-  { key: 'DRIVER_LC_EXP', label: 'วันหมดอายุใบขับขี่', defaultChecked: true },
+  {
+    key: 'EMPLOYEE_CODE', label: 'รหัสพนักงาน', defaultChecked: true, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'FULL_NAME', label: 'ชื่อ-นามสกุล', defaultChecked: true, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'EMPLOYEE_TYPE', label: 'ประเภทพนักงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'POSIT', label: 'ตำแหน่ง', defaultChecked: true, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'DRIVER_LC_NO', label: 'เลขที่ใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
+  },
+  {
+    key: 'DRIVER_LC_TYPE', label: 'ประเภทใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
+  },
+  {
+    key: 'DRIVER_LC_EXP', label: 'วันหมดอายุใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
+  },
+  {
+    key: 'LICENSE_STATUS',
+    label: 'สถานะใบขับขี่',
+    defaultChecked: true,
+    group: 'ใบขับขี่และสุขภาพ'
+  },
   {
     key: 'HEALTHCHECKUP_DATE',
     label: 'วันที่ตรวจสุขภาพล่าสุด',
-    defaultChecked: true
+    defaultChecked: true,
+    group: 'ใบขับขี่และสุขภาพ'
   },
-  { key: 'CUSTOMER_SHORT_NAME', label: 'ชื่อลูกค้า (ย่อ)', defaultChecked: true },
-  { key: 'CUSTOMER_FULL_NAME', label: 'ชื่อลูกค้า (เต็ม)', defaultChecked: false },
-  { key: 'M_CUSTOMER', label: 'รหัสลูกค้า', defaultChecked: true },
-  { key: 'VEHICLE_CODES', label: 'รหัสรถ', defaultChecked: false },
-  { key: 'VEHICLE_REGISTRATIONS', label: 'ทะเบียนรถ', defaultChecked: true },
-  { key: 'VEHICLE_PROVINCES', label: 'จังหวัดทะเบียนรถ', defaultChecked: false },
-  { key: 'VEHICLE_TYPES', label: 'ประเภทรถ', defaultChecked: false },
+  {
+    key: 'CUSTOMER_SHORT_NAME', label: 'ชื่อลูกค้า (ย่อ)', defaultChecked: true, group: 'ลูกค้า'
+  },
+  {
+    key: 'CUSTOMER_FULL_NAME', label: 'ชื่อลูกค้า (เต็ม)', defaultChecked: false, group: 'ลูกค้า'
+  },
+  {
+    key: 'M_CUSTOMER', label: 'รหัสลูกค้า', defaultChecked: true, group: 'ลูกค้า'
+  },
+  {
+    key: 'VEHICLE_CODES', label: 'รหัสรถ', defaultChecked: false, group: 'ยานพาหนะ'
+  },
+  {
+    key: 'VEHICLE_REGISTRATIONS', label: 'ทะเบียนรถ', defaultChecked: true, group: 'ยานพาหนะ'
+  },
+  {
+    key: 'VEHICLE_PROVINCES', label: 'จังหวัดทะเบียนรถ', defaultChecked: false, group: 'ยานพาหนะ'
+  },
+  {
+    key: 'VEHICLE_TYPES', label: 'ประเภทรถ', defaultChecked: false, group: 'ยานพาหนะ'
+  },
   {
     key: 'UDATE',
     label: 'อัปเดตข้อมูลล่าสุด',
-    defaultChecked: true
+    defaultChecked: true,
+    group: 'การอัปเดต'
   },
+];
+
+const DRIVER_EXPORT_GROUPS = [
+  'ข้อมูลพนักงาน', 'ใบขับขี่และสุขภาพ', 'ลูกค้า', 'ยานพาหนะ', 'การอัปเดต'
 ];
 
 function ExportReportModal({
@@ -54,6 +181,7 @@ function ExportReportModal({
   filteredCount,
   onConfirmExport
 }) {
+  const classes = useStyles();
   const [scope, setScope] = useState('SELECTED');
   const [selectedCols, setSelectedCols] = useState([]);
 
@@ -91,79 +219,101 @@ function ExportReportModal({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>
-        ส่งออกรายงานข้อมูลพนักงานขับรถ (Excel)
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="sm"
+      fullWidth
+      PaperProps={{ className: classes.paper }}
+    >
+      <DialogTitle className={classes.title}>
+        <Box className={classes.titleRow}>
+          <Box className={classes.titleIcon}><ExportIcon /></Box>
+          <Box>
+            <Typography variant="h6" className={classes.titleText}>
+              ส่งออกรายงานพนักงานขับรถ
+            </Typography>
+            <Typography variant="body2" className={classes.subtitle}>
+              เลือกรายชื่อและคอลัมน์ที่ต้องการบันทึกเป็นไฟล์ Excel
+            </Typography>
+          </Box>
+        </Box>
       </DialogTitle>
-      <Divider />
-      <DialogContent>
-        <Box mb={3}>
-          <FormControl component="fieldset">
-            <FormLabel component="legend">
-              1. เลือกขอบเขตข้อมูลที่ต้องการส่งออก
-            </FormLabel>
+      <DialogContent className={classes.content}>
+        <Box className={classes.step}>
+          <Box className={classes.stepHeader}>
+            <Typography className={classes.stepTitle}>1. ขอบเขตข้อมูล</Typography>
+          </Box>
+          <FormControl component="fieldset" fullWidth>
             <RadioGroup value={scope} onChange={(e) => setScope(e.target.value)}>
               <FormControlLabel
+                className={clsx(classes.scopeOption, scope === 'SELECTED' && classes.scopeSelected)}
                 value="SELECTED"
                 disabled={selectedCount === 0}
                 control={<Radio color="primary" />}
-                label={`ส่งออกเฉพาะรายชื่อที่ติ๊กเลือก (${selectedCount} คน)`}
+                label={`ส่งออกเฉพาะรายชื่อที่เลือก (${selectedCount} คน)`}
               />
               <FormControlLabel
+                className={clsx(classes.scopeOption, scope === 'ALL' && classes.scopeSelected)}
                 value="ALL"
                 control={<Radio color="primary" />}
-                label={`ส่งออกข้อมูลทั้งหมดตามตัวกรองปัจจุบัน (${filteredCount} คน)`}
+                label={`ส่งออกตามตัวกรองปัจจุบัน (${filteredCount} คน)`}
               />
             </RadioGroup>
           </FormControl>
         </Box>
 
-        <Divider />
-
-        <Box mt={2}>
-          <Box
-            display="flex"
-            justifyContent="space-between"
-            alignItems="center"
-            mb={1}
-          >
-            <FormLabel component="legend">
-              2. เลือกคอลัมน์ข้อมูล (
-              {selectedCols.length}
-              /
-              {DRIVER_EXPORT_COLUMNS.length}
-              )
-            </FormLabel>
-            <Button size="small" color="primary" onClick={handleSelectAllCols}>
-              {selectedCols.length === DRIVER_EXPORT_COLUMNS.length
-                ? 'ล้างการเลือกทั้งหมด'
-                : 'เลือกทุกคอลัมน์'}
-            </Button>
+        <Box className={classes.step}>
+          <Box className={classes.stepHeader}>
+            <Typography className={classes.stepTitle}>2. คอลัมน์ข้อมูล</Typography>
+            <Box display="flex" alignItems="center">
+              <Button size="small" color="primary" onClick={handleSelectAllCols}>
+                {selectedCols.length === DRIVER_EXPORT_COLUMNS.length
+                  ? 'ล้างทั้งหมด'
+                  : 'เลือกทุกคอลัมน์'}
+              </Button>
+              <Chip
+                size="small"
+                color="primary"
+                variant="outlined"
+                label={`${selectedCols.length}/${DRIVER_EXPORT_COLUMNS.length}`}
+              />
+            </Box>
           </Box>
-          <FormGroup>
-            <Grid container>
-              {DRIVER_EXPORT_COLUMNS.map((col) => (
-                <Grid item xs={12} sm={6} key={col.key}>
-                  <FormControlLabel
-                    control={(
-                      <Checkbox
-                        color="primary"
-                        checked={selectedCols.includes(col.key)}
-                        onChange={() => handleToggleColumn(col.key)}
+          <Grid container spacing={1.5}>
+            {DRIVER_EXPORT_GROUPS.map((group) => (
+              <Grid item xs={12} sm={6} key={group}>
+                <Box className={classes.columnGroup}>
+                  <Typography className={classes.groupTitle}>{group}</Typography>
+                  <FormGroup>
+                    {DRIVER_EXPORT_COLUMNS.filter((col) => col.group === group).map((col) => (
+                      <FormControlLabel
+                        key={col.key}
+                        className={clsx(
+                          classes.columnOption,
+                          selectedCols.includes(col.key) && classes.columnOptionSelected
+                        )}
+                        control={(
+                          <Checkbox
+                            color="primary"
+                            checked={selectedCols.includes(col.key)}
+                            onChange={() => handleToggleColumn(col.key)}
+                          />
+                        )}
+                        label={col.label}
                       />
-                    )}
-                    label={<Typography variant="body2">{col.label}</Typography>}
-                  />
-                </Grid>
-              ))}
-            </Grid>
-          </FormGroup>
+                    ))}
+                  </FormGroup>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
         </Box>
       </DialogContent>
-      <Divider />
-      <DialogActions>
-        <Button onClick={onClose}>ยกเลิก</Button>
+      <DialogActions className={classes.actions}>
+        <Button className={classes.cancelButton} onClick={onClose}>ยกเลิก</Button>
         <Button
+          className={classes.submitButton}
           variant="contained"
           color="primary"
           disabled={selectedCols.length === 0}

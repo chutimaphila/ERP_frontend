@@ -24,6 +24,17 @@ import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 import { buildFullName } from '../../../services/driverService';
 import FilterBar from './FilterBar';
 
+const vehicleKeys = new WeakMap();
+let nextVehicleKey = 0;
+
+function getVehicleKey(vehicle) {
+  if (!vehicleKeys.has(vehicle)) {
+    nextVehicleKey += 1;
+    vehicleKeys.set(vehicle, `vehicle-${nextVehicleKey}`);
+  }
+  return vehicleKeys.get(vehicle);
+}
+
 const useStyles = makeStyles((theme) => ({
   root: {},
   tableWrapper: {
@@ -58,6 +69,79 @@ const useStyles = makeStyles((theme) => ({
   mobileDetailValue: {
     textAlign: 'right',
     overflowWrap: 'anywhere'
+  },
+  vehicleItem: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    minHeight: 50,
+    '&:not(:last-child)': {
+      marginBottom: theme.spacing(0.5)
+    }
+  },
+  vehicleCode: {
+    textAlign: 'left',
+    overflowWrap: 'anywhere'
+  },
+  vehicleCodeColumn: {
+    width: 90,
+    minWidth: 90
+  },
+  registrationPlateColumn: {
+    width: 150,
+    minWidth: 150
+  },
+  registrationPlate: {
+    width: 136,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
+    border: `2px solid ${theme.palette.text.primary}`,
+    borderRadius: 7,
+    backgroundColor: '#fff',
+    padding: theme.spacing(0.5, 0.75),
+    textAlign: 'center',
+    boxShadow: 'none'
+  },
+  registrationPlateText: {
+    color: theme.palette.text.primary,
+    fontWeight: 600,
+    lineHeight: 1.25,
+    overflowWrap: 'anywhere'
+  },
+  registrationProvince: {
+    color: theme.palette.primary.dark,
+    fontSize: 11,
+    lineHeight: 1.25,
+    overflowWrap: 'anywhere'
+  },
+  mobileVehicleList: {
+    display: 'flex',
+    flexDirection: 'column',
+    width: '100%'
+  },
+  mobileVehicleItem: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+    '&:not(:last-child)': {
+      marginBottom: theme.spacing(1)
+    },
+    [theme.breakpoints.down('xs')]: {
+      flexDirection: 'column',
+      alignItems: 'flex-end'
+    }
+  },
+  mobileVehicleCode: {
+    textAlign: 'left',
+    overflowWrap: 'anywhere',
+    paddingRight: theme.spacing(1),
+    [theme.breakpoints.down('xs')]: {
+      width: '100%',
+      textAlign: 'right',
+      paddingRight: 0,
+      marginBottom: theme.spacing(0.25)
+    }
   }
 }));
 
@@ -83,6 +167,26 @@ function Results({
   const classes = useStyles();
   const [page, setPage] = useState(0);
   const [limit, setLimit] = useState(10);
+  const renderRegistrationPlate = (vehicle) => (
+    <Box className={classes.registrationPlate}>
+      <Typography className={classes.registrationPlateText} variant="body2" component="div">
+        {vehicle.VH_REGIS_PLATE || '-'}
+        {' '}
+      </Typography>
+      {vehicle.VH_REGIS_PROVINCE && (
+        <Typography className={classes.registrationProvince} variant="caption" component="div">
+          {vehicle.VH_REGIS_PROVINCE}
+        </Typography>
+      )}
+    </Box>
+  );
+  const renderVehicleValues = (vehicles, renderValue) => (
+    vehicles.length === 0 ? '-' : vehicles.map((vehicle) => (
+      <Box className={classes.vehicleItem} key={getVehicleKey(vehicle)}>
+        {renderValue(vehicle)}
+      </Box>
+    ))
+  );
 
   useEffect(() => {
     setPage(0);
@@ -134,12 +238,13 @@ function Results({
                     onChange={(e) => handleToggleAllFiltered(e.target.checked)}
                   />
                 </TableCell>
-                <TableCell>รหัส / ชื่อ-สกุล</TableCell>
-                <TableCell>ทะเบียนรถ</TableCell>
+                <TableCell>รหัส / ชื่อพขร.</TableCell>
+                <TableCell className={classes.vehicleCodeColumn}>เบอร์รถ</TableCell>
+                <TableCell className={classes.registrationPlateColumn}>ทะเบียนรถ</TableCell>
                 <TableCell>ใบขับขี่</TableCell>
                 <TableCell>วันหมดอายุใบขับขี่</TableCell>
                 <TableCell>ตรวจสุขภาพล่าสุด</TableCell>
-                <TableCell>ลูกค้า / โรงงาน</TableCell>
+                <TableCell>บริษัทวิ่งงาน</TableCell>
                 <TableCell>อัปเดตล่าสุด</TableCell>
                 <TableCell align="right">จัดการ</TableCell>
               </TableRow>
@@ -148,7 +253,7 @@ function Results({
             <TableBody>
               {paginatedDrivers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} align="center">
+                  <TableCell colSpan={10} align="center">
                     <Box py={4}>
                       <Typography variant="body2" color="textSecondary">
                         ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่เลือก
@@ -200,18 +305,20 @@ function Results({
                         </Typography>
                       </TableCell>
 
-                      <TableCell>
-                        {vehicles.length === 0 ? '-' : vehicles.map((vehicle, index) => (
+                      <TableCell className={classes.vehicleCodeColumn}>
+                        {renderVehicleValues(vehicles, (vehicle) => (
                           <Typography
-                            key={vehicle.VH_CODE || vehicle.VH_REGIS_PLATE || index}
+                            className={classes.vehicleCode}
                             variant="body2"
                             component="div"
                           >
-                            {[vehicle.VH_REGIS_PLATE, vehicle.VH_REGIS_PROVINCE]
-                              .filter(Boolean)
-                              .join(' ') || '-'}
+                            {vehicle.VH_CODE || '-'}
                           </Typography>
                         ))}
+                      </TableCell>
+
+                      <TableCell className={classes.registrationPlateColumn}>
+                        {renderVehicleValues(vehicles, renderRegistrationPlate)}
                       </TableCell>
 
                       <TableCell>
@@ -289,13 +396,24 @@ function Results({
               || driver.M_CUSTOMER
               || '-';
             const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
-            const registrations = vehicles.map((vehicle) => [
-              vehicle.VH_REGIS_PLATE,
-              vehicle.VH_REGIS_PROVINCE
-            ].filter(Boolean).join(' ') || '-').join('\n') || '-';
+            const vehicleDetails = vehicles.length === 0 ? '-' : (
+              <Box className={classes.mobileVehicleList}>
+                {vehicles.map((vehicle) => (
+                  <Box className={classes.mobileVehicleItem} key={getVehicleKey(vehicle)}>
+                    <Typography className={classes.mobileVehicleCode} variant="caption">
+                      {vehicle.VH_CODE || '-'}
+                    </Typography>
+                    {renderRegistrationPlate(vehicle)}
+                  </Box>
+                ))}
+              </Box>
+            );
             const detailRows = [
-              ['ทะเบียนรถ', registrations],
-              ['ใบขับขี่', [driver.DRIVER_LC_NO, driver.DRIVER_LC_TYPE].filter(Boolean).join(' / ') || '-'],
+              ['เบอร์รถ / ทะเบียนรถ', vehicleDetails],
+              [
+                'ใบขับขี่',
+                [driver.DRIVER_LC_NO, driver.DRIVER_LC_TYPE].filter(Boolean).join(' / ') || '-'
+              ],
               ['วันหมดอายุใบขับขี่', <ExpiryBadge status={license} />],
               ['ตรวจสุขภาพล่าสุด', driver.HEALTHCHECKUP_DATE || '-'],
               ['ลูกค้า / โรงงาน', customerName],
@@ -346,7 +464,6 @@ function Results({
                       className={classes.mobileDetailValue}
                       variant="body2"
                       component="div"
-                      style={label === 'ทะเบียนรถ' ? { whiteSpace: 'pre-line' } : undefined}
                     >
                       {value}
                     </Typography>

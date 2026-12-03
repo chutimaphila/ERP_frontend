@@ -11,6 +11,7 @@ describe('approved Driver Registry Excel export data', () => {
     CUSTOMER_FULL_NAME: 'Example Customer Ltd.',
     CUSTOMER_SHORT_NAME: 'EXAMPLE',
     M_CUSTOMER: 'C001',
+    DRIVER_LC_EXP: '2099-12-31',
     UDATE: '2026-11-20',
     CODE: 'internal-code-must-not-export',
     TEL: 'prohibited-phone',
@@ -27,6 +28,8 @@ describe('approved Driver Registry Excel export data', () => {
     expect(getDriverExportValue(driver, 'VEHICLE_REGISTRATIONS')).toBe('70-1234\n80-5678');
     expect(getDriverExportValue(driver, 'VEHICLE_PROVINCES')).toBe('Chonburi\nRayong');
     expect(getDriverExportValue(driver, 'UDATE')).toBe('2026-11-20');
+    expect(getDriverExportValue(driver, 'LICENSE_STATUS')).toBe('ปกติ');
+    expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).toContain('LICENSE_STATUS');
     expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).not.toContain('CODE');
     expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).not.toContain('TEL');
   });

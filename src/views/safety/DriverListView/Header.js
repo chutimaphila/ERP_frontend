@@ -4,16 +4,152 @@ import clsx from 'clsx';
 import {
   Box, Button, CircularProgress, Grid, Typography, makeStyles
 } from '@material-ui/core';
+import PermContactCalendarOutlinedIcon from '@material-ui/icons/PermContactCalendarOutlined';
 import {
   Grid as ExcelIcon,
   RefreshCw as RefreshIcon
 } from 'react-feather';
 
 const useStyles = makeStyles((theme) => ({
-  root: {},
+  root: {
+    position: 'relative',
+    overflow: 'hidden',
+    border: '1px solid #D9E4EB',
+    borderRadius: 18,
+    backgroundColor: theme.palette.background.paper,
+    padding: theme.spacing(1.5, 3.5),
+    '&::before': {
+      content: '""',
+      position: 'absolute',
+      left: 0,
+      top: theme.spacing(1.5),
+      bottom: theme.spacing(1.5),
+      width: 6,
+      borderRadius: '0 5px 5px 0',
+      backgroundColor: theme.palette.primary.main
+    },
+    [theme.breakpoints.down('sm')]: {
+      padding: theme.spacing(2, 2.5)
+    },
+    [theme.breakpoints.down('xs')]: {
+      padding: theme.spacing(1.5, 1.5)
+    }
+  },
+  content: {
+    minWidth: 0
+  },
+  identity: {
+    display: 'flex',
+    alignItems: 'center',
+    minWidth: 0
+  },
+  iconWrap: {
+    width: 52,
+    height: 52,
+    flex: '0 0 auto',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: '#E7F3F7',
+    color: theme.palette.primary.main,
+    marginRight: theme.spacing(1.75),
+    '& svg': { fontSize: 32 },
+    [theme.breakpoints.down('xs')]: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      marginRight: theme.spacing(1.25),
+      '& svg': { fontSize: 28 }
+    }
+  },
+  eyebrow: {
+    color: theme.palette.primary.main,
+    fontSize: 12,
+    fontWeight: 600,
+    letterSpacing: '0.18em',
+    lineHeight: 1.5,
+    marginBottom: theme.spacing(0.5),
+    [theme.breakpoints.down('xs')]: {
+      fontSize: 12,
+      letterSpacing: '0.14em'
+    }
+  },
+  title: {
+    fontSize: 23,
+    fontWeight: 700,
+    lineHeight: 1.2,
+    marginBottom: theme.spacing(0.5),
+    [theme.breakpoints.down('xs')]: { fontSize: '1.2rem' }
+  },
+  description: {
+    color: theme.palette.text.secondary,
+    fontSize: 12,
+    lineHeight: 1.4,
+    maxWidth: 620,
+    [theme.breakpoints.down('xs')]: { fontSize: 12 }
+  },
+  actions: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-end',
+    [theme.breakpoints.down('sm')]: {
+      justifyContent: 'flex-start',
+      flexWrap: 'wrap',
+      marginTop: theme.spacing(2)
+    },
+    [theme.breakpoints.down('xs')]: {
+      flexDirection: 'column',
+      alignItems: 'stretch'
+    }
+  },
+  refreshGroup: {
+    width: 200,
+    maxWidth: '100%',
+    [theme.breakpoints.down('xs')]: { width: '100%' }
+  },
+  actionButton: {
+    width: '100%',
+    minHeight: 44,
+    borderRadius: 9,
+    fontSize: 13,
+    fontWeight: 600,
+    '& .MuiButton-startIcon': { marginRight: theme.spacing(1.5) },
+    '& svg': { width: 20, height: 20 },
+    [theme.breakpoints.down('xs')]: {
+      minHeight: 40,
+      fontSize: 12,
+      borderRadius: 8
+    }
+  },
+  refreshButton: {
+    border: '2px solid #D2E0E8',
+    color: theme.palette.primary.main,
+    backgroundColor: '#fff',
+    '&:hover': {
+      border: '2px solid #AFC8D5',
+      backgroundColor: '#F7FBFC'
+    }
+  },
+  exportButton: {
+    width: 190,
+    marginLeft: theme.spacing(2),
+    color: '#fff',
+    backgroundColor: theme.palette.primary.main,
+    '&:hover': { backgroundColor: theme.palette.primary.dark },
+    [theme.breakpoints.down('sm')]: {
+      marginLeft: 0,
+      marginTop: theme.spacing(1.5)
+    },
+    [theme.breakpoints.down('xs')]: { width: '100%' }
+  },
   syncHint: {
-    marginTop: theme.spacing(0.5),
-    maxWidth: 280
+    marginTop: theme.spacing(0.75),
+    color: theme.palette.text.secondary,
+    fontSize: 12,
+    textAlign: 'center',
+    [theme.breakpoints.down('sm')]: { textAlign: 'left' },
+    [theme.breakpoints.down('xs')]: { fontSize: 11 }
   }
 }));
 
@@ -23,70 +159,55 @@ function Header({
   const classes = useStyles();
 
   return (
-    <Grid
-      className={clsx(classes.root, className)}
-      container
-      justify="space-between"
-      alignItems="center"
-      spacing={2}
-      {...rest}
-    >
-      <Grid item xs={12} md={7}>
-        <Typography variant="h3" color="textPrimary">
-          ทะเบียนข้อมูลพนักงานขับรถ
-        </Typography>
-        <Typography variant="body2" color="textSecondary">
-          ตรวจสอบความพร้อมใบอนุญาตขับขี่ เอกสารสำคัญ และส่งออกรายงานแบบกลุ่ม
-        </Typography>
-      </Grid>
-
-      <Grid item xs={12} md={5}>
-        <Grid container spacing={1} alignItems="center" justify="flex-end">
-          {isSyncing && (
-            <Grid item xs={12} sm>
-              <Typography variant="body2" color="textSecondary" component="div">
-                <CircularProgress size={16} style={{ marginRight: 8, verticalAlign: 'middle' }} />
-                กำลังดึงข้อมูลล่าสุดจาก API...
+    <Box className={clsx(classes.root, className)} {...rest}>
+      <Grid container spacing={3} alignItems="center" justify="space-between">
+        <Grid item xs={12} md={7} className={classes.content}>
+          <Box className={classes.identity}>
+            <Box className={classes.iconWrap} aria-hidden="true">
+              <PermContactCalendarOutlinedIcon />
+            </Box>
+            <Box minWidth={0}>
+              <Typography className={classes.eyebrow}>
+                SAFE-OP / DRIVER INFORMATION
               </Typography>
-            </Grid>
-          )}
-          <Grid item xs={12} sm="auto">
-            <Box display="flex" flexDirection="column" alignItems="flex-end">
+              <Typography className={classes.title} variant="h3" color="textPrimary">
+                ทะเบียนข้อมูลพนักงานขับรถ
+              </Typography>
+              <Typography className={classes.description}>
+                ตรวจสอบความพร้อมใบอนุญาตขับขี่ เอกสารสำคัญ และส่งออกรายงานแบบกลุ่ม
+              </Typography>
+            </Box>
+          </Box>
+        </Grid>
+
+        <Grid item xs={12} md={5}>
+          <Box className={classes.actions}>
+            <Box className={classes.refreshGroup}>
               <Button
+                className={clsx(classes.actionButton, classes.refreshButton)}
                 startIcon={isSyncing
-                  ? <CircularProgress size={16} color="inherit" />
-                  : <RefreshIcon size={16} />}
+                  ? <CircularProgress size={24} color="inherit" />
+                  : <RefreshIcon />}
                 onClick={onRefresh}
                 disabled={isSyncing}
               >
                 {isSyncing ? 'กำลังซิงค์...' : 'ซิงค์ข้อมูลล่าสุด'}
               </Button>
-              <Typography
-                className={classes.syncHint}
-                variant="caption"
-                color="textSecondary"
-                align="right"
-              >
+              <Typography className={classes.syncHint}>
                 คลิกเมื่อมีการอัปเดตข้อมูลในฐานข้อมูล
               </Typography>
             </Box>
-          </Grid>
-
-          <Grid item xs={12} sm="auto">
-            <Box display="flex" justifyContent="flex-end">
-              <Button
-                variant="outlined"
-                color="primary"
-                startIcon={<ExcelIcon size={16} />}
-                onClick={() => onOpenExport('EXCEL')}
-              >
-                ส่งออก Excel
-              </Button>
-            </Box>
-          </Grid>
+            <Button
+              className={clsx(classes.actionButton, classes.exportButton)}
+              startIcon={<ExcelIcon />}
+              onClick={() => onOpenExport('EXCEL')}
+            >
+              ส่งออก Excel
+            </Button>
+          </Box>
         </Grid>
       </Grid>
-    </Grid>
+    </Box>
   );
 }
 
