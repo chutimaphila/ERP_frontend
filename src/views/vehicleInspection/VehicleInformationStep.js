@@ -1,31 +1,42 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Grid,
-  MenuItem,
-  TextField,
-  Typography,
-  makeStyles
+  Box, Button, Card, CardContent, FormControl, FormControlLabel, Grid, Radio, RadioGroup,
+  TextField, Typography, makeStyles
 } from '@material-ui/core';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import { formatThaiInspectionDate } from './vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
-  card: { marginTop: theme.spacing(2), minWidth: 0 },
-  field: {
-    height: '100%',
-    minWidth: 0,
-    padding: theme.spacing(1.5),
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.spacing(1),
-    overflowWrap: 'anywhere'
+  card: { marginTop: theme.spacing(1.5), minWidth: 0 },
+  cardHeader: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing(1), flexWrap: 'wrap'
   },
-  label: { color: theme.palette.text.secondary, marginBottom: theme.spacing(0.5) },
-  value: { overflowWrap: 'anywhere', minWidth: 0 },
-  action: { minHeight: 44, width: '100%' }
+  informationGrid: { marginTop: theme.spacing(0.5) },
+  row: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(112px, 0.8fr) minmax(0, 1.7fr)',
+    alignItems: 'start',
+    gap: theme.spacing(1),
+    padding: theme.spacing(1, 0),
+    borderBottom: `1px solid ${theme.palette.divider}`,
+    minWidth: 0
+  },
+  label: { color: theme.palette.text.secondary, overflowWrap: 'anywhere' },
+  value: { minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-line' },
+  action: { minHeight: 44, marginLeft: 'auto' },
+  formTypeGroup: {
+    display: 'flex', flexDirection: 'row', flexWrap: 'nowrap', justifyContent: 'space-between'
+  },
+  formTypeOption: {
+    minWidth: 0, minHeight: 44, margin: 0, flex: '1 1 0'
+  },
+  formTypeLabel: { whiteSpace: 'nowrap' },
+  startAction: { minHeight: 48, width: '100%' },
+  [theme.breakpoints.down('xs')]: {
+    row: { gridTemplateColumns: 'minmax(104px, 0.85fr) minmax(0, 1.4fr)', gap: theme.spacing(0.75) },
+    formTypeOption: { '& .MuiFormControlLabel-label': { fontSize: '0.78rem' } }
+  }
 }));
 
 const formTypes = ['BUS', 'VAN', 'MINIBUS'];
@@ -38,35 +49,29 @@ export function mapVehicleTypeToFormType(vehicleType) {
 function displayCustomerName(vehicle) {
   const shortName = typeof vehicle.customerShortName === 'string' ? vehicle.customerShortName.trim() : '';
   const fullName = typeof vehicle.customerFactory === 'string' ? vehicle.customerFactory.trim() : '';
-  if (shortName && fullName && shortName !== fullName) return `${shortName}\n${fullName}`;
+  if (shortName && fullName && shortName !== fullName) {
+    return (
+      <>
+        <Typography variant="body2" color="textPrimary">{shortName}</Typography>
+        <Typography variant="body2" color="textPrimary">{fullName}</Typography>
+      </>
+    );
+  }
   return shortName || fullName || '-';
 }
 
-function formatTimestamp(value) {
-  if (!value) return '-';
-  return new Intl.DateTimeFormat('th-TH', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  }).format(value);
-}
-
-function InformationField({ label, value }) {
+function InformationRow({ label, value }) {
   const classes = useStyles();
   return (
-    <Grid item xs={12} sm={6}>
-      <Box className={classes.field}>
-        <Typography className={classes.label} variant="body2">{label}</Typography>
-        <Typography className={classes.value} style={{ whiteSpace: 'pre-line' }} color="textPrimary">{value || '-'}</Typography>
-      </Box>
-    </Grid>
+    <Box className={classes.row}>
+      <Typography className={classes.label} variant="body2">{label}</Typography>
+      <Box className={classes.value}>{value || '-'}</Box>
+    </Box>
   );
 }
 
-InformationField.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.node };
-InformationField.defaultProps = { value: '-' };
+InformationRow.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.node };
+InformationRow.defaultProps = { value: '-' };
 
 function VehicleInformationStep({
   vehicle,
@@ -80,26 +85,34 @@ function VehicleInformationStep({
   mileageError
 }) {
   const classes = useStyles();
-
   return (
     <Box>
-      <Button className={classes.action} onClick={onBack} startIcon={<ArrowBackIcon />}>
-        กลับไปค้นหารถ
-      </Button>
       <Card className={classes.card} data-testid="inspection-vehicle-information">
         <CardContent>
-          <Typography variant="h5" gutterBottom>ข้อมูลยานพาหนะ</Typography>
-          <Grid container spacing={1.5}>
-            <InformationField label="ทะเบียนรถ" value={vehicle.registrationPlate} />
-            <InformationField label="ชื่อพนักงานขับรถ" value={vehicle.driverName} />
-            <InformationField label="ประเภทรถ" value={vehicle.vehicleType} />
-            <InformationField label="บริษัทที่วิ่งงาน" value={displayCustomerName(vehicle)} />
-            <InformationField label="ประเภทใบขับขี่" value={vehicle.drivingLicenseType} />
-            <InformationField label="วันและเวลาเริ่มตรวจ (เวลาอุปกรณ์ชั่วคราว)" value={formatTimestamp(startTime)} />
+          <Box className={classes.cardHeader}>
+            <Typography variant="h5">ข้อมูลยานพาหนะ</Typography>
+            <Button
+              className={classes.action}
+              onClick={onBack}
+              startIcon={<ArrowBackIcon />}
+            >
+              กลับไปค้นหารถ
+            </Button>
+          </Box>
+          <Grid container spacing={2} className={classes.informationGrid}>
+            <Grid item xs={12} md={6}>
+              <InformationRow label="ทะเบียนรถ" value={vehicle.registrationPlate} />
+              <InformationRow label="ชื่อพนักงานขับรถ" value={vehicle.driverName} />
+              <InformationRow label="ประเภทรถ" value={vehicle.vehicleType} />
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <InformationRow label="บริษัท" value={displayCustomerName(vehicle)} />
+              <InformationRow label="ประเภทใบขับขี่" value={vehicle.drivingLicenseType} />
+              <InformationRow label="วันที่เริ่มตรวจ" value={formatThaiInspectionDate(startTime)} />
+            </Grid>
           </Grid>
         </CardContent>
       </Card>
-
       <Card className={classes.card}>
         <CardContent>
           <Typography variant="h5" gutterBottom>ข้อมูลการตรวจ</Typography>
@@ -121,23 +134,32 @@ function VehicleInformationStep({
               />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                fullWidth
-                required
-                select
-                label="ประเภทแบบตรวจ"
-                variant="outlined"
-                value={inspectionFormType}
-                onChange={(event) => onFormTypeChange(event.target.value)}
-                inputProps={{ 'aria-label': 'ประเภทแบบตรวจ' }}
-              >
-                {formTypes.map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
-              </TextField>
+              <Typography variant="body2" gutterBottom>ประเภทแบบตรวจ *</Typography>
+              <FormControl component="fieldset" fullWidth>
+                <RadioGroup
+                  row
+                  className={classes.formTypeGroup}
+                  value={inspectionFormType}
+                  onChange={(event) => onFormTypeChange(event.target.value)}
+                  aria-label="ประเภทแบบตรวจ"
+                >
+                  {formTypes.map((type) => (
+                    <FormControlLabel
+                      className={classes.formTypeOption}
+                      key={type}
+                      value={type}
+                      control={<Radio color="primary" />}
+                      label={type}
+                      classes={{ label: classes.formTypeLabel }}
+                    />
+                  ))}
+                </RadioGroup>
+              </FormControl>
             </Grid>
           </Grid>
           <Box mt={2}>
             <Button
-              className={classes.action}
+              className={classes.startAction}
               color="primary"
               variant="contained"
               onClick={onStart}
@@ -154,7 +176,7 @@ function VehicleInformationStep({
 
 VehicleInformationStep.propTypes = {
   vehicle: PropTypes.object.isRequired,
-  startTime: PropTypes.instanceOf(Date),
+  startTime: PropTypes.oneOfType([PropTypes.instanceOf(Date), PropTypes.string]),
   mileage: PropTypes.string.isRequired,
   inspectionFormType: PropTypes.string.isRequired,
   onMileageChange: PropTypes.func.isRequired,

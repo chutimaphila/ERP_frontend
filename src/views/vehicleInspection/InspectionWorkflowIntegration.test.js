@@ -119,6 +119,7 @@ jest.mock('@material-ui/core', () => {
   };
 });
 jest.mock('@material-ui/icons/ArrowBack', () => () => null);
+jest.mock('@material-ui/icons/Check', () => () => null);
 
 describe('Inspection workflow UI', () => {
   let container;
@@ -161,6 +162,12 @@ describe('Inspection workflow UI', () => {
     renderWorkflow();
 
     expect(container.textContent).toContain('Synthetic inspection round');
+    expect(container.textContent).toContain('เลือกรถ');
+    expect(container.textContent).toContain('ข้อมูล');
+    expect(container.textContent).toContain('ตรวจเช็ค');
+    expect(container.textContent).toContain('สรุป');
+    expect(container.querySelectorAll('[role="listitem"]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-testid="inspection-step-marker"]')).toHaveLength(4);
     expect(container.textContent).toContain('เลือก');
 
     await act(async () => {
@@ -183,7 +190,6 @@ describe('Inspection workflow UI', () => {
       .find((button) => button.textContent === 'Start inspection')));
     expect(container.textContent).toContain('placeholder');
     expect(container.textContent).toContain('123');
-    expect(container.textContent).toContain('Synthetic inspection round');
 
     act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'ไปหน้าสรุป')));
@@ -210,7 +216,9 @@ describe('Inspection workflow UI', () => {
       .getAttribute('data-mileage')).toBe('123');
 
     act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent === 'กลับไปยังรอบตรวจ')));
+      .find((button) => button.textContent === 'Back to search')));
+    act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'กลับไปรอบตรวจ')));
     expect(container.querySelector('[role="dialog"]')).not.toBeNull();
     expect(onBackToRounds).not.toHaveBeenCalled();
 

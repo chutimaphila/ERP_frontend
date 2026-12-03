@@ -7,13 +7,11 @@ import {
   Card,
   CardContent,
   CircularProgress,
-  Grid,
   TextField,
   Typography,
   makeStyles
 } from '@material-ui/core';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
-import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
 import { searchVehicles } from 'src/services/vehicleInspectionService';
 
@@ -22,7 +20,6 @@ const DEBOUNCE_MS = 300;
 
 const useStyles = makeStyles((theme) => ({
   card: { marginTop: theme.spacing(2), minWidth: 0 },
-  actions: { display: 'flex', justifyContent: 'flex-end', marginTop: theme.spacing(1) },
   row: {
     display: 'flex',
     alignItems: 'center',
@@ -41,7 +38,6 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex', alignItems: 'center', gap: theme.spacing(1), minWidth: 0
   },
   alert: { marginTop: theme.spacing(2), '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } },
-  button: { minHeight: 44 },
   limitNote: { marginTop: theme.spacing(0.5) }
 }));
 
@@ -148,24 +144,21 @@ function VehicleSearchStep({ onSelectVehicle, selectionLoadingId, selectionError
         ค้นหาบางส่วนของทะเบียนรถ แล้วเลือกรายการเพื่อโหลดข้อมูลยานพาหนะ
       </Typography>
       <form onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
-        <Grid container spacing={1} alignItems="flex-start">
-          <Grid item xs={12} sm>
-            <TextField
-              fullWidth
-              label="ค้นหาทะเบียนรถ"
-              variant="outlined"
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              inputProps={{ maxLength: 60, 'aria-label': 'ค้นหาทะเบียนรถ' }}
-              helperText="ค้นหาแบบบางส่วนได้ ไม่เกิน 50 ตัวอักษร"
-            />
-          </Grid>
-          <Grid item xs={12} sm="auto">
-            <Button className={classes.button} fullWidth type="submit" variant="contained" color="primary" startIcon={<SearchIcon />}>
-              ค้นหา
-            </Button>
-          </Grid>
-        </Grid>
+        <TextField
+          fullWidth
+          label="ค้นหาทะเบียนรถ"
+          variant="outlined"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              submitSearch();
+            }
+          }}
+          inputProps={{ maxLength: 60, 'aria-label': 'ค้นหาทะเบียนรถ' }}
+          helperText="ค้นหาแบบบางส่วนได้ ไม่เกิน 50 ตัวอักษร"
+        />
       </form>
 
       {searchState === 'loading' && (

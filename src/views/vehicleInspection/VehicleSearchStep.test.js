@@ -20,11 +20,13 @@ jest.mock('@material-ui/core', () => {
     'button', { onClick, type, disabled }, children
   );
   const TextField = ({
-    label, value, onChange, inputProps
+    label, value, onChange, onKeyDown, inputProps
   }) => ReactForMaterial.createElement(
     'label', null,
     label,
-    ReactForMaterial.createElement('input', { value, onChange, ...inputProps })
+    ReactForMaterial.createElement('input', {
+      value, onChange, onKeyDown, ...inputProps
+    })
   );
   return {
     Box: element('div', ['p']),
@@ -100,6 +102,7 @@ describe('VehicleSearchStep', () => {
   it('debounces partial registration searches and displays selectable results', async () => {
     searchVehicles.mockResolvedValue(searchPage(['30-AB12']));
     renderStep();
+    expect(container.querySelector('button[type="submit"]')).toBeNull();
     act(() => Simulate.change(container.querySelector('input'), { target: { value: '30-' } }));
 
     await act(async () => { jest.advanceTimersByTime(299); await Promise.resolve(); });
@@ -126,6 +129,25 @@ describe('VehicleSearchStep', () => {
 
     expect(searchVehicles).toHaveBeenLastCalledWith('30', { page: 2, limit: 20 });
     expect(container.textContent).toContain('30-CD34');
+  });
+
+  it('does not send a request for an empty keyword', async () => {
+    renderStep();
+    await advanceDebounce();
+    expect(searchVehicles).not.toHaveBeenCalled();
+  });
+
+  it('keeps Enter available for an immediate search without rendering a search button', async () => {
+    searchVehicles.mockResolvedValue(searchPage(['30-ENTER']));
+    renderStep();
+    const input = container.querySelector('input');
+    act(() => Simulate.change(input, { target: { value: '30-EN' } }));
+    await act(async () => {
+      Simulate.keyDown(input, { key: 'Enter' });
+      await Promise.resolve();
+    });
+    expect(searchVehicles).toHaveBeenCalledWith('30-EN', { page: 1, limit: 20 });
+    expect(container.querySelector('button[type="submit"]')).toBeNull();
   });
 
   it('does not display a late result from a previous keyword', async () => {

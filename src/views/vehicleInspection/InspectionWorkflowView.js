@@ -9,19 +9,15 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Step,
-  StepLabel,
-  Stepper,
   Typography,
-  makeStyles,
-  useMediaQuery,
-  useTheme
+  makeStyles
 } from '@material-ui/core';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import Page from 'src/components/Page';
 import { getVehicleByPlate } from 'src/services/vehicleInspectionService';
 import VehicleInformationStep, { mapVehicleTypeToFormType } from './VehicleInformationStep';
 import VehicleSearchStep from './VehicleSearchStep';
+import InspectionTimeline from './InspectionTimeline';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -40,15 +36,21 @@ const useStyles = makeStyles((theme) => ({
     border: `1px solid ${theme.palette.divider}`,
     overflowWrap: 'anywhere'
   },
-  stepper: { backgroundColor: 'transparent', padding: theme.spacing(2, 0) },
+  contextContent: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(1.5),
+    flexWrap: 'wrap'
+  },
+  contextTitle: { minWidth: 0, flex: '1 1 220px', overflowWrap: 'anywhere' },
+  contextAction: { marginLeft: 'auto' },
   actions: {
     display: 'flex', justifyContent: 'space-between', gap: theme.spacing(1), marginTop: theme.spacing(2), flexWrap: 'wrap'
   },
   action: { minHeight: 44 },
   placeholder: { marginTop: theme.spacing(2), minWidth: 0 }
 }));
-
-const stepLabels = ['เลือกรถ', 'ข้อมูล', 'ตรวจเช็ค', 'สรุป'];
 
 export function isValidMileage(value) {
   return typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
@@ -63,8 +65,6 @@ function getVehicleDetailErrorMessage(error) {
 
 function InspectionWorkflowView({ initialRound, onBackToRounds }) {
   const classes = useStyles();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('xs'));
   const selectionSequence = useRef(0);
   const mounted = useRef(true);
   const [round] = useState(initialRound);
@@ -174,38 +174,29 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
   };
 
   return (
-    <Page className={classes.root} title="ตรวจเช็คยานพาหนะ">
+    <Page className={classes.root} title={round.title}>
       <Box px={{ xs: 2, sm: 3 }}>
-        <Box display="flex" alignItems="flex-start" justifyContent="space-between" flexWrap="wrap" gridGap={8}>
-          <Box minWidth={0}>
-            <Typography variant="h3" color="textPrimary">ตรวจเช็คยานพาหนะ</Typography>
-            <Typography color="textSecondary">Workflow ตรวจยานพาหนะ</Typography>
-          </Box>
-          <Button className={classes.action} onClick={handleExit} startIcon={<ArrowBackIcon />}>
-            กลับไปยังรอบตรวจ
-          </Button>
-        </Box>
+        {activeStep === 0 && (
+          <Card className={classes.context}>
+            <CardContent className={classes.contextContent}>
+              <Box className={classes.contextTitle}>
+                <Typography variant="subtitle1">{round.title}</Typography>
+                {round.remarks && (
+                <Typography color="textSecondary" variant="body2">
+                  หมายเหตุ:
+                  {round.remarks}
+                </Typography>
+                )}
+                <Typography variant="caption" color="textSecondary">Development preview: รอบตรวจและข้อมูลฟอร์มยังไม่ถูกบันทึกลงฐานข้อมูล</Typography>
+              </Box>
+              <Button className={`${classes.action} ${classes.contextAction}`} onClick={handleExit} startIcon={<ArrowBackIcon />}>
+                กลับไปรอบตรวจ
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
-        <Card className={classes.context}>
-          <CardContent>
-            <Typography variant="subtitle1">รอบตรวจที่เลือก</Typography>
-            <Typography variant="body1">{round.title}</Typography>
-            {round.remarks && (
-              <Typography color="textSecondary" variant="body2">
-                หมายเหตุ:
-                {' '}
-                {round.remarks}
-              </Typography>
-            )}
-            <Typography variant="caption" color="textSecondary">
-              Development preview: รอบตรวจและข้อมูลฟอร์มยังไม่ถูกบันทึกลงฐานข้อมูล
-            </Typography>
-          </CardContent>
-        </Card>
-
-        <Stepper className={classes.stepper} activeStep={activeStep} orientation={isMobile ? 'vertical' : 'horizontal'}>
-          {stepLabels.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
-        </Stepper>
+        <InspectionTimeline activeStep={activeStep} />
 
         <Box display={activeStep === 0 ? 'block' : 'none'}>
           <VehicleSearchStep
@@ -273,14 +264,15 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
           </Card>
         )}
 
-        {activeStep > 0 && (
+        {activeStep === 2 && (
           <Box className={classes.actions}>
             <Button className={classes.action} onClick={goBack}>ย้อนกลับ</Button>
-            {activeStep === 2 && (
-              <Button className={classes.action} color="primary" variant="contained" onClick={() => setActiveStep(3)}>
-                ไปหน้าสรุป
-              </Button>
-            )}
+            <Button className={classes.action} color="primary" variant="contained" onClick={() => setActiveStep(3)}>ไปหน้าสรุป</Button>
+          </Box>
+        )}
+        {activeStep === 3 && (
+          <Box className={classes.actions}>
+            <Button className={classes.action} onClick={goBack}>ย้อนกลับ</Button>
           </Box>
         )}
       </Box>

@@ -1,39 +1,79 @@
+import {
+  getCurrentBuddhistYear,
+  getCurrentBangkokMonth,
+  THAI_MONTH_NAMES
+} from './vehicleInspectionDateUtils';
+
 const mockRounds = [];
 
 export function getBuddhistYear(date = new Date()) {
-  return date.getFullYear() + 543;
+  return getCurrentBuddhistYear(date);
 }
 
-export function createRoundTitle(year, roundNumber) {
-  return `รอบการตรวจที่ ${roundNumber} ประจำปี ${year}`;
+export function getInspectionMonth(date = new Date()) {
+  return getCurrentBangkokMonth(date);
+}
+
+export function createRoundTitle(year, roundNumber, month = getInspectionMonth()) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return '';
+  return `รอบการตรวจรถครั้งที่ ${roundNumber} เดือน${THAI_MONTH_NAMES[month - 1]} ${year}`;
 }
 
 function ensureInitialRounds() {
   if (mockRounds.length) return;
-  const currentYear = getBuddhistYear();
+  const year = getBuddhistYear();
+  const month = getInspectionMonth();
   [1, 2].forEach((roundNumber) => {
     mockRounds.push({
-      id: `preview-${currentYear}-${roundNumber}`,
-      year: currentYear,
+      id: `preview-${year}-${roundNumber}`,
+      year,
       roundNumber,
-      title: createRoundTitle(currentYear, roundNumber),
+      month,
+      title: createRoundTitle(year, roundNumber, month),
       remarks: '',
-      status: 'open'
+      status: roundNumber === 1 ? 'open' : 'closed'
     });
+  });
+  mockRounds.push({
+    id: `preview-${year - 1}-4`,
+    year: year - 1,
+    roundNumber: 4,
+    month,
+    title: createRoundTitle(year - 1, 4, month),
+    remarks: '',
+    status: 'pending_correction'
   });
 }
 
 export async function listInspectionRounds(year) {
   ensureInitialRounds();
   return mockRounds
-    .filter((round) => year === undefined || round.year === year)
+    .filter((round) => year === undefined || year === null || round.year === year)
     .map((round) => ({ ...round }))
-    .sort((first, second) => first.year - second.year || first.roundNumber - second.roundNumber);
+    .sort((first, second) => first.year - second.year
+      || first.roundNumber - second.roundNumber
+      || first.month - second.month);
 }
 
-export async function createInspectionRound({ year, roundNumber, remarks = '' }) {
+export function filterInspectionRounds(rounds, {
+  year = null,
+  status = 'ALL',
+  roundNumber = null
+} = {}) {
+  return rounds.filter((round) => (year === null || round.year === year)
+    && (status === 'ALL' || round.status === status)
+    && (roundNumber === null || round.roundNumber === roundNumber));
+}
+
+export async function createInspectionRound({
+  year,
+  roundNumber,
+  month = getInspectionMonth(),
+  remarks = ''
+}) {
   ensureInitialRounds();
-  if (!Number.isInteger(year) || ![1, 2, 3].includes(roundNumber)) {
+  if (!Number.isInteger(year) || year < 1 || ![1, 2, 3, 4].includes(roundNumber)
+    || !Number.isInteger(month) || month < 1 || month > 12) {
     const error = new Error('Invalid mock inspection round.');
     error.code = 'INVALID_ROUND';
     throw error;
@@ -48,7 +88,8 @@ export async function createInspectionRound({ year, roundNumber, remarks = '' })
     id: `preview-${year}-${roundNumber}`,
     year,
     roundNumber,
-    title: createRoundTitle(year, roundNumber),
+    month,
+    title: createRoundTitle(year, roundNumber, month),
     remarks: typeof remarks === 'string' ? remarks.trim() : '',
     status: 'open'
   };
