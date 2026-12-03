@@ -64,6 +64,19 @@ export function formatThaiInspectionDate(value) {
   }).format(date);
 }
 
+export function formatThaiInspectionDateTime(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return new Intl.DateTimeFormat(THAI_LOCALE, {
+    timeZone: BANGKOK_TIME_ZONE,
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date);
+}
+
 export function formatThaiInspectionMonthYear(year, month) {
   if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return '';
   const gregorianYear = buddhistToGregorianYear(year);

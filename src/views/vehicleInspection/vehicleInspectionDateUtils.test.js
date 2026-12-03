@@ -2,6 +2,7 @@
 import {
   buddhistToGregorianYear,
   formatThaiInspectionDate,
+  formatThaiInspectionDateTime,
   formatThaiInspectionMonthYear,
   getCurrentBuddhistYear,
   getCurrentBangkokMonth,
@@ -35,5 +36,10 @@ describe('Vehicle Inspection calendar utilities', () => {
 
   it('does not shift a date-only Gregorian value to a different calendar day', () => {
     expect(formatThaiInspectionDate('2026-01-01')).toBe('1 มกราคม 2569');
+  });
+
+  it('formats draft timestamps with the Buddhist Era in the Bangkok timezone', () => {
+    expect(formatThaiInspectionDateTime('2026-12-03T12:00:00.000Z')).toContain('2569');
+    expect(formatThaiInspectionDateTime('invalid')).toBe('-');
   });
 });

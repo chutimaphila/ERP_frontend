@@ -5,7 +5,7 @@
 - ERP is one application with three business modules: SAFE-OP, Vehicle Inspection, and K-PATT + KPI.
 - Shared frontend/backend infrastructure, authentication, authorization, layout, and configuration belong to the ERP application. Keep each module's business logic isolated.
 - SAFE-OP remains an existing module. Preserve its routes, Driver Information behavior, and `driver.read` permission contract.
-- Vehicle Inspection is an active ERP module under `src/views/vehicleInspection/`. Preserve the official `vehicle.read` route and keep its real lookup API separate from the development-only mock workflow preview. Inspection round management and the four-step workflow are preview-only and in-memory; do not present them as persisted transactions or activate mock behavior in production. The 32-item checklist, submission and persistence remain out of scope until separately approved.
+- Vehicle Inspection is an active ERP module under `src/views/vehicleInspection/`. Preserve the official `vehicle.read` route and keep its real lookup API separate from the development-only mock workflow preview. Inspection round management, the 32-item checklist, drafts, and completed workflow results in the preview are synthetic and in-memory only; never present them as persisted ERP transactions or activate mock behavior in production. Backend persistence and production workflow activation remain out of scope.
 - K-PATT + KPI is planned and has no implementation scope yet.
 - Do not use SAFE-OP endpoints, business rules, or `driver.read` permission to implement Vehicle Inspection.
 

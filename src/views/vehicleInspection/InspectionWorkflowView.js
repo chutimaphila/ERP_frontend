@@ -1,23 +1,30 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback, useEffect, useRef, useState
+} from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Typography,
-  makeStyles
+  Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
+  DialogTitle, Typography, makeStyles
 } from '@material-ui/core';
+import Alert from '@material-ui/lab/Alert';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import Page from 'src/components/Page';
 import { getVehicleByPlate } from 'src/services/vehicleInspectionService';
 import VehicleInformationStep, { mapVehicleTypeToFormType } from './VehicleInformationStep';
 import VehicleSearchStep from './VehicleSearchStep';
 import InspectionTimeline from './InspectionTimeline';
+import InspectionChecklistStep from './InspectionChecklistStep';
+import InspectionSummaryStep from './InspectionSummaryStep';
+import { createEmptyChecklistResults } from './inspectionChecklist';
+import { compressInspectionImage, getImageErrorMessage } from './imageCompression';
+import {
+  calculateInspectionStatus, requiresReinspection, validateFinalSubmission
+} from './inspectionValidation';
+import {
+  listMockInspectionDrafts, removeMockInspectionDraft, saveMockInspectionDraft,
+  submitMockInspection
+} from './mockInspectionService';
+import { formatThaiInspectionDateTime, getBangkokDateString } from './vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -44,12 +51,19 @@ const useStyles = makeStyles((theme) => ({
     flexWrap: 'wrap'
   },
   contextTitle: { minWidth: 0, flex: '1 1 220px', overflowWrap: 'anywhere' },
-  contextAction: { marginLeft: 'auto' },
-  actions: {
-    display: 'flex', justifyContent: 'space-between', gap: theme.spacing(1), marginTop: theme.spacing(2), flexWrap: 'wrap'
+  contextAction: { marginLeft: 'auto', minHeight: 44 },
+  draft: { marginTop: theme.spacing(1.5), minWidth: 0 },
+  draftRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(1),
+    flexWrap: 'wrap',
+    padding: theme.spacing(1, 0),
+    borderBottom: `1px solid ${theme.palette.divider}`
   },
-  action: { minHeight: 44 },
-  placeholder: { marginTop: theme.spacing(2), minWidth: 0 }
+  draftText: { minWidth: 0, overflowWrap: 'anywhere', flex: '1 1 200px' },
+  notice: { marginTop: theme.spacing(1.5) }
 }));
 
 export function isValidMileage(value) {
@@ -63,10 +77,26 @@ function getVehicleDetailErrorMessage(error) {
   return 'ไม่สามารถโหลดข้อมูลยานพาหนะได้ กรุณาลองเลือกรายการอีกครั้ง';
 }
 
+function createEmptyAddition() {
+  return {
+    id: `addition-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    name: '',
+    description: '',
+    attachments: []
+  };
+}
+
+function createAttachmentId() {
+  return `attachment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function InspectionWorkflowView({ initialRound, onBackToRounds }) {
   const classes = useStyles();
   const selectionSequence = useRef(0);
   const mounted = useRef(true);
+  const attachmentGeneration = useRef(0);
+  const attachmentQueue = useRef(Promise.resolve());
+  const submitLock = useRef(false);
   const [round] = useState(initialRound);
   const [activeStep, setActiveStep] = useState(0);
   const [vehicle, setVehicle] = useState(null);
@@ -78,21 +108,76 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
   const [selectionLoadingId, setSelectionLoadingId] = useState('');
   const [selectionError, setSelectionError] = useState('');
   const [discardAction, setDiscardAction] = useState(null);
+  const [results, setResults] = useState(createEmptyChecklistResults);
+  const [additions, setAdditions] = useState([]);
+  const [inspector, setInspector] = useState({ type: '', name: '' });
+  const [reinspectionDate, setReinspectionDate] = useState('');
+  const [remarks, setRemarks] = useState('');
+  const [showValidationErrors, setShowValidationErrors] = useState(false);
+  const [processingKeys, setProcessingKeys] = useState(() => new Set());
+  const [processingCount, setProcessingCount] = useState(0);
+  const [attachmentErrors, setAttachmentErrors] = useState({});
+  const [draftId, setDraftId] = useState('');
+  const [drafts, setDrafts] = useState(() => listMockInspectionDrafts(initialRound.id));
+  const [draftMessage, setDraftMessage] = useState('');
+  const [submission, setSubmission] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const currentState = useRef(null);
+
+  const startDate = startTime ? getBangkokDateString(startTime) : '';
+  currentState.current = {
+    round,
+    vehicle,
+    startDate,
+    mileage,
+    inspectionFormType,
+    results,
+    additions,
+    inspector,
+    reinspectionDate,
+    remarks,
+    draftId,
+    processingCount
+  };
 
   useEffect(() => () => {
     mounted.current = false;
     selectionSequence.current += 1;
+    attachmentGeneration.current += 1;
   }, []);
 
-  const loadVehicle = async (result) => {
-    selectionSequence.current += 1;
-    const requestId = selectionSequence.current;
+  const refreshDrafts = useCallback(() => {
+    setDrafts(listMockInspectionDrafts(round.id));
+  }, [round.id]);
+
+  const resetVehicleWorkflow = useCallback(() => {
+    attachmentGeneration.current += 1;
     setVehicle(null);
     setStartTime(null);
     setMileage('');
     setMileageError('');
     setInspectionFormType('');
     setFormTypeTouched(false);
+    setResults(createEmptyChecklistResults());
+    setAdditions([]);
+    setInspector({ type: '', name: '' });
+    setReinspectionDate('');
+    setRemarks('');
+    setShowValidationErrors(false);
+    setProcessingKeys(new Set());
+    setProcessingCount(0);
+    setAttachmentErrors({});
+    setDraftId('');
+    setDraftMessage('');
+    setSubmission(null);
+    setSubmitting(false);
+    submitLock.current = false;
+  }, []);
+
+  const loadVehicle = async (result) => {
+    selectionSequence.current += 1;
+    const requestId = selectionSequence.current;
+    resetVehicleWorkflow();
     setSelectionError('');
     setSelectionLoadingId(result.vehicleId);
     try {
@@ -114,12 +199,18 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     }
   };
 
+  const hasInspectionInput = () => {
+    const hasAnswers = Object.values(results).some((answer) => answer.result);
+    const hasAdditionInput = additions.length > 0;
+    return Boolean(mileage || formTypeTouched || hasAnswers || hasAdditionInput || draftId);
+  };
+
   const handleSelectVehicle = (result) => {
     if (vehicle && vehicle.vehicleId === result.vehicleId) {
       setActiveStep(1);
       return;
     }
-    if (vehicle && (mileage || formTypeTouched)) {
+    if (vehicle && hasInspectionInput()) {
       setDiscardAction({ type: 'select', result });
       return;
     }
@@ -148,8 +239,7 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
   };
 
   const handleExit = () => {
-    const hasUnsavedInput = Boolean(mileage || formTypeTouched);
-    if (hasUnsavedInput) {
+    if (vehicle && hasInspectionInput()) {
       setDiscardAction({ type: 'leave' });
       return;
     }
@@ -169,27 +259,235 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     loadVehicle(action.result);
   };
 
+  const handleSetResult = (itemId, result, clearDefect) => {
+    setResults((current) => ({
+      ...current,
+      [itemId]: result === 'PASS' && clearDefect
+        ? {
+          result, problemType: '', description: '', attachments: []
+        }
+        : { ...current[itemId], result }
+    }));
+    setShowValidationErrors(false);
+  };
+
+  const handleUpdateFailure = (itemId, changes) => {
+    setResults((current) => ({
+      ...current,
+      [itemId]: { ...current[itemId], ...changes }
+    }));
+  };
+
+  const updateAttachmentList = (bucket, ownerId, update) => {
+    if (bucket === 'checklist') {
+      setResults((current) => ({
+        ...current,
+        [ownerId]: { ...current[ownerId], attachments: update(current[ownerId].attachments) }
+      }));
+    } else {
+      setAdditions((current) => current.map((addition) => (addition.id === ownerId
+        ? { ...addition, attachments: update(addition.attachments) } : addition)));
+    }
+  };
+
+  const handleAddAttachments = (bucket, ownerId, files) => {
+    const key = bucket === 'checklist' ? `checklist-${ownerId}` : `addition-${ownerId}`;
+    const generation = attachmentGeneration.current;
+    setAttachmentErrors((current) => ({ ...current, [key]: '' }));
+    setProcessingCount((count) => count + files.length);
+    setProcessingKeys((current) => new Set(current).add(key));
+    const processFiles = async () => {
+      const processFile = async (file) => {
+        try {
+          const compressed = await compressInspectionImage(file);
+          const isCurrentFailure = bucket !== 'checklist'
+            || (currentState.current.results[ownerId]
+              && currentState.current.results[ownerId].result === 'FAIL');
+          if (mounted.current && generation === attachmentGeneration.current && isCurrentFailure) {
+            const attachment = { id: createAttachmentId(), ...compressed };
+            updateAttachmentList(bucket, ownerId, (current) => [...current, attachment]);
+          }
+        } catch (error) {
+          if (mounted.current && generation === attachmentGeneration.current) {
+            setAttachmentErrors((current) => ({ ...current, [key]: getImageErrorMessage(error) }));
+          }
+        } finally {
+          if (mounted.current && generation === attachmentGeneration.current) {
+            setProcessingCount((count) => Math.max(0, count - 1));
+          }
+        }
+      };
+      await files.reduce((queue, file) => queue.then(() => processFile(file)), Promise.resolve());
+      if (mounted.current && generation === attachmentGeneration.current) {
+        setProcessingKeys((current) => {
+          const next = new Set(current);
+          next.delete(key);
+          return next;
+        });
+      }
+    };
+    attachmentQueue.current = attachmentQueue.current.then(processFiles);
+  };
+
+  const handleRemoveAttachment = (bucket, ownerId, attachmentId) => {
+    updateAttachmentList(bucket, ownerId, (current) => (
+      current.filter((item) => item.id !== attachmentId)
+    ));
+  };
+
+  const handleAddAddition = () => setAdditions((current) => (
+    [...current, createEmptyAddition()]
+  ));
+  const handleUpdateAddition = (additionId, changes) => setAdditions((current) => (
+    current.map((addition) => (addition.id === additionId ? { ...addition, ...changes } : addition))
+  ));
+  const handleRemoveAddition = (additionId) => setAdditions((current) => (
+    current.filter((item) => item.id !== additionId)
+  ));
+
+  const createWorkflowSnapshot = (step, state = currentState.current) => ({
+    round: state.round,
+    vehicle: state.vehicle,
+    mileage: state.mileage,
+    vehicleType: state.vehicle.vehicleType,
+    inspectionFormType: state.inspectionFormType,
+    startDate: state.startDate,
+    currentStep: step,
+    results: state.results,
+    additions: state.additions,
+    inspector: state.inspector,
+    reinspectionDate: requiresReinspection(state.results, state.additions)
+      ? state.reinspectionDate : '',
+    remarks: state.remarks
+  });
+
+  const handleSaveDraft = async (step = activeStep) => {
+    if (!vehicle) return;
+    await attachmentQueue.current;
+    if (!mounted.current) return;
+    try {
+      const state = currentState.current;
+      const saved = saveMockInspectionDraft(createWorkflowSnapshot(step, state), state.draftId);
+      setDraftId(saved.id);
+      refreshDrafts();
+      setDraftMessage('แบบร่างเก็บไว้ในหน่วยความจำของหน้า Preview แล้ว');
+    } catch (error) {
+      setDraftMessage('บันทึกแบบร่างไม่สำเร็จ กรุณาลองใหม่');
+    }
+  };
+
+  const handleResumeDraft = (draft) => {
+    attachmentGeneration.current += 1;
+    setSelectionError('');
+    setSelectionLoadingId('');
+    setProcessingKeys(new Set());
+    setProcessingCount(0);
+    setAttachmentErrors({});
+    setVehicle(draft.vehicle);
+    setMileage(draft.mileage);
+    setMileageError('');
+    setInspectionFormType(draft.inspectionFormType);
+    setFormTypeTouched(true);
+    setStartTime(new Date(`${draft.startDate}T12:00:00+07:00`));
+    setResults(draft.results);
+    setAdditions(draft.additions || []);
+    setInspector(draft.inspector || { type: '', name: '' });
+    setReinspectionDate(draft.reinspectionDate || '');
+    setRemarks(draft.remarks || '');
+    setDraftId(draft.id);
+    setDraftMessage('');
+    setShowValidationErrors(false);
+    setSubmission(null);
+    setActiveStep(draft.currentStep === 3 ? 3 : 2);
+  };
+
+  const handleDeleteDraft = (draft) => {
+    removeMockInspectionDraft(draft.id);
+    refreshDrafts();
+  };
+
+  const handleContinueToSummary = () => {
+    setShowValidationErrors(false);
+    setActiveStep(3);
+  };
+
+  const handleSubmit = async () => {
+    if (submitLock.current || submitting) return;
+    submitLock.current = true;
+    setShowValidationErrors(true);
+    await attachmentQueue.current;
+    if (!mounted.current) {
+      submitLock.current = false;
+      return;
+    }
+    const state = currentState.current;
+    const submissionData = {
+      ...createWorkflowSnapshot(3, state),
+      processingCount: state.processingCount,
+      reinspectionDate: requiresReinspection(state.results, state.additions)
+        ? state.reinspectionDate : ''
+    };
+    const validation = validateFinalSubmission(submissionData);
+    if (!validation.valid) {
+      submitLock.current = false;
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const status = calculateInspectionStatus(submissionData);
+      const saved = submitMockInspection({
+        ...submissionData,
+        reinspectionDate: requiresReinspection(state.results, state.additions)
+          ? state.reinspectionDate : null,
+        status
+      }, state.draftId, `submission-${state.round.id}-${state.vehicle.vehicleId}-${Date.now()}`);
+      setSubmission(saved);
+      setDraftId('');
+      refreshDrafts();
+    } catch (error) {
+      setDraftMessage(error.code === 'DUPLICATE_SUBMISSION'
+        ? 'รายการนี้ถูกบันทึกแล้ว' : 'บันทึกผลตรวจจำลองไม่สำเร็จ กรุณาลองใหม่');
+      submitLock.current = false;
+    } finally {
+      if (mounted.current) setSubmitting(false);
+    }
+  };
+
+  const handleInspectNext = () => {
+    resetVehicleWorkflow();
+    setSelectionError('');
+    setSelectionLoadingId('');
+    setActiveStep(0);
+  };
+
   const goBack = () => {
     if (activeStep > 0) setActiveStep((step) => step - 1);
   };
 
   return (
     <Page className={classes.root} title={round.title}>
-      <Box px={{ xs: 2, sm: 3 }}>
+      <Box px={{ xs: 1.5, sm: 3 }}>
         {activeStep === 0 && (
           <Card className={classes.context}>
             <CardContent className={classes.contextContent}>
               <Box className={classes.contextTitle}>
                 <Typography variant="subtitle1">{round.title}</Typography>
                 {round.remarks && (
-                <Typography color="textSecondary" variant="body2">
-                  หมายเหตุ:
-                  {round.remarks}
-                </Typography>
+                  <Typography color="textSecondary" variant="body2">
+                    หมายเหตุ:
+                    {' '}
+                    {round.remarks}
+                  </Typography>
                 )}
-                <Typography variant="caption" color="textSecondary">Development preview: รอบตรวจและข้อมูลฟอร์มยังไม่ถูกบันทึกลงฐานข้อมูล</Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Development preview: ข้อมูลแบบร่างและผลตรวจจำลองอยู่ในหน่วยความจำเท่านั้น
+                </Typography>
               </Box>
-              <Button className={`${classes.action} ${classes.contextAction}`} onClick={handleExit} startIcon={<ArrowBackIcon />}>
+              <Button
+                className={classes.contextAction}
+                onClick={handleExit}
+                startIcon={<ArrowBackIcon />}
+              >
                 กลับไปรอบตรวจ
               </Button>
             </CardContent>
@@ -197,6 +495,45 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
         )}
 
         <InspectionTimeline activeStep={activeStep} />
+
+        {activeStep === 0 && drafts.length > 0 && (
+          <Card className={classes.draft}>
+            <CardContent>
+              <Typography variant="subtitle1">แบบร่างในรอบนี้</Typography>
+              {drafts.map((draft) => (
+                <Box className={classes.draftRow} key={draft.id}>
+                  <Box className={classes.draftText}>
+                    <Typography variant="body2">
+                      {draft.vehicle.registrationPlate}
+                      {' · '}
+                      {draft.vehicle.driverName || 'ไม่ระบุพนักงานขับรถ'}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      บันทึกล่าสุด
+                      {formatThaiInspectionDateTime(draft.lastSavedAt)}
+                      {' · ตรวจแล้ว '}
+                      {Object.values(draft.results).filter((answer) => answer.result).length}
+                      /32
+                    </Typography>
+                  </Box>
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    onClick={() => handleResumeDraft(draft)}
+                  >
+                    ทำต่อ
+                  </Button>
+                  <Button color="secondary" onClick={() => handleDeleteDraft(draft)}>
+                    ลบแบบร่าง
+                  </Button>
+                </Box>
+              ))}
+              <Typography variant="caption" color="textSecondary">
+                แบบร่างเป็นข้อมูลจำลองในหน่วยความจำ การ Refresh หรือปิดหน้านี้อาจทำให้ข้อมูลหาย
+              </Typography>
+            </CardContent>
+          </Card>
+        )}
 
         <Box display={activeStep === 0 ? 'block' : 'none'}>
           <VehicleSearchStep
@@ -223,71 +560,77 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
           />
         )}
 
-        {activeStep === 2 && (
-          <Card className={classes.placeholder}>
-            <CardContent>
-              <Typography variant="h5" gutterBottom>รายการตรวจเช็ค</Typography>
-              <Typography color="textSecondary">
-                ส่วนนี้เป็น placeholder สำหรับ checklist 32 ข้อใน phase ถัดไป
-                ยังไม่มี checklist หรือการบันทึกผล
-              </Typography>
-              <Typography variant="body2" color="textSecondary">
-                แบบตรวจ:
-                {' '}
-                {inspectionFormType}
-                {' · เลขไมล์: '}
-                {mileage}
-                {' กม.'}
-              </Typography>
-            </CardContent>
-          </Card>
+        {activeStep === 2 && vehicle && (
+          <InspectionChecklistStep
+            round={round}
+            vehicle={vehicle}
+            inspectionFormType={inspectionFormType}
+            mileage={mileage}
+            startDate={startDate}
+            results={results}
+            additions={additions}
+            processingCount={processingCount}
+            processingKeys={processingKeys}
+            attachmentErrors={attachmentErrors}
+            showValidationErrors={showValidationErrors}
+            onBack={goBack}
+            onSetResult={handleSetResult}
+            onUpdateFailure={handleUpdateFailure}
+            onAddAttachments={handleAddAttachments}
+            onRemoveAttachment={handleRemoveAttachment}
+            onAddAddition={handleAddAddition}
+            onUpdateAddition={handleUpdateAddition}
+            onRemoveAddition={handleRemoveAddition}
+            onSaveDraft={() => handleSaveDraft(2)}
+            onContinue={handleContinueToSummary}
+          />
         )}
 
-        {activeStep === 3 && (
-          <Card className={classes.placeholder}>
-            <CardContent>
-              <Typography variant="h5" gutterBottom>สรุปผลตรวจ</Typography>
-              {vehicle && (
-                <Typography variant="body2" color="textPrimary">
-                  {vehicle.registrationPlate}
-                  {' · '}
-                  {inspectionFormType}
-                  {' · '}
-                  {mileage}
-                  {' กม.'}
-                </Typography>
-              )}
-              <Typography color="textSecondary">
-                หน้าสรุปนี้เป็น placeholder เท่านั้น ยังไม่มีการบันทึกหรือส่งข้อมูล
-              </Typography>
-            </CardContent>
-          </Card>
+        {activeStep === 3 && vehicle && (
+          <InspectionSummaryStep
+            round={round}
+            vehicle={vehicle}
+            inspectionFormType={inspectionFormType}
+            mileage={mileage}
+            startDate={startDate}
+            results={results}
+            additions={additions}
+            inspector={inspector}
+            reinspectionDate={reinspectionDate}
+            remarks={remarks}
+            processingCount={processingCount}
+            submission={submission}
+            showValidationErrors={showValidationErrors}
+            submitting={submitting}
+            onBack={goBack}
+            onInspectorChange={setInspector}
+            onReinspectionDateChange={setReinspectionDate}
+            onRemarksChange={setRemarks}
+            onSaveDraft={() => handleSaveDraft(3)}
+            onSubmit={handleSubmit}
+            onInspectNext={handleInspectNext}
+            onBackToRounds={onBackToRounds}
+          />
         )}
-
-        {activeStep === 2 && (
-          <Box className={classes.actions}>
-            <Button className={classes.action} onClick={goBack}>ย้อนกลับ</Button>
-            <Button className={classes.action} color="primary" variant="contained" onClick={() => setActiveStep(3)}>ไปหน้าสรุป</Button>
-          </Box>
+        {draftMessage && (
+          <Alert className={classes.notice} severity="info" role="status">
+            {draftMessage}
+          </Alert>
         )}
-        {activeStep === 3 && (
-          <Box className={classes.actions}>
-            <Button className={classes.action} onClick={goBack}>ย้อนกลับ</Button>
-          </Box>
-        )}
+        <Alert className={classes.notice} severity="warning">
+          Preview only: ไม่มีการส่งข้อมูลตรวจไปยัง Backend และไม่มีการบันทึกถาวร
+        </Alert>
       </Box>
       <Dialog open={Boolean(discardAction)} onClose={() => setDiscardAction(null)}>
         <DialogTitle>ยืนยันการละทิ้งข้อมูลตรวจ</DialogTitle>
         <DialogContent>
           <Typography color="textSecondary">
-            ข้อมูลใน workflow นี้ยังไม่ถูกบันทึก หากดำเนินการต่อ ข้อมูลที่กรอกไว้จะหายไป
+            ข้อมูลที่ยังไม่ได้บันทึกเป็นแบบร่างจะหายไป หากดำเนินการต่อ
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDiscardAction(null)}>กลับไปแก้ไขต่อ</Button>
-          <Button color="secondary" onClick={handleConfirmDiscard}>
-            ละทิ้งและดำเนินการต่อ
-          </Button>
+          <Button color="secondary" onClick={handleConfirmDiscard}>ละทิ้งและดำเนินการต่อ</Button>
         </DialogActions>
       </Dialog>
     </Page>
