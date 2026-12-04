@@ -8,7 +8,9 @@ import {
 } from '@material-ui/core';
 import Alert from '@material-ui/lab/Alert';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import VerifiedUserOutlinedIcon from '@material-ui/icons/VerifiedUserOutlined';
 import Page from 'src/components/Page';
+import SectionHeader from 'src/components/SectionHeader';
 import { getVehicleByPlate } from 'src/services/vehicleInspectionService';
 import VehicleInformationStep, { mapVehicleTypeToFormType } from './VehicleInformationStep';
 import VehicleSearchStep from './VehicleSearchStep';
@@ -35,23 +37,12 @@ const useStyles = makeStyles((theme) => ({
     padding: theme.spacing(3, 0),
     [theme.breakpoints.down('xs')]: { paddingTop: theme.spacing(2) }
   },
-  context: {
-    marginTop: theme.spacing(1),
-    padding: theme.spacing(1.5),
-    borderRadius: theme.spacing(1),
-    backgroundColor: theme.palette.background.paper,
-    border: `1px solid ${theme.palette.divider}`,
-    overflowWrap: 'anywhere'
+  workflowHeader: { marginBottom: theme.spacing(2) },
+  contextAction: {
+    minHeight: 40,
+    flexShrink: 0,
+    [theme.breakpoints.down('xs')]: { width: '100%' }
   },
-  contextContent: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing(1.5),
-    flexWrap: 'wrap'
-  },
-  contextTitle: { minWidth: 0, flex: '1 1 220px', overflowWrap: 'anywhere' },
-  contextAction: { marginLeft: 'auto', minHeight: 44 },
   draft: { marginTop: theme.spacing(1.5), minWidth: 0 },
   draftRow: {
     display: 'flex',
@@ -468,30 +459,34 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     <Page className={classes.root} title={round.title}>
       <Box px={{ xs: 1.5, sm: 3 }}>
         {activeStep === 0 && (
-          <Card className={classes.context}>
-            <CardContent className={classes.contextContent}>
-              <Box className={classes.contextTitle}>
-                <Typography variant="subtitle1">{round.title}</Typography>
+          <SectionHeader
+            className={classes.workflowHeader}
+            eyebrow="VEHICLE INSPECTION / INSPECTION WORKFLOW"
+            title={round.title}
+            description={(
+              <>
+                Development preview: ข้อมูลแบบร่างและผลตรวจจำลองอยู่ในหน่วยความจำเท่านั้น
                 {round.remarks && (
-                  <Typography color="textSecondary" variant="body2">
-                    หมายเหตุ:
-                    {' '}
+                  <>
+                    {' · หมายเหตุ: '}
                     {round.remarks}
-                  </Typography>
+                  </>
                 )}
-                <Typography variant="caption" color="textSecondary">
-                  Development preview: ข้อมูลแบบร่างและผลตรวจจำลองอยู่ในหน่วยความจำเท่านั้น
-                </Typography>
-              </Box>
+              </>
+            )}
+            icon={<VerifiedUserOutlinedIcon />}
+            actions={(
               <Button
                 className={classes.contextAction}
+                color="default"
+                variant="outlined"
                 onClick={handleExit}
                 startIcon={<ArrowBackIcon />}
               >
                 กลับไปรอบตรวจ
               </Button>
-            </CardContent>
-          </Card>
+            )}
+          />
         )}
 
         <InspectionTimeline activeStep={activeStep} />

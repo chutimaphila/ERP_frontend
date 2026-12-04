@@ -2,105 +2,28 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import clsx from 'clsx';
 import {
-  Box, Button, CircularProgress, Grid, Typography, makeStyles
+  Box, Button, CircularProgress, Typography, makeStyles
 } from '@material-ui/core';
 import PermContactCalendarOutlinedIcon from '@material-ui/icons/PermContactCalendarOutlined';
 import {
   Grid as ExcelIcon,
   RefreshCw as RefreshIcon
 } from 'react-feather';
+import SectionHeader from 'src/components/SectionHeader';
 
 const useStyles = makeStyles((theme) => ({
-  root: {
-    position: 'relative',
-    overflow: 'hidden',
-    border: '1px solid #D9E4EB',
-    borderRadius: 18,
-    backgroundColor: theme.palette.background.paper,
-    padding: theme.spacing(1.5, 3.5),
-    '&::before': {
-      content: '""',
-      position: 'absolute',
-      left: 0,
-      top: theme.spacing(1.5),
-      bottom: theme.spacing(1.5),
-      width: 6,
-      borderRadius: '0 5px 5px 0',
-      backgroundColor: theme.palette.primary.main
-    },
-    [theme.breakpoints.down('sm')]: {
-      padding: theme.spacing(2, 2.5)
-    },
-    [theme.breakpoints.down('xs')]: {
-      padding: theme.spacing(1.5, 1.5)
-    }
-  },
-  content: {
-    minWidth: 0
-  },
-  identity: {
-    display: 'flex',
-    alignItems: 'center',
-    minWidth: 0
-  },
-  iconWrap: {
-    width: 52,
-    height: 52,
-    flex: '0 0 auto',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: '#E7F3F7',
-    color: theme.palette.primary.main,
-    marginRight: theme.spacing(1.75),
-    '& svg': { fontSize: 32 },
-    [theme.breakpoints.down('xs')]: {
-      width: 44,
-      height: 44,
-      borderRadius: 12,
-      marginRight: theme.spacing(1.25),
-      '& svg': { fontSize: 28 }
-    }
-  },
-  eyebrow: {
-    color: theme.palette.primary.main,
-    fontSize: 12,
-    fontWeight: 600,
-    letterSpacing: '0.18em',
-    lineHeight: 1.5,
-    marginBottom: theme.spacing(0.5),
-    [theme.breakpoints.down('xs')]: {
-      fontSize: 12,
-      letterSpacing: '0.14em'
-    }
-  },
-  title: {
-    fontSize: 23,
-    fontWeight: 700,
-    lineHeight: 1.2,
-    marginBottom: theme.spacing(0.5),
-    [theme.breakpoints.down('xs')]: { fontSize: '1.2rem' }
-  },
-  description: {
-    color: theme.palette.text.secondary,
-    fontSize: 12,
-    lineHeight: 1.4,
-    maxWidth: 620,
-    [theme.breakpoints.down('xs')]: { fontSize: 12 }
-  },
   actions: {
     display: 'flex',
     alignItems: 'flex-start',
     justifyContent: 'flex-end',
     [theme.breakpoints.down('sm')]: {
       justifyContent: 'flex-start',
-      flexWrap: 'wrap',
-      marginTop: theme.spacing(2)
+      flexWrap: 'wrap'
     },
     [theme.breakpoints.down('xs')]: {
       flexDirection: 'column',
-      alignItems: 'stretch'
+      alignItems: 'stretch',
+      width: '100%'
     }
   },
   refreshGroup: {
@@ -159,55 +82,40 @@ function Header({
   const classes = useStyles();
 
   return (
-    <Box className={clsx(classes.root, className)} {...rest}>
-      <Grid container spacing={3} alignItems="center" justify="space-between">
-        <Grid item xs={12} md={7} className={classes.content}>
-          <Box className={classes.identity}>
-            <Box className={classes.iconWrap} aria-hidden="true">
-              <PermContactCalendarOutlinedIcon />
-            </Box>
-            <Box minWidth={0}>
-              <Typography className={classes.eyebrow}>
-                SAFE-OP / DRIVER INFORMATION
-              </Typography>
-              <Typography className={classes.title} variant="h3" color="textPrimary">
-                ทะเบียนข้อมูลพนักงานขับรถ
-              </Typography>
-              <Typography className={classes.description}>
-                ตรวจสอบความพร้อมใบอนุญาตขับขี่ เอกสารสำคัญ และส่งออกรายงานแบบกลุ่ม
-              </Typography>
-            </Box>
-          </Box>
-        </Grid>
-
-        <Grid item xs={12} md={5}>
-          <Box className={classes.actions}>
-            <Box className={classes.refreshGroup}>
-              <Button
-                className={clsx(classes.actionButton, classes.refreshButton)}
-                startIcon={isSyncing
-                  ? <CircularProgress size={24} color="inherit" />
-                  : <RefreshIcon />}
-                onClick={onRefresh}
-                disabled={isSyncing}
-              >
-                {isSyncing ? 'กำลังซิงค์...' : 'ซิงค์ข้อมูลล่าสุด'}
-              </Button>
-              <Typography className={classes.syncHint}>
-                คลิกเมื่อมีการอัปเดตข้อมูลในฐานข้อมูล
-              </Typography>
-            </Box>
+    <SectionHeader
+      className={className}
+      eyebrow="SAFE-OP / DRIVER INFORMATION"
+      title="ทะเบียนข้อมูลพนักงานขับรถ"
+      description="ตรวจสอบความพร้อมใบอนุญาตขับขี่ เอกสารสำคัญ และส่งออกรายงานแบบกลุ่ม"
+      icon={<PermContactCalendarOutlinedIcon />}
+      actions={(
+        <Box className={classes.actions}>
+          <Box className={classes.refreshGroup}>
             <Button
-              className={clsx(classes.actionButton, classes.exportButton)}
-              startIcon={<ExcelIcon />}
-              onClick={() => onOpenExport('EXCEL')}
+              className={clsx(classes.actionButton, classes.refreshButton)}
+              startIcon={isSyncing
+                ? <CircularProgress size={24} color="inherit" />
+                : <RefreshIcon />}
+              onClick={onRefresh}
+              disabled={isSyncing}
             >
-              ส่งออก Excel
+              {isSyncing ? 'กำลังซิงค์...' : 'ซิงค์ข้อมูลล่าสุด'}
             </Button>
+            <Typography className={classes.syncHint}>
+              คลิกเมื่อมีการอัปเดตข้อมูลในฐานข้อมูล
+            </Typography>
           </Box>
-        </Grid>
-      </Grid>
-    </Box>
+          <Button
+            className={clsx(classes.actionButton, classes.exportButton)}
+            startIcon={<ExcelIcon />}
+            onClick={() => onOpenExport('EXCEL')}
+          >
+            ส่งออก Excel
+          </Button>
+        </Box>
+      )}
+      {...rest}
+    />
   );
 }
 

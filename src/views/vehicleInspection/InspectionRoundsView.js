@@ -14,9 +14,11 @@ import {
   makeStyles
 } from '@material-ui/core';
 import AddIcon from '@material-ui/icons/Add';
+import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import { Alert } from '@material-ui/lab';
 import { RotateCcw as ResetIcon } from 'react-feather';
 import Page from 'src/components/Page';
+import SectionHeader from 'src/components/SectionHeader';
 import Label from 'src/components/Label';
 import { getSoftStyleByAlertLevel } from 'src/utils/expiryDate';
 import {
@@ -34,16 +36,7 @@ const useStyles = makeStyles((theme) => ({
     padding: theme.spacing(3, 0),
     [theme.breakpoints.down('xs')]: { paddingTop: theme.spacing(2) }
   },
-  pageHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing(2),
-    flexWrap: 'wrap',
-    marginBottom: theme.spacing(2)
-  },
-  headerText: { minWidth: 0, flex: '1 1 260px' },
-  breadcrumb: { color: theme.palette.primary.main, fontWeight: theme.typography.fontWeightMedium },
+  pageHeader: { marginBottom: theme.spacing(2) },
   toolbar: {
     display: 'flex',
     alignItems: 'center',
@@ -88,7 +81,14 @@ const useStyles = makeStyles((theme) => ({
       marginTop: theme.spacing(1.5)
     }
   },
-  createButton: { minHeight: 48, marginLeft: 'auto', flexShrink: 0 },
+  createButton: {
+    minHeight: 48,
+    marginLeft: 'auto',
+    flexShrink: 0,
+    [theme.breakpoints.down('sm')]: {
+      width: '100%'
+    }
+  },
   previewAlert: { margin: theme.spacing(2, 0), borderRadius: theme.spacing(1) },
   yearHeading: {
     display: 'flex', alignItems: 'center', gap: theme.spacing(2), margin: theme.spacing(2, 0, 1.5)
@@ -221,26 +221,24 @@ function InspectionRoundsView({ onSelectRound }) {
   return (
     <Page className={classes.root} title="รอบการตรวจ">
       <Box px={{ xs: 2, sm: 3 }}>
-        <Box className={classes.pageHeader}>
-          <Box className={classes.headerText}>
-            <Typography className={classes.breadcrumb} variant="caption" display="block">
-              MAINTENANCE&nbsp; / &nbsp;ตรวจเช็คยานพาหนะ
-            </Typography>
-            <Typography variant="h3" color="textPrimary">รอบการตรวจ</Typography>
-            <Typography color="textSecondary" variant="body2">
-              จัดการรอบการตรวจเช็คสภาพรถและมาตรฐานความปลอดภัยประจำเดือน
-            </Typography>
-          </Box>
-          <Button
-            className={classes.createButton}
-            color="primary"
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={openCreateDialog}
-          >
-            สร้างรอบการตรวจ
-          </Button>
-        </Box>
+        <SectionHeader
+          className={classes.pageHeader}
+          eyebrow="VEHICLE INSPECTION / INSPECTION CYCLES"
+          title="รอบการตรวจ"
+          description="จัดการรอบการตรวจเช็คสภาพยานพาหนะประจำปี"
+          icon={<EventOutlinedIcon />}
+          actions={(
+            <Button
+              className={classes.createButton}
+              color="primary"
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={openCreateDialog}
+            >
+              สร้างรอบการตรวจ
+            </Button>
+          )}
+        />
         <Box className={classes.toolbar} mb={2}>
           <TextField
             select

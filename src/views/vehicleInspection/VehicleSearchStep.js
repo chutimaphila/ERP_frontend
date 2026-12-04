@@ -19,6 +19,7 @@ const SEARCH_LIMIT = 20;
 const DEBOUNCE_MS = 300;
 
 const useStyles = makeStyles((theme) => ({
+  searchForm: { marginTop: theme.spacing(2) },
   card: { marginTop: theme.spacing(2), minWidth: 0 },
   row: {
     display: 'flex',
@@ -141,9 +142,12 @@ function VehicleSearchStep({ onSelectVehicle, selectionLoadingId, selectionError
     <Box>
       <Typography variant="h5" gutterBottom>เลือกยานพาหนะ</Typography>
       <Typography variant="body2" color="textSecondary">
-        ค้นหาบางส่วนของทะเบียนรถ แล้วเลือกรายการเพื่อโหลดข้อมูลยานพาหนะ
+        กรอกทะเบียนรถ แล้วเลือกรายการเพื่อทำการตรวจเช็ค
       </Typography>
-      <form onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
+      <form
+        className={classes.searchForm}
+        onSubmit={(event) => { event.preventDefault(); submitSearch(); }}
+      >
         <TextField
           fullWidth
           label="ค้นหาทะเบียนรถ"

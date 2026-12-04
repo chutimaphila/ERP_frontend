@@ -54,7 +54,9 @@ function InspectionTimeline({ activeStep }) {
         return (
           <Box className={classes.item} key={label} role="listitem" aria-current={active ? 'step' : undefined}>
             {index > 0 && <span className={`${classes.before} ${index <= activeStep ? classes.completedLine : ''}`} />}
-            <span className={`${classes.after} ${index < activeStep ? classes.completedLine : ''}`} />
+            {index < labels.length - 1 && (
+              <span className={`${classes.after} ${index < activeStep ? classes.completedLine : ''}`} />
+            )}
             <span
               className={`${classes.marker} ${active ? classes.active : ''} ${complete ? classes.complete : ''}`}
               data-testid="inspection-step-marker"

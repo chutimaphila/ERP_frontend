@@ -13,6 +13,7 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing(1), flexWrap: 'wrap'
   },
   informationGrid: { marginTop: theme.spacing(0.5) },
+  inspectionGrid: { paddingTop: theme.spacing(1.5) },
   row: {
     display: 'grid',
     gridTemplateColumns: 'minmax(112px, 0.8fr) minmax(0, 1.7fr)',
@@ -93,6 +94,8 @@ function VehicleInformationStep({
             <Typography variant="h5">ข้อมูลยานพาหนะ</Typography>
             <Button
               className={classes.action}
+              color="primary"
+              variant="outlined"
               onClick={onBack}
               startIcon={<ArrowBackIcon />}
             >
@@ -116,7 +119,7 @@ function VehicleInformationStep({
       <Card className={classes.card}>
         <CardContent>
           <Typography variant="h5" gutterBottom>ข้อมูลการตรวจ</Typography>
-          <Grid container spacing={2}>
+          <Grid container spacing={2} className={classes.inspectionGrid}>
             <Grid item xs={12} sm={6}>
               <TextField
                 fullWidth

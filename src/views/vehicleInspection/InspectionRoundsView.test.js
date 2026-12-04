@@ -84,6 +84,7 @@ jest.mock('@material-ui/lab', () => {
   return { Alert: ({ children, className }) => ReactForLab.createElement('div', { role: 'alert', className }, children) };
 });
 jest.mock('@material-ui/icons/Add', () => () => null);
+jest.mock('@material-ui/icons/EventOutlined', () => () => null);
 
 describe('InspectionRoundsView', () => {
   let container;
@@ -105,7 +106,7 @@ describe('InspectionRoundsView', () => {
 
   it('shows the maintenance header, year/status filters, and grouped year cards', async () => {
     await renderView();
-    expect(container.textContent).toContain('MAINTENANCE');
+    expect(container.textContent).toContain('VEHICLE INSPECTION / INSPECTION CYCLES');
     expect(container.textContent).toContain('รอบการตรวจ');
     expect(container.textContent).toContain('ปี');
     expect(container.textContent).toContain('กำลังตรวจเช็ค');

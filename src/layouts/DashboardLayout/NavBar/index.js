@@ -17,7 +17,8 @@ import {
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
-import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
+import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
+import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
 import Logo from 'src/components/Logo';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import { canReadDriverInformation, canReadVehicleInspection } from 'src/utils/permissions';
@@ -99,8 +100,17 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
     <NavItem
       depth={0}
       href="/app/vehicle-inspection"
-      icon={BuildOutlinedIcon}
-      title="ตรวจเช็คยานพาหนะ"
+      icon={EventOutlinedIcon}
+      title="รอบการตรวจเช็ค"
+    />
+  );
+
+  const vehicleInspectionHistoryLink = (
+    <NavItem
+      depth={0}
+      href="/app/vehicle-inspection/history"
+      icon={HistoryOutlinedIcon}
+      title="ประวัติการตรวจ"
     />
   );
 
@@ -151,6 +161,8 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
             )}
             {canOpenVehicleInspection && ((!collapsed && isMaintenanceExpanded) || collapsed)
               ? vehicleInspectionLink : null}
+            {canOpenVehicleInspection && ((!collapsed && isMaintenanceExpanded) || collapsed)
+              ? vehicleInspectionHistoryLink : null}
           </List>
         </Box>
       </PerfectScrollbar>

@@ -14,31 +14,49 @@ const loadRoutesForEnvironment = (environment) => {
 };
 
 describe('Vehicle Inspection routes', () => {
-  it('registers the official real API route and development-only mock preview', () => {
+  it('uses the mock workflow as the development home and keeps real lookup separate', () => {
     const routes = loadRoutesForEnvironment('development');
 
-    expect(routes).toHaveLength(3);
+    expect(routes).toHaveLength(8);
     expect(routes[0].path).toBe('/app/vehicle-inspection');
     expect(routes[0].exact).toBe(true);
     expect(routes[0].guard).toBeDefined();
     expect(routes[0].component).toBeDefined();
-    expect(routes[1].path).toBe('/app/vehicle-inspection/preview');
-    expect(routes[1].exact).toBe(true);
-    expect(routes[1].component).toBeDefined();
-    expect(routes[2].path).toBe('/app/vehicle-inspection/workflow-preview');
-    expect(routes[2].exact).toBe(true);
-    expect(routes[2].guard).toBeDefined();
-    expect(routes[2].component).toBeDefined();
+    expect(routes.map((route) => route.path)).toEqual([
+      '/app/vehicle-inspection',
+      '/app/vehicle-inspection/history',
+      '/app/vehicle-inspection/history/cycles/:cycleId/factories/:factoryId',
+      '/app/vehicle-inspection/history/:inspectionId',
+      '/app/vehicle-inspection/documents',
+      '/app/vehicle-inspection/lookup',
+      '/app/vehicle-inspection/preview',
+      '/app/vehicle-inspection/workflow-preview'
+    ]);
+    routes.slice(0, 5).forEach((route) => {
+      expect(route.exact).toBe(true);
+      expect(route.guard).toBeDefined();
+      expect(route.component).toBeDefined();
+    });
     expect(routes.some((route) => route.path.includes('lookup-preview'))).toBe(false);
   });
 
   it.each(['production', 'test', 'development-server-other'])(
-    'registers only the official route for NODE_ENV=%s',
+    'registers the official and history routes, but no synthetic preview routes for NODE_ENV=%s',
     (environment) => {
       const routes = loadRoutesForEnvironment(environment);
-      expect(routes).toHaveLength(1);
+      expect(routes).toHaveLength(5);
       expect(routes[0].path).toBe('/app/vehicle-inspection');
-      expect(routes[0].guard).toBeDefined();
+      expect(routes.slice(0, 5).map((route) => route.path)).toEqual([
+        '/app/vehicle-inspection',
+        '/app/vehicle-inspection/history',
+        '/app/vehicle-inspection/history/cycles/:cycleId/factories/:factoryId',
+        '/app/vehicle-inspection/history/:inspectionId',
+        '/app/vehicle-inspection/documents'
+      ]);
+      routes.forEach((route) => {
+        expect(route.guard).toBeDefined();
+        expect(route.component).toBeDefined();
+      });
     }
   );
 });

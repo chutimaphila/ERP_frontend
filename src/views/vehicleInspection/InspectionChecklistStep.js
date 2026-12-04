@@ -13,36 +13,34 @@ import {
 
 const useStyles = makeStyles((theme) => ({
   page: { minWidth: 0 },
-  contextCard: { marginBottom: theme.spacing(1.5), minWidth: 0 },
+  contextCard: { marginBottom: theme.spacing(2), minWidth: 0 },
   contextHeader: {
     display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: theme.spacing(1), flexWrap: 'wrap'
   },
-  contextFields: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-    gap: theme.spacing(1, 2),
+  contextTitle: { fontWeight: theme.typography.fontWeightMedium, overflowWrap: 'anywhere' },
+  contextDetails: {
+    marginTop: theme.spacing(0.25),
     minWidth: 0,
-    marginTop: theme.spacing(1.5)
+    overflowWrap: 'anywhere'
   },
-  contextValue: { overflowWrap: 'anywhere' },
   backButton: { marginLeft: 'auto', minHeight: 44 },
-  progressCard: { marginBottom: theme.spacing(1.5) },
-  progressTrack: { marginTop: theme.spacing(1), height: 6, borderRadius: 4 },
+  progressCard: { marginBottom: theme.spacing(2) },
+  progressTrack: { marginTop: theme.spacing(1.5), height: 6, borderRadius: 4 },
   progressStats: {
     display: 'grid',
     gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-    gap: theme.spacing(1),
-    marginTop: theme.spacing(1.25)
+    gap: theme.spacing(1.5),
+    marginTop: theme.spacing(2)
   },
   stat: {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    minHeight: 56,
+    gap: theme.spacing(0.5),
+    minHeight: 64,
     borderRadius: theme.spacing(1),
-    padding: theme.spacing(0.75),
+    padding: theme.spacing(1.5),
     textAlign: 'center'
   },
   statValue: { fontWeight: 700, lineHeight: 1.2 },
@@ -53,20 +51,20 @@ const useStyles = makeStyles((theme) => ({
     position: 'sticky',
     bottom: 0,
     zIndex: theme.zIndex.appBar,
-    margin: theme.spacing(2, -2, 0),
-    padding: theme.spacing(1.25, 2),
-    paddingBottom: `calc(${theme.spacing(1.25)}px + env(safe-area-inset-bottom, 0px))`,
+    margin: theme.spacing(3, -2, 0),
+    padding: theme.spacing(1.5, 2),
+    paddingBottom: `calc(${theme.spacing(1.5)}px + env(safe-area-inset-bottom, 0px))`,
     borderTop: `1px solid ${theme.palette.divider}`,
     backgroundColor: theme.palette.background.paper,
     boxShadow: theme.shadows[4]
   },
   actionLayout: {
-    display: 'flex', alignItems: 'center', gap: theme.spacing(1), flexWrap: 'wrap'
+    display: 'flex', alignItems: 'center', gap: theme.spacing(1.5), flexWrap: 'wrap'
   },
   actionProgress: { flex: '1 1 180px', minWidth: 140 },
   actionProgressMeta: { display: 'flex', justifyContent: 'space-between', gap: theme.spacing(1) },
-  actionTrack: { height: 5, borderRadius: 4, marginTop: theme.spacing(0.5) },
-  actionButtons: { display: 'flex', gap: theme.spacing(1), marginLeft: 'auto' },
+  actionTrack: { height: 5, borderRadius: 4, marginTop: theme.spacing(1) },
+  actionButtons: { display: 'flex', gap: theme.spacing(1.5), marginLeft: 'auto' },
   actionButton: { minHeight: 46 },
   [theme.breakpoints.down('xs')]: {
     actionBar: { marginLeft: -theme.spacing(2), marginRight: -theme.spacing(2) },
@@ -79,23 +77,8 @@ const useStyles = makeStyles((theme) => ({
       paddingLeft: theme.spacing(1),
       paddingRight: theme.spacing(1)
     },
-    contextFields: { gridTemplateColumns: '1fr' }
-  },
-  [theme.breakpoints.up('sm')]: {
-    contextFields: { gridTemplateColumns: 'repeat(3, minmax(0, max-content))' }
   }
 }));
-
-function ContextValue({ label, value }) {
-  const classes = useStyles();
-  return (
-    <Box minWidth={0}>
-      <Typography variant="caption" color="textSecondary">{label}</Typography>
-      <Typography className={classes.contextValue} variant="body2">{value || '-'}</Typography>
-    </Box>
-  );
-}
-ContextValue.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.node };
 
 function InspectionChecklistStep({
   round, vehicle, inspectionFormType, results, additions,
@@ -150,14 +133,29 @@ function InspectionChecklistStep({
         <CardContent>
           <Box className={classes.contextHeader}>
             <Box minWidth={0}>
-              <Typography variant="subtitle1">{round.title}</Typography>
-              <Box className={classes.contextFields}>
-                <ContextValue label="ทะเบียนรถ" value={vehicle.registrationPlate} />
-                <ContextValue label="ประเภทรถ" value={vehicle.vehicleType || inspectionFormType} />
-                <ContextValue label="ลูกค้า / โรงงาน" value={vehicle.customerShortName || '-'} />
-              </Box>
+              <Typography className={classes.contextTitle} variant="subtitle1">
+                {round.title}
+              </Typography>
+              <Typography
+                className={classes.contextDetails}
+                variant="body2"
+                color="textSecondary"
+                data-testid="inspection-vehicle-summary"
+              >
+                {[
+                  vehicle.registrationPlate,
+                  inspectionFormType,
+                  vehicle.customerShortName
+                ].filter(Boolean).join(' · ') || '-'}
+              </Typography>
             </Box>
-            <Button className={classes.backButton} onClick={onBack} startIcon={<ArrowBackIcon />}>
+            <Button
+              className={classes.backButton}
+              color="primary"
+              variant="outlined"
+              onClick={onBack}
+              startIcon={<ArrowBackIcon />}
+            >
               กลับไปข้อมูลรถ
             </Button>
           </Box>

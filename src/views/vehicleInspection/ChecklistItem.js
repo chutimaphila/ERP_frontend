@@ -10,12 +10,18 @@ import {
 } from '@material-ui/core';
 import Autocomplete from '@material-ui/lab/Autocomplete';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
+import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
 import CheckIcon from '@material-ui/icons/Check';
 import CloseIcon from '@material-ui/icons/Close';
 import AddIcon from '@material-ui/icons/Add';
 import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
 import FormatListBulletedOutlinedIcon from '@material-ui/icons/FormatListBulletedOutlined';
+import SettingsOutlinedIcon from '@material-ui/icons/SettingsOutlined';
+import WbIncandescentOutlinedIcon from '@material-ui/icons/WbIncandescentOutlined';
+import SecurityOutlinedIcon from '@material-ui/icons/SecurityOutlined';
+import WarningOutlinedIcon from '@material-ui/icons/WarningOutlined';
+import GpsFixedOutlinedIcon from '@material-ui/icons/GpsFixedOutlined';
 import ImageAttachments from './ImageAttachments';
 import { getChecklistGroupProgress, isMeaningfulText } from './inspectionValidation';
 
@@ -23,27 +29,47 @@ const problemTypeSuggestions = [
   'ชำรุด', 'เสื่อมสภาพ', 'ไม่สามารถใช้งานได้', 'อุปกรณ์ไม่ครบ', 'ไม่ตรงตามมาตรฐาน', 'อื่น ๆ'
 ];
 
+const checklistGroupIcons = {
+  'engine-transmission': SettingsOutlinedIcon,
+  'electrical-tires': WbIncandescentOutlinedIcon,
+  'safety-cabin': SecurityOutlinedIcon,
+  'emergency-equipment': WarningOutlinedIcon,
+  'tracking-age': GpsFixedOutlinedIcon
+};
+
 const useStyles = makeStyles((theme) => ({
-  group: { marginBottom: theme.spacing(1), border: `1px solid ${theme.palette.divider}`, borderRadius: theme.spacing(1) },
+  group: { marginBottom: theme.spacing(1.5), border: `1px solid ${theme.palette.divider}`, borderRadius: theme.spacing(1) },
   groupSummary: {
-    minHeight: 48,
-    '& .MuiExpansionPanelSummary-content': { margin: theme.spacing(1, 0) }
+    minHeight: 56,
+    '& .MuiExpansionPanelSummary-content': { margin: theme.spacing(1.5, 0) }
   },
   groupTitle: { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' },
   groupHeading: {
     display: 'flex',
     alignItems: 'center',
-    gap: theme.spacing(1),
+    gap: theme.spacing(1.5),
     minWidth: 0,
     flex: '1 1 auto'
   },
   groupIcon: { color: theme.palette.primary.main, flexShrink: 0 },
   groupCount: { color: theme.palette.text.secondary, whiteSpace: 'nowrap', marginLeft: theme.spacing(1) },
   completedIcon: { color: theme.palette.success.main, marginLeft: theme.spacing(1) },
-  groupDetails: { display: 'block', padding: theme.spacing(1, 1.5, 1.5) },
-  item: { padding: theme.spacing(1.5, 0), minWidth: 0 },
+  groupDetails: {
+    display: 'block',
+    padding: theme.spacing(2),
+    [theme.breakpoints.down('xs')]: { padding: theme.spacing(1.5) }
+  },
+  collapseAction: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    marginTop: theme.spacing(2),
+    paddingTop: theme.spacing(1.5),
+    borderTop: `1px solid ${theme.palette.divider}`
+  },
+  collapseButton: { minHeight: 44 },
+  item: { padding: theme.spacing(2, 0), minWidth: 0 },
   itemHeader: {
-    display: 'flex', gap: theme.spacing(1), alignItems: 'flex-start', minWidth: 0
+    display: 'flex', gap: theme.spacing(1.5), alignItems: 'flex-start', minWidth: 0
   },
   itemNumber: {
     flex: '0 0 28px',
@@ -58,23 +84,23 @@ const useStyles = makeStyles((theme) => ({
   itemLabel: { minWidth: 0, overflowWrap: 'anywhere', flex: '1 1 auto' },
   criteria: { marginTop: theme.spacing(0.25), color: theme.palette.text.secondary, overflowWrap: 'anywhere' },
   resultButtons: {
-    display: 'flex', gap: theme.spacing(1), marginTop: theme.spacing(1), width: '100%'
+    display: 'flex', gap: theme.spacing(1), marginTop: theme.spacing(1.5), width: '100%'
   },
-  resultButton: { flex: '1 1 50%', minHeight: 46, textTransform: 'none' },
+  resultButton: { flex: '1 1 50%', minHeight: 48, textTransform: 'none' },
   passSelected: { color: '#2e7d32', backgroundColor: 'rgba(76, 175, 80, 0.16)' },
   failSelected: { color: '#b91c1c', backgroundColor: 'rgba(239, 68, 68, 0.16)' },
   defectForm: {
-    marginTop: theme.spacing(1.5),
+    marginTop: theme.spacing(2),
     padding: theme.spacing(1.5),
     borderRadius: theme.spacing(1),
     backgroundColor: theme.palette.background.default,
     border: `1px solid ${theme.palette.divider}`
   },
-  additionCard: { marginTop: theme.spacing(1.5), minWidth: 0 },
+  additionCard: { marginTop: theme.spacing(2), minWidth: 0 },
   additionHeader: {
     display: 'flex', justifyContent: 'space-between', gap: theme.spacing(1), alignItems: 'center'
   },
-  additionEntry: { padding: theme.spacing(1.5, 0), minWidth: 0 },
+  additionEntry: { padding: theme.spacing(2, 0), minWidth: 0 },
   action: { minHeight: 44, flexShrink: 0 }
 }));
 
@@ -208,11 +234,12 @@ export function ChecklistGroup({
 }) {
   const classes = useStyles();
   const progress = getChecklistGroupProgress(group, results);
+  const GroupIcon = checklistGroupIcons[group.id] || FormatListBulletedOutlinedIcon;
   return (
     <Accordion className={classes.group} expanded={expanded} onChange={onToggle}>
       <AccordionSummary className={classes.groupSummary} expandIcon={<ExpandMoreIcon />}>
         <Box className={classes.groupHeading}>
-          <FormatListBulletedOutlinedIcon className={classes.groupIcon} fontSize="small" />
+          <GroupIcon className={classes.groupIcon} fontSize="small" />
           <Typography className={classes.groupTitle} variant="subtitle1">{group.title}</Typography>
         </Box>
         <Typography className={classes.groupCount} variant="caption">
@@ -239,6 +266,17 @@ export function ChecklistGroup({
             />
           </React.Fragment>
         ))}
+        <Box className={classes.collapseAction}>
+          <Button
+            className={classes.collapseButton}
+            color="primary"
+            onClick={() => onToggle(null, false)}
+            startIcon={<ExpandLessIcon />}
+            aria-label={`ย่อรายการตรวจ ${group.title}`}
+          >
+            ย่อรายการ
+          </Button>
+        </Box>
       </AccordionDetails>
     </Accordion>
   );

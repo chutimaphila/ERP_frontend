@@ -62,7 +62,8 @@ describe('InspectionChecklistStep presentation', () => {
     });
 
     expect(container.textContent).toContain('30-1234');
-    expect(container.textContent).toContain('VAN');
+    expect(container.querySelector('[data-testid="inspection-vehicle-summary"]').textContent)
+      .toBe('30-1234 · BUS · ABC');
     expect(container.textContent).toContain('ABC');
     expect(container.textContent).not.toContain('ชื่อเต็มที่ไม่ควรแสดง');
     expect(container.textContent).not.toContain('1234 กม.');
