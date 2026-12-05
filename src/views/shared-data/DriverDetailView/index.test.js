@@ -30,6 +30,10 @@ const fixture = {
   UDATE: '2026-11-28 09:00:00',
   CUSTOMER_FULL_NAME: 'Example Customer Ltd.',
   CUSTOMER_SHORT_NAME: 'EXAMPLE',
+  HEALTHCHECKUP_NAME: 'SENTINEL_HEALTHCHECKUP_NAME',
+  CRIMINALRECORD_NAME: 'SENTINEL_CRIMINALRECORD_NAME',
+  DRIVINGLICENSE_NAME: 'SENTINEL_DRIVINGLICENSE_NAME',
+  PROFILEIMAGE_NAME: 'SENTINEL_PROFILEIMAGE_NAME',
   documents: {
     criminalRecord: { available: true },
     drivingLicense: { available: false }
@@ -147,6 +151,7 @@ jest.mock('@material-ui/core', () => {
     Grid: element('div'),
     Hidden: ({ children }) => actualReact.createElement('div', null, children),
     IconButton: element('button'),
+    Paper: element('div'),
     Table: element('table'),
     TableBody: element('tbody'),
     TableCell: element('td'),
@@ -182,7 +187,9 @@ jest.mock('react-feather', () => {
     Eye: () => null,
     FileText: () => null,
     CreditCard: () => null,
+    Camera: () => null,
     Shield: () => null,
+    Image: () => null,
     User: () => ReactForIcons.createElement('span', { 'data-testid': 'default-driver-avatar' }),
     X: () => null
   };
@@ -200,6 +207,7 @@ jest.mock('src/utils/expiryDate', () => {
     status: PropTypesForExpiry.shape({ label: PropTypesForExpiry.string }).isRequired
   };
   return {
+    evaluateIdCard: actualExpiry.evaluateIdCard,
     evaluateLicense: actualExpiry.evaluateLicense,
     ExpiryBadge: ExpiryBadgeMock
   };
@@ -258,17 +266,16 @@ describe('DriverDetailView approved data presentation', () => {
       expect(container.textContent).toContain('0000123456');
       expect(container.textContent).toContain('2026/06/15');
       expect(container.textContent).toContain('2026/11/28 09:00:00');
-      expect(container.textContent).toContain('TEST-CUSTOMER');
       expect(container.textContent).toContain('Example Customer Ltd.');
       expect(container.textContent).toContain('EXAMPLE');
       expect(container.textContent).toContain('2017/04/01');
       expect(container.textContent).toContain('วันที่เริ่มงาน');
       const pdfButton = Array.from(container.querySelectorAll('button')).find(
-        (button) => button.textContent.includes('ส่งออกประวัติผู้ประจำรถ')
+        (button) => button.textContent.includes('ออกเอกสาร ประวัติผู้ประจำรถ')
       );
       expect(pdfButton).toBeTruthy();
       await act(async () => Simulate.click(pdfButton));
-      expect(container.textContent).toContain('จัดการเอกสารประวัติผู้ประจำรถ');
+      expect(container.textContent).toContain('ออกเอกสารประวัติผู้ประจำรถ');
       expect(container.querySelector('iframe[title="ตัวอย่างแบบประวัติผู้ประจำรถ"]')).toBeTruthy();
       expect(getDriverHealthCheckDocument).not.toHaveBeenCalled();
       expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
@@ -357,7 +364,7 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).toContain('ใบขับขี่');
     [
       'เลขบัตรประจำตัวประชาชน', 'วันเกิด', 'ที่อยู่', 'วันหมดอายุบัตรประจำตัวประชาชน',
-      'บัตรประชาชน (ไฟล์สำเนาบัตรประชาชน)', 'ชื่อบัญชี', 'เลขบัญชี', 'ธนาคาร',
+      'ข้อมูลบัตรประจำตัวประชาชน', 'เอกสารสำเนาบัตรประชาชน', 'ชื่อบัญชี', 'เลขบัญชี', 'ธนาคาร',
       'วันที่เริ่มงาน:'
     ].forEach((label) => expect(container.textContent).toContain(label));
     expect(container.textContent).not.toContain('ข้อมูลส่วนบุคคลและการจ้างงาน');

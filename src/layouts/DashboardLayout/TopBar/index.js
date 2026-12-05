@@ -14,6 +14,7 @@ import {
 import { Menu as MenuIcon } from 'react-feather';
 import Account from './Account';
 import Settings from './Settings';
+import { DASHBOARD_TOPBAR_HEIGHT } from '../layoutConstants';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -24,7 +25,7 @@ const useStyles = makeStyles((theme) => ({
     borderBottom: '1px solid rgba(127, 150, 170, 0.16)'
   },
   toolbar: {
-    minHeight: 64,
+    minHeight: DASHBOARD_TOPBAR_HEIGHT,
     paddingLeft: 8
   }
 }));

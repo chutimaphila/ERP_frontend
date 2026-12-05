@@ -118,8 +118,7 @@ const useStyles = makeStyles((theme) => ({
     alignItems: 'center',
     minWidth: 0,
     [theme.breakpoints.down('xs')]: {
-      alignItems: 'flex-start',
-      flexDirection: 'column'
+      alignItems: 'center'
     }
   },
   avatar: {
@@ -153,8 +152,14 @@ const useStyles = makeStyles((theme) => ({
     flex: 1,
     marginLeft: theme.spacing(3),
     [theme.breakpoints.down('xs')]: {
-      marginLeft: 0,
-      marginTop: theme.spacing(1.5)
+      marginLeft: theme.spacing(2),
+      marginTop: 0
+    }
+  },
+  pdfButtonItem: {
+    [theme.breakpoints.down('xs')]: {
+      display: 'flex',
+      justifyContent: 'flex-end'
     }
   },
   pdfButton: {
@@ -163,8 +168,9 @@ const useStyles = makeStyles((theme) => ({
     minHeight: 52,
     borderRadius: 10,
     [theme.breakpoints.down('sm')]: {
-      width: '100%',
-      marginTop: theme.spacing(2)
+      width: 'auto',
+      marginTop: theme.spacing(1),
+      marginLeft: 'auto'
     }
   },
   card: {
@@ -713,7 +719,7 @@ function DriverDetailView() {
                   </Box>
                 </Box>
               </Grid>
-              <Grid item xs={12} md="auto">
+              <Grid item xs={12} md="auto" className={classes.pdfButtonItem}>
                 <Button
                   className={classes.pdfButton}
                   variant="contained"
@@ -722,7 +728,7 @@ function DriverDetailView() {
                   startIcon={<PdfIcon size={18} />}
                   onClick={() => setHistoryDocumentOpen(true)}
                 >
-                  ส่งออกประวัติผู้ประจำรถ
+                  ออกเอกสาร ประวัติผู้ประจำรถ
                 </Button>
               </Grid>
             </Grid>

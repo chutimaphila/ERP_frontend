@@ -19,6 +19,10 @@ import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
 import Logo from 'src/components/Logo';
 import NavItem from './NavItem';
+import {
+  DESKTOP_NAV_COLLAPSED_WIDTH,
+  DESKTOP_NAV_EXPANDED_WIDTH
+} from '../layoutConstants';
 
 const useStyles = makeStyles((theme) => ({
   mobileDrawer: {
@@ -40,7 +44,7 @@ const useStyles = makeStyles((theme) => ({
     textTransform: 'uppercase'
   },
   desktopDrawer: {
-    width: 256,
+    width: DESKTOP_NAV_EXPANDED_WIDTH,
     top: 0,
     height: '100%',
     zIndex: 1301,
@@ -53,7 +57,7 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   desktopDrawerCollapsed: {
-    width: 72,
+    width: DESKTOP_NAV_COLLAPSED_WIDTH,
     top: 0,
     height: '100%',
     overflowX: 'hidden',
@@ -68,7 +72,11 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-function NavBar({ openMobile, onMobileClose, collapsed }) {
+function NavBar({
+  openMobile,
+  onMobileClose,
+  collapsed
+}) {
   const classes = useStyles();
   const location = useLocation();
   const [isSectionExpanded, setSectionExpanded] = React.useState(true);
