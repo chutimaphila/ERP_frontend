@@ -86,10 +86,116 @@ const useStyles = makeStyles((theme) => ({
     overflow: 'hidden',
     boxShadow: `0 1px 3px ${theme.palette.action.disabledBackground}`
   },
+  profileCardHeader: {
+    padding: theme.spacing(2, 2.5),
+    '& .MuiCardHeader-title': { fontWeight: 400 }
+  },
   profileCardContent: {
-    padding: theme.spacing(2.5),
-    '&:last-child': { paddingBottom: theme.spacing(2.5) },
+    padding: theme.spacing(3),
+    '&:last-child': { paddingBottom: theme.spacing(3) },
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
+  },
+  profileMain: {
+    display: 'flex',
+    alignItems: 'center',
+    minWidth: 0,
+    paddingBottom: theme.spacing(2.5),
+    [theme.breakpoints.down('xs')]: {
+      flexDirection: 'column',
+      alignItems: 'center'
+    }
+  },
+  profileAvatarColumn: {
+    display: 'flex',
+    flex: '0 0 128px',
+    flexDirection: 'column',
+    alignItems: 'center',
+    marginRight: theme.spacing(5),
+    [theme.breakpoints.down('xs')]: {
+      flexBasis: 'auto',
+      marginRight: 0,
+      marginBottom: theme.spacing(3)
+    }
+  },
+  profileInfo: {
+    flex: '1 1 auto',
+    minWidth: 0,
+    [theme.breakpoints.down('xs')]: { width: '100%' }
+  },
+  profileNameBlock: {
+    minWidth: 0,
+    [theme.breakpoints.down('xs')]: { textAlign: 'center' }
+  },
+  profileDatumLabel: {
+    display: 'block',
+    color: theme.palette.text.secondary,
+    fontSize: 14,
+    fontWeight: 400,
+    marginBottom: theme.spacing(0.75)
+  },
+  profileDatumValue: {
+    color: theme.palette.text.primary,
+    fontSize: 16,
+    fontWeight: 400,
+    overflowWrap: 'anywhere'
+  },
+  profileEnglishName: {
+    marginTop: theme.spacing(0.5),
+    color: theme.palette.text.secondary,
+    fontSize: 16,
+    fontWeight: 400,
+    lineHeight: 1.4,
+    overflowWrap: 'anywhere',
+    [theme.breakpoints.down('xs')]: { fontSize: 15 }
+  },
+  profileInfoGrid: {
+    marginTop: theme.spacing(2.5),
+    [theme.breakpoints.down('xs')]: { marginTop: theme.spacing(2) }
+  },
+  profileFooter: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(2),
+    paddingTop: theme.spacing(2),
+    [theme.breakpoints.down('xs')]: {
+      alignItems: 'stretch',
+      flexDirection: 'column'
+    }
+  },
+  profileCustomer: {
+    display: 'flex',
+    alignItems: 'center',
+    minWidth: 0
+  },
+  profileCustomerIcon: {
+    display: 'flex',
+    flex: '0 0 48px',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 48,
+    height: 48,
+    marginRight: theme.spacing(2.5),
+    borderRadius: 10,
+    color: theme.palette.primary.main,
+    backgroundColor: '#E3F2FD'
+  },
+  profileCustomerLabel: {
+    display: 'block',
+    color: theme.palette.text.secondary,
+    fontSize: 13,
+    marginBottom: theme.spacing(0.5)
+  },
+  profileCustomerValue: {
+    color: theme.palette.text.primary,
+    fontSize: 16,
+    fontWeight: 400,
+    overflowWrap: 'anywhere'
+  },
+  profileFooterActions: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    flex: '0 0 auto'
   },
   breadcrumb: {
     display: 'flex',
@@ -113,19 +219,11 @@ const useStyles = makeStyles((theme) => ({
     color: theme.palette.primary.main,
     marginRight: theme.spacing(1)
   },
-  profileHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    minWidth: 0,
-    [theme.breakpoints.down('xs')]: {
-      alignItems: 'center'
-    }
-  },
   avatar: {
-    width: 120,
-    height: 120,
+    width: 128,
+    height: 128,
     flex: '0 0 auto',
-    backgroundColor: theme.palette.primary.main,
+    backgroundColor: 'transparent',
     [theme.breakpoints.down('xs')]: {
       width: 112,
       height: 112
@@ -134,43 +232,28 @@ const useStyles = makeStyles((theme) => ({
   profileImage: {
     width: '100%',
     height: '100%',
-    objectFit: 'cover',
-    objectPosition: 'center top'
+    objectFit: 'contain',
+    objectPosition: 'center center',
+    transform: 'translateX(4%) scale(0.86)'
   },
   profileName: {
     fontWeight: 700,
-    overflowWrap: 'anywhere'
-  },
-  profileMeta: {
-    overflowWrap: 'anywhere'
-  },
-  profileDetails: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: theme.spacing(1),
-    minWidth: 0,
-    flex: 1,
-    marginLeft: theme.spacing(3),
-    [theme.breakpoints.down('xs')]: {
-      marginLeft: theme.spacing(2),
-      marginTop: 0
-    }
-  },
-  pdfButtonItem: {
-    [theme.breakpoints.down('xs')]: {
-      display: 'flex',
-      justifyContent: 'flex-end'
-    }
+    fontSize: 26,
+    lineHeight: 1.4,
+    color: theme.palette.text.primary,
+    overflowWrap: 'anywhere',
+    wordBreak: 'break-word',
+    [theme.breakpoints.down('xs')]: { fontSize: 22 }
   },
   pdfButton: {
     flex: '0 0 auto',
-    minWidth: 130,
-    minHeight: 52,
-    borderRadius: 10,
-    [theme.breakpoints.down('sm')]: {
-      width: 'auto',
-      marginTop: theme.spacing(1),
-      marginLeft: 'auto'
+    minHeight: 48,
+    padding: theme.spacing(0, 2.5),
+    borderRadius: 9,
+    fontSize: 14,
+    fontWeight: 400,
+    [theme.breakpoints.down('xs')]: {
+      width: '100%'
     }
   },
   card: {
@@ -659,67 +742,87 @@ function DriverDetailView() {
           </Typography>
         </Box>
         <Card className={classes.profileCard}>
+          <CardHeader
+            className={classes.profileCardHeader}
+            avatar={<AssignmentIndOutlinedIcon color="primary" />}
+            title="ข้อมูลพนักงานขับรถ"
+          />
+          <Divider />
           <CardContent className={classes.profileCardContent}>
-            <Grid container justify="space-between" alignItems="center" spacing={2}>
-              <Grid item xs={12} md>
-                <Box className={classes.profileHeader}>
-                  <Avatar
-                    className={classes.avatar}
-                    src={imageState.code === code ? imageState.url : ''}
-                    imgProps={{ className: classes.profileImage }}
-                  >
-                    {imageState.loading && imageState.code === code
-                      ? <CircularProgress size={24} />
-                      : <UserIcon size={36} />}
-                  </Avatar>
-                  <Box className={classes.profileDetails}>
-                    <Typography variant="body1" color="textSecondary">
-                      ข้อมูลพนักงานขับรถ
+            <Box className={classes.profileMain}>
+              <Box className={classes.profileAvatarColumn}>
+                <Avatar
+                  className={classes.avatar}
+                  src={imageState.code === code ? imageState.url : ''}
+                  imgProps={{ className: classes.profileImage }}
+                >
+                  {imageState.loading && imageState.code === code
+                    ? <CircularProgress size={24} />
+                    : <UserIcon size={36} />}
+                </Avatar>
+              </Box>
+              <Box className={classes.profileInfo}>
+                <Box className={classes.profileNameBlock}>
+                  <Typography className={classes.profileName} variant="h5" color="textPrimary">
+                    {fullNameTh}
+                  </Typography>
+                  <Typography className={classes.profileEnglishName} variant="subtitle1">
+                    {fullNameEn}
+                  </Typography>
+                </Box>
+                <Grid container spacing={3} className={classes.profileInfoGrid}>
+                  <Grid item xs={12} sm={6} lg={3}>
+                    <Typography className={classes.profileDatumLabel} variant="body2">
+                      รหัสพนักงาน
                     </Typography>
-                    <Typography className={classes.profileName} variant="h4" color="textPrimary">
-                      {fullNameTh}
-                    </Typography>
-                    <Typography
-                      className={classes.profileMeta}
-                      variant="body2"
-                      color="textSecondary"
-                    >
-                      {fullNameEn}
-                    </Typography>
-                    <Typography
-                      className={classes.profileMeta}
-                      variant="body2"
-                      color="textSecondary"
-                    >
+                    <Typography className={classes.profileDatumValue} variant="body1">
                       {driver.EMPLOYEE_CODE || '-'}
-                      {' · '}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={12} sm={6} lg={3}>
+                    <Typography className={classes.profileDatumLabel} variant="body2">
+                      ตำแหน่ง
+                    </Typography>
+                    <Typography className={classes.profileDatumValue} variant="body1">
                       {driver.POSIT || '-'}
-                      {' · '}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={12} sm={6} lg={3}>
+                    <Typography className={classes.profileDatumLabel} variant="body2">
+                      บริษัท
+                    </Typography>
+                    <Typography className={classes.profileDatumValue} variant="body1">
                       {driver.EMPLOYEE_TYPE || '-'}
                     </Typography>
-                    <Typography
-                      className={classes.profileMeta}
-                      variant="body2"
-                      color="textSecondary"
-                    >
-                      วันที่เริ่มงาน:
-                      {formatDriverDate(driver.REGISTOR)}
+                  </Grid>
+                  <Grid item xs={12} sm={6} lg={3}>
+                    <Typography className={classes.profileDatumLabel} variant="body2">
+                      วันที่เริ่มงาน
                     </Typography>
-                    {(driver.CUSTOMER_SHORT_NAME || driver.CUSTOMER_FULL_NAME) && (
-                      <Box display="flex" alignItems="center">
-                        <BusinessOutlinedIcon fontSize="small" color="primary" style={{ marginRight: 6 }} />
-                        <Typography className={classes.profileMeta} variant="body2" color="textSecondary">
-                          <strong>
-                            {driver.CUSTOMER_SHORT_NAME || driver.CUSTOMER_FULL_NAME}
-                          </strong>
-                          {hasAdditionalCustomerName ? ` · ${driver.CUSTOMER_FULL_NAME}` : ''}
-                        </Typography>
-                      </Box>
-                    )}
-                  </Box>
+                    <Typography className={classes.profileDatumValue} variant="body1">
+                      {formatDriverDate(driver.REGISTOR) || '-'}
+                    </Typography>
+                  </Grid>
+                </Grid>
+              </Box>
+            </Box>
+            <Divider />
+            <Box className={classes.profileFooter}>
+              <Box className={classes.profileCustomer}>
+                <Box className={classes.profileCustomerIcon}>
+                  <BusinessOutlinedIcon />
                 </Box>
-              </Grid>
-              <Grid item xs={12} md="auto" className={classes.pdfButtonItem}>
+                <Box minWidth={0}>
+                  <Typography className={classes.profileCustomerLabel} variant="body2">
+                    ลูกค้า / หน่วยงาน
+                  </Typography>
+                  <Typography className={classes.profileCustomerValue} variant="body1">
+                    {driver.CUSTOMER_SHORT_NAME || driver.CUSTOMER_FULL_NAME || '-'}
+                    {hasAdditionalCustomerName ? ` · ${driver.CUSTOMER_FULL_NAME}` : ''}
+                  </Typography>
+                </Box>
+              </Box>
+              <Box className={classes.profileFooterActions}>
                 <Button
                   className={classes.pdfButton}
                   variant="contained"
@@ -728,10 +831,10 @@ function DriverDetailView() {
                   startIcon={<PdfIcon size={18} />}
                   onClick={() => setHistoryDocumentOpen(true)}
                 >
-                  ออกเอกสาร ประวัติผู้ประจำรถ
+                  ออกเอกสารประวัติผู้ประจำรถ
                 </Button>
-              </Grid>
-            </Grid>
+              </Box>
+            </Box>
           </CardContent>
         </Card>
 

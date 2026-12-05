@@ -269,9 +269,14 @@ describe('DriverDetailView approved data presentation', () => {
       expect(container.textContent).toContain('Example Customer Ltd.');
       expect(container.textContent).toContain('EXAMPLE');
       expect(container.textContent).toContain('2017/04/01');
-      expect(container.textContent).toContain('วันที่เริ่มงาน');
+      [
+        'ข้อมูลพนักงานขับรถ', 'รหัสพนักงาน',
+        'ตำแหน่ง', 'บริษัท', 'วันที่เริ่มงาน', 'ลูกค้า / หน่วยงาน'
+      ].forEach((label) => expect(container.textContent).toContain(label));
+      expect(container.textContent).not.toContain('ชื่อ-นามสกุล');
+      expect(container.textContent).not.toContain('รูปพนักงาน');
       const pdfButton = Array.from(container.querySelectorAll('button')).find(
-        (button) => button.textContent.includes('ออกเอกสาร ประวัติผู้ประจำรถ')
+        (button) => button.textContent.includes('ออกเอกสารประวัติผู้ประจำรถ')
       );
       expect(pdfButton).toBeTruthy();
       await act(async () => Simulate.click(pdfButton));
@@ -365,7 +370,7 @@ describe('DriverDetailView approved data presentation', () => {
     [
       'เลขบัตรประจำตัวประชาชน', 'วันเกิด', 'ที่อยู่', 'วันหมดอายุบัตรประจำตัวประชาชน',
       'ข้อมูลบัตรประจำตัวประชาชน', 'เอกสารสำเนาบัตรประชาชน', 'ชื่อบัญชี', 'เลขบัญชี', 'ธนาคาร',
-      'วันที่เริ่มงาน:'
+      'วันที่เริ่มงาน'
     ].forEach((label) => expect(container.textContent).toContain(label));
     expect(container.textContent).not.toContain('ข้อมูลส่วนบุคคลและการจ้างงาน');
     expect(container.textContent).not.toContain('วันที่ลาออก');
