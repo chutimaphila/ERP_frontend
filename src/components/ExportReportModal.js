@@ -5,6 +5,7 @@ import {
   Button,
   Checkbox,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -17,6 +18,7 @@ import {
   RadioGroup,
   Typography
 } from '@material-ui/core';
+import { Alert } from '@material-ui/lab';
 import { makeStyles } from '@material-ui/core/styles';
 import clsx from 'clsx';
 import { FileText as ExportIcon, Download as DownloadIcon } from 'react-feather';
@@ -115,10 +117,40 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'FULL_NAME', label: 'ชื่อ-นามสกุล', defaultChecked: true, group: 'ข้อมูลพนักงาน'
   },
   {
+    key: 'ENGLISH_NAME', label: 'ชื่อ-นามสกุล (อังกฤษ)', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
     key: 'EMPLOYEE_TYPE', label: 'ประเภทพนักงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
   },
   {
     key: 'POSIT', label: 'ตำแหน่ง', defaultChecked: true, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'REGISTOR', label: 'วันที่เริ่มงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'IDENNO', label: 'เลขบัตรประจำตัวประชาชน', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'BDATE', label: 'วันเกิด', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'DRIVER_ADDRESS', label: 'ที่อยู่', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'IDCARD_EXP', label: 'วันหมดอายุบัตรประชาชน', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'IDCARD_AVAILABLE', label: 'ไฟล์สำเนาบัตรประชาชน', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'BANK_OWNER', label: 'ชื่อบัญชี', defaultChecked: false, group: 'ข้อมูลธนาคาร'
+  },
+  {
+    key: 'BANK_ACCOUNT', label: 'เลขบัญชี', defaultChecked: false, group: 'ข้อมูลธนาคาร'
+  },
+  {
+    key: 'BANK_NAME', label: 'ธนาคาร', defaultChecked: false, group: 'ข้อมูลธนาคาร'
   },
   {
     key: 'DRIVER_LC_NO', label: 'เลขที่ใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
@@ -139,6 +171,18 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'HEALTHCHECKUP_DATE',
     label: 'วันที่ตรวจสุขภาพล่าสุด',
     defaultChecked: true,
+    group: 'ใบขับขี่และสุขภาพ'
+  },
+  {
+    key: 'DRIVER_LC_ISSUE_LOCA',
+    label: 'นายทะเบียนประจำจังหวัด',
+    defaultChecked: false,
+    group: 'ใบขับขี่และสุขภาพ'
+  },
+  {
+    key: 'CRIMINALRECORD_AVAILABLE',
+    label: 'ไฟล์ประวัติอาชญากรรม',
+    defaultChecked: false,
     group: 'ใบขับขี่และสุขภาพ'
   },
   {
@@ -171,7 +215,13 @@ export const DRIVER_EXPORT_COLUMNS = [
 ];
 
 const DRIVER_EXPORT_GROUPS = [
-  'ข้อมูลพนักงาน', 'ใบขับขี่และสุขภาพ', 'ลูกค้า', 'ยานพาหนะ', 'การอัปเดต'
+  'ข้อมูลพนักงาน', 'บัตรประชาชน', 'ข้อมูลธนาคาร', 'ใบขับขี่และสุขภาพ', 'ลูกค้า', 'ยานพาหนะ', 'การอัปเดต'
+];
+
+export const DRIVER_EXPORT_PROFILE_COLUMNS = [
+  'ENGLISH_NAME', 'IDENNO', 'BDATE', 'DRIVER_ADDRESS', 'IDCARD_EXP',
+  'IDCARD_AVAILABLE', 'BANK_OWNER', 'BANK_ACCOUNT', 'BANK_NAME',
+  'DRIVER_LC_ISSUE_LOCA'
 ];
 
 function ExportReportModal({
@@ -184,10 +234,13 @@ function ExportReportModal({
   const classes = useStyles();
   const [scope, setScope] = useState('SELECTED');
   const [selectedCols, setSelectedCols] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     if (open) {
       setScope(selectedCount > 0 ? 'SELECTED' : 'ALL');
+      setSubmitError('');
       setSelectedCols(
         DRIVER_EXPORT_COLUMNS.filter((c) => c.defaultChecked).map((c) => c.key)
       );
@@ -210,12 +263,21 @@ function ExportReportModal({
     }
   };
 
-  const handleSubmit = () => {
-    onConfirmExport({
-      scope,
-      columns: selectedCols
-    });
-    onClose();
+  const handleSubmit = async () => {
+    if (submitting || selectedCols.length === 0) return;
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      await onConfirmExport({
+        scope,
+        columns: selectedCols
+      });
+      onClose();
+    } catch (error) {
+      setSubmitError(error.message || 'ไม่สามารถสร้างรายงานได้ กรุณาลองใหม่');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -308,19 +370,30 @@ function ExportReportModal({
               </Grid>
             ))}
           </Grid>
+          {submitError && (
+            <Box mt={2}>
+              <Alert severity="error">{submitError}</Alert>
+            </Box>
+          )}
         </Box>
       </DialogContent>
       <DialogActions className={classes.actions}>
-        <Button className={classes.cancelButton} onClick={onClose}>ยกเลิก</Button>
+        <Button
+          className={classes.cancelButton}
+          onClick={onClose}
+          disabled={submitting}
+        >
+          ยกเลิก
+        </Button>
         <Button
           className={classes.submitButton}
           variant="contained"
           color="primary"
-          disabled={selectedCols.length === 0}
+          disabled={selectedCols.length === 0 || submitting}
           onClick={handleSubmit}
-          startIcon={<DownloadIcon size={16} />}
+          startIcon={submitting ? <CircularProgress size={16} /> : <DownloadIcon size={16} />}
         >
-          ดาวน์โหลดไฟล์ Excel
+          {submitting ? 'กำลังเตรียมรายงาน...' : 'ดาวน์โหลดไฟล์ Excel'}
         </Button>
       </DialogActions>
     </Dialog>

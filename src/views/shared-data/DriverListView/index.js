@@ -10,7 +10,9 @@ import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
 import { evaluateLicense } from 'src/utils/expiryDate';
 import { wait } from 'src/utils/wait';
-import ExportReportModal from '../../../components/ExportReportModal';
+import ExportReportModal, {
+  DRIVER_EXPORT_PROFILE_COLUMNS
+} from '../../../components/ExportReportModal';
 import { fetchDrivers as fetchDriversApi } from '../../../services/driverService';
 import Header from './Header';
 import Results from './Results';
@@ -134,7 +136,7 @@ function DriverListView() {
       : [...prev, empCode]));
   };
 
-  const handleConfirmExport = ({ scope, columns }) => {
+  const handleConfirmExport = async ({ scope, columns }) => {
     let targetDrivers = filteredDrivers;
 
     if (scope === 'SELECTED') {
@@ -143,8 +145,32 @@ function DriverListView() {
       targetDrivers = filteredDrivers;
     }
 
+    if (columns.some((column) => DRIVER_EXPORT_PROFILE_COLUMNS.includes(column))) {
+      const result = await fetchDriversApi({
+        keyword: '',
+        page: 1,
+        limit: 1000,
+        includeExportDetails: true
+      });
+      let exportDrivers = [];
+      if (Array.isArray(result)) {
+        exportDrivers = result;
+      } else if (Array.isArray(result?.drivers)) {
+        exportDrivers = result.drivers;
+      }
+      const exportDriversByEmployeeCode = new Map(
+        exportDrivers.map((driver) => [driver.EMPLOYEE_CODE, driver])
+      );
+      targetDrivers = targetDrivers.map((driver) => {
+        const exportDetails = exportDriversByEmployeeCode.get(driver.EMPLOYEE_CODE);
+        if (!exportDetails) {
+          throw new Error('ไม่สามารถดึงข้อมูลรายละเอียดสำหรับสร้างรายงานได้ กรุณาลองใหม่');
+        }
+        return { ...driver, ...exportDetails };
+      });
+    }
+
     exportDriversToExcel(targetDrivers, columns);
-    setExportModalOpen(false);
   };
 
   return (

@@ -27,7 +27,7 @@ describe('approved Driver Registry Excel export data', () => {
     expect(getDriverExportValue(driver, 'VEHICLE_CODES')).toBe('VH001\nVH002');
     expect(getDriverExportValue(driver, 'VEHICLE_REGISTRATIONS')).toBe('70-1234\n80-5678');
     expect(getDriverExportValue(driver, 'VEHICLE_PROVINCES')).toBe('Chonburi\nRayong');
-    expect(getDriverExportValue(driver, 'UDATE')).toBe('2026-11-20');
+    expect(getDriverExportValue(driver, 'UDATE')).toBe('2026/11/20');
     expect(getDriverExportValue(driver, 'LICENSE_STATUS')).toBe('ปกติ');
     expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).toContain('LICENSE_STATUS');
     expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).not.toContain('CODE');

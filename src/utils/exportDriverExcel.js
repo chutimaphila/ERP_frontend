@@ -1,5 +1,7 @@
 import { DRIVER_EXPORT_COLUMNS } from 'src/components/ExportReportModal';
+import { buildDriverAddress, buildEnglishFullName } from 'src/services/driverService';
 import { evaluateLicense } from 'src/utils/expiryDate';
+import { formatDateToAD } from 'src/utils/dateConverter';
 
 function buildFullName(driver = {}) {
   if (driver.FULL_NAME && String(driver.FULL_NAME).trim()) {
@@ -31,11 +33,26 @@ function getDriverExportValue(driver = {}, key) {
   switch (key) {
     case 'FULL_NAME':
       return buildFullName(driver);
+    case 'ENGLISH_NAME':
+      return buildEnglishFullName(driver);
+    case 'DRIVER_ADDRESS':
+      return buildDriverAddress(driver);
+    case 'IDCARD_AVAILABLE':
+      if (driver.IDCARD_AVAILABLE == null) return '-';
+      return driver.IDCARD_AVAILABLE ? 'มีเอกสาร' : 'ไม่มีเอกสาร';
+    case 'CRIMINALRECORD_AVAILABLE':
+      if (driver.CRIMINALRECORD_AVAILABLE == null) return '-';
+      return driver.CRIMINALRECORD_AVAILABLE ? 'มีเอกสาร' : 'ไม่มีเอกสาร';
     case 'LICENSE_STATUS': {
       const status = evaluateLicense(driver.DRIVER_LC_EXP);
       return status.code === 'VALID' ? 'ปกติ' : status.label;
     }
     default:
+      if ([
+        'REGISTOR', 'BDATE', 'IDCARD_EXP', 'DRIVER_LC_EXP', 'HEALTHCHECKUP_DATE', 'UDATE'
+      ].includes(key)) {
+        return formatDateToAD(driver[key], { preserveTime: key === 'UDATE' });
+      }
       return driver[key] !== undefined && driver[key] !== null && String(driver[key]).trim() !== ''
         ? String(driver[key]).trim()
         : '-';

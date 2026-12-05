@@ -45,7 +45,10 @@ export function buildDriverAddress(item = {}) {
     .join(' ') || '-';
 }
 
-export function normalizeDriver(item = {}, { includeProfileDetails = false } = {}) {
+export function normalizeDriver(
+  item = {},
+  { includeProfileDetails = false, includeExportDetails = false } = {}
+) {
   const source = item && typeof item === 'object' ? item : {};
   const code = source.CODE;
   const employeeCode = source.EMPLOYEE_CODE;
@@ -128,7 +131,36 @@ export function normalizeDriver(item = {}, { includeProfileDetails = false } = {
     PROFILEIMAGE_NAME: source.PROFILEIMAGE_NAME ?? null
   } : {};
 
-  return { ...normalized, ...profileDetails, FULL_NAME: buildFullName(normalized) };
+  const exportDetails = includeExportDetails ? {
+    EnglishTitlename: source.EnglishTitlename ?? null,
+    EnglishFirstname: source.EnglishFirstname ?? null,
+    EnglishLastname: source.EnglishLastname ?? null,
+    BDATE: source.BDATE ?? null,
+    IDENNO: source.IDENNO ?? null,
+    IDCARD_EXP: source.IDCARD_EXP ?? null,
+    IDCARD_AVAILABLE: typeof source.IDCARD_NAME === 'string'
+      ? Boolean(source.IDCARD_NAME.trim())
+      : null,
+    ADDRESS: source.ADDRESS ?? null,
+    DISTRICTS: source.DISTRICTS ?? null,
+    AMPHURES: source.AMPHURES ?? null,
+    PROVINCES: source.PROVINCES ?? null,
+    ZIPCODE: source.ZIPCODE ?? null,
+    BANK_ACCOUNT: source.BANK_ACCOUNT ?? null,
+    BANK_NAME: source.BANK_NAME ?? null,
+    BANK_OWNER: source.BANK_OWNER ?? null,
+    DRIVER_LC_ISSUE_LOCA: source.DRIVER_LC_ISSUE_LOCA ?? null,
+    CRIMINALRECORD_AVAILABLE: typeof source.documents?.criminalRecord?.available === 'boolean'
+      ? source.documents.criminalRecord.available
+      : null
+  } : {};
+
+  return {
+    ...normalized,
+    ...exportDetails,
+    ...profileDetails,
+    FULL_NAME: buildFullName(normalized)
+  };
 }
 
 export async function fetchDrivers(params = {}) {
@@ -159,7 +191,9 @@ export async function fetchDrivers(params = {}) {
   }
 
   return {
-    drivers: rawList.map((item) => normalizeDriver(item)),
+    drivers: rawList.map((item) => normalizeDriver(item, {
+      includeExportDetails: params.includeExportDetails === true
+    })),
     pagination: payload?.pagination || null
   };
 }
