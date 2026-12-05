@@ -14,6 +14,7 @@ export function registerMsalLoginResultBridge(instance) {
     if (listeners.size) pendingResult = null;
   });
   if (IS_DEVELOPMENT) {
+    // eslint-disable-next-line no-console
     console.info('[SAFE-OP] MSAL login event listener registered');
   }
 }

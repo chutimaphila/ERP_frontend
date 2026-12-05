@@ -43,19 +43,39 @@ describe('canonical Driver API routes', () => {
     expect(global.driverRouteMockGet).toHaveBeenCalledWith('/api/driver/read');
   });
 
+  it('keeps protected profile details out of normalized search rows', async () => {
+    global.driverRouteMockGet.mockResolvedValue({
+      data: [{
+        CODE: 'Driver_01-A',
+        EMPLOYEE_CODE: '000007',
+        IDENNO: '1234567890123',
+        BANK_ACCOUNT: '0012345678'
+      }]
+    });
+
+    const result = await fetchDrivers();
+
+    expect(result.drivers[0].IDENNO).toBeUndefined();
+    expect(result.drivers[0].BANK_ACCOUNT).toBeUndefined();
+  });
+
   it('keeps driver CODE on the canonical extensionless detail route', async () => {
     const driver = {
       CODE: 'Driver_01-A',
       EMPLOYEE_CODE: '000007',
       TITLE_NAME: 'Mr',
       FNAME: 'Synthetic',
-      LNAME: 'Driver'
+      LNAME: 'Driver',
+      IDENNO: '1234567890123',
+      BANK_ACCOUNT: '0012345678'
     };
     global.driverRouteMockGet.mockResolvedValue({ data: { data: driver } });
 
     await expect(getDriverByCode(driver.CODE)).resolves.toMatchObject({
       CODE: driver.CODE,
-      EMPLOYEE_CODE: driver.EMPLOYEE_CODE
+      EMPLOYEE_CODE: driver.EMPLOYEE_CODE,
+      IDENNO: driver.IDENNO,
+      BANK_ACCOUNT: driver.BANK_ACCOUNT
     });
     expect(global.driverRouteMockGet).toHaveBeenCalledWith('/api/driver/get', {
       params: { code: driver.CODE }

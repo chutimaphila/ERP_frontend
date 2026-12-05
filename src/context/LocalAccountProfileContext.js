@@ -48,6 +48,7 @@ export function LocalAccountProfileProvider({ children }) {
 
   useEffect(() => subscribeToMsalLoginResult((result) => {
     if (IS_DEVELOPMENT) {
+      // eslint-disable-next-line no-console
       console.info('[SAFE-OP] MSAL LOGIN_SUCCESS received');
     }
     if (!result || !result.idToken || !result.account || !result.idTokenClaims) {
@@ -77,6 +78,7 @@ export function LocalAccountProfileProvider({ children }) {
     clearProfile();
     setStatus('loading');
     if (IS_DEVELOPMENT) {
+      // eslint-disable-next-line no-console
       console.info('[SAFE-OP] Profile exchange started');
     }
     exchangeAccountIdToken(result.idToken).then((nextProfile) => {
@@ -86,6 +88,7 @@ export function LocalAccountProfileProvider({ children }) {
       setStatus('ready');
     }).catch((requestError) => {
       if (IS_DEVELOPMENT) {
+        // eslint-disable-next-line no-console
         console.error('[SAFE-OP] Profile exchange failed', {
           httpStatus: requestError.httpStatus || null,
           errorCode: requestError.errorCode || 'PROFILE_EXCHANGE_ERROR'
@@ -128,6 +131,7 @@ export function LocalAccountProfileProvider({ children }) {
     let cancelled = false;
     setStatus('loading');
     if (IS_DEVELOPMENT) {
+      // eslint-disable-next-line no-console
       console.info('[SAFE-OP] Profile restore started');
     }
     restoreAccountProfile().then((nextProfile) => {
@@ -139,6 +143,7 @@ export function LocalAccountProfileProvider({ children }) {
     }).catch((requestError) => {
       if (cancelled) return;
       if (IS_DEVELOPMENT) {
+        // eslint-disable-next-line no-console
         console.error('[SAFE-OP] Profile restore failed', {
           httpStatus: requestError.response ? requestError.response.status : null,
           errorCode: requestError.response ? `HTTP_${requestError.response.status}` : 'NETWORK_OR_CORS'

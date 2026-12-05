@@ -71,6 +71,7 @@ export async function exchangeAccountIdToken(idToken) {
     ...requestConfig, headers: { 'Content-Type': 'application/json' }
   }).catch((error) => { throw requestError('profile_exchange', error); });
   if (IS_DEVELOPMENT) {
+    // eslint-disable-next-line no-console
     console.info('[SAFE-OP] Profile exchange response', { httpStatus: response.status });
   }
   return readProfile(response.data);
@@ -79,6 +80,7 @@ export async function exchangeAccountIdToken(idToken) {
 export async function restoreAccountProfile() {
   const response = await profileClient.get('/api/account/profile', requestConfig);
   if (IS_DEVELOPMENT) {
+    // eslint-disable-next-line no-console
     console.info('[SAFE-OP] Profile restore response', { httpStatus: response.status });
   }
   return readProfile(response.data);

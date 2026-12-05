@@ -8,7 +8,6 @@ import {
   getDriverHealthCheckDocument,
   getDriverProfileImage
 } from 'src/services/driverService';
-import { exportSingleDriverPdf } from 'src/utils/exportDriverPdf';
 import { evaluateLicense } from 'src/utils/expiryDate';
 import DriverDetailView from './index';
 
@@ -55,10 +54,19 @@ jest.mock('src/services/driverService', () => ({
   getDriverEmployeeDocument: jest.fn(),
   getDriverHealthCheckDocument: jest.fn(),
   getDriverProfileImage: jest.fn(),
-  buildFullName: () => 'นาย สมชาย ตัวอย่าง'
-}));
-jest.mock('src/utils/exportDriverPdf', () => ({
-  exportSingleDriverPdf: jest.fn()
+  buildFullName: () => 'นาย สมชาย ตัวอย่าง',
+  buildEnglishFullName: (driver = {}) => [
+    driver.EnglishTitlename,
+    driver.EnglishFirstname,
+    driver.EnglishLastname
+  ].filter(Boolean).join(' ') || '-',
+  buildDriverAddress: (driver = {}) => [
+    driver.ADDRESS,
+    driver.DISTRICTS && `ต.${driver.DISTRICTS}`,
+    driver.AMPHURES && `อ.${driver.AMPHURES}`,
+    driver.PROVINCES && `จ.${driver.PROVINCES}`,
+    driver.ZIPCODE
+  ].filter(Boolean).join(' ') || '-'
 }));
 jest.mock('src/hooks/useIsMountedRef', () => {
   const ReactForHook = jest.requireActual('react');
@@ -90,8 +98,8 @@ jest.mock('@material-ui/core', () => {
     fullScreen,
     disablePortal,
     onClose,
-    style,
-    BackdropProps
+    style = {},
+    BackdropProps = { style: {} }
   }) => (open
     ? actualReact.createElement(
       'section',
@@ -132,6 +140,7 @@ jest.mock('@material-ui/core', () => {
     CircularProgress: () => actualReact.createElement('span', null, 'loading'),
     Container: element('div'),
     Dialog: DialogMock,
+    DialogActions: element('div'),
     DialogContent: element('div'),
     DialogTitle: element('h3'),
     Divider: () => actualReact.createElement('hr'),
@@ -203,6 +212,7 @@ describe('DriverDetailView approved data presentation', () => {
     mockCode = 'public_CODE_012';
     window.innerWidth = 1024;
     container = document.createElement('div');
+    document.body.appendChild(container);
     mockHistoryPush.mockClear();
     getDriverByCode.mockReset();
     getDriverEmployeeDocument.mockReset();
@@ -211,13 +221,13 @@ describe('DriverDetailView approved data presentation', () => {
     getDriverProfileImage.mockRejectedValue(new Error('synthetic image unavailable'));
     URL.createObjectURL = jest.fn(() => 'blob:synthetic-file');
     URL.revokeObjectURL = jest.fn();
-    exportSingleDriverPdf.mockClear();
   });
 
   afterEach(() => {
     act(() => {
       ReactDOM.unmountComponentAtNode(container);
     });
+    container.remove();
     jest.restoreAllMocks();
   });
 
@@ -238,7 +248,7 @@ describe('DriverDetailView approved data presentation', () => {
   };
 
   it(
-    'loads by route CODE and renders approved fields, identifiers, UDATE and PDF action',
+    'loads by route CODE and opens the driver history document manager',
     async () => {
       await renderResolved(fixture);
       expect(getDriverByCode).toHaveBeenCalledWith(mockCode);
@@ -246,19 +256,22 @@ describe('DriverDetailView approved data presentation', () => {
       expect(container.textContent).toContain('000123');
       expect(container.textContent).toContain(fixture.FULL_NAME);
       expect(container.textContent).toContain('0000123456');
-      expect(container.textContent).toContain(fixture.HEALTHCHECKUP_DATE);
-      expect(container.textContent).toContain(fixture.UDATE);
+      expect(container.textContent).toContain('2026/06/15');
+      expect(container.textContent).toContain('2026/11/28 09:00:00');
       expect(container.textContent).toContain('TEST-CUSTOMER');
       expect(container.textContent).toContain('Example Customer Ltd.');
       expect(container.textContent).toContain('EXAMPLE');
-      expect(container.textContent).toContain('01/04/2560');
+      expect(container.textContent).toContain('2017/04/01');
       expect(container.textContent).toContain('วันที่เริ่มงาน');
       const pdfButton = Array.from(container.querySelectorAll('button')).find(
-        (button) => button.textContent.includes('PDF')
+        (button) => button.textContent.includes('ส่งออกประวัติผู้ประจำรถ')
       );
       expect(pdfButton).toBeTruthy();
       await act(async () => Simulate.click(pdfButton));
-      expect(exportSingleDriverPdf).toHaveBeenCalledWith(fixture);
+      expect(container.textContent).toContain('จัดการเอกสารประวัติผู้ประจำรถ');
+      expect(container.querySelector('iframe[title="ตัวอย่างแบบประวัติผู้ประจำรถ"]')).toBeTruthy();
+      expect(getDriverHealthCheckDocument).not.toHaveBeenCalled();
+      expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
     }
   );
 
@@ -266,7 +279,7 @@ describe('DriverDetailView approved data presentation', () => {
     'displays Buddhist calendar start dates consistently for API year %s',
     async (REGISTOR) => {
       await renderResolved({ ...fixture, REGISTOR });
-      expect(container.textContent).toContain('01/04/2560');
+      expect(container.textContent).toContain('2017/04/01');
     }
   );
 
@@ -275,37 +288,80 @@ describe('DriverDetailView approved data presentation', () => {
     async (REGISTOR) => {
       await renderResolved({ ...fixture, REGISTOR });
       expect(container.textContent).toContain('วันที่เริ่มงาน');
-      expect(container.textContent).not.toContain('01/04/2560');
+      expect(container.textContent).not.toContain('2017/04/01');
     }
   );
 
-  it('does not render prohibited fields, document references or unsupported aliases', async () => {
-    const sentinels = Object.fromEntries([
-      'ID', 'RFID', 'EnglishTitlename', 'EnglishFirstname', 'EnglishLastname',
-      'IDCARD_EXP', 'TEL', 'ADDRESS', 'DISTRICTS', 'AMPHURES', 'PROVINCES', 'ZIPCODE',
-      'DRIVER_LC_ISSUE', 'DRIVER_LC_ISSUE_LOCA', 'CRIMINALRECORD_NAME', 'PROFILEIMAGE_NAME',
-      'IDCARD_NAME', 'DRIVINGLICENSE_NAME', 'RESIGN', 'HEALTHCHECKUP_NAME', 'FACTORY_NAME',
-      'VH_REGIS_PLATE'
-    ].map((field) => [field, `SENTINEL_${field}`]));
-    await renderResolved({ ...fixture, ...sentinels });
-    Object.values(sentinels).forEach((value) => expect(container.textContent).not.toContain(value));
+  it('renders approved backend fields while keeping unsupported employee fields hidden', async () => {
+    await renderResolved({
+      ...fixture,
+      EnglishTitlename: 'Mr',
+      EnglishFirstname: 'Somchai',
+      EnglishLastname: 'Example',
+      BDATE: '2533-08-15',
+      RESIGN: '2568-03-10',
+      IDENNO: '1234567890123',
+      IDCARD_EXP: '2570-09-12',
+      IDCARD_NAME: 'synthetic-id-card-reference',
+      ADDRESS: '99 Main Road',
+      DISTRICTS: 'Bang Rak',
+      AMPHURES: 'Mueang',
+      PROVINCES: 'Chonburi',
+      ZIPCODE: '20000',
+      BANK_ACCOUNT: '0012345678',
+      BANK_NAME: 'Synthetic Bank',
+      BANK_OWNER: 'Somchai Example',
+      DRIVER_LC_ISSUE_LOCA: 'Chonburi',
+      ID: 'SENTINEL_ID',
+      RFID: 'SENTINEL_RFID',
+      DEPT: 'SENTINEL_DEPT',
+      TEL: 'SENTINEL_TEL',
+      HEALTHCHECKUP_NAME: 'SENTINEL_HEALTHCHECKUP_NAME',
+      CRIMINALRECORD_NAME: 'SENTINEL_CRIMINALRECORD_NAME',
+      PROFILEIMAGE_NAME: 'SENTINEL_PROFILEIMAGE_NAME',
+      DRIVINGLICENSE_NAME: 'SENTINEL_DRIVINGLICENSE_NAME',
+      FACTORY_NAME: 'SENTINEL_FACTORY_NAME'
+    });
+
     [
-      'RFID', 'เบอร์โทรศัพท์', 'อายุงาน', 'ที่อยู่ตามทะเบียนบ้าน',
-      'สำเนาบัตรประชาชน'
-    ]
+      'Mr Somchai Example', '1990/08/15', '1234567890123',
+      '2027/09/12', '99 Main Road ต.Bang Rak อ.Mueang จ.Chonburi 20000',
+      '0012345678', 'Synthetic Bank', 'Somchai Example', 'Chonburi'
+    ].forEach((value) => expect(container.textContent).toContain(value));
+    expect(container.querySelector('[aria-label="View ID card document"]')).toBeTruthy();
+    [
+      'SENTINEL_ID', 'SENTINEL_RFID', 'SENTINEL_DEPT', 'SENTINEL_TEL',
+      'SENTINEL_HEALTHCHECKUP_NAME',
+      'SENTINEL_CRIMINALRECORD_NAME', 'SENTINEL_PROFILEIMAGE_NAME',
+      'SENTINEL_DRIVINGLICENSE_NAME', 'SENTINEL_FACTORY_NAME', 'synthetic-id-card-reference'
+    ].forEach((value) => expect(container.textContent).not.toContain(value));
+    ['RFID', 'เบอร์โทรศัพท์', 'อายุงาน']
       .forEach((label) => expect(container.textContent).not.toContain(label));
   });
 
-  it('shows health and employee document actions with linked vehicle details', async () => {
+  it('groups document actions by detail section and shows linked vehicle details', async () => {
     await renderResolved(fixture);
     const viewButton = container.querySelector('[aria-label="View health-check document"]');
-    expect(container.textContent).toContain('เอกสารตรวจสุขภาพ');
+    const criminalRecordButton = container.querySelector('[aria-label="View criminal record document"]');
+    const licenseCard = Array.from(container.querySelectorAll('section')).find(
+      (section) => section.textContent.includes(fixture.DRIVER_LC_NO)
+    );
+    expect(container.textContent).toContain('ใบตรวจสุขภาพ');
     expect(container.textContent).not.toContain('สถานะเอกสารตรวจสุขภาพ');
     expect(viewButton.textContent).toContain('ดูเอกสาร');
     expect(viewButton.disabled).toBe(false);
-    expect(container.textContent).toContain('เอกสารพนักงาน');
+    expect(viewButton.closest('section').textContent).toContain('2026/06/15');
+    expect(criminalRecordButton.closest('section')).toBe(viewButton.closest('section'));
+    expect(criminalRecordButton.closest('section').textContent).toContain('ประวัติอาชญากรรม');
+    expect(licenseCard.textContent).toContain('นายทะเบียนประจำจังหวัด');
     expect(container.textContent).toContain('ใบขับขี่');
-    expect(container.textContent).toContain('ประวัติอาชญากรรม');
+    [
+      'เลขบัตรประจำตัวประชาชน', 'วันเกิด', 'ที่อยู่', 'วันหมดอายุบัตรประจำตัวประชาชน',
+      'บัตรประชาชน (ไฟล์สำเนาบัตรประชาชน)', 'ชื่อบัญชี', 'เลขบัญชี', 'ธนาคาร',
+      'วันที่เริ่มงาน:'
+    ].forEach((label) => expect(container.textContent).toContain(label));
+    expect(container.textContent).not.toContain('ข้อมูลส่วนบุคคลและการจ้างงาน');
+    expect(container.textContent).not.toContain('วันที่ลาออก');
     expect(container.textContent).toContain('ไม่มีเอกสารในระบบ');
     expect(container.textContent).toContain('VH001');
     expect(container.textContent).toContain('70-1234');
@@ -403,8 +459,7 @@ describe('DriverDetailView approved data presentation', () => {
       await Promise.resolve();
     });
     expect(mockHistoryPush).not.toHaveBeenCalled();
-    expect(exportSingleDriverPdf).not.toHaveBeenCalled();
-    expect(getDriverHealthCheckDocument).toHaveBeenCalledWith(mockCode);
+    expect(getDriverHealthCheckDocument).toHaveBeenCalledWith('SENTINEL_HEALTHCHECKUP_NAME');
   });
 
   it(
@@ -421,7 +476,9 @@ describe('DriverDetailView approved data presentation', () => {
         await Promise.resolve();
       });
       expect(getDriverEmployeeDocument).toHaveBeenCalledTimes(1);
-      expect(getDriverEmployeeDocument).toHaveBeenCalledWith('000123', 'criminalrecord');
+      expect(getDriverEmployeeDocument).toHaveBeenCalledWith(
+        'SENTINEL_CRIMINALRECORD_NAME', 'criminalrecord'
+      );
       expect(container.querySelector('iframe').title).toBe('ประวัติอาชญากรรม');
     }
   );
@@ -444,7 +501,9 @@ describe('DriverDetailView approved data presentation', () => {
         Simulate.click(button);
         await Promise.resolve();
       });
-      expect(getDriverEmployeeDocument).toHaveBeenCalledWith('000123', 'drivinglicense');
+      expect(getDriverEmployeeDocument).toHaveBeenCalledWith(
+        'SENTINEL_DRIVINGLICENSE_NAME', 'drivinglicense'
+      );
       expect(
         container.querySelector('img[src="blob:synthetic-file"][alt="ใบขับขี่"]')
       ).toBeTruthy();
@@ -528,7 +587,7 @@ describe('DriverDetailView approved data presentation', () => {
     getDriverProfileImage.mockResolvedValue(new Blob(['synthetic image'], { type: 'image/png' }));
     await renderResolved(fixture);
 
-    expect(getDriverProfileImage).toHaveBeenCalledWith(mockCode);
+    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME');
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     const profileImage = container.querySelector('img[src="blob:synthetic-file"]');
     expect(profileImage).toBeTruthy();
@@ -557,7 +616,7 @@ describe('DriverDetailView approved data presentation', () => {
     });
 
     expect(getDriverHealthCheckDocument).toHaveBeenCalledTimes(1);
-    expect(getDriverHealthCheckDocument).toHaveBeenCalledWith(mockCode);
+    expect(getDriverHealthCheckDocument).toHaveBeenCalledWith('SENTINEL_HEALTHCHECKUP_NAME');
     expect(container.querySelector('iframe').getAttribute('src')).toBe('blob:synthetic-file');
     await act(async () => ReactDOM.unmountComponentAtNode(container));
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
@@ -681,7 +740,7 @@ describe('DriverDetailView approved data presentation', () => {
       await Promise.resolve();
     });
 
-    expect(container.textContent).toContain('เอกสารตรวจสุขภาพ');
+    expect(container.textContent).toContain('ใบตรวจสุขภาพ');
     expect(container.textContent).not.toContain('ไม่พบเอกสารตรวจสุขภาพ');
     expect(container.querySelector('[aria-label="View health-check document"]')).toBeNull();
     expect(container.textContent).toContain('-');

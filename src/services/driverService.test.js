@@ -1,11 +1,22 @@
 /* global describe, expect, it */
-import { normalizeDriver } from './driverService';
+import {
+  buildDriverAddress,
+  buildEnglishFullName,
+  normalizeDriver
+} from './driverService';
 
 const approvedFields = [
   'CODE', 'EMPLOYEE_CODE', 'TITLE_NAME', 'FNAME', 'LNAME', 'EMPLOYEE_TYPE',
   'POSIT', 'DRIVER_LC_NO', 'DRIVER_LC_TYPE', 'DRIVER_LC_EXP',
   'HEALTHCHECKUP_DATE', 'M_CUSTOMER', 'UDATE', 'CUSTOMER_FULL_NAME',
   'CUSTOMER_SHORT_NAME', 'REGISTOR', 'documents', 'vehicles'
+];
+
+const approvedProfileDetailFields = [
+  'EnglishTitlename', 'EnglishFirstname',
+  'EnglishLastname', 'BDATE', 'RESIGN', 'IDENNO', 'IDCARD_EXP', 'IDCARD_NAME',
+  'ADDRESS', 'DISTRICTS', 'AMPHURES', 'PROVINCES', 'ZIPCODE', 'BANK_ACCOUNT',
+  'BANK_NAME', 'BANK_OWNER', 'DRIVER_LC_ISSUE_LOCA'
 ];
 
 const fixture = {
@@ -31,6 +42,7 @@ describe('normalizeDriver approved contract', () => {
       approvedFields.every((field) => Object.prototype.hasOwnProperty.call(result, field))
     ).toBe(true);
     expect(result.ID).toBeUndefined();
+    expect(result.IDENNO).toBeUndefined();
     expect(result.UNKNOWN).toBeUndefined();
     expect(result.FULL_NAME).toBe('นาย สมชาย ตัวอย่าง');
   });
@@ -44,6 +56,55 @@ describe('normalizeDriver approved contract', () => {
     expect(result.DRIVER_LC_NO).toBe('0000123456');
     expect(result.UDATE).toBe(fixture.UDATE);
     expect(input).toEqual(original);
+  });
+
+  it('preserves the requested personal, bank, English-name and license-office fields', () => {
+    const input = {
+      ...fixture,
+      EnglishTitlename: 'Mr',
+      EnglishFirstname: 'Somchai',
+      EnglishLastname: 'Example',
+      BDATE: '2533-08-15',
+      RESIGN: null,
+      IDENNO: '1234567890123',
+      IDCARD_EXP: '2570-09-12',
+      IDCARD_NAME: 'synthetic-id-card-reference',
+      ADDRESS: '99 Main Road',
+      DISTRICTS: 'Bang Rak',
+      AMPHURES: 'Mueang',
+      PROVINCES: 'Chonburi',
+      ZIPCODE: '20000',
+      BANK_ACCOUNT: '0012345678',
+      BANK_NAME: 'Synthetic Bank',
+      BANK_OWNER: 'Somchai Example',
+      DRIVER_LC_ISSUE_LOCA: 'Chonburi',
+      UNKNOWN: 'must not pass through'
+    };
+    const result = normalizeDriver(input, { includeProfileDetails: true });
+
+    expect(approvedProfileDetailFields.every((field) => (
+      Object.prototype.hasOwnProperty.call(result, field)
+    ))).toBe(true);
+    expect(result).toMatchObject({
+      EnglishTitlename: 'Mr',
+      EnglishFirstname: 'Somchai',
+      EnglishLastname: 'Example',
+      BDATE: '2533-08-15',
+      RESIGN: null,
+      IDENNO: '1234567890123',
+      IDCARD_EXP: '2570-09-12',
+      IDCARD_NAME: 'synthetic-id-card-reference',
+      ADDRESS: '99 Main Road',
+      DISTRICTS: 'Bang Rak',
+      AMPHURES: 'Mueang',
+      PROVINCES: 'Chonburi',
+      ZIPCODE: '20000',
+      BANK_ACCOUNT: '0012345678',
+      BANK_NAME: 'Synthetic Bank',
+      BANK_OWNER: 'Somchai Example',
+      DRIVER_LC_ISSUE_LOCA: 'Chonburi'
+    });
+    expect(result.UNKNOWN).toBeUndefined();
   });
 
   it('preserves null and missing optional values as null', () => {
@@ -148,5 +209,29 @@ describe('normalizeDriver approved contract', () => {
 
   it('accepts non-HEX32 CODE values under the detail contract', () => {
     expect(normalizeDriver({ ...fixture, CODE: 'Driver_01-A' }).CODE).toBe('Driver_01-A');
+  });
+});
+
+describe('driver profile display fields', () => {
+  it('builds an English name from the backend name components', () => {
+    expect(buildEnglishFullName({
+      EnglishTitlename: 'Mr',
+      EnglishFirstname: 'Somchai',
+      EnglishLastname: 'Example'
+    })).toBe('Mr Somchai Example');
+    expect(buildEnglishFullName({ EnglishFirstname: 'Somchai' })).toBe('Somchai');
+    expect(buildEnglishFullName({})).toBe('-');
+  });
+
+  it('builds a readable address from available backend fields', () => {
+    expect(buildDriverAddress({
+      ADDRESS: '99 Main Road',
+      DISTRICTS: 'Bang Rak',
+      AMPHURES: 'Mueang',
+      PROVINCES: 'Chonburi',
+      ZIPCODE: '20000'
+    })).toBe('99 Main Road ต.Bang Rak อ.Mueang จ.Chonburi 20000');
+    expect(buildDriverAddress({ ADDRESS: '99 Main Road' })).toBe('99 Main Road');
+    expect(buildDriverAddress({})).toBe('-');
   });
 });

@@ -34,9 +34,10 @@ import {
 import { Alert } from '@material-ui/lab';
 import BusinessOutlinedIcon from '@material-ui/icons/BusinessOutlined';
 import AssignmentIndOutlinedIcon from '@material-ui/icons/AssignmentIndOutlined';
-import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
+import LocalTaxiOutlinedIcon from '@material-ui/icons/LocalTaxiOutlined';
 import LocalHospitalOutlinedIcon from '@material-ui/icons/LocalHospitalOutlined';
 import CreditCardOutlinedIcon from '@material-ui/icons/CreditCardOutlined';
+import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
 import GavelOutlinedIcon from '@material-ui/icons/GavelOutlined';
 import AirportShuttleOutlinedIcon from '@material-ui/icons/AirportShuttleOutlined';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
@@ -54,11 +55,13 @@ import {
   getDriverProfileImage,
   getDriverHealthCheckDocument,
   getDriverEmployeeDocument,
-  buildFullName
+  buildFullName,
+  buildEnglishFullName,
+  buildDriverAddress
 } from 'src/services/driverService';
-import { exportSingleDriverPdf } from 'src/utils/exportDriverPdf';
-import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
-import { parseToADDate } from 'src/utils/dateConverter';
+import { evaluateIdCard, evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
+import { formatDateToAD } from 'src/utils/dateConverter';
+import DriverHistoryDocumentDialog from './DriverHistoryDocumentDialog';
 
 const vehicleKeys = new WeakMap();
 let nextVehicleKey = 0;
@@ -113,7 +116,6 @@ const useStyles = makeStyles((theme) => ({
   profileHeader: {
     display: 'flex',
     alignItems: 'center',
-    gap: theme.spacing(2),
     minWidth: 0,
     [theme.breakpoints.down('xs')]: {
       alignItems: 'flex-start',
@@ -121,13 +123,13 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   avatar: {
-    width: 96,
-    height: 96,
+    width: 120,
+    height: 120,
     flex: '0 0 auto',
     backgroundColor: theme.palette.primary.main,
     [theme.breakpoints.down('xs')]: {
-      width: 96,
-      height: 96
+      width: 112,
+      height: 112
     }
   },
   profileImage: {
@@ -144,9 +146,12 @@ const useStyles = makeStyles((theme) => ({
     overflowWrap: 'anywhere'
   },
   profileDetails: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(1),
     minWidth: 0,
     flex: 1,
-    marginLeft: theme.spacing(1),
+    marginLeft: theme.spacing(3),
     [theme.breakpoints.down('xs')]: {
       marginLeft: 0,
       marginTop: theme.spacing(1.5)
@@ -165,6 +170,10 @@ const useStyles = makeStyles((theme) => ({
   card: {
     borderRadius: 12,
     height: '100%'
+  },
+  contentDivider: {
+    marginTop: theme.spacing(1),
+    marginBottom: theme.spacing(1)
   },
   infoField: {
     minWidth: 0,
@@ -320,11 +329,11 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-function InfoField({ label, value }) {
+function InfoField({ label, value, sm = 6 }) {
   const classes = useStyles();
   const hasValue = value !== null && value !== undefined && value !== '';
   return (
-    <Grid item xs={12} sm={6}>
+    <Grid item xs={12} sm={sm}>
       <Box className={classes.infoField}>
         <Typography className={classes.fieldLabel} variant="body2">{label}</Typography>
         <Typography
@@ -342,18 +351,12 @@ function InfoField({ label, value }) {
 
 InfoField.propTypes = {
   label: PropTypes.string.isRequired,
-  value: PropTypes.node
+  value: PropTypes.node,
+  sm: PropTypes.number
 };
 
-function formatEmploymentStartDate(value) {
-  const rawDate = value === null || value === undefined ? '' : String(value).trim();
-  if (!rawDate || rawDate.startsWith('0000-00-00')) return '-';
-  const parsed = parseToADDate(value);
-  if (!parsed) return String(value);
-  const day = String(parsed.getDate()).padStart(2, '0');
-  const month = String(parsed.getMonth() + 1).padStart(2, '0');
-  const buddhistYear = parsed.getFullYear() + 543;
-  return `${day}/${month}/${buddhistYear}`;
+function formatDriverDate(value) {
+  return formatDateToAD(value);
 }
 
 function DocumentRow({
@@ -441,6 +444,7 @@ function DriverDetailView() {
   const [documentLoading, setDocumentLoading] = useState('');
   const [documentErrors, setDocumentErrors] = useState({});
   const [viewer, setViewer] = useState({ url: '', mimeType: '', title: '' });
+  const [historyDocumentOpen, setHistoryDocumentOpen] = useState(false);
   const documentRequest = useRef('');
   const viewerUrl = useRef('');
   const activeCode = useRef(code);
@@ -463,6 +467,7 @@ function DriverDetailView() {
       if (isMountedRef.current && activeCode.current === requestedCode) setLoading(false);
     }
   }, [code, isMountedRef]);
+  const profileImageReference = driver && driver.PROFILEIMAGE_NAME;
 
   useEffect(() => {
     loadDriverDetail();
@@ -482,7 +487,12 @@ function DriverDetailView() {
     }
     setViewer({ url: '', mimeType: '', title: '' });
 
-    getDriverProfileImage(code).then((blob) => {
+    if (!profileImageReference) {
+      setImageState({ code, url: '', loading: false });
+      return () => { cancelled = true; };
+    }
+
+    getDriverProfileImage(profileImageReference).then((blob) => {
       if (cancelled) return;
       imageUrl = URL.createObjectURL(blob);
       setImageState({ code, url: imageUrl, loading: false });
@@ -494,7 +504,7 @@ function DriverDetailView() {
       cancelled = true;
       if (imageUrl) URL.revokeObjectURL(imageUrl);
     };
-  }, [code]);
+  }, [code, profileImageReference]);
 
   useEffect(() => () => {
     if (viewerUrl.current) URL.revokeObjectURL(viewerUrl.current);
@@ -510,12 +520,20 @@ function DriverDetailView() {
     const documentConfig = {
       health: { title: 'ใบตรวจสุขภาพ' },
       drivinglicense: { title: 'ใบขับขี่' },
-      criminalrecord: { title: 'ประวัติอาชญากรรม' }
+      criminalrecord: { title: 'ประวัติอาชญากรรม' },
+      idcard: { title: 'บัตรประชาชน' }
     };
     try {
       const blob = type === 'health'
-        ? await getDriverHealthCheckDocument(code)
-        : await getDriverEmployeeDocument(driver.EMPLOYEE_CODE, type);
+        ? await getDriverHealthCheckDocument(driver.HEALTHCHECKUP_NAME)
+        : await getDriverEmployeeDocument(
+          {
+            criminalrecord: driver.CRIMINALRECORD_NAME,
+            drivinglicense: driver.DRIVINGLICENSE_NAME,
+            idcard: driver.IDCARD_NAME
+          }[type],
+          type
+        );
       if (activeCode.current !== code) return;
       const url = URL.createObjectURL(blob);
       viewerUrl.current = url;
@@ -587,7 +605,10 @@ function DriverDetailView() {
   }
 
   const fullNameTh = driver.FULL_NAME || buildFullName(driver);
+  const fullNameEn = buildEnglishFullName(driver);
+  const driverAddress = buildDriverAddress(driver);
   const licenseStatus = evaluateLicense(driver.DRIVER_LC_EXP);
+  const idCardExpiryStatus = evaluateIdCard(driver.IDCARD_EXP);
   const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
   const documentMetadata = driver.documents || {};
   const hasAdditionalCustomerName = Boolean(
@@ -657,20 +678,35 @@ function DriverDetailView() {
                       variant="body2"
                       color="textSecondary"
                     >
+                      {fullNameEn}
+                    </Typography>
+                    <Typography
+                      className={classes.profileMeta}
+                      variant="body2"
+                      color="textSecondary"
+                    >
                       {driver.EMPLOYEE_CODE || '-'}
                       {' · '}
                       {driver.POSIT || '-'}
                       {' · '}
                       {driver.EMPLOYEE_TYPE || '-'}
                     </Typography>
+                    <Typography
+                      className={classes.profileMeta}
+                      variant="body2"
+                      color="textSecondary"
+                    >
+                      วันที่เริ่มงาน:
+                      {formatDriverDate(driver.REGISTOR)}
+                    </Typography>
                     {(driver.CUSTOMER_SHORT_NAME || driver.CUSTOMER_FULL_NAME) && (
-                      <Box display="flex" alignItems="center" mt={0.75}>
+                      <Box display="flex" alignItems="center">
                         <BusinessOutlinedIcon fontSize="small" color="primary" style={{ marginRight: 6 }} />
                         <Typography className={classes.profileMeta} variant="body2" color="textSecondary">
-                        <strong>
-                          {driver.CUSTOMER_SHORT_NAME || driver.CUSTOMER_FULL_NAME}
-                        </strong>
-                        {hasAdditionalCustomerName ? ` · ${driver.CUSTOMER_FULL_NAME}` : ''}
+                          <strong>
+                            {driver.CUSTOMER_SHORT_NAME || driver.CUSTOMER_FULL_NAME}
+                          </strong>
+                          {hasAdditionalCustomerName ? ` · ${driver.CUSTOMER_FULL_NAME}` : ''}
                         </Typography>
                       </Box>
                     )}
@@ -684,9 +720,9 @@ function DriverDetailView() {
                   color="primary"
                   size="large"
                   startIcon={<PdfIcon size={18} />}
-                  onClick={() => exportSingleDriverPdf(driver)}
+                  onClick={() => setHistoryDocumentOpen(true)}
                 >
-                  ส่งออก PDF รายคน
+                  ส่งออกประวัติผู้ประจำรถ
                 </Button>
               </Grid>
             </Grid>
@@ -698,23 +734,55 @@ function DriverDetailView() {
             <Grid item xs={12}>
               <Card className={classes.card}>
                 <CardHeader
-                  avatar={<BusinessOutlinedIcon color="primary" />}
-                  title="ข้อมูลส่วนบุคคลและการจ้างงาน"
+                  avatar={<AssignmentIndOutlinedIcon color="primary" />}
+                  title="ข้อมูลบัตรประจำตัวประชาชน"
                 />
                 <Divider />
                 <CardContent>
                   <Grid container spacing={1}>
-                    <InfoField label="รหัสพนักงาน" value={driver.EMPLOYEE_CODE} />
-                    <InfoField label="ชื่อ-นามสกุล (ไทย)" value={fullNameTh} />
-                    <InfoField label="ประเภทพนักงาน" value={driver.EMPLOYEE_TYPE} />
-                    <InfoField label="ตำแหน่ง (POSIT)" value={driver.POSIT} />
-                    <InfoField label="ชื่อลูกค้า (เต็ม)" value={driver.CUSTOMER_FULL_NAME} />
-                    <InfoField label="ชื่อลูกค้า (ย่อ)" value={driver.CUSTOMER_SHORT_NAME} />
-                    <InfoField label="รหัสลูกค้า" value={driver.M_CUSTOMER} />
+                    <InfoField label="เลขบัตรประจำตัวประชาชน" value={driver.IDENNO} />
                     <InfoField
-                      label="วันที่เริ่มงาน"
-                      value={formatEmploymentStartDate(driver.REGISTOR)}
+                      label="วันเกิด"
+                      value={formatDriverDate(driver.BDATE)}
                     />
+                    <InfoField label="ที่อยู่" value={driverAddress} />
+                    <InfoField
+                      label="วันหมดอายุบัตรประจำตัวประชาชน"
+                      value={<ExpiryBadge status={idCardExpiryStatus} />}
+                    />
+                  </Grid>
+                  <Divider className={classes.contentDivider} />
+                  <Grid item xs={12}>
+                    <DocumentRow
+                      classes={classes}
+                      title="บัตรประชาชน"
+                      description="เอกสารสำเนาบัตรประชาชน"
+                      icon={<CreditCardOutlinedIcon />}
+                      type="idcard"
+                      availability={Boolean(driver.IDCARD_NAME)}
+                      loading={documentLoading === 'idcard'}
+                      busy={Boolean(documentLoading)}
+                      error={documentErrors.idcard}
+                      onOpen={handleDocument}
+                      ariaLabel="View ID card document"
+                    />
+                  </Grid>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid item xs={12}>
+              <Card className={classes.card}>
+                <CardHeader
+                  avatar={<AccountBalanceOutlinedIcon color="primary" />}
+                  title="ข้อมูลธนาคาร"
+                />
+                <Divider />
+                <CardContent>
+                  <Grid container spacing={1}>
+                    <InfoField label="ชื่อบัญชี" value={driver.BANK_OWNER} sm={4} />
+                    <InfoField label="เลขบัญชี" value={driver.BANK_ACCOUNT} sm={4} />
+                    <InfoField label="ธนาคาร" value={driver.BANK_NAME} sm={4} />
                   </Grid>
                 </CardContent>
               </Card>
@@ -723,7 +791,7 @@ function DriverDetailView() {
             <Grid item xs={12} md={6}>
               <Card className={classes.card}>
                 <CardHeader
-                  avatar={<AssignmentIndOutlinedIcon color="primary" />}
+                  avatar={<LocalTaxiOutlinedIcon color="primary" />}
                   title="ข้อมูลใบอนุญาตขับขี่"
                 />
                 <Divider />
@@ -735,47 +803,9 @@ function DriverDetailView() {
                       label="วันหมดอายุใบขับขี่"
                       value={<ExpiryBadge status={licenseStatus} />}
                     />
+                    <InfoField label="นายทะเบียนประจำจังหวัด" value={driver.DRIVER_LC_ISSUE_LOCA} />
                   </Grid>
-                </CardContent>
-              </Card>
-            </Grid>
-
-            <Grid item xs={12} md={6}>
-              <Card className={classes.card}>
-                <CardHeader
-                  avatar={<LocalHospitalOutlinedIcon color="primary" />}
-                  title="ข้อมูลสุขภาพ"
-                />
-                <Divider />
-                <CardContent>
-                  <Grid container spacing={1}>
-                    <InfoField label="วันที่ตรวจสุขภาพล่าสุด" value={driver.HEALTHCHECKUP_DATE} />
-                  </Grid>
-                </CardContent>
-              </Card>
-            </Grid>
-
-            <Grid item xs={12}>
-              <Card className={classes.card}>
-                <CardHeader
-                  avatar={<DescriptionOutlinedIcon color="primary" />}
-                  title="เอกสารพนักงาน"
-                />
-                <Divider />
-                <CardContent>
-                  <DocumentRow
-                    classes={classes}
-                    title="ใบตรวจสุขภาพ"
-                    description="เอกสารผลการตรวจสุขภาพพนักงาน"
-                    icon={<LocalHospitalOutlinedIcon />}
-                    type="health"
-                    availability={healthDocumentAvailable === false ? false : null}
-                    loading={documentLoading === 'health'}
-                    busy={Boolean(documentLoading)}
-                    error={documentErrors.health}
-                    onOpen={handleDocument}
-                    ariaLabel="View health-check document"
-                  />
+                  <Divider className={classes.contentDivider} />
                   <DocumentRow
                     classes={classes}
                     title="ใบขับขี่"
@@ -790,6 +820,39 @@ function DriverDetailView() {
                     onOpen={handleDocument}
                     ariaLabel="View driving license document"
                   />
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Card className={classes.card}>
+                <CardHeader
+                  avatar={<LocalHospitalOutlinedIcon color="primary" />}
+                  title="ข้อมูลสุขภาพและประวัติอาชญากรรม"
+                />
+                <Divider />
+                <CardContent>
+                  <Grid container spacing={1}>
+                    <InfoField
+                      label="วันที่ตรวจสุขภาพล่าสุด"
+                      value={formatDriverDate(driver.HEALTHCHECKUP_DATE)}
+                    />
+                  </Grid>
+                  <Divider className={classes.contentDivider} />
+                  <DocumentRow
+                    classes={classes}
+                    title="ใบตรวจสุขภาพ"
+                    description="เอกสารผลการตรวจสุขภาพพนักงาน"
+                    icon={<LocalHospitalOutlinedIcon />}
+                    type="health"
+                    availability={healthDocumentAvailable === false ? false : null}
+                    loading={documentLoading === 'health'}
+                    busy={Boolean(documentLoading)}
+                    error={documentErrors.health}
+                    onOpen={handleDocument}
+                    ariaLabel="View health-check document"
+                  />
+                  <Divider className={classes.contentDivider} />
                   <DocumentRow
                     classes={classes}
                     title="ประวัติอาชญากรรม"
@@ -895,9 +958,16 @@ function DriverDetailView() {
         <Box mt={3}>
           <Typography variant="caption" color="textSecondary">
             อัปเดตข้อมูลล่าสุด:
-            {driver.UDATE || '-'}
+            {formatDateToAD(driver.UDATE, { preserveTime: true })}
           </Typography>
         </Box>
+
+        <DriverHistoryDocumentDialog
+          open={historyDocumentOpen}
+          driver={driver}
+          photoUrl={imageState.code === code ? imageState.url : ''}
+          onClose={() => setHistoryDocumentOpen(false)}
+        />
 
         <Dialog
           open={Boolean(viewer.url)}

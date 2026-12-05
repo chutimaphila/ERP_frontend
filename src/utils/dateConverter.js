@@ -8,6 +8,16 @@ export function normalizeYearToAD(year) {
   return y > 2400 ? y - 543 : y;
 }
 
+function isValidDateParts(year, month, day) {
+  if (!Number.isInteger(year) || month < 0 || month > 11 || day < 1 || day > 31) {
+    return false;
+  }
+  const date = new Date(year, month, day);
+  return date.getFullYear() === year
+    && date.getMonth() === month
+    && date.getDate() === day;
+}
+
 export function parseToADDate(input) {
   if (!input) return null;
 
@@ -30,6 +40,7 @@ export function parseToADDate(input) {
     const year = normalizeYearToAD(ymdMatch[1]);
     const month = parseInt(ymdMatch[2], 10) - 1;
     const day = parseInt(ymdMatch[3], 10);
+    if (!isValidDateParts(year, month, day)) return null;
     const date = new Date(year, month, day);
     date.setHours(0, 0, 0, 0);
     return Number.isNaN(date.getTime()) ? null : date;
@@ -40,6 +51,7 @@ export function parseToADDate(input) {
     const day = parseInt(dmyMatch[1], 10);
     const month = parseInt(dmyMatch[2], 10) - 1;
     const year = normalizeYearToAD(dmyMatch[3]);
+    if (!isValidDateParts(year, month, day)) return null;
     const date = new Date(year, month, day);
     date.setHours(0, 0, 0, 0);
     return Number.isNaN(date.getTime()) ? null : date;
@@ -61,9 +73,9 @@ export function formatDateToAD(
   if (!raw || raw === '-' || raw === '0000-00-00') return fallback;
 
   const parsed = parseToADDate(raw);
-  if (!parsed) return raw;
+  if (!parsed) return fallback;
 
-  const ymd = `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}-${pad2(
+  const ymd = `${parsed.getFullYear()}/${pad2(parsed.getMonth() + 1)}/${pad2(
     parsed.getDate()
   )}`;
 

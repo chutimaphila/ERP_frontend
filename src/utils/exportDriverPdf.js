@@ -1,11 +1,11 @@
-import { buildFullName } from 'src/services/driverService';
-
-function valueOrDash(value) {
-  return value == null || String(value).trim() === '' ? '-' : String(value).trim();
-}
+import {
+  buildDriverAddress,
+  buildFullName
+} from 'src/services/driverService';
+import { formatDateToAD } from 'src/utils/dateConverter';
 
 function escapeHtml(value) {
-  return String(value)
+  return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -13,119 +13,73 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function detail(label, value) {
-  return [
-    '<div class="detail">',
-    `<div class="detail-label">${escapeHtml(label)}</div>`,
-    `<div class="detail-value">${escapeHtml(valueOrDash(value))}</div>`,
-    '</div>'
-  ].join('');
+function formField(label, value) {
+  return `<div class="field"><span>${escapeHtml(label)}</span><span class="field-value">${escapeHtml(value || '')}</span></div>`;
 }
 
-function section(title, content, className = '') {
-  return [
-    `<section class="section ${className}">`,
-    `<h2>${escapeHtml(title)}</h2>`,
-    `<div class="section-content">${content}</div>`,
-    '</section>'
-  ].join('');
-}
+export function buildDriverHistoryDocumentHtml(driver, options = {}) {
+  if (!driver) return '';
 
-export function exportSingleDriverPdf(driver) {
-  if (!driver) return;
-
+  const { photoUrl = '', signatureDataUrl = '' } = options;
   const fullName = driver.FULL_NAME || buildFullName(driver);
-  const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
-  const vehicleRows = vehicles.map((vehicle) => (
-    `<tr><td>${escapeHtml(valueOrDash(vehicle.VH_CODE))
-    }</td><td>${escapeHtml(valueOrDash(vehicle.VH_REGIS_PLATE))
-    }</td><td>${escapeHtml(valueOrDash(vehicle.VH_REGIS_PROVINCE))
-    }</td><td>${escapeHtml(valueOrDash(vehicle.VH_TYPE))}</td></tr>`
-  )).join('');
-  const emptyVehicles = '<tr><td colspan="4" class="empty">ไม่มีข้อมูลยานพาหนะที่เชื่อมโยงในระบบ</td></tr>';
-  const printDate = new Date().toLocaleDateString('th-TH', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
-  const driverCode = valueOrDash(driver.EMPLOYEE_CODE);
-  const fileTitle = `ข้อมูล พขร. - ${driverCode}`.replace(/[\\/:*?"<>|]/g, '-');
-  const htmlContent = [
+  const customerName = [driver.CUSTOMER_FULL_NAME, driver.CUSTOMER_SHORT_NAME]
+    .filter(Boolean)
+    .join(' / ');
+  const vehiclePlates = Array.isArray(driver.vehicles)
+    ? driver.vehicles.map((vehicle) => vehicle.VH_REGIS_PLATE).filter(Boolean).join(', ')
+    : '';
+  const photoMarkup = photoUrl
+    ? `<img class="photo" src="${escapeHtml(photoUrl)}" alt="รูปผู้ประจำรถ" />`
+    : '<div class="photo-placeholder">รูปผู้ประจำรถ</div>';
+  const signatureMarkup = signatureDataUrl
+    ? `<img class="signature" src="${escapeHtml(signatureDataUrl)}" alt="ลายเซ็นผู้รายงาน" />`
+    : '';
+
+  return [
     '<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8" />',
-    `<title>${escapeHtml(fileTitle)}</title>`,
+    '<meta name="viewport" content="width=device-width, initial-scale=1" />',
+    '<title>แบบประวัติผู้ประจำรถ</title>',
     '<style>',
-    '@page{size:A4;margin:0}',
-    '*{box-sizing:border-box}body{margin:0;padding:14mm;font-family:Tahoma,"Noto Sans Thai",sans-serif;',
-    'color:#1d2939;font-size:11px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}',
-    '.masthead{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:14px;',
-    'border-bottom:3px solid #2787a0;margin-bottom:16px}.eyebrow{color:#2787a0;font-size:10px;',
-    'font-weight:bold;letter-spacing:2px;text-transform:uppercase}.masthead h1{font-size:23px;',
-    'line-height:1.25;margin:4px 0;color:#18364a}.masthead p{color:#667085;margin:0;font-size:11px}',
-    '.record-meta{text-align:right;color:#667085;font-size:10px}.record-code{display:inline-block;',
-    'padding:5px 9px;border-radius:6px;background:#e8f4f7;color:#1e7187;font-size:12px;',
-    'font-weight:bold;margin-bottom:5px}.section{border:1px solid #d8e2e8;border-radius:8px;',
-    'overflow:hidden;margin:0 0 12px;break-inside:avoid}.section h2{font-size:12px;color:#1e7187;',
-    'background:#edf6f8;padding:7px 10px;margin:0;border-bottom:1px solid #d8e2e8}',
-    '.section-content{padding:10px}.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));',
-    'column-gap:20px;row-gap:8px}.detail{min-width:0}.detail-label{font-size:9px;color:#667085;margin-bottom:2px}',
-    '.detail-value{font-size:11px;font-weight:600;overflow-wrap:anywhere}',
-    'table{width:100%;border-collapse:collapse}th{background:#f5f8fa;color:#475467;font-size:10px}',
-    'td,th{padding:7px 8px;border:1px solid #d8e2e8;text-align:left;vertical-align:top}',
-    'tr{break-inside:avoid}.empty{text-align:center;color:#667085;padding:12px}',
-    '.footer{display:flex;justify-content:space-between;margin-top:14px;padding-top:7px;',
-    'border-top:1px solid #d8e2e8;color:#667085;font-size:9px}',
-    '@media screen{body{max-width:210mm;margin:24px auto;padding:24px;box-shadow:0 2px 16px #0002}}',
-    '@media print{.section{break-inside:avoid}thead{display:table-header-group}}',
+    '@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;padding:16mm 18mm 14mm;',
+    'font-family:Tahoma,"Noto Sans Thai",sans-serif;color:#222;font-size:11px;line-height:1.8}',
+    'h1{font-size:17px;font-weight:500;text-align:center;margin:0 0 8px}',
+    '.photo-wrap{height:150px;display:flex;justify-content:center;margin:0 auto 12px}',
+    '.photo,.photo-placeholder{width:112px;height:150px;object-fit:cover;object-position:center top}',
+    '.photo-placeholder{display:flex;align-items:center;justify-content:center;background:#f1f3f5;',
+    'color:#667085;text-align:center;border:1px solid #d0d5dd;font-size:10px}',
+    'p{margin:7px 0}.field{display:flex;align-items:baseline;gap:6px;margin:8px 0 8px 32px}',
+    '.field-value{flex:1;min-width:60px;border-bottom:1px dotted #555;padding:0 4px;min-height:20px}',
+    '.signature-area{position:relative;display:flex;justify-content:flex-end;align-items:flex-end;',
+    'min-height:95px;margin:20px 35px 0}.signature{position:absolute;width:190px;height:70px;',
+    'object-fit:contain;right:82px;bottom:22px}.signature-label{text-align:center;width:235px;',
+    'border-top:1px dotted #555;padding-top:2px}',
+    '.footer{position:fixed;left:18mm;right:18mm;bottom:8mm;display:flex;justify-content:space-between;',
+    'border-top:1px solid #d0d5dd;padding-top:5px;font-size:9px;color:#555}',
+    '@media screen{body{max-width:210mm;min-height:297mm;margin:16px auto;padding:16mm 18mm 14mm;',
+    'box-shadow:0 2px 16px #0002;background:#fff}}@media print{.footer{position:fixed}}',
     '</style></head><body>',
-    '<header class="masthead"><div>',
-    '<div class="eyebrow">SHARED DATA / DRIVER INFORMATION</div>',
-    '<h1>ข้อมูลพนักงานขับรถ</h1>',
-    '<p>รายละเอียดพนักงาน ใบอนุญาตขับขี่ และยานพาหนะที่เชื่อมโยง</p>',
-    '</div><div class="record-meta">',
-    `<div class="record-code">${escapeHtml(driverCode)}</div>`,
-    `<div>วันที่จัดทำ ${escapeHtml(printDate)}</div>`,
-    '</div></header>',
-    section('ข้อมูลพนักงานและการจ้างงาน', [
-      '<div class="details">',
-      detail('ชื่อ-นามสกุล', fullName),
-      detail('รหัสพนักงาน', driver.EMPLOYEE_CODE),
-      detail('ประเภทพนักงาน', driver.EMPLOYEE_TYPE),
-      detail('ตำแหน่ง', driver.POSIT),
-      detail('ชื่อลูกค้า (เต็ม)', driver.CUSTOMER_FULL_NAME),
-      detail('ชื่อลูกค้า (ย่อ)', driver.CUSTOMER_SHORT_NAME),
-      detail('รหัสลูกค้า', driver.M_CUSTOMER),
-      detail('วันที่เริ่มงาน', driver.REGISTOR),
-      '</div>'
-    ].join('')),
-    section('ใบอนุญาตขับขี่', [
-      '<div class="details">',
-      detail('เลขที่ใบขับขี่', driver.DRIVER_LC_NO),
-      detail('ประเภทใบขับขี่', driver.DRIVER_LC_TYPE),
-      detail('วันหมดอายุใบขับขี่', driver.DRIVER_LC_EXP),
-      '</div>'
-    ].join('')),
-    section('ยานพาหนะที่เชื่อมโยง', [
-      '<table><thead><tr><th>รหัสรถ</th><th>ทะเบียน</th><th>จังหวัด</th><th>ประเภทรถ</th></tr></thead>',
-      `<tbody>${vehicles.length ? vehicleRows : emptyVehicles}</tbody></table>`
-    ].join('')),
-    section('สุขภาพและการอัปเดตข้อมูล', [
-      '<div class="details">',
-      detail('วันที่ตรวจสุขภาพล่าสุด', driver.HEALTHCHECKUP_DATE),
-      detail('อัปเดตข้อมูลล่าสุด', driver.UDATE),
-      '</div>'
-    ].join('')),
-    '<footer class="footer"><span>ผู้จัดทำ: แผนก Safety Control</span>',
-    `<span>ข้อมูลพนักงาน ${escapeHtml(driverCode)}</span></footer>`,
-    '<script>window.onload=function(){window.focus();window.print();};</script>',
+    '<h1>แบบประวัติผู้ประจำรถ</h1>',
+    `<div class="photo-wrap">${photoMarkup}</div>`,
+    `<p>ชื่อผู้ได้รับใบอนุญาตประกอบการขนส่ง ${escapeHtml(customerName)}</p>`,
+    `${formField('ประเภทใบอนุญาตประกอบการขนส่ง', '')}`,
+    `${formField('ใบอนุญาตประกอบการขนส่ง เลขที่', '')}`,
+    '<p>ขอรายงานประวัติผู้ประจำรถ ดังนี้</p>',
+    `${formField('ชื่อ-นามสกุล', fullName)}`,
+    `${formField('เมื่อวันที่เริ่มงาน', formatDateToAD(driver.REGISTOR))}`,
+    `${formField('เข้าทำงานในตำแหน่งหน้าที่', driver.POSIT)}`,
+    `${formField('รหัสพนักงาน', driver.EMPLOYEE_CODE)}`,
+    '<p>ข้อมูลใบอนุญาตและยานพาหนะ</p>',
+    `${formField('ใบอนุญาตขับขี่ เลขที่', driver.DRIVER_LC_NO)}`,
+    `${formField('ออกโดยนายทะเบียนประจำจังหวัด', driver.DRIVER_LC_ISSUE_LOCA)}`,
+    `${formField('เลขบัตรประจำตัวประชาชน', driver.IDENNO)}`,
+    `${formField('ที่อยู่ผู้ประจำรถ', buildDriverAddress(driver))}`,
+    `${formField('ทะเบียนรถ', vehiclePlates)}`,
+    `${formField('ผู้ขับรถ ประเภท', '')}`,
+    `${formField('ชนิดที่', '')}`,
+    `<div class="signature-area">${signatureMarkup}<div class="signature-label">(ลงชื่อ) ผู้รายงาน</div></div>`,
+    `<footer class="footer"><span>${escapeHtml(fullName)}</span><span>รหัสพนักงาน ${escapeHtml(driver.EMPLOYEE_CODE || '')}</span></footer>`,
     '</body></html>'
   ].join('');
-
-  const printWindow = window.open('', '_blank', 'width=900,height=700');
-  if (printWindow) {
-    printWindow.document.open();
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
-  }
 }
 
-export default exportSingleDriverPdf;
+export default buildDriverHistoryDocumentHtml;

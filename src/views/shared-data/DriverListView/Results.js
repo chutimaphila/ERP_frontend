@@ -21,6 +21,7 @@ import {
 } from '@material-ui/core';
 import { Eye as EyeIcon } from 'react-feather';
 import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
+import { formatDateToAD } from 'src/utils/dateConverter';
 import { buildFullName } from '../../../services/driverService';
 import FilterBar from './FilterBar';
 
@@ -145,11 +146,7 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-const displayDate = (value) => {
-  if (value == null || value === '') return '-';
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? '-' : value;
-};
+const displayDate = (value) => formatDateToAD(value, { preserveTime: true });
 
 function Results({
   className,
@@ -336,7 +333,7 @@ function Results({
                         <ExpiryBadge status={license} />
                       </TableCell>
 
-                      <TableCell>{driver.HEALTHCHECKUP_DATE || '-'}</TableCell>
+                      <TableCell>{displayDate(driver.HEALTHCHECKUP_DATE)}</TableCell>
 
                       <TableCell>{customerName}</TableCell>
 
@@ -415,7 +412,7 @@ function Results({
                 [driver.DRIVER_LC_NO, driver.DRIVER_LC_TYPE].filter(Boolean).join(' / ') || '-'
               ],
               ['วันหมดอายุใบขับขี่', <ExpiryBadge status={license} />],
-              ['ตรวจสุขภาพล่าสุด', driver.HEALTHCHECKUP_DATE || '-'],
+              ['ตรวจสุขภาพล่าสุด', displayDate(driver.HEALTHCHECKUP_DATE)],
               ['ลูกค้า / โรงงาน', customerName],
               ['อัปเดตล่าสุด', displayDate(driver.UDATE)]
             ];
