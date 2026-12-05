@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import jwt from 'jsonwebtoken';
 import mock from 'src/utils/mock';
+import { getPublicAssetPath } from 'src/config';
 
 const JWT_SECRET = 'devias-top-secret-key';
 const JWT_EXPIRES_IN = '2 days';
@@ -8,7 +9,7 @@ const JWT_EXPIRES_IN = '2 days';
 const db = {
   user: {
     id: '5e86809283e28b96d2d38537',
-    avatar: '/static/images/avatars/avatar_6.png',
+    avatar: getPublicAssetPath('static/images/avatars/avatar_6.png'),
     bio: 'Sales Manager',
     canHire: false,
     country: 'USA',

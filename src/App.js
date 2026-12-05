@@ -1,6 +1,5 @@
 import React from 'react';
-import { Router } from 'react-router-dom';
-import { createBrowserHistory } from 'history';
+import { BrowserRouter } from 'react-router-dom';
 import { create } from 'jss';
 import rtl from 'jss-rtl';
 import MomentUtils from '@date-io/moment';
@@ -19,8 +18,8 @@ import useSettings from 'src/hooks/useSettings';
 import { createTheme } from 'src/theme';
 import Auth from './components/Auth';
 import Routes from './Routes';
+import { APP_BASE_PATH } from './config';
 
-const history = createBrowserHistory();
 const jss = create({ plugins: [...jssPreset().plugins, rtl()] });
 
 const useStyles = makeStyles(() => createStyles({
@@ -57,13 +56,13 @@ function App() {
       <StylesProvider jss={jss}>
         <MuiPickersUtilsProvider utils={MomentUtils}>
           <SnackbarProvider maxSnack={1}>
-            <Router history={history}>
+            <BrowserRouter basename={APP_BASE_PATH}>
               <Auth>
                 <ScrollReset />
                 <GoogleAnalytics />
                 <Routes />
               </Auth>
-            </Router>
+            </BrowserRouter>
           </SnackbarProvider>
         </MuiPickersUtilsProvider>
       </StylesProvider>

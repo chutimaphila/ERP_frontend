@@ -16,6 +16,7 @@ import {
 } from '@material-ui/core';
 import axios from 'src/utils/axios';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
+import { getPublicAssetPath } from 'src/config';
 
 const useStyles = makeStyles((theme) => ({
   root: {},
@@ -104,7 +105,7 @@ function Subscription({ className, ...rest }) {
               <img
                 alt="Product"
                 className={classes.productImage}
-                src="/static/images/products/product_freelancer.svg"
+                src={getPublicAssetPath('static/images/products/product_freelancer.svg')}
               />
               <Typography
                 variant="overline"

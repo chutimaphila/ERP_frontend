@@ -10,6 +10,7 @@ import {
   makeStyles
 } from '@material-ui/core';
 import Page from 'src/components/Page';
+import { getPublicAssetPath } from 'src/config';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -63,7 +64,7 @@ function Error404View() {
           <img
             alt="Under development"
             className={classes.image}
-            src="/static/images/undraw_page_not_found_su7k.svg"
+            src={getPublicAssetPath('static/images/undraw_page_not_found_su7k.svg')}
           />
         </Box>
         <Box
