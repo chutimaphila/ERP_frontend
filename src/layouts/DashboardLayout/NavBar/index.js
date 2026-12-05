@@ -18,8 +18,6 @@ import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
 import Logo from 'src/components/Logo';
-import useCurrentAppUser from 'src/auth/useCurrentAppUser';
-import { canReadDriverInformation } from 'src/utils/permissions';
 import NavItem from './NavItem';
 
 const useStyles = makeStyles((theme) => ({
@@ -74,7 +72,6 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
   const classes = useStyles();
   const location = useLocation();
   const [isSectionExpanded, setSectionExpanded] = React.useState(true);
-  const canOpenDriverInformation = canReadDriverInformation(useCurrentAppUser());
 
   useEffect(() => {
     if (openMobile && onMobileClose) onMobileClose();
@@ -110,20 +107,19 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
         {!collapsed && <Divider />}
         <Box p={collapsed ? 1 : 2}>
           <List disablePadding>
-            {canOpenDriverInformation && !collapsed && (
+            {!collapsed && (
               <IconButton
                 className={classes.sectionButton}
-                aria-label="Toggle SAFETY section"
+                aria-label="Toggle SHARED DATA section"
                 onClick={() => setSectionExpanded((expanded) => !expanded)}
               >
                 <ListSubheader disableGutters disableSticky className={classes.sectionTitle}>
-                  SAFETY
+                  SHARED DATA
                 </ListSubheader>
                 {isSectionExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
               </IconButton>
             )}
-            {canOpenDriverInformation && ((!collapsed && isSectionExpanded) || collapsed)
-              ? driverRegistryLink : null}
+            {((!collapsed && isSectionExpanded) || collapsed) ? driverRegistryLink : null}
           </List>
         </Box>
       </PerfectScrollbar>

@@ -2,10 +2,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { MemoryRouter } from 'react-router-dom';
-import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import NavBar from './index';
 
-jest.mock('src/auth/useCurrentAppUser', () => jest.fn());
 jest.mock('src/components/Logo', () => () => null);
 jest.mock('./NavItem', () => ({ href, title }) => <a href={href}>{title}</a>);
 jest.mock('react-perfect-scrollbar', () => ({ children }) => <div>{children}</div>);
@@ -25,7 +23,7 @@ jest.mock('@material-ui/core', () => {
   };
 });
 
-describe('Driver Information navigation permission rendering', () => {
+describe('Shared Data navigation rendering', () => {
   let container;
 
   beforeEach(() => {
@@ -38,13 +36,9 @@ describe('Driver Information navigation permission rendering', () => {
     container.remove();
   });
 
-  it('renders the Driver Information link only when driver.read is granted by Backend profile', () => {
-    useCurrentAppUser.mockReturnValue({ permissions: ['driver.read'] });
+  it('renders the Driver Information link for users across permission profiles', () => {
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     expect(container.querySelector('a[href="/app/safety/drivers"]')).not.toBeNull();
-
-    useCurrentAppUser.mockReturnValue({ permissions: [] });
-    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
-    expect(container.querySelector('a[href="/app/safety/drivers"]')).toBeNull();
+    expect(container.textContent).toContain('SHARED DATA');
   });
 });

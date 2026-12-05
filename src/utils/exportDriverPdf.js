@@ -78,7 +78,7 @@ export function exportSingleDriverPdf(driver) {
     '@media print{.section{break-inside:avoid}thead{display:table-header-group}}',
     '</style></head><body>',
     '<header class="masthead"><div>',
-    '<div class="eyebrow">SAFE-OP / DRIVER INFORMATION</div>',
+    '<div class="eyebrow">SHARED DATA / DRIVER INFORMATION</div>',
     '<h1>ข้อมูลพนักงานขับรถ</h1>',
     '<p>รายละเอียดพนักงาน ใบอนุญาตขับขี่ และยานพาหนะที่เชื่อมโยง</p>',
     '</div><div class="record-meta">',

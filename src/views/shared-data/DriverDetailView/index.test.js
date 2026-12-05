@@ -255,6 +255,7 @@ describe('DriverDetailView approved data presentation', () => {
       expect(container.textContent).toContain('วันที่เริ่มงาน');
       const pdfButton = Array.from(container.querySelectorAll('button')).find(
         (button) => button.textContent.includes('PDF')
+      );
       expect(pdfButton).toBeTruthy();
       await act(async () => Simulate.click(pdfButton));
       expect(exportSingleDriverPdf).toHaveBeenCalledWith(fixture);

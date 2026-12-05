@@ -6,7 +6,7 @@ import DashboardLayout from 'src/layouts/DashboardLayout';
 import LoadingScreen from 'src/components/LoadingScreen';
 import AuthGuard from 'src/components/AuthGuard';
 import GuestGuard from 'src/components/GuestGuard';
-import safetyRoutes from 'src/views/safety/routes';
+import sharedDataRoutes from 'src/views/shared-data/routes';
 
 const routesConfig = [
   {
@@ -56,7 +56,7 @@ const routesConfig = [
         path: '/app/access-denied',
         component: lazy(() => import('src/views/pages/AccessDeniedView'))
       },
-      ...safetyRoutes,
+      ...sharedDataRoutes,
       {
         component: () => <Redirect to="/404" />
       }
