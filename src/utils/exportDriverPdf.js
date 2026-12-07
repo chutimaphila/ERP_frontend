@@ -201,7 +201,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
       .signature { display:block; max-width:100%; width:100%; height:14mm; object-fit:contain; }
       .signature-name { display:flex; align-items:baseline; justify-content:center; gap:0.6mm; margin-top:3mm; }
       .signature-name-line { width:69mm; max-width:80%; border-bottom:0.75px dotted #555; min-height:1em; }
-      .warning { margin:3mm 0 0; font-size:9.5pt; line-height:1.45; font-weight:400; break-inside:avoid; }
+      .warning { margin:6mm 0 0; font-size:9.5pt; line-height:1.45; font-weight:400; break-inside:avoid; }
       .document-footer { display:flex; justify-content:space-between; align-items:flex-end; gap:5mm;
         margin-top:auto; padding-top:3mm; font-size:8pt; line-height:1.3; }
       .document-footer span:last-child { text-align:right; }
