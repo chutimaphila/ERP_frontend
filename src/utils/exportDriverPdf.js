@@ -89,6 +89,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
   const {
     photoUrl = '',
     signatureDataUrl = '',
+    signatureName = '',
     preview = false,
     previewScale = 1
   } = options;
@@ -122,6 +123,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
   const signatureMarkup = signatureSource
     ? `<img class="signature" src="${escapeHtml(signatureSource)}" alt="ลายเซ็นผู้รายงาน" />`
     : '';
+  const signatureNameMarkup = signatureSource ? escapeHtml(cleanText(signatureName)) : '';
   const screenStyles = preview
     ? `@media screen {
         html { width:100%; min-height:100%; }
@@ -200,7 +202,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
         display:flex; align-items:flex-end; justify-content:center; }
       .signature { display:block; max-width:100%; width:100%; height:14mm; object-fit:contain; }
       .signature-name { display:flex; align-items:baseline; justify-content:center; gap:0.6mm; margin-top:3mm; }
-      .signature-name-line { width:69mm; max-width:80%; border-bottom:0.75px dotted #555; min-height:1em; }
+      .signature-name-line { width:69mm; max-width:80%; border-bottom:0.75px dotted #555; min-height:1em; overflow-wrap:anywhere; }
       .warning { margin:6mm 0 0; font-size:9.5pt; line-height:1.45; font-weight:400; break-inside:avoid; }
       .document-footer { display:flex; justify-content:space-between; align-items:flex-end; gap:5mm;
         margin-top:auto; padding-top:3mm; font-size:8pt; line-height:1.3; }
@@ -247,7 +249,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
       ${formField('ทะเบียนรถ', vehiclePlates)}
       <div class="signature-area"><div class="signature-box">
         <div class="signature-label"><span>(ลงชื่อ)</span><span class="signature-slot">${signatureMarkup}</span><strong>ผู้รายงาน</strong></div>
-        <div class="signature-name"><span>(</span><span class="signature-name-line"></span><span>)</span></div>
+        <div class="signature-name"><span>(</span><span class="signature-name-line">${signatureNameMarkup}</span><span>)</span></div>
       </div></div>
       <p class="warning"><strong>คำเตือน</strong> ผู้ประกอบการขนส่งต้องจัดทำประวัติผู้ประจำรถ ตามแบบรายงานนี้ส่งไปยังนายทะเบียนที่ออกใบอนุญาตประกอบการขนส่งภายใน ๑๕ วัน นับแต่วันที่รับ หรือเลิกจ้างผู้ประจำรถ หรือนับแต่วันเปลี่ยนแปลงหน้าที่</p>
     </div><footer class="document-footer"><span>${filled(customerName)}</span><span>เบอร์รถ ${filled(vehicleNumbers)}</span></footer>

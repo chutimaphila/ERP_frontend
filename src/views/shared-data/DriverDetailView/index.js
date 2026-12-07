@@ -770,8 +770,8 @@ function DriverDetailView() {
                     {fullNameEn}
                   </Typography>
                 </Box>
-                <Grid container spacing={3} className={classes.profileInfoGrid}>
-                  <Grid item xs={12} sm={6} lg={3}>
+                <Grid container spacing={1} className={classes.profileInfoGrid}>
+                  <Grid item xs={12} sm={6} lg={4}>
                     <Typography className={classes.profileDatumLabel} variant="body2">
                       รหัสพนักงาน
                     </Typography>
@@ -779,7 +779,7 @@ function DriverDetailView() {
                       {driver.EMPLOYEE_CODE || '-'}
                     </Typography>
                   </Grid>
-                  <Grid item xs={12} sm={6} lg={3}>
+                  <Grid item xs={12} sm={6} lg={4}>
                     <Typography className={classes.profileDatumLabel} variant="body2">
                       ตำแหน่ง
                     </Typography>
@@ -787,15 +787,7 @@ function DriverDetailView() {
                       {driver.POSIT || '-'}
                     </Typography>
                   </Grid>
-                  <Grid item xs={12} sm={6} lg={3}>
-                    <Typography className={classes.profileDatumLabel} variant="body2">
-                      บริษัท
-                    </Typography>
-                    <Typography className={classes.profileDatumValue} variant="body1">
-                      {driver.EMPLOYEE_TYPE || '-'}
-                    </Typography>
-                  </Grid>
-                  <Grid item xs={12} sm={6} lg={3}>
+                  <Grid item xs={12} sm={6} lg={4}>
                     <Typography className={classes.profileDatumLabel} variant="body2">
                       วันที่เริ่มงาน
                     </Typography>

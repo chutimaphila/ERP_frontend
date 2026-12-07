@@ -141,9 +141,6 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'IDCARD_EXP', label: 'วันหมดอายุบัตรประชาชน', defaultChecked: false, group: 'บัตรประชาชน'
   },
   {
-    key: 'IDCARD_AVAILABLE', label: 'ไฟล์สำเนาบัตรประชาชน', defaultChecked: false, group: 'บัตรประชาชน'
-  },
-  {
     key: 'BANK_OWNER', label: 'ชื่อบัญชี', defaultChecked: false, group: 'ข้อมูลธนาคาร'
   },
   {
@@ -176,12 +173,6 @@ export const DRIVER_EXPORT_COLUMNS = [
   {
     key: 'DRIVER_LC_ISSUE_LOCA',
     label: 'นายทะเบียนประจำจังหวัด',
-    defaultChecked: false,
-    group: 'ใบขับขี่และสุขภาพ'
-  },
-  {
-    key: 'CRIMINALRECORD_AVAILABLE',
-    label: 'ไฟล์ประวัติอาชญากรรม',
     defaultChecked: false,
     group: 'ใบขับขี่และสุขภาพ'
   },

@@ -20,16 +20,18 @@ function requestError(stage, error) {
 
 function readProfile(envelope) {
   const data = envelope && envelope.data;
+  const { csrfToken } = data || {};
   if (!envelope || envelope.status !== 'success' || !data
     || typeof data.fullname !== 'string' || typeof data.role !== 'string'
-    || typeof data.posit !== 'string') {
+    || typeof data.posit !== 'string'
+    || typeof csrfToken !== 'string' || !/^[a-f0-9]{64}$/.test(csrfToken)) {
     throw new Error('Account profile response is incomplete.');
   }
   const permissions = Array.isArray(data.permissions)
     ? data.permissions.filter((permission) => typeof permission === 'string')
     : [];
   return {
-    fullname: data.fullname, role: data.role, posit: data.posit, permissions
+    fullname: data.fullname, role: data.role, posit: data.posit, permissions, csrfToken
   };
 }
 

@@ -96,6 +96,38 @@ jest.mock('@material-ui/core', () => {
   const element = (tag) => ({ children, ...props }) => (
     actualReact.createElement(tag, props, children)
   );
+  const BoxMock = actualReact.forwardRef(({
+    children, display, alignItems, justifyContent, minWidth, ...props
+  }, ref) => actualReact.createElement('div', { ...props, ref }, children));
+  const ButtonMock = ({
+    children, startIcon, color, variant, size, ...props
+  }) => (
+    actualReact.createElement('button', props, startIcon, children)
+  );
+  const GridMock = ({
+    children, item, container, xs, sm, md, lg, xl, spacing, direction, alignItems,
+    justify, ...props
+  }) => actualReact.createElement('div', props, children);
+  const TypographyMock = ({
+    children, variant, color, gutterBottom, paragraph, ...props
+  }) => actualReact.createElement('span', props, children);
+  const TextFieldMock = ({
+    label, value, onChange, inputProps, fullWidth, margin, error, helperText, ...props
+  }) => actualReact.createElement(
+    'label',
+    null,
+    label,
+    actualReact.createElement('input', {
+      'aria-label': label, value, onChange, ...props, ...inputProps
+    }),
+    helperText
+  );
+  const ContainerMock = ({ children, maxWidth, ...props }) => (
+    actualReact.createElement('div', props, children)
+  );
+  const DialogContentMock = ({ children, dividers, ...props }) => (
+    actualReact.createElement('div', props, children)
+  );
   const DialogMock = ({
     children,
     open,
@@ -134,22 +166,27 @@ jest.mock('@material-ui/core', () => {
       })
       : children
   );
+  const FormControlLabelMock = ({ control, label }) => (
+    actualReact.createElement('label', null, control, label)
+  );
   return {
     Avatar: AvatarMock,
-    Box: element('div'),
-    Button: element('button'),
+    Box: BoxMock,
+    Button: ButtonMock,
+    Checkbox: element('input'),
     Card: element('section'),
     CardContent: element('div'),
     CardHeader: ({ title }) => actualReact.createElement('h2', null, title),
     CircularProgress: () => actualReact.createElement('span', null, 'loading'),
-    Container: element('div'),
+    Container: ContainerMock,
     Dialog: DialogMock,
     DialogActions: element('div'),
-    DialogContent: element('div'),
+    DialogContent: DialogContentMock,
     DialogTitle: element('h3'),
     Divider: () => actualReact.createElement('hr'),
-    Grid: element('div'),
+    Grid: GridMock,
     Hidden: ({ children }) => actualReact.createElement('div', null, children),
+    FormControlLabel: FormControlLabelMock,
     IconButton: element('button'),
     Paper: element('div'),
     Table: element('table'),
@@ -157,7 +194,8 @@ jest.mock('@material-ui/core', () => {
     TableCell: element('td'),
     TableRow: element('tr'),
     TableContainer: element('div'),
-    Typography: element('span'),
+    TextField: TextFieldMock,
+    Typography: TypographyMock,
     useMediaQuery: () => global.window.innerWidth < 600,
     makeStyles: () => () => ({
       profileImage: 'profile-image',
@@ -171,10 +209,8 @@ jest.mock('@material-ui/core', () => {
 jest.mock('@material-ui/lab', () => {
   const ReactForLab = jest.requireActual('react');
   const PropTypesForLab = jest.requireActual('prop-types');
-  const AlertMock = ({ children }) => ReactForLab.createElement(
-    'div',
-    { role: 'alert' },
-    children
+  const AlertMock = ({ children, action }) => ReactForLab.createElement(
+    'div', { role: 'alert' }, children, action
   );
   AlertMock.propTypes = { children: PropTypesForLab.node };
   return { Alert: AlertMock };
@@ -271,8 +307,9 @@ describe('DriverDetailView approved data presentation', () => {
       expect(container.textContent).toContain('2017/04/01');
       [
         'ข้อมูลพนักงานขับรถ', 'รหัสพนักงาน',
-        'ตำแหน่ง', 'บริษัท', 'วันที่เริ่มงาน', 'ลูกค้า / หน่วยงาน'
+        'ตำแหน่ง', 'วันที่เริ่มงาน', 'ลูกค้า / หน่วยงาน'
       ].forEach((label) => expect(container.textContent).toContain(label));
+      expect(container.textContent).not.toContain('บริษัท');
       expect(container.textContent).not.toContain('ชื่อ-นามสกุล');
       expect(container.textContent).not.toContain('รูปพนักงาน');
       const pdfButton = Array.from(container.querySelectorAll('button')).find(

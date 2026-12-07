@@ -29,12 +29,14 @@ describe('driver history document preview', () => {
     };
     const html = buildDriverHistoryDocumentHtml(driver, {
       photoUrl: 'blob:synthetic-photo',
-      signatureDataUrl: 'data:image/png;base64,c2lnbmF0dXJl'
+      signatureDataUrl: 'data:image/png;base64,c2lnbmF0dXJl',
+      signatureName: 'Example & <Reporter>'
     });
 
     expect(html).toContain('<h1>แบบประวัติผู้ประจำรถ</h1>');
     expect(html).toContain('src="blob:synthetic-photo"');
     expect(html).toContain('src="data:image/png;base64,c2lnbmF0dXJl"');
+    expect(html).toContain('<span class="signature-name-line">Example &amp; &lt;Reporter&gt;</span>');
     expect(html).toContain('Example &amp; Company');
     expect(html).toContain('70-1234 Chonburi, 80-5678 Rayong');
     expect(html).toContain('VH001, VH002');
