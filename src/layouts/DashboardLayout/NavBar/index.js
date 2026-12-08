@@ -20,6 +20,8 @@ import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import Logo from 'src/components/Logo';
 import sharedModuleSections from 'src/config/navigation/sharedModules';
 import departmentModuleSections from 'src/config/navigation/departmentModules';
+import useNavigationProfile from 'src/hooks/useNavigationProfile';
+import resolveVisibleMenus from 'src/utils/resolveVisibleMenus';
 import NavItem from './NavItem';
 import {
   DESKTOP_NAV_COLLAPSED_WIDTH,
@@ -81,9 +83,13 @@ function NavBar({
 }) {
   const classes = useStyles();
   const location = useLocation();
-  const navigationSections = sharedModuleSections.concat(departmentModuleSections);
+  const allNavigationSections = sharedModuleSections.concat(departmentModuleSections);
+  const { user, profileReady } = useNavigationProfile();
+  const navigationSections = resolveVisibleMenus(allNavigationSections, user, {
+    profileLoading: !profileReady
+  });
   const [expandedSections, setExpandedSections] = React.useState(() => (
-    navigationSections.reduce((sections, section) => ({ ...sections, [section.id]: true }), {})
+    allNavigationSections.reduce((sections, section) => ({ ...sections, [section.id]: true }), {})
   ));
 
   useEffect(() => {

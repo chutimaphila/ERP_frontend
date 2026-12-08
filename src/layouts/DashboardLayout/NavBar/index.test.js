@@ -2,9 +2,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { MemoryRouter } from 'react-router-dom';
+import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import NavBar from './index';
 
 jest.mock('src/components/Logo', () => () => null);
+jest.mock('src/hooks/useNavigationProfile', () => jest.fn());
 jest.mock('./NavItem', () => ({ href, title }) => <a href={href}>{title}</a>);
 jest.mock('react-perfect-scrollbar', () => ({ children }) => <div>{children}</div>);
 jest.mock('@material-ui/core', () => {
@@ -28,6 +30,10 @@ describe('ERP navigation rendering', () => {
   let container;
 
   beforeEach(() => {
+    useNavigationProfile.mockReturnValue({
+      user: { role: 'AdminHR', posit: 'Manager' },
+      profileReady: true
+    });
     container = document.createElement('div');
     document.body.appendChild(container);
   });
@@ -37,25 +43,87 @@ describe('ERP navigation rendering', () => {
     container.remove();
   });
 
-  it('renders shared and department sections with eight department links', () => {
+  it('shows the role-mapped department and approved shared menu entries', () => {
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     const navigationPaths = Array.from(container.querySelectorAll('a'))
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
     expect(navigationPaths.filter((path) => path === '/app/safety/drivers')).toHaveLength(2);
-    expect(new Set(navigationPaths).size).toBe(17);
+    expect(new Set(navigationPaths).size).toBe(8);
     expect(container.textContent).toContain('MASTER DATA');
     expect(container.textContent).toContain('DOCUMENT SERVICES');
     expect(container.textContent).toContain('KPI MANAGEMENT');
     expect(container.textContent).toContain('HR & GA');
-    expect(container.textContent).toContain('OPERATION CONTROL');
-    expect(container.textContent).toContain('MAINTENANCE');
-    expect(container.textContent).toContain('SAFETY');
-    expect(container.textContent).toContain('MANAGING DIRECTOR');
-    expect(navigationPaths).toContain('/app/operation-control/booking');
-    expect(navigationPaths).toContain('/app/safety/accidents');
-    expect(navigationPaths).toContain('/app/maintenance/vehicle-inspection');
+    expect(container.textContent).not.toContain('OPERATION CONTROL');
+    expect(container.textContent).not.toContain('MAINTENANCE');
+    expect(container.textContent).not.toContain('SAFETY');
+    expect(container.textContent).not.toContain('MANAGING DIRECTOR');
+    expect(navigationPaths).toContain('/app/hr-ga/fuel');
+    expect(navigationPaths).not.toContain('/app/kpi-management/evaluations');
+    expect(navigationPaths).not.toContain('/app/kpi-management/criteria');
+    expect(navigationPaths).toHaveLength(16);
+  });
+
+  it('shows HR & GA for Admin and AdminHR', () => {
+    ['Admin', 'AdminHR'].forEach((role) => {
+      useNavigationProfile.mockReturnValue({ user: { role }, profileReady: true });
+      ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+      expect(container.textContent).toContain('HR & GA');
+      expect(container.querySelectorAll('a[href="/app/hr-ga/fuel"]')).toHaveLength(2);
+      ReactDOM.unmountComponentAtNode(container);
+    });
+  });
+
+  it('shows all configured sections and menu entries to AdminIT', () => {
+    useNavigationProfile.mockReturnValue({ user: { role: 'AdminIT' }, profileReady: true });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    const navigationPaths = Array.from(container.querySelectorAll('a'))
+      .map((link) => link.getAttribute('href'))
+      .filter((path) => path.startsWith('/app/'));
+
+    expect(new Set(navigationPaths)).toHaveProperty('size', 17);
     expect(navigationPaths).toHaveLength(34);
+    [
+      'MASTER DATA', 'DOCUMENT SERVICES', 'KPI MANAGEMENT', 'HR & GA',
+      'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
+    ].forEach((sectionTitle) => expect(container.textContent).toContain(sectionTitle));
+    expect(navigationPaths).toContain('/app/kpi/evaluation');
+    expect(navigationPaths).toContain('/app/kpi/criteria');
+  });
+
+  it('removes AdminIT-only menu visibility when the profile changes or logs out', () => {
+    useNavigationProfile.mockReturnValue({ user: { role: 'AdminIT' }, profileReady: true });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.querySelectorAll('a[href="/app/kpi/evaluation"]')).toHaveLength(2);
+
+    useNavigationProfile.mockReturnValue({
+      user: { role: 'Admin', posit: 'Staff' },
+      profileReady: true
+    });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.textContent).toContain('HR & GA');
+    expect(container.textContent).not.toContain('OPERATION CONTROL');
+    expect(container.querySelectorAll('a[href="/app/kpi/evaluation"]')).toHaveLength(0);
+
+    useNavigationProfile.mockReturnValue({ user: null, profileReady: false });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.textContent).not.toContain('HR & GA');
+    expect(container.textContent).not.toContain('OPERATION CONTROL');
+    expect(container.querySelectorAll('a[href="/app/kpi/evaluation"]')).toHaveLength(0);
+  });
+
+  it('hides department sections while profile is loading or role is unknown', () => {
+    useNavigationProfile.mockReturnValue({
+      user: { role: 'AdminHR' },
+      profileReady: false
+    });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.textContent).not.toContain('HR & GA');
+
+    useNavigationProfile.mockReturnValue({ user: { role: 'unmapped' }, profileReady: true });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.textContent).not.toContain('HR & GA');
+    expect(container.textContent).toContain('DOCUMENT SERVICES');
   });
 
   it('collapses a section without hiding links in other sections', () => {
@@ -70,6 +138,7 @@ describe('ERP navigation rendering', () => {
   });
 
   it('collapses a department section without hiding shared navigation links', () => {
+    useNavigationProfile.mockReturnValue({ user: { role: 'Operation' }, profileReady: true });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     const operationSectionToggle = Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent.includes('OPERATION CONTROL'));
