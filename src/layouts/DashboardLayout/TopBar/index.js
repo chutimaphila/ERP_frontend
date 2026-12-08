@@ -12,6 +12,7 @@ import {
   SvgIcon
 } from '@material-ui/core';
 import { Menu as MenuIcon } from 'react-feather';
+import RolePreviewControl from 'src/components/navigation/RolePreviewControl';
 import Account from './Account';
 import Settings from './Settings';
 import { DASHBOARD_TOPBAR_HEIGHT } from '../layoutConstants';
@@ -66,6 +67,7 @@ function TopBar({
           ml={2}
           flexGrow={1}
         />
+        <RolePreviewControl />
         <Settings />
         <Box ml={2}>
           <Account />

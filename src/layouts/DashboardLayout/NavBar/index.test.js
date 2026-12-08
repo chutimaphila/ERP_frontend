@@ -1,8 +1,15 @@
 /* global afterEach, beforeEach, describe, expect, it, jest */
 import React from 'react';
 import ReactDOM from 'react-dom';
+import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
+import { useLocation } from 'react-router';
+import { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
+import {
+  NavigationPreviewProvider,
+  useNavigationPreview
+} from 'src/context/NavigationPreviewContext';
 import NavBar from './index';
 
 jest.mock('src/components/Logo', () => () => null);
@@ -25,6 +32,42 @@ jest.mock('@material-ui/core', () => {
     makeStyles: () => () => ({})
   };
 });
+
+let pageMountCount = 0;
+
+function PreviewNavigationActions() {
+  const { applyPreview, exitPreview } = useNavigationPreview();
+  return (
+    <>
+      {KNOWN_OFFICE_ROLES.map((role) => (
+        <button
+          key={role}
+          type="button"
+          data-preview-role={role}
+          onClick={() => applyPreview(role, 'Senoir')}
+        >
+          Apply
+          {' '}
+          {role}
+          {' '}
+          preview
+        </button>
+      ))}
+      <button type="button" data-preview-exit onClick={exitPreview}>Exit preview</button>
+      <CurrentRouteProbe />
+    </>
+  );
+}
+
+function CurrentRouteProbe() {
+  const location = useLocation();
+  return <span data-current-route>{location.pathname}</span>;
+}
+
+function PageLifecycleProbe() {
+  React.useEffect(() => { pageMountCount += 1; }, []);
+  return <span data-page-lifecycle="preserved">Current page state</span>;
+}
 
 describe('ERP navigation rendering', () => {
   let container;
@@ -110,6 +153,94 @@ describe('ERP navigation rendering', () => {
     expect(container.textContent).not.toContain('HR & GA');
     expect(container.textContent).not.toContain('OPERATION CONTROL');
     expect(container.querySelectorAll('a[href="/app/kpi/evaluation"]')).toHaveLength(0);
+  });
+
+  it('resolves preview navigation through the existing policy and restores AdminIT menus on exit', () => {
+    useNavigationProfile.mockReturnValue({
+      user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
+      profileReady: true
+    });
+    ReactDOM.render(
+      <MemoryRouter>
+        <NavigationPreviewProvider>
+          <PreviewNavigationActions />
+          <NavBar />
+        </NavigationPreviewProvider>
+      </MemoryRouter>,
+      container
+    );
+
+    expect(container.textContent).toContain('MANAGING DIRECTOR');
+    expect(container.querySelector('[data-current-route]').textContent).toBe('/');
+    container.querySelector('[data-preview-role="Operation"]').click();
+    expect(container.textContent).toContain('OPERATION CONTROL');
+    expect(container.textContent).not.toContain('MANAGING DIRECTOR');
+    expect(container.querySelector('[data-current-route]').textContent).toBe('/');
+
+    container.querySelector('[data-preview-exit]').click();
+    expect(container.textContent).toContain('MANAGING DIRECTOR');
+    expect(container.textContent).toContain('OPERATION CONTROL');
+  });
+
+  it('keeps the current page mounted while preview navigation changes', () => {
+    pageMountCount = 0;
+    useNavigationProfile.mockReturnValue({
+      user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
+      profileReady: true
+    });
+    act(() => {
+      ReactDOM.render(
+        <MemoryRouter>
+          <NavigationPreviewProvider>
+            <PreviewNavigationActions />
+            <PageLifecycleProbe />
+            <NavBar />
+          </NavigationPreviewProvider>
+        </MemoryRouter>,
+        container
+      );
+    });
+    expect(pageMountCount).toBe(1);
+
+    act(() => container.querySelector('[data-preview-role="Safety"]').click());
+    expect(pageMountCount).toBe(1);
+    expect(container.querySelector('[data-page-lifecycle="preserved"]')).not.toBeNull();
+  });
+
+  it('matches each supported preview role to its configured menu count', () => {
+    const expectedMenuCounts = {
+      Account: 7,
+      Operation: 10,
+      Marketing: 7,
+      Maintenance: 8,
+      Admin: 8,
+      AdminHR: 8,
+      'Managing Director': 9,
+      Safety: 8,
+      AdminIT: 17
+    };
+    useNavigationProfile.mockReturnValue({
+      user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
+      profileReady: true
+    });
+    ReactDOM.render(
+      <MemoryRouter>
+        <NavigationPreviewProvider>
+          <PreviewNavigationActions />
+          <NavBar />
+        </NavigationPreviewProvider>
+      </MemoryRouter>,
+      container
+    );
+
+    Object.keys(expectedMenuCounts).forEach((role) => {
+      container.querySelector(`[data-preview-role="${role}"]`).click();
+      const paths = Array.from(container.querySelectorAll('a'))
+        .map((link) => link.getAttribute('href'))
+        .filter((path) => path.startsWith('/app/'));
+      expect(new Set(paths).size).toBe(expectedMenuCounts[role]);
+      expect(container.querySelector('[data-current-route]').textContent).toBe('/');
+    });
   });
 
   it('hides department sections while profile is loading or role is unknown', () => {

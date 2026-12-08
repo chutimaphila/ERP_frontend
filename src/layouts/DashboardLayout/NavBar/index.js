@@ -21,6 +21,7 @@ import Logo from 'src/components/Logo';
 import sharedModuleSections from 'src/config/navigation/sharedModules';
 import departmentModuleSections from 'src/config/navigation/departmentModules';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
+import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import resolveVisibleMenus from 'src/utils/resolveVisibleMenus';
 import NavItem from './NavItem';
 import {
@@ -85,7 +86,9 @@ function NavBar({
   const location = useLocation();
   const allNavigationSections = sharedModuleSections.concat(departmentModuleSections);
   const { user, profileReady } = useNavigationProfile();
-  const navigationSections = resolveVisibleMenus(allNavigationSections, user, {
+  const { effectiveUser, isPreviewActive } = useNavigationPreview();
+  const navigationUser = isPreviewActive ? effectiveUser : user;
+  const navigationSections = resolveVisibleMenus(allNavigationSections, navigationUser, {
     profileLoading: !profileReady
   });
   const [expandedSections, setExpandedSections] = React.useState(() => (

@@ -4,6 +4,8 @@ import React, {
 } from 'react';
 import PropTypes from 'prop-types';
 import { makeStyles } from '@material-ui/core';
+import RolePreviewBanner from 'src/components/navigation/RolePreviewBanner';
+import { NavigationPreviewProvider } from 'src/context/NavigationPreviewContext';
 import NavBar from './NavBar';
 import TopBar from './TopBar';
 import {
@@ -34,6 +36,7 @@ const useStyles = makeStyles((theme) => ({
   }),
   contentContainer: {
     display: 'flex',
+    flexDirection: 'column',
     flex: '1 1 auto',
     overflow: 'hidden'
   },
@@ -64,25 +67,28 @@ function DashboardLayout({ children }) {
   }, [isDesktopNavCollapsed]);
 
   return (
-    <div className={classes.root}>
-      <TopBar
-        onMobileNavOpen={() => setMobileNavOpen(true)}
-        onDesktopNavToggle={() => setDesktopNavCollapsed((collapsed) => !collapsed)}
-      />
-      <NavBar
-        onMobileClose={() => setMobileNavOpen(false)}
-        openMobile={isMobileNavOpen}
-        collapsed={isDesktopNavCollapsed}
-        onDesktopToggle={() => setDesktopNavCollapsed((collapsed) => !collapsed)}
-      />
-      <div className={classes.wrapper}>
-        <div className={classes.contentContainer}>
-          <div className={classes.content} data-dashboard-main-content>
-            {children}
+    <NavigationPreviewProvider>
+      <div className={classes.root}>
+        <TopBar
+          onMobileNavOpen={() => setMobileNavOpen(true)}
+          onDesktopNavToggle={() => setDesktopNavCollapsed((collapsed) => !collapsed)}
+        />
+        <NavBar
+          onMobileClose={() => setMobileNavOpen(false)}
+          openMobile={isMobileNavOpen}
+          collapsed={isDesktopNavCollapsed}
+          onDesktopToggle={() => setDesktopNavCollapsed((collapsed) => !collapsed)}
+        />
+        <div className={classes.wrapper}>
+          <div className={classes.contentContainer}>
+            <RolePreviewBanner />
+            <div className={classes.content} data-dashboard-main-content>
+              {children}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </NavigationPreviewProvider>
   );
 }
 
