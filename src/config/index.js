@@ -119,7 +119,7 @@ export function resolveSafetyApiConfiguration(
     };
   }
   const frontendUrl = new URL(frontendResult.url);
-  const frontendPath = frontendUrl.pathname.replace(/\/$/, '') || '/';
+  const frontendPath = normalizeAppBasePath(frontendUrl.pathname);
   if (frontendUrl.origin !== new URL(result.url).origin) {
     return { baseUrl: '', error: 'REACT_APP_SAFETY_API_URL must use the frontend origin.' };
   }
@@ -147,7 +147,7 @@ export function resolveMsalConfiguration({
   });
   if (result.error) return { configured: false, error: result.error };
   if (nodeEnv === 'production') {
-    const redirectPath = new URL(result.url).pathname.replace(/\/$/, '') || '/';
+    const redirectPath = normalizeAppBasePath(new URL(result.url).pathname);
     if (redirectPath !== PRODUCTION_APP_BASE_PATH) {
       return {
         configured: false,
