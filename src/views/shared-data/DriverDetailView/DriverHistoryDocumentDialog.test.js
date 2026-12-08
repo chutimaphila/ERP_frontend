@@ -146,7 +146,10 @@ jest.mock('@material-ui/core', () => {
     Paper: element('div'),
     TextField: TextFieldMock,
     Typography: TypographyMock,
-    makeStyles: () => () => ({}),
+    makeStyles: () => () => ({
+      checkerboard: 'checkerboard',
+      signaturePreview: 'signaturePreview'
+    }),
   };
 });
 jest.mock('@material-ui/lab', () => {
@@ -537,6 +540,7 @@ describe('DriverHistoryDocumentDialog shared signature workflow', () => {
 
     act(() => { Simulate.click(confirmButton); });
     expect(saveUserSignature).not.toHaveBeenCalled();
+    expect(container.querySelector('.signaturePreview.checkerboard')).not.toBeNull();
     expect(buildDriverHistoryDocumentHtml.mock.calls.slice(-1)[0][1].signatureDataUrl)
       .toBe('');
     expect(container.querySelector('canvas')).toBeNull();

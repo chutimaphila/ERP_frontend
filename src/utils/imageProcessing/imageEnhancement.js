@@ -197,10 +197,12 @@ export function enhanceSignatureImageData(imageData, settings = {}) {
   const bwThreshold = inkMode === 'blackWhite'
     ? createAdaptiveThresholds(normalizedData, imageData.width, imageData.height, 40)
     : null;
+  let outputHasTransparency = backgroundMode === 'transparent';
   for (let y = 0; y < imageData.height; y += 1) {
     for (let x = 0; x < imageData.width; x += 1) {
       const offset = ((y * imageData.width) + x) * 4;
       const alpha = data[offset + 3];
+      if (alpha < 255) outputHasTransparency = true;
       if (alpha > 0) {
         if (inkMode === 'blackWhite') {
           const gray = luminance(
@@ -237,7 +239,7 @@ export function enhanceSignatureImageData(imageData, settings = {}) {
     data,
     width: imageData.width,
     height: imageData.height,
-    hasTransparency: backgroundMode === 'transparent'
+    hasTransparency: outputHasTransparency
   };
 }
 
@@ -300,7 +302,10 @@ export async function createOptimizedSignatureDraft(baseImage, settings, options
       error.name = 'AbortError';
       throw error;
     }
-    const mimeType = enhanced.hasTransparency ? 'image/png' : baseImage.mimeType;
+    // PNG keeps alpha and crisp thresholded edges; JPEG stays for opaque color images.
+    const mimeType = enhanced.hasTransparency || (settings && settings.inkMode === 'blackWhite')
+      || baseImage.mimeType === 'image/png'
+      ? 'image/png' : 'image/jpeg';
     const optimized = await optimizeOutputCanvas(canvas, mimeType, signal);
     if (signal && signal.aborted) {
       const error = new Error('Signature enhancement was cancelled.');

@@ -485,7 +485,7 @@ function DriverHistoryDocumentDialog({
       return;
     }
     setDraftSignature(signatureDataUri);
-    setDraftSignatureHasTransparency(false);
+    setDraftSignatureHasTransparency(signatureDataUri.startsWith('data:image/png;'));
     setSignatureActionError('');
     setSignatureActionHttpStatus(null);
     setSignatureFeedback('เพิ่มลายเซ็นลงในแบบร่างแล้ว กรุณาบันทึกหรือใช้กับเอกสารแยกต่างหาก');
@@ -541,7 +541,9 @@ function DriverHistoryDocumentDialog({
 
     setAppliedSignature({
       signatureName: normalizedName,
-      signatureImage: draftSignature
+      signatureImage: draftSignature,
+      mimeType: draftSignature.startsWith('data:image/png;') ? 'image/png' : 'image/jpeg',
+      hasTransparency: draftSignatureHasTransparency
     });
     setEditingSignature(false);
     setSignatureFeedback('ใช้ลายเซ็นกับเอกสารนี้แล้ว โดยไม่ได้บันทึกไว้');
@@ -849,7 +851,9 @@ function DriverHistoryDocumentDialog({
                       ลายเซ็นเดิมยังคงบันทึกอยู่ จนกว่าจะบันทึกลายเซ็นใหม่สำเร็จ
                     </Typography>
                   )}
-                  <Box className={classes.signaturePreview}>
+                  <Box className={`${classes.signaturePreview} ${draftSignatureHasTransparency
+                    ? classes.checkerboard : ''}`}
+                  >
                     {draftSignature ? (
                       <img src={draftSignature} alt="ตัวอย่างลายเซ็นที่กำลังแก้ไข" />
                     ) : (

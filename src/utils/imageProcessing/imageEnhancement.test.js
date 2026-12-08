@@ -116,6 +116,12 @@ describe('signature image enhancement combinations', () => {
     });
 
     const existingPng = imageData([0, 0, 0, 0, 32, 75, 190, 92], 2, 1);
+    const preservedOriginalPng = enhanceSignatureImageData(existingPng, {
+      backgroundMode: 'original'
+    });
+    expect(pixel(preservedOriginalPng, 1)).toEqual([32, 75, 190, 92]);
+    expect(preservedOriginalPng.hasTransparency).toBe(true);
+
     const existingResult = enhanceSignatureImageData(existingPng, {
       backgroundMode: 'transparent'
     });
@@ -182,14 +188,25 @@ describe('final signature encoding', () => {
     expect(canvas.height).toBe(0);
   });
 
-  it.each([
-    ['original ink', { backgroundMode: 'original', inkMode: 'original' }],
-    ['black-and-white ink', { backgroundMode: 'original', inkMode: 'blackWhite' }]
-  ])('keeps opaque %s in the source JPEG format', async (name, settings) => {
+  it('keeps opaque original-color results in the source JPEG format', async () => {
     await createOptimizedSignatureDraft({
       canvas, mimeType: 'image/jpeg', width: 2, height: 1
-    }, settings);
+    }, { backgroundMode: 'original', inkMode: 'original' });
     expect(optimizeOutputCanvas).toHaveBeenCalledWith(canvas, 'image/jpeg', undefined);
+  });
+
+  it('encodes opaque black-and-white output as lossless PNG', async () => {
+    await createOptimizedSignatureDraft({
+      canvas, mimeType: 'image/jpeg', width: 2, height: 1
+    }, { backgroundMode: 'original', inkMode: 'blackWhite' });
+    expect(optimizeOutputCanvas).toHaveBeenCalledWith(canvas, 'image/png', undefined);
+  });
+
+  it('preserves opaque original-color PNG input as PNG', async () => {
+    await createOptimizedSignatureDraft({
+      canvas, mimeType: 'image/png', width: 2, height: 1
+    }, { backgroundMode: 'original', inkMode: 'original' });
+    expect(optimizeOutputCanvas).toHaveBeenCalledWith(canvas, 'image/png', undefined);
   });
 
   it('does not encode when cancelled before processing starts', async () => {
