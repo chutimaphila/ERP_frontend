@@ -1,0 +1,100 @@
+import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
+import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
+import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
+import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutlined';
+import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined';
+import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
+import ReportProblemOutlinedIcon from '@material-ui/icons/ReportProblemOutlined';
+import TimelineOutlinedIcon from '@material-ui/icons/TimelineOutlined';
+
+const departmentModuleSections = [
+  {
+    id: 'hr-ga',
+    title: 'HR & GA',
+    items: [
+      {
+        id: 'fuel-management',
+        title: 'จัดการน้ำมัน',
+        path: '/app/hr-ga/fuel',
+        icon: LocalGasStationOutlinedIcon
+      }
+    ]
+  },
+  {
+    id: 'operation-control',
+    title: 'OPERATION CONTROL',
+    items: [
+      {
+        id: 'booking',
+        title: 'Booking',
+        path: '/app/operation-control/booking',
+        icon: BookOutlinedIcon
+      },
+      {
+        id: 'trip-summary',
+        title: 'สรุปรอบการขนส่ง',
+        path: '/app/operation-control/trip-summary',
+        icon: TimelineOutlinedIcon
+      },
+      {
+        id: 'driver-status',
+        title: 'จัดการสถานะพนักงานขับรถ',
+        path: '/app/operation-control/driver-status',
+        icon: PersonOutlineOutlinedIcon
+      }
+    ]
+  },
+  {
+    id: 'maintenance',
+    title: 'MAINTENANCE',
+    items: [
+      {
+        id: 'vehicle-inspection',
+        title: 'ระบบตรวจสอบยานพาหนะ',
+        path: '/app/maintenance/vehicle-inspection',
+        icon: BuildOutlinedIcon
+      }
+    ]
+  },
+  {
+    id: 'safety',
+    title: 'SAFETY',
+    items: [
+      {
+        id: 'accident-report',
+        title: 'รับแจ้งอุบัติเหตุ',
+        path: '/app/safety/accidents',
+        icon: ReportProblemOutlinedIcon
+      }
+    ]
+  },
+  {
+    id: 'managing-director',
+    title: 'MANAGING DIRECTOR',
+    items: [
+      {
+        id: 'executive-dashboards',
+        title: 'Executive Dashboards',
+        path: '/app/managing-director/dashboard',
+        icon: DashboardOutlinedIcon
+      },
+      {
+        id: 'user-management',
+        title: 'User Management',
+        path: '/app/managing-director/users',
+        icon: PeopleOutlineOutlinedIcon
+      }
+    ]
+  }
+];
+
+export const departmentModuleItems = departmentModuleSections.reduce((items, section) => {
+  const sectionItems = section.items.map((item) => ({
+    ...item,
+    sectionId: section.id,
+    sectionTitle: section.title
+  }));
+  return items.concat(sectionItems);
+}, []);
+
+export default departmentModuleSections;

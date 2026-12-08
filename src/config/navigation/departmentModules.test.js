@@ -1,0 +1,43 @@
+/* global describe, expect, it */
+import departmentModuleSections, { departmentModuleItems } from './departmentModules';
+import sharedModuleSections, { sharedModuleItems } from './sharedModules';
+
+describe('Department Modules navigation configuration', () => {
+  it('defines the five requested sections with eight module entries', () => {
+    expect(departmentModuleSections.map(({ title }) => title)).toEqual([
+      'HR & GA',
+      'OPERATION CONTROL',
+      'MAINTENANCE',
+      'SAFETY',
+      'MANAGING DIRECTOR'
+    ]);
+    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 3, 1, 1, 2]);
+    expect(departmentModuleItems).toHaveLength(8);
+  });
+
+  it('uses unique identifiers and paths without adding empty Account or Marketing sections', () => {
+    const sectionIds = departmentModuleSections.map(({ id }) => id);
+    const itemIds = departmentModuleItems.map(({ id }) => id);
+    const paths = departmentModuleItems.map(({ path }) => path);
+    const allPaths = sharedModuleItems.concat(departmentModuleItems).map(({ path }) => path);
+
+    expect(new Set(sectionIds).size).toBe(sectionIds.length);
+    expect(new Set(itemIds).size).toBe(itemIds.length);
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(new Set(allPaths).size).toBe(allPaths.length);
+    expect(departmentModuleSections.every(({ items }) => items.length > 0)).toBe(true);
+    expect(departmentModuleSections.map(({ title }) => title)).not.toContain('ACCOUNT');
+    expect(departmentModuleSections.map(({ title }) => title)).not.toContain('MARKETING');
+    expect(departmentModuleItems.every(({ icon }) => Boolean(icon))).toBe(true);
+  });
+
+  it('leaves the Phase 1 Shared Modules configuration intact', () => {
+    expect(sharedModuleSections.map(({ title }) => title)).toEqual([
+      'MASTER DATA',
+      'DOCUMENT SERVICES',
+      'KPI MANAGEMENT'
+    ]);
+    expect(sharedModuleItems.find(({ id }) => id === 'driver-information').path)
+      .toBe('/app/safety/drivers');
+  });
+});

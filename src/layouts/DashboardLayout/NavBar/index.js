@@ -19,6 +19,7 @@ import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import Logo from 'src/components/Logo';
 import sharedModuleSections from 'src/config/navigation/sharedModules';
+import departmentModuleSections from 'src/config/navigation/departmentModules';
 import NavItem from './NavItem';
 import {
   DESKTOP_NAV_COLLAPSED_WIDTH,
@@ -80,8 +81,9 @@ function NavBar({
 }) {
   const classes = useStyles();
   const location = useLocation();
+  const navigationSections = sharedModuleSections.concat(departmentModuleSections);
   const [expandedSections, setExpandedSections] = React.useState(() => (
-    sharedModuleSections.reduce((sections, section) => ({ ...sections, [section.id]: true }), {})
+    navigationSections.reduce((sections, section) => ({ ...sections, [section.id]: true }), {})
   ));
 
   useEffect(() => {
@@ -115,7 +117,7 @@ function NavBar({
         </Box>
         {!collapsed && <Divider />}
         <Box p={collapsed ? 1 : 2}>
-          {sharedModuleSections.map((section) => {
+          {navigationSections.map((section) => {
             const isExpanded = Boolean(expandedSections[section.id]);
             const isVisible = collapsed || isExpanded;
             const sectionListId = `navigation-${section.id}`;
