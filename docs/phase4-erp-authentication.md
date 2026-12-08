@@ -14,7 +14,7 @@ Production always selects the standalone ERP cookie-session flow and ignores dev
 - MSAL performs interactive sign-in with that nonce; the frontend sends the resulting ID token to `POST /api/auth/microsoft-login` as `id_token`.
 - The frontend treats `GET /api/account/profile` as the source of ERP identity and effective permissions. The backend session cookie is HttpOnly; no ERP token is stored in browser storage.
 - `POST /api/account/logout` uses the profile `csrfToken` in the configured `X-CSRF-Token` header, then MSAL logout clears the Microsoft browser account.
-- Backend role policy is authoritative. `STANDALONE_ERP_AUTH_ENABLED` defaults to `false` and `ERP_ACCOUNT_ELIGIBILITY_POLICY` defaults to `deny_all`; therefore Production login is disabled by default. IT may select `mapped_user` only after approving unique ERP mapping as eligibility; the schema has no account-status field. Once enabled, any eligible mapped ERP account may authenticate, while only exact roles `Admin`, `AdminIT`, and `Safety` receive `driver.read`.
+- Backend role policy is authoritative. `STANDALONE_ERP_AUTH_ENABLED` defaults to `false` and `ERP_ACCOUNT_ELIGIBILITY_POLICY` defaults to `deny_all`; therefore Production login is disabled by default. IT may select `mapped_user` only after approving unique ERP mapping as eligibility; the schema has no account-status field. Once enabled, any eligible mapped ERP account may authenticate, while the exact roles `Account`, `Operation`, `Marketing`, `Maintenance`, `Admin`, `AdminHR`, `Managing Director`, `Safety`, and `AdminIT` receive `driver.read`.
 
 ## Verification boundary
 

@@ -92,7 +92,7 @@ Development PHP router รองรับ canonical routes และ legacy `.ph
 - Local Microsoft Account Profile flow (`challenge` → MSAL nonce → one-time ID token exchange → profile session cookie) ใช้สำหรับ local development เท่านั้น ไม่สร้าง ERP session และไม่ให้สิทธิ์ Driver API โดยทั่วไป ยกเว้น File API สองรายการภายใต้ local allowlist แยกต่างหาก
 - Production standalone flow ตรวจ Microsoft ID token, tenant, audience, challenge nonce และ replay; ค้น mapping ด้วย verified tenant/object ID แล้วออก Backend-managed HttpOnly cookie session ไม่มี ERP token ใน browser storage
 - `STANDALONE_ERP_AUTH_ENABLED=false` และ `ERP_ACCOUNT_ELIGIBILITY_POLICY=deny_all` เป็นค่าเริ่มต้น Production `mapped_user` ให้ผู้ใช้ที่ map กับ ERP row ได้หนึ่งรายการผ่าน eligibility โดยไม่กรอง role แต่ schema ไม่มี status/active field; IT ต้องยอมรับข้อจำกัดนี้ก่อนตั้งค่า `mapped_user`
-- ทุก mapped user ที่ผ่าน eligibility ใช้ระบบได้; เฉพาะ role แบบ exact/case-sensitive `Admin`, `AdminIT`, `Safety` ได้ `driver.read`; role อื่นถูกปฏิเสธจาก Driver Information APIs
+- ทุก mapped user ที่ผ่าน eligibility ใช้ระบบได้; roles แบบ exact/case-sensitive `Account`, `Operation`, `Marketing`, `Maintenance`, `Admin`, `AdminHR`, `Managing Director`, `Safety` และ `AdminIT` ได้ `driver.read`; role อื่นถูกปฏิเสธจาก Driver Information APIs
 - Profile/Driver requests revalidate mapping/role และ session expiration; cookie, Origin, CORS และ CSRF ใช้ contract ใน Backend docs การ logout ของ application ไม่เท่ากับ Microsoft sign-out
 - Frontend route/UI checks และ `role`/`posit` ที่แสดงผลไม่ใช่ security boundary
 - ห้ามเปิด `ACCOUNT_PROFILE_LOCAL_M365_ENABLED` หรือ `DRIVER_FILE_INTEGRATION_ENABLED` ใน production; ห้ามนำ local test account, email, token, nonce หรือ local browser state ไปเป็น production identity
@@ -215,7 +215,7 @@ Rollback: IT ต้องเก็บ known-good frontend build/backend release 
 
 - Production authentication/authorization implementation มีอยู่แต่ปิดด้วย `STANDALONE_ERP_AUTH_ENABLED=false`; ไม่มี Production sign-in/runtime verification ใน Phase 6
 - Eligibility `mapped_user` ใช้ unique verified `m365_oid` mapping แต่ไม่ตรวจ account active status; ต้องมี IT approval หรือมี authoritative eligibility contract แยกต่างหากก่อนเปิด
-- Driver permission ใช้ exact roles `Admin`, `AdminIT`, `Safety`; Role changes/mapping are re-read per protected request; Frontend display values are not trusted for access control
+- Driver permission ใช้ exact roles `Account`, `Operation`, `Marketing`, `Maintenance`, `Admin`, `AdminHR`, `Managing Director`, `Safety` และ `AdminIT`; Role changes/mapping are re-read per protected request; Frontend display values are not trusted for access control
 - Employee image/health document Production feature ปิดโดย default; upstream ERP file authentication/authorization ยังไม่มีหลักฐานยืนยัน แม้ backend จะตรวจ user/session/role, MIME, size และ references ก่อน proxy ก็ตาม ห้ามเปิดจน upstream owner ยืนยัน policy และ connectivity
 - Driver Support ต้องมี production key ที่สุ่มอย่างปลอดภัย, secret storage, rotation/revocation, network restrictions, rate limit, duplicate-header enforcement และ authorization ใน consuming backend
 - npm audit รอบนี้พบ 246 findings (9 low, 129 moderate, 87 high, 21 critical); `--omit=dev` พบ 239 (9 low, 129 moderate, 80 high, 21 critical) `--omit=dev` ยังรวม CRA/build-time package ที่ประกาศใน `dependencies`; จำนวนนี้จึงไม่ใช่จำนวน vulnerability ใน shipped JavaScript bundle ให้ IT/security ทำ package-path, reachability และ remediation/risk acceptance review ก่อน go-live
@@ -259,7 +259,7 @@ NPM audit ยืนยัน advisory findings ใน dependency graph ตาม
 - [ ] ยืนยัน topology ว่าจะ deploy standalone หรือ integrate เข้า ERP เดิม; ถ้า integrate ต้องยืนยัน ERP SSO/session contract แยกจาก standalone Backend flow
 - [ ] ยืนยัน `TEAMKPNSYSTEM` app registration, public client/tenant IDs, exact HTTPS redirect URI, logout URI และ ownership ของ Entra configuration
 - [ ] อนุมัติ account eligibility: ตรวจ unique `users.m365_oid` mapping, ยอมรับข้อจำกัดไม่มี active-status หรือกำหนด authoritative rule ก่อนเปลี่ยนจาก `deny_all` เป็น `mapped_user`; เปิด `STANDALONE_ERP_AUTH_ENABLED` เฉพาะ change ที่ได้รับอนุมัติ
-- [ ] ตรวจ server-side authorization สำหรับ Search, Detail, Export และ file endpoints; ยืนยันเฉพาะ roles `Admin` / `AdminIT` / `Safety` ได้ `driver.read`
+- [ ] ตรวจ server-side authorization สำหรับ Search, Detail, Export และ file endpoints; ยืนยัน roles `Account`, `Operation`, `Marketing`, `Maintenance`, `Admin`, `AdminHR`, `Managing Director`, `Safety` และ `AdminIT` ได้ `driver.read`
 - [ ] อนุมัติ employee image/health-document upstream authentication/authorization, data handling, limits, retention และ audit ก่อนเปิด file integration
 - [ ] จัด provision SELECT-only database grants และยืนยัน database/table mapping กับ DBA โดยไม่เปิดเผย credentials
 - [ ] จัด production ERP API URL และ timeout policy; ยืนยัน backend-to-ERP authentication/response contract
