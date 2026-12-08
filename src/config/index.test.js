@@ -101,5 +101,17 @@ describe('frontend environment configuration', () => {
     expect(resolveMsalConfiguration({
       nodeEnv: 'production', clientId: 'client', tenantId: 'tenant', redirectUri: 'https://app.example.com/new-erp/'
     })).toEqual({ configured: true, error: null });
+    expect(resolveMsalConfiguration({
+      nodeEnv: 'production',
+      clientId: 'client',
+      tenantId: 'tenant',
+      redirectUri: 'https://kpattgroup.com/new-erp/'
+    })).toEqual({ configured: true, error: null });
+    expect(resolveMsalConfiguration({
+      nodeEnv: 'production',
+      clientId: 'client',
+      tenantId: 'tenant',
+      redirectUri: 'https://kpattgroup.com/new-erp'
+    })).toEqual({ configured: true, error: null });
   });
 });
