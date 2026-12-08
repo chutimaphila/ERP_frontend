@@ -7,6 +7,7 @@ import LoadingScreen from 'src/components/LoadingScreen';
 import AuthGuard from 'src/components/AuthGuard';
 import GuestGuard from 'src/components/GuestGuard';
 import sharedDataRoutes from 'src/views/shared-data/routes';
+import sharedModuleRoutes from 'src/views/sharedModules/routes';
 
 const routesConfig = [
   {
@@ -57,6 +58,7 @@ const routesConfig = [
         component: lazy(() => import('src/views/pages/AccessDeniedView'))
       },
       ...sharedDataRoutes,
+      ...sharedModuleRoutes,
       {
         component: () => <Redirect to="/404" />
       }

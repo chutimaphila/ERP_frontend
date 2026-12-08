@@ -5,6 +5,7 @@ import PerfectScrollbar from 'react-perfect-scrollbar';
 import PropTypes from 'prop-types';
 import {
   Box,
+  Collapse,
   Divider,
   Drawer,
   Hidden,
@@ -16,8 +17,8 @@ import {
 } from '@material-ui/core';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import ExpandLessIcon from '@material-ui/icons/ExpandLess';
-import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
 import Logo from 'src/components/Logo';
+import sharedModuleSections from 'src/config/navigation/sharedModules';
 import NavItem from './NavItem';
 import {
   DESKTOP_NAV_COLLAPSED_WIDTH,
@@ -79,7 +80,9 @@ function NavBar({
 }) {
   const classes = useStyles();
   const location = useLocation();
-  const [isSectionExpanded, setSectionExpanded] = React.useState(true);
+  const [expandedSections, setExpandedSections] = React.useState(() => (
+    sharedModuleSections.reduce((sections, section) => ({ ...sections, [section.id]: true }), {})
+  ));
 
   useEffect(() => {
     if (openMobile && onMobileClose) onMobileClose();
@@ -87,14 +90,12 @@ function NavBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
-  const driverRegistryLink = (
-    <NavItem
-      depth={0}
-      href="/app/safety/drivers"
-      icon={DriveEtaOutlinedIcon}
-      title="ข้อมูลพนักงานขับรถ"
-    />
-  );
+  const toggleSection = (sectionId) => {
+    setExpandedSections((sections) => ({
+      ...sections,
+      [sectionId]: !sections[sectionId]
+    }));
+  };
 
   const content = (
     <Box height="100%" display="flex" flexDirection="column">
@@ -114,21 +115,43 @@ function NavBar({
         </Box>
         {!collapsed && <Divider />}
         <Box p={collapsed ? 1 : 2}>
-          <List disablePadding>
-            {!collapsed && (
-              <IconButton
-                className={classes.sectionButton}
-                aria-label="Toggle SHARED DATA section"
-                onClick={() => setSectionExpanded((expanded) => !expanded)}
-              >
-                <ListSubheader disableGutters disableSticky className={classes.sectionTitle}>
-                  SHARED DATA
-                </ListSubheader>
-                {isSectionExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-              </IconButton>
-            )}
-            {((!collapsed && isSectionExpanded) || collapsed) ? driverRegistryLink : null}
-          </List>
+          {sharedModuleSections.map((section) => {
+            const isExpanded = Boolean(expandedSections[section.id]);
+            const isVisible = collapsed || isExpanded;
+            const sectionListId = `navigation-${section.id}`;
+
+            return (
+              <Box key={section.id}>
+                {!collapsed && (
+                  <IconButton
+                    className={classes.sectionButton}
+                    aria-controls={sectionListId}
+                    aria-expanded={isExpanded}
+                    aria-label={`Toggle ${section.title} section`}
+                    onClick={() => toggleSection(section.id)}
+                  >
+                    <ListSubheader disableGutters disableSticky className={classes.sectionTitle}>
+                      {section.title}
+                    </ListSubheader>
+                    {isExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+                  </IconButton>
+                )}
+                <Collapse in={isVisible} timeout="auto" unmountOnExit={!collapsed}>
+                  <List disablePadding id={sectionListId}>
+                    {section.items.map((item) => (
+                      <NavItem
+                        key={item.id}
+                        depth={0}
+                        href={item.path}
+                        icon={item.icon}
+                        title={item.title}
+                      />
+                    ))}
+                  </List>
+                </Collapse>
+              </Box>
+            );
+          })}
         </Box>
       </PerfectScrollbar>
     </Box>
