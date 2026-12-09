@@ -1,8 +1,12 @@
 # Same-origin subdirectory deployment roadmap
 
+## Frontend artifact deployment automation
+
+Frontend build delivery is automated by [`scripts/deploy.ps1`](../scripts/deploy.ps1) using explicit FTPS, a dry-run default, local backups and index-last upload. The configured target is `https://kpattgroup.com/new-erp`; the supplied FTP `/` to physical web-root mapping still requires IT/hosting confirmation. This automation does not change backend routing or root `.htaccess`.
+
 ## Confirmed URL architecture
 
-- Frontend: `https://kpattgroup.com/new-erp/`
+- Frontend: `https://kpattgroup.com/new-erp`
 - Backend API: `https://kpattgroup.com/new-erp/api/`
 - Existing ERP: `https://kpattgroup.com/`
 - Existing ERP API: `https://kpattgroup.com/api/`
@@ -70,5 +74,5 @@ Do not assume `.htaccess` is honored or that PHP-FPM is available until the Dire
 - Actual DirectAdmin mapping from `/new-erp/api/` to the private Backend entrypoint without changing existing `/api/` and `/api_kpatt/` behavior.
 - Backend production authentication/eligibility and employee-file integration approvals.
 - Session cookie and CSRF isolation from the existing ERP.
-- Approved Microsoft Entra redirect URI for `https://kpattgroup.com/new-erp/`.
+- Approved Microsoft Entra redirect URI for `https://kpattgroup.com/new-erp`.
 - Production database grants, protected configuration delivery, logs/cache/session paths, monitoring, backup, rollback owner, and UAT acceptance.

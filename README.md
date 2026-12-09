@@ -1,4 +1,4 @@
-# ERP Frontend — SAFE-OP Driver Information
+# NEWERP Frontend
 
 ระบบ Driver Information สำหรับเจ้าหน้าที่ความปลอดภัย (จป.) เชื่อมข้อมูลจาก ERP แบบอ่านอย่างเดียว (Read-only) พัฒนาด้วย React และ Material Kit Pro React
 
@@ -69,6 +69,7 @@ Build output อยู่ใน `build/` ต้องกำหนด HTTPS API o
 ## เอกสารสำหรับนักพัฒนาและ IT
 
 - [คู่มือ Deployment และ IT Handover](docs/it-handover.md)
+- [NEWERP FTPS Deployment](docs/deployment.md)
 - [คู่มือ API Routing](docs/api-routing.md)
 - [คู่มือ Microsoft 365 และ Account Profile](docs/account-profile-api.md)
 

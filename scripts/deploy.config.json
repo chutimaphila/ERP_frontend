@@ -1,0 +1,32 @@
+{
+  "host": "kpattgroup.com",
+  "protocol": "ExplicitTls",
+  "port": 21,
+  "username": "dev-kpatt-frontend@kpattgroup.com",
+  "remoteRoot": "/",
+  "physicalRoot": "/home/kpattgroup/domains/kpattgroup.com/public_html/new-erp/",
+  "productionUrl": "https://kpattgroup.com/new-erp",
+  "credentialPath": "%LOCALAPPDATA%\\KPATT-Deploy\\frontend.credential",
+  "backupDirectory": "deployment-backups",
+  "logDirectory": "deployment-logs",
+  "nodeInstallationCandidates": [
+    "%NVM_HOME%\\v16.20.2",
+    "%LOCALAPPDATA%\\Author Software\\nvm\\installs\\v16.20.2"
+  ],
+  "winscpAssemblyCandidates": [
+    "%ProgramFiles(x86)%\\WinSCP\\WinSCPnet.dll",
+    "%ProgramFiles%\\WinSCP\\WinSCPnet.dll"
+  ],
+  "requiredEnvironment": {
+    "PUBLIC_URL": "/new-erp",
+    "REACT_APP_SAFETY_API_URL": "https://kpattgroup.com",
+    "REACT_APP_MSAL_REDIRECT_URI": "https://kpattgroup.com/new-erp",
+    "REACT_APP_DEV_MSAL_AUTH": "false",
+    "REACT_APP_DEV_AUTH_BYPASS": "false",
+    "REACT_APP_AUTH_CSRF_HEADER": "X-CSRF-Token"
+  },
+  "requiredUuidEnvironment": [
+    "REACT_APP_MSAL_CLIENT_ID",
+    "REACT_APP_MSAL_TENANT_ID"
+  ]
+}
