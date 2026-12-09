@@ -168,7 +168,7 @@ function Header({
             </Box>
             <Box minWidth={0}>
               <Typography className={classes.eyebrow}>
-                SHARED DATA / DRIVER INFORMATION
+                MASTER DATA / DRIVER INFORMATION
               </Typography>
               <Typography className={classes.title} variant="h3" color="textPrimary">
                 ทะเบียนข้อมูลพนักงานขับรถ

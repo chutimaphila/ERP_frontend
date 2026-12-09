@@ -1,4 +1,4 @@
-# ERP / SAFE-OP — คู่มือ Deployment และส่งมอบระบบให้ IT
+# NEWERP / SAFE-OP — คู่มือ Deployment และส่งมอบระบบให้ IT
 
 เอกสารนี้เป็นจุดเริ่มต้นสำหรับทีม IT ในการรวมระบบ เตรียม deployment และรับช่วงดูแล SAFE-OP ระหว่าง frontend และ backend โดยอ้างอิง API/configuration contract จากเอกสารของแต่ละ repository เอกสารนี้ไม่อนุมัติ production go-live และไม่กำหนด hostname, web server, deployment directory หรือ secret ที่ยังไม่ได้รับการยืนยัน
 

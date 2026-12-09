@@ -1,8 +1,8 @@
-# SAFE-OP Frontend — AGENTS.md
+# NEWERP Frontend — AGENTS.md
 
 ## Scope and stack
 
-This repository contains the SAFE-OP frontend only: Driver Information, Accident Report and Microsoft 365 sign-in UI. Backend authentication, ERP access and database operations belong to the backend repository.
+This repository contains the NEWERP frontend, including SAFE-OP business modules such as Driver Information and Accident Report, and Microsoft 365 sign-in UI. Backend authentication, ERP access and database operations belong to the backend repository.
 
 Established stack before repository separation (verify against package.json and lock file): React 16.13.1, react-scripts 3.4.4 resolved by the current lock file (the package manifest range begins at 3.4.1; Create React App), Node.js 16.20.2, npm 8.19.4, Material Kit Pro React, Redux, React Router, @azure/msal-browser 2.39.0 and @azure/msal-react 1.5.13. Do not upgrade without approval.
 
@@ -76,3 +76,13 @@ Established stack before repository separation (verify against package.json and 
 - Do not modify E:\ERP_backend or E:\safety-officer.
 - Stop and report if the repository root is incorrect.
 - Never discard existing uncommitted changes.
+
+## NEWERP frontend deployment checkpoint
+
+- Project-level product branding is NEWERP. SAFE-OP remains a business-module/API name; preserve its route, permission and authentication contracts.
+- Production frontend URL and Microsoft redirect URI are `https://kpattgroup.com/new-erp` (no trailing slash). CRA `PUBLIC_URL` is `/new-erp`; `REACT_APP_SAFETY_API_URL` is the HTTPS origin `https://kpattgroup.com`. The API client appends `/new-erp` and canonical `/api/...` paths.
+- Use `scripts/deploy.ps1`, `scripts/deploy.security.psm1` and `scripts/deploy.config.json` for explicit FTPS only. The script loads a current-user DPAPI encrypted password into a `SecureString`, validates TLS certificates and FTP virtual home `/`, uses a fixed artifact allowlist, runs tests/build from validated process environment values, checks the compiled public configuration and emits a SHA-256 deployment manifest.
+- Deployment defaults to dry run. Production writes require both `-Deploy -ApproveProduction`; existing build files are downloaded to local backups before overwrite, static artifacts upload before `index.html`, and remote files are never automatically deleted. Build output only is eligible for upload.
+- Connection testing is read-only: `powershell -File scripts/deploy.ps1 -TestConnection`. Automation checks: `powershell -File scripts/test-deploy.ps1`.
+- Do not commit local deployment backups or logs. Never put credentials or `.env` files in the deployment manifest or upload set.
+- A successful build or FTPS connection does not approve production go-live, Microsoft registration, backend routing, or API/session behavior; confirm those separately with IT.
