@@ -23,6 +23,7 @@ import departmentModuleSections from 'src/config/navigation/departmentModules';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import resolveVisibleMenus from 'src/utils/resolveVisibleMenus';
+import getSidebarNavigationSections from 'src/utils/getSidebarNavigationSections';
 import NavItem from './NavItem';
 import {
   DESKTOP_NAV_COLLAPSED_WIDTH,
@@ -84,7 +85,11 @@ function NavBar({
 }) {
   const classes = useStyles();
   const location = useLocation();
-  const allNavigationSections = sharedModuleSections.concat(departmentModuleSections);
+  // Keep the route registry intact; this filters only the visible Sidebar data.
+  const allNavigationSections = getSidebarNavigationSections(
+    sharedModuleSections,
+    departmentModuleSections
+  );
   const { user, profileReady } = useNavigationProfile();
   const { effectiveUser, isPreviewActive } = useNavigationPreview();
   const navigationUser = isPreviewActive ? effectiveUser : user;

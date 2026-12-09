@@ -50,6 +50,7 @@ import {
 } from 'react-feather';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
+import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
 import {
   getDriverByCode,
   getDriverProfileImage,
@@ -61,6 +62,10 @@ import {
 } from 'src/services/driverService';
 import { evaluateIdCard, evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
+import {
+  canReadDriverInformation,
+  canReadSensitiveDriverInformation
+} from 'src/utils/permissions';
 import DriverHistoryDocumentDialog from './DriverHistoryDocumentDialog';
 
 const vehicleKeys = new WeakMap();
@@ -72,6 +77,17 @@ function getVehicleKey(vehicle) {
     vehicleKeys.set(vehicle, `vehicle-${nextVehicleKey}`);
   }
   return vehicleKeys.get(vehicle);
+}
+
+function removeSensitiveDriverFields(driver) {
+  if (!driver) return driver;
+  const {
+    IDENNO, BDATE, IDCARD_EXP, IDCARD_NAME, ADDRESS, DISTRICTS, AMPHURES,
+    PROVINCES, ZIPCODE, BANK_ACCOUNT, BANK_NAME, BANK_OWNER,
+    HEALTHCHECKUP_NAME, CRIMINALRECORD_NAME, DRIVINGLICENSE_NAME,
+    documents, ...permittedFields
+  } = driver;
+  return { ...permittedFields, documents: null };
 }
 
 const useStyles = makeStyles((theme) => ({
@@ -449,6 +465,7 @@ function formatDriverDate(value) {
 }
 
 function DocumentRow({
+  canReadSensitive,
   classes,
   title,
   icon,
@@ -461,6 +478,7 @@ function DocumentRow({
   onOpen,
   ariaLabel
 }) {
+  if (!canReadSensitive) return null;
   const unavailable = availability === false;
   return (
     <Box>
@@ -505,6 +523,7 @@ function DocumentRow({
 }
 
 DocumentRow.propTypes = {
+  canReadSensitive: PropTypes.bool,
   classes: PropTypes.object.isRequired,
   title: PropTypes.string.isRequired,
   icon: PropTypes.node.isRequired,
@@ -524,6 +543,16 @@ function DriverDetailView() {
   const isMountedRef = useIsMountedRef();
   const { code } = useParams();
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down('xs'));
+  const {
+    user, profileReady, refreshPermissions, getCurrentProfile, getProfileRevision
+  } = useDriverPermissionFreshness();
+  const [permissionsVerified, setPermissionsVerified] = useState(false);
+  const canReadSensitive = permissionsVerified && profileReady
+    && canReadSensitiveDriverInformation(user);
+  const canReadSensitiveRef = useRef(canReadSensitive);
+  const previousSensitivePermissionRef = useRef(canReadSensitive);
+  const permissionRevisionRef = useRef(0);
+  canReadSensitiveRef.current = canReadSensitive;
 
   const [driver, setDriver] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -536,31 +565,102 @@ function DriverDetailView() {
   const [historyDocumentOpen, setHistoryDocumentOpen] = useState(false);
   const documentRequest = useRef('');
   const viewerUrl = useRef('');
+  const driverRef = useRef(null);
+  driverRef.current = driver;
   const activeCode = useRef(code);
   activeCode.current = code;
 
   const loadDriverDetail = useCallback(async () => {
+    if (!profileReady) return;
     if (!code) return;
     const requestedCode = code;
     setLoading(true);
     setDriver(null);
+    driverRef.current = null;
+    setPermissionsVerified(false);
     setErrorMessage('');
+    let requestProfileRevision = null;
     try {
-      const data = await getDriverByCode(code);
-      if (isMountedRef.current && activeCode.current === requestedCode) setDriver(data);
+      const freshProfile = await refreshPermissions();
+      if (!freshProfile || !canReadDriverInformation(freshProfile)) {
+        if (isMountedRef.current && activeCode.current === requestedCode) {
+          setLoading(false);
+          setErrorMessage(freshProfile
+            ? 'You do not have permission to view Driver Information.'
+            : 'Unable to verify current Driver Information permissions. Please retry.');
+        }
+        return;
+      }
+      const freshCanReadSensitive = canReadSensitiveDriverInformation(freshProfile);
+      canReadSensitiveRef.current = freshCanReadSensitive;
+      setPermissionsVerified(true);
+      requestProfileRevision = getProfileRevision();
+      const data = await getDriverByCode(requestedCode);
+      const latestProfile = getCurrentProfile();
+      if (
+        isMountedRef.current
+        && activeCode.current === requestedCode
+        && latestProfile
+        && canReadDriverInformation(latestProfile)
+        && getProfileRevision() === requestProfileRevision
+      ) {
+        const nextDriver = canReadSensitiveDriverInformation(latestProfile)
+          ? data : removeSensitiveDriverFields(data);
+        driverRef.current = nextDriver;
+        setDriver(nextDriver);
+      }
     } catch (err) {
-      if (isMountedRef.current && activeCode.current === requestedCode) {
+      const latestProfile = getCurrentProfile();
+      if (
+        isMountedRef.current
+        && activeCode.current === requestedCode
+        && latestProfile
+        && canReadDriverInformation(latestProfile)
+        && (requestProfileRevision === null
+          || getProfileRevision() === requestProfileRevision)
+      ) {
         setErrorMessage(err.message || 'ไม่สามารถดึงรายละเอียดพนักงานขับรถได้');
       }
     } finally {
-      if (isMountedRef.current && activeCode.current === requestedCode) setLoading(false);
+      if (
+        isMountedRef.current
+        && activeCode.current === requestedCode
+        && (requestProfileRevision === null
+          || getProfileRevision() === requestProfileRevision)
+      ) setLoading(false);
     }
-  }, [code, isMountedRef]);
+  }, [code, getCurrentProfile, getProfileRevision, isMountedRef, profileReady, refreshPermissions]);
   const profileImageReference = driver && driver.PROFILEIMAGE_NAME;
 
   useEffect(() => {
+    const wasSensitiveAllowed = previousSensitivePermissionRef.current;
+    if (wasSensitiveAllowed !== canReadSensitive) {
+      previousSensitivePermissionRef.current = canReadSensitive;
+    }
+    if (wasSensitiveAllowed && !canReadSensitive) {
+      permissionRevisionRef.current += 1;
+      setHealthDocumentAvailable(null);
+    }
+    if (canReadSensitive) return;
+    setDriver((current) => {
+      const projected = removeSensitiveDriverFields(current);
+      driverRef.current = projected;
+      return projected;
+    });
+    setHistoryDocumentOpen(false);
+    documentRequest.current = '';
+    setDocumentLoading('');
+    setDocumentErrors({});
+    if (viewerUrl.current) {
+      URL.revokeObjectURL(viewerUrl.current);
+      viewerUrl.current = '';
+    }
+    setViewer({ url: '', mimeType: '', title: '' });
+  }, [canReadSensitive]);
+
+  useEffect(() => {
     loadDriverDetail();
-  }, [loadDriverDetail]);
+  }, [code, loadDriverDetail, profileReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -600,9 +700,13 @@ function DriverDetailView() {
   }, []);
 
   const handleDocument = async (type) => {
-    if (!code || documentRequest.current) return;
+    if (!canReadSensitiveRef.current || !code || documentRequest.current) return;
     const requestId = `${code}:${type}`;
+    const currentDriver = driverRef.current;
+    if (!currentDriver) return;
     documentRequest.current = requestId;
+    canReadSensitiveRef.current = false;
+    setPermissionsVerified(false);
     setDocumentLoading(type);
     setDocumentErrors((current) => ({ ...current, [type]: '' }));
 
@@ -612,18 +716,28 @@ function DriverDetailView() {
       criminalrecord: { title: 'ประวัติอาชญากรรม' },
       idcard: { title: 'บัตรประชาชน' }
     };
+    let profileRevision = null;
     try {
+      const freshProfile = await refreshPermissions();
+      if (!freshProfile || !canReadSensitiveDriverInformation(freshProfile)) return;
+      profileRevision = getProfileRevision();
+      if (activeCode.current !== code) return;
+      setPermissionsVerified(true);
       const blob = type === 'health'
-        ? await getDriverHealthCheckDocument(driver.HEALTHCHECKUP_NAME)
+        ? await getDriverHealthCheckDocument(currentDriver.HEALTHCHECKUP_NAME)
         : await getDriverEmployeeDocument(
           {
-            criminalrecord: driver.CRIMINALRECORD_NAME,
-            drivinglicense: driver.DRIVINGLICENSE_NAME,
-            idcard: driver.IDCARD_NAME
+            criminalrecord: currentDriver.CRIMINALRECORD_NAME,
+            drivinglicense: currentDriver.DRIVINGLICENSE_NAME,
+            idcard: currentDriver.IDCARD_NAME
           }[type],
           type
         );
-      if (activeCode.current !== code) return;
+      if (
+        activeCode.current !== code
+        || !canReadSensitiveDriverInformation(getCurrentProfile())
+        || (profileRevision !== null && getProfileRevision() !== profileRevision)
+      ) return;
       const url = URL.createObjectURL(blob);
       viewerUrl.current = url;
       if (type === 'health') setHealthDocumentAvailable(true);
@@ -633,7 +747,11 @@ function DriverDetailView() {
         title: documentConfig[type].title
       });
     } catch (error) {
-      if (activeCode.current !== code) return;
+      if (
+        activeCode.current !== code
+        || !canReadSensitiveDriverInformation(getCurrentProfile())
+        || (profileRevision !== null && getProfileRevision() !== profileRevision)
+      ) return;
       const statusCode = error.response ? error.response.status : error.status;
       if (type === 'health' && statusCode === 404) {
         setHealthDocumentAvailable(false);
@@ -656,6 +774,30 @@ function DriverDetailView() {
     }
   };
 
+  const handleOpenHistoryDocument = async () => {
+    const requestedCode = code;
+    canReadSensitiveRef.current = false;
+    setPermissionsVerified(false);
+    const freshProfile = await refreshPermissions();
+    if (!freshProfile || !canReadSensitiveDriverInformation(freshProfile)) {
+      setHistoryDocumentOpen(false);
+      return;
+    }
+    const profileRevision = getProfileRevision();
+    try {
+      const freshDriver = await getDriverByCode(requestedCode);
+      if (activeCode.current !== requestedCode
+        || !canReadSensitiveDriverInformation(getCurrentProfile())
+        || getProfileRevision() !== profileRevision) return;
+      driverRef.current = freshDriver;
+      setDriver(freshDriver);
+      setPermissionsVerified(true);
+      setHistoryDocumentOpen(true);
+    } catch {
+      setHistoryDocumentOpen(false);
+    }
+  };
+
   const closeDocumentViewer = () => {
     if (viewerUrl.current) {
       URL.revokeObjectURL(viewerUrl.current);
@@ -669,6 +811,16 @@ function DriverDetailView() {
   if (loading) {
     return (
       <Page className={classes.root} title="รายละเอียดพนักงานขับรถ">
+        <Container maxWidth="xl">
+          <Box display="flex" justifyContent="center" py={8}><CircularProgress /></Box>
+        </Container>
+      </Page>
+    );
+  }
+
+  if (!profileReady) {
+    return (
+      <Page className={classes.root} title="Driver Information">
         <Container maxWidth="xl">
           <Box display="flex" justifyContent="center" py={8}><CircularProgress /></Box>
         </Container>
@@ -814,25 +966,25 @@ function DriverDetailView() {
                   </Typography>
                 </Box>
               </Box>
-              <Box className={classes.profileFooterActions}>
+              {canReadSensitive && <Box className={classes.profileFooterActions}>
                 <Button
                   className={classes.pdfButton}
                   variant="contained"
                   color="primary"
                   size="large"
                   startIcon={<PdfIcon size={18} />}
-                  onClick={() => setHistoryDocumentOpen(true)}
+                  onClick={handleOpenHistoryDocument}
                 >
                   ออกเอกสารประวัติผู้ประจำรถ
                 </Button>
-              </Box>
+              </Box>}
             </Box>
           </CardContent>
         </Card>
 
         <Box mt={3}>
           <Grid container spacing={3}>
-            <Grid item xs={12}>
+            {canReadSensitive && <Grid item xs={12}>
               <Card className={classes.card}>
                 <CardHeader
                   avatar={<AssignmentIndOutlinedIcon color="primary" />}
@@ -852,7 +1004,7 @@ function DriverDetailView() {
                       value={<ExpiryBadge status={idCardExpiryStatus} />}
                     />
                   </Grid>
-                  <Divider className={classes.contentDivider} />
+                  {canReadSensitive && <Divider className={classes.contentDivider} />}
                   <Grid item xs={12}>
                     <DocumentRow
                       classes={classes}
@@ -860,6 +1012,7 @@ function DriverDetailView() {
                       description="เอกสารสำเนาบัตรประชาชน"
                       icon={<CreditCardOutlinedIcon />}
                       type="idcard"
+                      canReadSensitive={canReadSensitive}
                       availability={Boolean(driver.IDCARD_NAME)}
                       loading={documentLoading === 'idcard'}
                       busy={Boolean(documentLoading)}
@@ -870,9 +1023,9 @@ function DriverDetailView() {
                   </Grid>
                 </CardContent>
               </Card>
-            </Grid>
+            </Grid>}
 
-            <Grid item xs={12}>
+            {canReadSensitive && <Grid item xs={12}>
               <Card className={classes.card}>
                 <CardHeader
                   avatar={<AccountBalanceOutlinedIcon color="primary" />}
@@ -887,7 +1040,7 @@ function DriverDetailView() {
                   </Grid>
                 </CardContent>
               </Card>
-            </Grid>
+            </Grid>}
 
             <Grid item xs={12} md={6}>
               <Card className={classes.card}>
@@ -906,13 +1059,14 @@ function DriverDetailView() {
                     />
                     <InfoField label="นายทะเบียนประจำจังหวัด" value={driver.DRIVER_LC_ISSUE_LOCA} />
                   </Grid>
-                  <Divider className={classes.contentDivider} />
+                  {canReadSensitive && <Divider className={classes.contentDivider} />}
                   <DocumentRow
                     classes={classes}
                     title="ใบขับขี่"
                     description="เอกสารใบอนุญาตขับขี่"
                     icon={<CreditCardOutlinedIcon />}
                     type="drivinglicense"
+                    canReadSensitive={canReadSensitive}
                     availability={documentMetadata.drivingLicense
                       && documentMetadata.drivingLicense.available}
                     loading={documentLoading === 'drivinglicense'}
@@ -929,7 +1083,7 @@ function DriverDetailView() {
               <Card className={classes.card}>
                 <CardHeader
                   avatar={<LocalHospitalOutlinedIcon color="primary" />}
-                  title="ข้อมูลสุขภาพและประวัติอาชญากรรม"
+                  title={canReadSensitive ? "Health and criminal history" : "Health information"}
                 />
                 <Divider />
                 <CardContent>
@@ -939,13 +1093,14 @@ function DriverDetailView() {
                       value={formatDriverDate(driver.HEALTHCHECKUP_DATE)}
                     />
                   </Grid>
-                  <Divider className={classes.contentDivider} />
+                  {canReadSensitive && <Divider className={classes.contentDivider} />}
                   <DocumentRow
                     classes={classes}
                     title="ใบตรวจสุขภาพ"
                     description="เอกสารผลการตรวจสุขภาพพนักงาน"
                     icon={<LocalHospitalOutlinedIcon />}
                     type="health"
+                    canReadSensitive={canReadSensitive}
                     availability={healthDocumentAvailable === false ? false : null}
                     loading={documentLoading === 'health'}
                     busy={Boolean(documentLoading)}
@@ -953,13 +1108,14 @@ function DriverDetailView() {
                     onOpen={handleDocument}
                     ariaLabel="View health-check document"
                   />
-                  <Divider className={classes.contentDivider} />
+                  {canReadSensitive && <Divider className={classes.contentDivider} />}
                   <DocumentRow
                     classes={classes}
                     title="ประวัติอาชญากรรม"
                     description="เอกสารผลการตรวจสอบประวัติ"
                     icon={<GavelOutlinedIcon />}
                     type="criminalrecord"
+                    canReadSensitive={canReadSensitive}
                     availability={documentMetadata.criminalRecord
                       && documentMetadata.criminalRecord.available}
                     loading={documentLoading === 'criminalrecord'}
@@ -1063,14 +1219,14 @@ function DriverDetailView() {
           </Typography>
         </Box>
 
-        <DriverHistoryDocumentDialog
+        {canReadSensitive && <DriverHistoryDocumentDialog
           open={historyDocumentOpen}
           driver={driver}
           photoUrl={imageState.code === code ? imageState.url : ''}
           onClose={() => setHistoryDocumentOpen(false)}
-        />
+        />}
 
-        <Dialog
+        {canReadSensitive && <Dialog
           open={Boolean(viewer.url)}
           onClose={closeDocumentViewer}
           disablePortal
@@ -1105,7 +1261,7 @@ function DriverDetailView() {
               <img className={classes.documentImage} src={viewer.url} alt={viewer.title} />
             )}
           </DialogContent>
-        </Dialog>
+        </Dialog>}
       </Container>
     </Page>
   );

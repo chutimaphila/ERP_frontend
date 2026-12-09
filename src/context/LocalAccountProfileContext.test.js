@@ -90,6 +90,48 @@ describe('LocalAccountProfileProvider refresh restore', () => {
 
     expect(restoreAccountProfile).toHaveBeenCalledTimes(1);
     expect(container.textContent).toBe('ready:Example User|Admin|Staff');
+    expect(ProfileConsumer.context.getCurrentIdentity()).toBe('home-account:local-account:tenant');
+  });
+
+  it('deduplicates permission refresh requests and keeps the profile on transient failure', async () => {
+    const account = {
+      homeAccountId: 'home-account',
+      localAccountId: 'local-account',
+      tenantId: 'tenant'
+    };
+    const instance = { getActiveAccount: jest.fn(() => account) };
+    const profile = {
+      fullname: 'Example User', role: 'Safety', posit: 'Driver', permissions: ['driver.read']
+    };
+    useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'none' });
+    restoreAccountProfile.mockResolvedValueOnce(profile);
+    await act(async () => {
+      ReactDOM.render(
+        <LocalAccountProfileProvider><ProfileConsumer /></LocalAccountProfileProvider>,
+        container
+      );
+      await Promise.resolve();
+    });
+    restoreAccountProfile.mockClear();
+    let rejectRefresh;
+    restoreAccountProfile.mockReturnValue(new Promise((resolve, reject) => {
+      rejectRefresh = reject;
+    }));
+    let first;
+    let second;
+    await act(async () => {
+      first = ProfileConsumer.context.refreshProfile();
+      second = ProfileConsumer.context.refreshProfile();
+      await Promise.resolve();
+    });
+    expect(restoreAccountProfile).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      rejectRefresh(new Error('synthetic network failure'));
+      expect(await first).toBeNull();
+      expect(await second).toBeNull();
+    });
+    expect(container.textContent).toBe('ready:Example User|Safety|Driver');
+    expect(ProfileConsumer.context.getCurrentProfile()).toEqual(profile);
   });
 
   it('waits for the initial profile exchange instead of restoring before the session exists', async () => {
@@ -140,6 +182,7 @@ describe('LocalAccountProfileProvider refresh restore', () => {
 
     expect(restoreAccountProfile).not.toHaveBeenCalled();
     expect(container.textContent).toBe('ready:Example User|Admin|Staff');
+    expect(ProfileConsumer.context.getCurrentIdentity()).toBe('home-account:local-account:tenant');
   });
 
   it('unsubscribes the MSAL login result listener when the provider unmounts', () => {

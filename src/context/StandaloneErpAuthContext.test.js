@@ -107,6 +107,68 @@ describe('Standalone ERP authentication lifecycle', () => {
     expect(container.textContent).toBe('authenticated:driver.read:');
   });
 
+  it('deduplicates concurrent profile freshness checks and applies the returned permissions', async () => {
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    restoreStandaloneErpProfile.mockClear();
+    let resolveRefresh;
+    restoreStandaloneErpProfile.mockReturnValue(new Promise((resolve) => {
+      resolveRefresh = resolve;
+    }));
+    let first;
+    let second;
+    await act(async () => {
+      first = AuthConsumer.value.refreshProfile();
+      second = AuthConsumer.value.refreshProfile();
+      await Promise.resolve();
+    });
+    expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveRefresh({ ...profile, permissions: ['driver.read', 'driver.export'] });
+      await Promise.all([first, second]);
+    });
+    expect(AuthConsumer.value.getCurrentProfile().permissions).toEqual([
+      'driver.read', 'driver.export'
+    ]);
+    expect(AuthConsumer.value.getProfileRevision()).toBeGreaterThan(0);
+  });
+
+  it('keeps an authenticated profile after a transient permission refresh failure', async () => {
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    restoreStandaloneErpProfile.mockRejectedValueOnce(new Error('synthetic network failure'));
+    let result;
+    await act(async () => { result = await AuthConsumer.value.refreshProfile(); });
+    expect(result).toBeNull();
+    expect(container.textContent).toBe('authenticated:driver.read:');
+    expect(AuthConsumer.value.getCurrentProfile()).toEqual(profile);
+  });
+
+  it('does not restore an outdated profile when logout completes during a pending refresh', async () => {
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    let resolveRefresh;
+    restoreStandaloneErpProfile.mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve; }));
+    let refresh;
+    await act(async () => {
+      refresh = AuthConsumer.value.refreshProfile();
+      await Promise.resolve();
+    });
+    logoutStandaloneErpSession.mockResolvedValueOnce(undefined);
+    await act(async () => { await AuthConsumer.value.logout(); });
+    await act(async () => {
+      resolveRefresh({ ...profile, permissions: ['driver.read', 'driver.sensitive.read'] });
+      await refresh;
+    });
+    expect(AuthConsumer.value.getCurrentProfile()).toBeNull();
+    expect(container.textContent).toBe('anonymous:anonymous:');
+  });
   it('clears a stale pending nonce and ends loading when the Backend profile session is invalid', async () => {
     window.sessionStorage.setItem('erp.standalone.pending-nonce', 'stale-synthetic-nonce');
     restoreStandaloneErpProfile.mockRejectedValueOnce({ status: 401 });

@@ -7,10 +7,16 @@ import {
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
+import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
+import {
+  canExportDriverInformation, canReadSensitiveDriverInformation
+} from 'src/utils/permissions';
+import { sanitizeDriverExportColumnKeys } from 'src/utils/driverExportPolicy';
 import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
 import { evaluateLicense } from 'src/utils/expiryDate';
 import { wait } from 'src/utils/wait';
 import ExportReportModal, {
+  DRIVER_EXPORT_COLUMNS,
   DRIVER_EXPORT_PROFILE_COLUMNS
 } from '../../../components/ExportReportModal';
 import { fetchDrivers as fetchDriversApi } from '../../../services/driverService';
@@ -42,6 +48,11 @@ const INITIAL_FILTERS = {
 function DriverListView() {
   const classes = useStyles();
   const isMountedRef = useIsMountedRef();
+  const {
+    user, profileReady, refreshPermissions, getCurrentProfile, getProfileRevision
+  } = useDriverPermissionFreshness();
+  const canExport = profileReady && canExportDriverInformation(user);
+  const canReadSensitive = profileReady && canReadSensitiveDriverInformation(user);
 
   const [drivers, setDrivers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -101,6 +112,10 @@ function DriverListView() {
     loadDrivers();
   }, [loadDrivers]);
 
+  useEffect(() => {
+    if (!canExport) setExportModalOpen(false);
+  }, [canExport]);
+
   const handleChangeFilter = (field, value) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
   };
@@ -136,7 +151,28 @@ function DriverListView() {
       : [...prev, empCode]));
   };
 
+  const handleOpenExport = async () => {
+    const freshProfile = await refreshPermissions();
+    if (!freshProfile || !canExportDriverInformation(freshProfile)) {
+      setExportModalOpen(false);
+      return;
+    }
+    setExportModalOpen(true);
+  };
+
   const handleConfirmExport = async ({ scope, columns }) => {
+    const initialProfile = await refreshPermissions();
+    if (!initialProfile || !canExportDriverInformation(initialProfile)) {
+      setExportModalOpen(false);
+      throw new Error('You do not have permission to export Driver Information.');
+    }
+    const initialCanReadSensitive = canReadSensitiveDriverInformation(initialProfile);
+    const permittedColumns = sanitizeDriverExportColumnKeys(
+      columns,
+      DRIVER_EXPORT_COLUMNS,
+      initialCanReadSensitive
+    );
+    if (permittedColumns.length === 0) throw new Error('Select at least one permitted column.');
     let targetDrivers = filteredDrivers;
 
     if (scope === 'SELECTED') {
@@ -145,7 +181,9 @@ function DriverListView() {
       targetDrivers = filteredDrivers;
     }
 
-    if (columns.some((column) => DRIVER_EXPORT_PROFILE_COLUMNS.includes(column))) {
+    let finalExportDrivers = targetDrivers;
+    if (permittedColumns.some((column) => DRIVER_EXPORT_PROFILE_COLUMNS.includes(column))) {
+      const startingRevision = getProfileRevision();
       const result = await fetchDriversApi({
         keyword: '',
         page: 1,
@@ -161,16 +199,53 @@ function DriverListView() {
       const exportDriversByEmployeeCode = new Map(
         exportDrivers.map((driver) => [driver.EMPLOYEE_CODE, driver])
       );
-      targetDrivers = targetDrivers.map((driver) => {
+      finalExportDrivers = targetDrivers.map((driver) => {
         const exportDetails = exportDriversByEmployeeCode.get(driver.EMPLOYEE_CODE);
         if (!exportDetails) {
           throw new Error('ไม่สามารถดึงข้อมูลรายละเอียดสำหรับสร้างรายงานได้ กรุณาลองใหม่');
         }
-        return { ...driver, ...exportDetails };
+        const combined = { ...driver, ...exportDetails };
+        DRIVER_EXPORT_PROFILE_COLUMNS.forEach((field) => {
+          if (!Object.prototype.hasOwnProperty.call(exportDetails, field)) combined[field] = null;
+        });
+        return combined;
       });
+      const latestProfile = getCurrentProfile();
+      if (getProfileRevision() !== startingRevision || !latestProfile
+        || !canExportDriverInformation(latestProfile)) {
+        finalExportDrivers = [];
+        setExportModalOpen(false);
+        throw new Error('Permissions changed while preparing the export. Please review and restart.');
+      }
     }
 
-    exportDriversToExcel(targetDrivers, columns);
+    const finalProfile = await refreshPermissions();
+    if (!finalProfile || !canExportDriverInformation(finalProfile)) {
+      finalExportDrivers = [];
+      setExportModalOpen(false);
+      throw new Error('Your current export permission could not be verified.');
+    }
+    const finalCanReadSensitive = canReadSensitiveDriverInformation(finalProfile);
+    const latestProfile = getCurrentProfile();
+    if (!latestProfile || !canExportDriverInformation(latestProfile)) {
+      finalExportDrivers = [];
+      setExportModalOpen(false);
+      throw new Error('Your current export permission could not be verified.');
+    }
+    const latestCanReadSensitive = canReadSensitiveDriverInformation(latestProfile);
+    if (initialCanReadSensitive && (!finalCanReadSensitive || !latestCanReadSensitive)
+      && permittedColumns.some((column) => DRIVER_EXPORT_PROFILE_COLUMNS.includes(column))) {
+      finalExportDrivers = [];
+      throw new Error('Sensitive access changed while preparing the export. Review columns and restart.');
+    }
+    const finalColumns = sanitizeDriverExportColumnKeys(
+      permittedColumns,
+      DRIVER_EXPORT_COLUMNS,
+      finalCanReadSensitive && latestCanReadSensitive
+    );
+    exportDriversToExcel(finalExportDrivers, finalColumns, {
+      canReadSensitive: finalCanReadSensitive && latestCanReadSensitive
+    });
   };
 
   return (
@@ -178,8 +253,9 @@ function DriverListView() {
       <Container maxWidth={false}>
         <Header
           onRefresh={() => loadDrivers(true)}
-          onOpenExport={() => setExportModalOpen(true)}
+          onOpenExport={handleOpenExport}
           isSyncing={isSyncing}
+          showExport={canExport}
         />
 
         {errorMessage && (
@@ -217,13 +293,14 @@ function DriverListView() {
           )}
         </Box>
 
-        <ExportReportModal
+        {canExport && <ExportReportModal
           open={exportModalOpen}
           selectedCount={selectedIds.length}
           filteredCount={filteredDrivers.length}
           onClose={() => setExportModalOpen(false)}
           onConfirmExport={handleConfirmExport}
-        />
+          canReadSensitive={canReadSensitive}
+        />}
       </Container>
     </Page>
   );

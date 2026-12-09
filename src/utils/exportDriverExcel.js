@@ -2,6 +2,7 @@ import { DRIVER_EXPORT_COLUMNS } from 'src/components/ExportReportModal';
 import { buildDriverAddress, buildEnglishFullName } from 'src/services/driverService';
 import { evaluateLicense } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
+import { sanitizeDriverExportColumnKeys } from 'src/utils/driverExportPolicy';
 
 function buildFullName(driver = {}) {
   if (driver.FULL_NAME && String(driver.FULL_NAME).trim()) {
@@ -73,8 +74,13 @@ function escapeHtml(value) {
     .replace(/\r?\n/g, '<br/>');
 }
 
-export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
-  const activeColumns = DRIVER_EXPORT_COLUMNS.filter((col) => selectedColumnKeys.includes(col.key));
+export function buildDriverExportHtml(drivers = [], selectedColumnKeys = [], canReadSensitive = false) {
+  const permittedKeys = sanitizeDriverExportColumnKeys(
+    selectedColumnKeys,
+    DRIVER_EXPORT_COLUMNS,
+    canReadSensitive
+  );
+  const activeColumns = DRIVER_EXPORT_COLUMNS.filter((col) => permittedKeys.includes(col.key));
 
   const headers = ['ลำดับ', ...activeColumns.map((col) => col.label)];
 
@@ -99,7 +105,7 @@ export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
     })
     .join('');
 
-  const excelTemplate = `
+  return `
     <html xmlns:o="urn:schemas-microsoft-com:office:office"
           xmlns:x="urn:schemas-microsoft-com:office:excel"
           xmlns="http://www.w3.org/TR/REC-html40">
@@ -114,6 +120,14 @@ export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
       </body>
     </html>
   `;
+}
+
+export function exportDriversToExcel(
+  drivers = [],
+  selectedColumnKeys = [],
+  { canReadSensitive = false } = {}
+) {
+  const excelTemplate = buildDriverExportHtml(drivers, selectedColumnKeys, canReadSensitive);
 
   // เพิ่ม BOM (\uFEFF) เพื่อให้ Excel อ่านภาษาไทยถูกต้องทันที
   const blob = new Blob(['\uFEFF', excelTemplate], {

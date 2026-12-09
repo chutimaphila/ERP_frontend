@@ -8,6 +8,7 @@ import {
   saveUserSignature
 } from 'src/services/userSignatureService';
 import { buildDriverHistoryDocumentHtml } from 'src/utils/exportDriverPdf';
+import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
 import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
 import {
@@ -18,6 +19,17 @@ import { processPerspectiveCrop } from 'src/utils/imageProcessing/perspectiveTra
 import { createOptimizedSignatureDraft } from 'src/utils/imageProcessing/imageEnhancement';
 import DriverHistoryDocumentDialog from './DriverHistoryDocumentDialog';
 
+let mockPrintProfile = { id: 'synthetic-user-1', permissions: ['driver.sensitive.read'] };
+let mockPrintProfileRevision = 0;
+const mockRefreshPrintProfile = jest.fn();
+const mockPrintDialogClose = jest.fn();
+
+jest.mock('src/auth/useDriverPermissionFreshness', () => () => ({
+  refreshPermissions: (...args) => mockRefreshPrintProfile(...args),
+  getCurrentProfile: () => mockPrintProfile,
+  getCurrentIdentity: () => `local:${mockPrintProfile.id}`,
+  getProfileRevision: () => mockPrintProfileRevision
+}));
 jest.mock('src/auth/developmentAuth', () => ({
   get developmentAuthEnabled() { return Boolean(global.signatureDevBypass); },
   get localMsalAuthEnabled() { return !global.signatureDevBypass; },
@@ -186,6 +198,14 @@ describe('DriverHistoryDocumentDialog shared signature workflow', () => {
 
   beforeEach(() => {
     global.signatureDevBypass = false;
+    mockPrintProfile = { id: 'synthetic-user-1', permissions: ['driver.sensitive.read'] };
+    mockPrintProfileRevision = 0;
+    mockRefreshPrintProfile.mockReset();
+    mockRefreshPrintProfile.mockImplementation(async () => {
+      mockPrintProfileRevision += 1;
+      return mockPrintProfile;
+    });
+    mockPrintDialogClose.mockReset();
     container = document.createElement('div');
     document.body.appendChild(container);
     originalImage = global.Image;
@@ -270,7 +290,7 @@ describe('DriverHistoryDocumentDialog shared signature workflow', () => {
           open={open}
           driver={{ CODE: 'DRIVER-1', FULL_NAME: 'Driver Example' }}
           photoUrl="blob:synthetic-driver-photo"
-          onClose={jest.fn()}
+          onClose={mockPrintDialogClose}
         />,
         container
       );
@@ -744,8 +764,89 @@ describe('DriverHistoryDocumentDialog shared signature workflow', () => {
     expect(iframe.getAttribute('srcdoc')).toContain('Example Reporter');
     act(() => { Simulate.load(iframe); });
     expect(printButton.disabled).toBe(false);
-    act(() => { Simulate.click(printButton); });
+    await act(async () => {
+      Simulate.click(printButton);
+      await Promise.resolve();
+    });
+    expect(mockRefreshPrintProfile).toHaveBeenCalledTimes(1);
     expect(iframe.contentWindow.print).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not print and clears the preview when refresh reports revoked sensitive permission', async () => {
+    const onClose = mockPrintDialogClose;
+    renderDialog();
+    await settle();
+    const iframe = container.querySelector('iframe');
+    iframe.contentWindow.focus = jest.fn();
+    iframe.contentWindow.scrollTo = jest.fn();
+    iframe.contentWindow.print = jest.fn();
+    act(() => { Simulate.load(iframe); });
+    mockRefreshPrintProfile.mockImplementationOnce(async () => {
+      mockPrintProfileRevision += 1;
+      mockPrintProfile = { id: 'synthetic-user-1', permissions: ['driver.read'] };
+      return mockPrintProfile;
+    });
+    const printButton = container.querySelector('[aria-label="Print driver history document"]');
+    await act(async () => { Simulate.click(printButton); await Promise.resolve(); });
+    expect(iframe.contentWindow.print).not.toHaveBeenCalled();
+    expect(iframe.getAttribute('srcdoc')).toBe('');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels printing when permission is revoked while refresh is pending', async () => {
+    renderDialog();
+    await settle();
+    const iframe = container.querySelector('iframe');
+    iframe.contentWindow.focus = jest.fn();
+    iframe.contentWindow.scrollTo = jest.fn();
+    iframe.contentWindow.print = jest.fn();
+    act(() => { Simulate.load(iframe); });
+    let resolveRefresh;
+    mockRefreshPrintProfile.mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve; }));
+    const printButton = container.querySelector('[aria-label="Print driver history document"]');
+    await act(async () => { Simulate.click(printButton); await Promise.resolve(); });
+    await act(async () => {
+      mockPrintProfile = { id: 'synthetic-user-1', permissions: ['driver.read'] };
+      mockPrintProfileRevision += 1;
+      resolveRefresh(mockPrintProfile);
+      await Promise.resolve();
+    });
+    expect(iframe.contentWindow.print).not.toHaveBeenCalled();
+    expect(iframe.getAttribute('srcdoc')).toBe('');
+    expect(mockPrintDialogClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed on temporary permission refresh failure and preserves the session profile', async () => {
+    renderDialog();
+    await settle();
+    const iframe = container.querySelector('iframe');
+    iframe.contentWindow.print = jest.fn();
+    act(() => { Simulate.load(iframe); });
+    mockRefreshPrintProfile.mockRejectedValueOnce(new Error('synthetic network failure'));
+    const printButton = container.querySelector('[aria-label="Print driver history document"]');
+    await act(async () => { Simulate.click(printButton); await Promise.resolve(); });
+    expect(iframe.contentWindow.print).not.toHaveBeenCalled();
+    expect(iframe.getAttribute('srcdoc')).toBe('');
+    expect(mockPrintProfile.permissions).toContain('driver.sensitive.read');
+  });
+
+  it('cancels a pending print if the authenticated account changes during refresh', async () => {
+    renderDialog();
+    await settle();
+    const iframe = container.querySelector('iframe');
+    iframe.contentWindow.print = jest.fn();
+    act(() => { Simulate.load(iframe); });
+    let resolveRefresh;
+    mockRefreshPrintProfile.mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve; }));
+    const printButton = container.querySelector('[aria-label="Print driver history document"]');
+    await act(async () => { Simulate.click(printButton); await Promise.resolve(); });
+    await act(async () => {
+      mockPrintProfile = { id: 'synthetic-user-2', permissions: ['driver.sensitive.read'] };
+      resolveRefresh(mockPrintProfile);
+      await Promise.resolve();
+    });
+    expect(iframe.contentWindow.print).not.toHaveBeenCalled();
+    expect(mockPrintDialogClose).toHaveBeenCalledTimes(1);
   });
 
   it('provides document zoom controls without changing the generated document data', async () => {

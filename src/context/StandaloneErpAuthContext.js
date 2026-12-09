@@ -64,6 +64,9 @@ export function StandaloneErpAuthProvider({ children }) {
   const loginNonceInProgress = useRef(null);
   const loginResultSeen = useRef(false);
   const mounted = useRef(false);
+  const profileRefreshPromise = useRef(null);
+  const profileRevision = useRef(0);
+  const lastVisibilityRefreshAt = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -71,11 +74,15 @@ export function StandaloneErpAuthProvider({ children }) {
   }, []);
 
   const clearUser = useCallback(() => {
+    profileRevision.current += 1;
+    profileRefreshPromise.current = null;
     currentUser.current = null;
     setUser(null);
   }, []);
 
   const acceptProfile = useCallback((profile) => {
+    profileRevision.current += 1;
+    profileRefreshPromise.current = null;
     const previous = currentUser.current;
     if (previous && previous.id !== profile.id) {
       history.replace('/app');
@@ -85,6 +92,38 @@ export function StandaloneErpAuthProvider({ children }) {
     setStatus('authenticated');
     setError(null);
   }, [history]);
+
+  const refreshProfile = useCallback(() => {
+    if (!mounted.current || !currentUser.current || status !== 'authenticated') {
+      return Promise.resolve(null);
+    }
+    if (profileRefreshPromise.current) return profileRefreshPromise.current;
+    const requestedRevision = profileRevision.current;
+    const refreshPromise = restoreStandaloneErpProfile().then((profile) => {
+      if (!mounted.current || profileRevision.current !== requestedRevision
+        || !currentUser.current) return null;
+      acceptProfile(profile);
+      return profile;
+    }).catch((refreshError) => {
+      if (!mounted.current || profileRevision.current !== requestedRevision) return null;
+      if (refreshError.status === 401 || refreshError.status === 404) {
+        clearUser();
+        setStatus('anonymous');
+        setError(null);
+      }
+      // A transient profile failure must not discard a still-valid local session.
+      return null;
+    }).finally(() => {
+      if (profileRefreshPromise.current === refreshPromise) {
+        profileRefreshPromise.current = null;
+      }
+    });
+    profileRefreshPromise.current = refreshPromise;
+    return refreshPromise;
+  }, [acceptProfile, clearUser, status]);
+
+  const getCurrentProfile = useCallback(() => currentUser.current, []);
+  const getProfileRevision = useCallback(() => profileRevision.current, []);
 
   const restoreSession = useCallback(async ({ showLoading = true } = {}) => {
     if (showLoading) setStatus('loading');
@@ -259,6 +298,18 @@ export function StandaloneErpAuthProvider({ children }) {
     }
   }), [acceptProfile, clearUser]);
 
+  useEffect(() => {
+    const refreshVisibleSession = () => {
+      if (document.visibilityState !== 'visible' || !currentUser.current) return;
+      const now = Date.now();
+      if (now - lastVisibilityRefreshAt.current < 30000) return;
+      lastVisibilityRefreshAt.current = now;
+      refreshProfile();
+    };
+    document.addEventListener('visibilitychange', refreshVisibleSession);
+    return () => document.removeEventListener('visibilitychange', refreshVisibleSession);
+  }, [refreshProfile]);
+
   const retryRestore = useCallback(() => {
     restoreStarted.current = true;
     setError(null);
@@ -291,8 +342,12 @@ export function StandaloneErpAuthProvider({ children }) {
     error,
     startLogin,
     restoreSession: retryRestore,
+    refreshProfile,
+    getCurrentProfile,
+    getProfileRevision,
     logout
-  }), [user, status, error, startLogin, retryRestore, logout]);
+  }), [user, status, error, startLogin, retryRestore, refreshProfile,
+    getCurrentProfile, getProfileRevision, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

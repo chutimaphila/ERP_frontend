@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box,
@@ -22,6 +22,10 @@ import { Alert } from '@material-ui/lab';
 import { makeStyles } from '@material-ui/core/styles';
 import clsx from 'clsx';
 import { FileText as ExportIcon, Download as DownloadIcon } from 'react-feather';
+import {
+  getPermittedDriverExportColumns,
+  sanitizeDriverExportColumnKeys
+} from 'src/utils/driverExportPolicy';
 
 const useStyles = makeStyles((theme) => ({
   paper: {
@@ -220,48 +224,67 @@ function ExportReportModal({
   onClose,
   selectedCount,
   filteredCount,
-  onConfirmExport
+  onConfirmExport,
+  canReadSensitive = false
 }) {
   const classes = useStyles();
   const [scope, setScope] = useState('SELECTED');
   const [selectedCols, setSelectedCols] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const permittedColumns = useMemo(() => getPermittedDriverExportColumns(
+    DRIVER_EXPORT_COLUMNS,
+    canReadSensitive
+  ), [canReadSensitive]);
+  const permittedColumnKeys = permittedColumns.map((column) => column.key);
 
   useEffect(() => {
     if (open) {
       setScope(selectedCount > 0 ? 'SELECTED' : 'ALL');
       setSubmitError('');
       setSelectedCols(
-        DRIVER_EXPORT_COLUMNS.filter((c) => c.defaultChecked).map((c) => c.key)
+        permittedColumns.filter((column) => column.defaultChecked).map((column) => column.key)
       );
+    } else {
+      setSelectedCols((current) => sanitizeDriverExportColumnKeys(
+        current,
+        DRIVER_EXPORT_COLUMNS,
+        canReadSensitive
+      ));
     }
-  }, [open, selectedCount]);
+  }, [canReadSensitive, open, permittedColumns, selectedCount]);
 
   const handleToggleColumn = (key) => {
     setSelectedCols((prev) => (
-      prev.includes(key)
-        ? prev.filter((item) => item !== key)
-        : [...prev, key]
+      !permittedColumnKeys.includes(key)
+        ? prev
+        : prev.includes(key)
+          ? prev.filter((item) => item !== key)
+          : [...prev, key]
     ));
   };
 
   const handleSelectAllCols = () => {
-    if (selectedCols.length === DRIVER_EXPORT_COLUMNS.length) {
+    if (selectedCols.length === permittedColumnKeys.length) {
       setSelectedCols([]);
     } else {
-      setSelectedCols(DRIVER_EXPORT_COLUMNS.map((c) => c.key));
+      setSelectedCols(permittedColumnKeys);
     }
   };
 
   const handleSubmit = async () => {
-    if (submitting || selectedCols.length === 0) return;
+    const safeSelectedCols = sanitizeDriverExportColumnKeys(
+      selectedCols,
+      DRIVER_EXPORT_COLUMNS,
+      canReadSensitive
+    );
+    if (submitting || safeSelectedCols.length === 0) return;
     setSubmitting(true);
     setSubmitError('');
     try {
       await onConfirmExport({
         scope,
-        columns: selectedCols
+        columns: safeSelectedCols
       });
       onClose();
     } catch (error) {
@@ -321,7 +344,7 @@ function ExportReportModal({
             <Typography className={classes.stepTitle}>2. คอลัมน์ข้อมูล</Typography>
             <Box display="flex" alignItems="center">
               <Button size="small" color="primary" onClick={handleSelectAllCols}>
-                {selectedCols.length === DRIVER_EXPORT_COLUMNS.length
+                {selectedCols.length === permittedColumnKeys.length
                   ? 'ล้างทั้งหมด'
                   : 'เลือกทุกคอลัมน์'}
               </Button>
@@ -329,17 +352,20 @@ function ExportReportModal({
                 size="small"
                 color="primary"
                 variant="outlined"
-                label={`${selectedCols.length}/${DRIVER_EXPORT_COLUMNS.length}`}
+                label={`${selectedCols.length}/${permittedColumnKeys.length}`}
               />
             </Box>
           </Box>
           <Grid container spacing={1.5}>
-            {DRIVER_EXPORT_GROUPS.map((group) => (
-              <Grid item xs={12} sm={6} key={group}>
-                <Box className={classes.columnGroup}>
-                  <Typography className={classes.groupTitle}>{group}</Typography>
-                  <FormGroup>
-                    {DRIVER_EXPORT_COLUMNS.filter((col) => col.group === group).map((col) => (
+            {DRIVER_EXPORT_GROUPS.map((group) => {
+              const groupColumns = permittedColumns.filter((column) => column.group === group);
+              if (groupColumns.length === 0) return null;
+              return (
+                <Grid item xs={12} sm={6} key={group}>
+                  <Box className={classes.columnGroup}>
+                    <Typography className={classes.groupTitle}>{group}</Typography>
+                    <FormGroup>
+                    {groupColumns.map((col) => (
                       <FormControlLabel
                         key={col.key}
                         className={clsx(
@@ -356,10 +382,11 @@ function ExportReportModal({
                         label={col.label}
                       />
                     ))}
-                  </FormGroup>
-                </Box>
-              </Grid>
-            ))}
+                    </FormGroup>
+                  </Box>
+                </Grid>
+              );
+            })}
           </Grid>
           {submitError && (
             <Box mt={2}>
@@ -396,7 +423,8 @@ ExportReportModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   selectedCount: PropTypes.number.isRequired,
   filteredCount: PropTypes.number.isRequired,
-  onConfirmExport: PropTypes.func.isRequired
+  onConfirmExport: PropTypes.func.isRequired,
+  canReadSensitive: PropTypes.bool
 };
 
 export default ExportReportModal;

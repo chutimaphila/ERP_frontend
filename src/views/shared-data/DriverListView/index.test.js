@@ -3,10 +3,25 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { fetchDrivers as fetchDriversApi } from 'src/services/driverService';
+import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
 import DriverListView from './index';
+
+let mockPermissions = ['driver.read', 'driver.export'];
+let mockProfileReady = true;
+let mockProfileRevision = 0;
+const mockRefreshPermissions = jest.fn();
+const mockGetCurrentProfile = () => ({ permissions: mockPermissions });
+const mockGetProfileRevision = () => mockProfileRevision;
 
 jest.mock('src/services/driverService', () => ({
   fetchDrivers: jest.fn()
+}));
+jest.mock('src/auth/useDriverPermissionFreshness', () => () => ({
+  user: mockProfileReady ? { permissions: mockPermissions } : null,
+  profileReady: mockProfileReady,
+  refreshPermissions: (...args) => mockRefreshPermissions(...args),
+  getProfileRevision: mockGetProfileRevision,
+  getCurrentProfile: mockGetCurrentProfile
 }));
 jest.mock('src/hooks/useIsMountedRef', () => {
   const ReactForHook = jest.requireActual('react');
@@ -22,20 +37,50 @@ jest.mock('src/components/Page', () => {
 jest.mock('src/utils/exportDriverExcel', () => ({
   exportDriversToExcel: jest.fn()
 }));
-jest.mock('../../../components/ExportReportModal', () => () => null);
+jest.mock('../../../components/ExportReportModal', () => {
+  const ReactForModal = jest.requireActual('react');
+  const actual = jest.requireActual('../../../components/ExportReportModal');
+  return {
+    __esModule: true,
+    default: ({ open, onConfirmExport }) => (open
+      ? ReactForModal.createElement('button', {
+        type: 'button',
+        'data-testid': 'confirm-export',
+        onClick: () => onConfirmExport({ scope: 'ALL', columns: ['IDENNO', 'FULL_NAME'] })
+          .catch(() => {})
+      }, 'confirm export')
+      : null),
+    DRIVER_EXPORT_COLUMNS: actual.DRIVER_EXPORT_COLUMNS,
+    DRIVER_EXPORT_PROFILE_COLUMNS: actual.DRIVER_EXPORT_PROFILE_COLUMNS
+  };
+});
 jest.mock('./Header', () => {
   const ReactForHeader = jest.requireActual('react');
   const PropTypesForHeader = jest.requireActual('prop-types');
-  const HeaderMock = ({ onRefresh, isSyncing }) => ReactForHeader.createElement(
-    'button',
-    {
-      type: 'button', onClick: onRefresh, disabled: isSyncing, 'data-testid': 'refresh'
-    },
-    isSyncing ? 'syncing' : 'refresh'
+  const HeaderMock = ({
+    onRefresh,
+    onOpenExport,
+    isSyncing,
+    showExport = true
+  }) => ReactForHeader.createElement(
+    ReactForHeader.Fragment,
+    null,
+    ReactForHeader.createElement(
+      'button',
+      {
+        type: 'button', onClick: onRefresh, disabled: isSyncing, 'data-testid': 'refresh'
+      },
+      isSyncing ? 'syncing' : 'refresh'
+    ),
+    showExport && ReactForHeader.createElement('button', {
+      'data-testid': 'export', onClick: onOpenExport
+    }, 'export')
   );
   HeaderMock.propTypes = {
     onRefresh: PropTypesForHeader.func.isRequired,
-    isSyncing: PropTypesForHeader.bool
+    onOpenExport: PropTypesForHeader.func,
+    isSyncing: PropTypesForHeader.bool,
+    showExport: PropTypesForHeader.bool
   };
   return HeaderMock;
 });
@@ -107,8 +152,17 @@ describe('Driver Registry refresh behavior', () => {
   });
 
   beforeEach(() => {
+    mockPermissions = ['driver.read', 'driver.export'];
+    mockProfileReady = true;
+    mockProfileRevision = 0;
+    mockRefreshPermissions.mockReset();
+    mockRefreshPermissions.mockImplementation(async () => {
+      mockProfileRevision += 1;
+      return mockProfileReady ? { permissions: mockPermissions } : null;
+    });
     container = document.createElement('div');
     fetchDriversApi.mockReset();
+    exportDriversToExcel.mockReset();
   });
 
   afterEach(() => {
@@ -176,5 +230,66 @@ describe('Driver Registry refresh behavior', () => {
 
     expect(container.querySelector('[data-testid="drivers"]').textContent).toBe('000456');
     expect(container.querySelector('[data-testid="selected"]').textContent).toBe('');
+  });
+
+  it('does not expose export controls without driver.export permission', async () => {
+    mockPermissions = [];
+    await renderWithInitialDriver();
+    expect(container.querySelector('[data-testid="export"]')).toBeNull();
+  });
+
+  it('refreshes permissions before opening export and aborts if sensitive access is revoked during detail loading', async () => {
+    mockPermissions = ['driver.read', 'driver.export', 'driver.sensitive.read'];
+    await renderWithInitialDriver();
+    await act(async () => {
+      Simulate.click(container.querySelector('[data-testid="export"]'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector('[data-testid="confirm-export"]')).toBeTruthy();
+
+    let resolveExportDetails;
+    fetchDriversApi.mockReturnValueOnce(new Promise((resolve) => {
+      resolveExportDetails = resolve;
+    }));
+    await act(async () => {
+      Simulate.click(container.querySelector('[data-testid="confirm-export"]'));
+      await Promise.resolve();
+    });
+    expect(fetchDriversApi).toHaveBeenCalledWith({
+      keyword: '', page: 1, limit: 1000, includeExportDetails: true
+    });
+
+    mockPermissions = ['driver.read', 'driver.export'];
+    await act(async () => {
+      resolveExportDetails({
+        drivers: [{
+          EMPLOYEE_CODE: '000123',
+          IDENNO: 'SYNTHETIC_SENSITIVE_SENTINEL'
+        }]
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(exportDriversToExcel).not.toHaveBeenCalled();
+  });
+
+  it('does not generate an export if driver.export is revoked during detail loading', async () => {
+    mockPermissions = ['driver.read', 'driver.export', 'driver.sensitive.read'];
+    await renderWithInitialDriver();
+    await act(async () => {
+      Simulate.click(container.querySelector('[data-testid="export"]'));
+      await Promise.resolve();
+    });
+    let resolveExportDetails;
+    fetchDriversApi.mockReturnValueOnce(new Promise((resolve) => { resolveExportDetails = resolve; }));
+    await act(async () => {
+      Simulate.click(container.querySelector('[data-testid="confirm-export"]'));
+      await Promise.resolve();
+    });
+    mockPermissions = ['driver.read', 'driver.sensitive.read'];
+    await act(async () => {
+      resolveExportDetails({ drivers: [{ EMPLOYEE_CODE: '000123', FULL_NAME: 'Synthetic Driver' }] });
+      await Promise.resolve();
+    });
+    expect(exportDriversToExcel).not.toHaveBeenCalled();
   });
 });

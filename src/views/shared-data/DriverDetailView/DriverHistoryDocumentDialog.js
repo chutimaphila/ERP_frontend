@@ -35,8 +35,10 @@ import {
   localMsalAuthEnabled,
   productionErpAuthEnabled
 } from 'src/auth/developmentAuth';
+import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
 import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
+import { canReadSensitiveDriverInformation } from 'src/utils/permissions';
 import { deleteUserSignature, getUserSignature, saveUserSignature } from 'src/services/userSignatureService';
 import {
   A4_PREVIEW_WIDTH_PX,
@@ -229,6 +231,12 @@ function DriverHistoryDocumentDialog({
   onClose
 }) {
   const classes = useStyles();
+  const {
+    refreshPermissions,
+    getCurrentProfile,
+    getCurrentIdentity,
+    getProfileRevision
+  } = useDriverPermissionFreshness();
   const driverCode = driver && driver.CODE;
   const localProfileContext = useLocalAccountProfile();
   const erpAuthContext = useStandaloneErpAuth();
@@ -257,6 +265,10 @@ function DriverHistoryDocumentDialog({
     : '';
   const previewRef = useRef(null);
   const previewSurfaceRef = useRef(null);
+  const printRequestId = useRef(0);
+  const printInProgress = useRef(false);
+  const dialogOpen = useRef(open);
+  const componentMounted = useRef(true);
   const activeSessionKeyRef = useRef(signatureSessionKey);
   const signatureRequestIdRef = useRef(0);
   const draftSignatureRef = useRef('');
@@ -282,8 +294,28 @@ function DriverHistoryDocumentDialog({
   const [previewScale, setPreviewScale] = useState(1);
   const [documentZoom, setDocumentZoom] = useState(1);
   const [loadedDocumentHtml, setLoadedDocumentHtml] = useState('');
+  const [previewInvalidated, setPreviewInvalidated] = useState(false);
+  dialogOpen.current = open;
   activeSessionKeyRef.current = signatureSessionKey;
   draftSignatureRef.current = draftSignature;
+
+  useEffect(() => {
+    componentMounted.current = true;
+    return () => {
+      componentMounted.current = false;
+      printRequestId.current += 1;
+      printInProgress.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      printRequestId.current += 1;
+      printInProgress.current = false;
+      return;
+    }
+    setPreviewInvalidated(false);
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!open) return undefined;
@@ -454,13 +486,16 @@ function DriverHistoryDocumentDialog({
     };
   }, [open]);
 
-  const documentHtml = useMemo(() => buildDriverHistoryDocumentHtml(driver, {
-    photoUrl,
-    signatureDataUrl: appliedSignature ? appliedSignature.signatureImage : '',
-    signatureName: appliedSignature ? appliedSignature.signatureName : '',
-    preview: true,
-    previewScale: previewScale * documentZoom
-  }), [driver, photoUrl, appliedSignature, previewScale, documentZoom]);
+  const documentHtml = useMemo(() => {
+    if (previewInvalidated) return '';
+    return buildDriverHistoryDocumentHtml(driver, {
+      photoUrl,
+      signatureDataUrl: appliedSignature ? appliedSignature.signatureImage : '',
+      signatureName: appliedSignature ? appliedSignature.signatureName : '',
+      preview: true,
+      previewScale: previewScale * documentZoom
+    });
+  }, [driver, photoUrl, appliedSignature, previewScale, documentZoom, previewInvalidated]);
   const previewIsCurrent = loadedDocumentHtml === documentHtml;
 
   const handleScannerConfirm = (imageDraft) => {
@@ -621,17 +656,71 @@ function DriverHistoryDocumentDialog({
     }
   };
 
-  const printDocument = () => {
-    if (!previewIsCurrent || signatureSaving || signatureDeleting
-      || signatureLoadState === 'loading') return;
+  const invalidateRestrictedPreview = () => {
+    printRequestId.current += 1;
+    printInProgress.current = false;
+    setPreviewInvalidated(true);
+    setLoadedDocumentHtml('');
+    setAppliedSignature(null);
+    setDraftSignature('');
+    setDraftSignatureHasTransparency(false);
     const previewWindow = previewRef.current && previewRef.current.contentWindow;
     if (previewWindow) {
-      previewWindow.focus();
-      previewWindow.print();
+      try {
+        previewWindow.document.open();
+        previewWindow.document.write('');
+        previewWindow.document.close();
+      } catch (error) {
+        // Clearing iframe srcDoc below remains the fallback when direct access is unavailable.
+      }
+    }
+    onClose();
+  };
+
+  const printDocument = async () => {
+    if (!previewIsCurrent || previewInvalidated || signatureSaving || signatureDeleting
+      || signatureLoadState === 'loading' || printInProgress.current) return;
+    const initialProfile = getCurrentProfile();
+    const initialIdentity = getCurrentIdentity();
+    if (!initialIdentity || !canReadSensitiveDriverInformation(initialProfile)) {
+      invalidateRestrictedPreview();
+      return;
+    }
+
+    printInProgress.current = true;
+    const requestId = ++printRequestId.current;
+    try {
+      const freshProfile = await refreshPermissions();
+      const latestProfile = getCurrentProfile();
+      const latestIdentity = getCurrentIdentity();
+      const revisionAfterRefresh = getProfileRevision();
+      if (!freshProfile || !latestProfile || !componentMounted.current || !dialogOpen.current
+        || printRequestId.current !== requestId
+        || latestIdentity !== initialIdentity
+        || !canReadSensitiveDriverInformation(freshProfile)
+        || !canReadSensitiveDriverInformation(latestProfile)) {
+        invalidateRestrictedPreview();
+        return;
+      }
+      if (getProfileRevision() !== revisionAfterRefresh) {
+        invalidateRestrictedPreview();
+        return;
+      }
+      const previewWindow = previewRef.current && previewRef.current.contentWindow;
+      if (previewWindow && previewIsCurrent && !previewInvalidated
+        && dialogOpen.current && printRequestId.current === requestId) {
+        previewWindow.focus();
+        previewWindow.print();
+      }
+    } catch (error) {
+      invalidateRestrictedPreview();
+    } finally {
+      if (printRequestId.current === requestId) printInProgress.current = false;
     }
   };
 
   const handlePreviewLoad = () => {
+    if (previewInvalidated) return;
     const previewWindow = previewRef.current && previewRef.current.contentWindow;
     const previewDocument = previewWindow && previewWindow.document;
     if (!previewWindow || !previewDocument) return;
@@ -720,7 +809,7 @@ function DriverHistoryDocumentDialog({
             <iframe
               ref={previewRef}
               className={classes.preview}
-              srcDoc={documentHtml}
+              srcDoc={previewInvalidated ? '' : documentHtml}
               title="ตัวอย่างแบบประวัติผู้ประจำรถ"
               onLoad={handlePreviewLoad}
             />
@@ -936,6 +1025,7 @@ function DriverHistoryDocumentDialog({
       <DialogActions>
         <Button onClick={onClose}>ปิด</Button>
         <Button
+          aria-label="Print driver history document"
           onClick={printDocument}
           color="primary"
           variant="contained"

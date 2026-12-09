@@ -154,7 +154,7 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function Header({
-  className, onRefresh, onOpenExport, isSyncing, ...rest
+  className, onRefresh, onOpenExport, isSyncing, showExport = true, ...rest
 }) {
   const classes = useStyles();
 
@@ -197,13 +197,13 @@ function Header({
                 คลิกเมื่อมีการอัปเดตข้อมูลในฐานข้อมูล
               </Typography>
             </Box>
-            <Button
+            {showExport && <Button
               className={clsx(classes.actionButton, classes.exportButton)}
               startIcon={<ExcelIcon />}
               onClick={() => onOpenExport('EXCEL')}
             >
               ส่งออก Excel
-            </Button>
+            </Button>}
           </Box>
         </Grid>
       </Grid>
@@ -215,7 +215,8 @@ Header.propTypes = {
   className: PropTypes.string,
   onRefresh: PropTypes.func.isRequired,
   onOpenExport: PropTypes.func.isRequired,
-  isSyncing: PropTypes.bool
+  isSyncing: PropTypes.bool,
+  showExport: PropTypes.bool
 };
 
 Header.defaultProps = {

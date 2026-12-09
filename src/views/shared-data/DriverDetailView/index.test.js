@@ -12,6 +12,12 @@ import { evaluateLicense } from 'src/utils/expiryDate';
 import DriverDetailView from './index';
 
 const mockHistoryPush = jest.fn();
+let mockPermissions = ['driver.read', 'driver.sensitive.read'];
+let mockProfileReady = true;
+let mockProfileRevision = 0;
+const mockRefreshPermissions = jest.fn();
+const mockGetProfileRevision = () => mockProfileRevision;
+const mockGetCurrentProfile = () => ({ permissions: mockPermissions });
 let mockCode = 'public_CODE_012';
 const fixture = {
   CODE: mockCode,
@@ -52,6 +58,13 @@ const fixture = {
 jest.mock('react-router-dom', () => ({
   useParams: () => ({ code: mockCode }),
   useHistory: () => ({ push: mockHistoryPush })
+}));
+jest.mock('src/auth/useDriverPermissionFreshness', () => () => ({
+  user: mockProfileReady ? { permissions: mockPermissions } : null,
+  profileReady: mockProfileReady,
+  refreshPermissions: mockRefreshPermissions,
+  getProfileRevision: mockGetProfileRevision,
+  getCurrentProfile: mockGetCurrentProfile
 }));
 jest.mock('src/services/driverService', () => ({
   getDriverByCode: jest.fn(),
@@ -253,6 +266,14 @@ describe('DriverDetailView approved data presentation', () => {
   let container;
 
   beforeEach(() => {
+    mockPermissions = ['driver.read', 'driver.sensitive.read'];
+    mockProfileReady = true;
+    mockProfileRevision = 0;
+    mockRefreshPermissions.mockReset();
+    mockRefreshPermissions.mockImplementation(async () => {
+      mockProfileRevision += 1;
+      return mockProfileReady ? { permissions: mockPermissions } : null;
+    });
     mockCode = 'public_CODE_012';
     window.innerWidth = 1024;
     container = document.createElement('div');
@@ -283,11 +304,12 @@ describe('DriverDetailView approved data presentation', () => {
 
     await act(async () => {
       ReactDOM.render(<DriverDetailView />, container);
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     await act(async () => {
       resolveRequest(driver);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
   };
 
@@ -317,6 +339,7 @@ describe('DriverDetailView approved data presentation', () => {
       );
       expect(pdfButton).toBeTruthy();
       await act(async () => Simulate.click(pdfButton));
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
       expect(container.textContent).toContain('ออกเอกสารประวัติผู้ประจำรถ');
       expect(container.querySelector('iframe[title="ตัวอย่างแบบประวัติผู้ประจำรถ"]')).toBeTruthy();
       expect(getDriverHealthCheckDocument).not.toHaveBeenCalled();
@@ -505,10 +528,36 @@ describe('DriverDetailView approved data presentation', () => {
     const viewButton = container.querySelector('[aria-label="View health-check document"]');
     await act(async () => {
       Simulate.click(viewButton);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(mockHistoryPush).not.toHaveBeenCalled();
     expect(getDriverHealthCheckDocument).toHaveBeenCalledWith('SENTINEL_HEALTHCHECKUP_NAME');
+  });
+
+  it('rejects a restricted document response that arrives after permission revocation', async () => {
+    await renderResolved(fixture);
+    let resolveDocument;
+    getDriverHealthCheckDocument.mockReturnValue(new Promise((resolve) => {
+      resolveDocument = resolve;
+    }));
+    const button = container.querySelector('[aria-label="View health-check document"]');
+    await act(async () => {
+      Simulate.click(button);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(getDriverHealthCheckDocument).toHaveBeenCalledTimes(1);
+    mockPermissions = ['driver.read'];
+    mockProfileRevision += 1;
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView />, container);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      resolveDocument(new Blob(['synthetic document'], { type: 'application/pdf' }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
   it(
@@ -522,7 +571,7 @@ describe('DriverDetailView approved data presentation', () => {
       const button = container.querySelector('[aria-label="View criminal record document"]');
       await act(async () => {
         Simulate.click(button);
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(getDriverEmployeeDocument).toHaveBeenCalledTimes(1);
       expect(getDriverEmployeeDocument).toHaveBeenCalledWith(
@@ -548,7 +597,7 @@ describe('DriverDetailView approved data presentation', () => {
       expect(button).toBeTruthy();
       await act(async () => {
         Simulate.click(button);
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(getDriverEmployeeDocument).toHaveBeenCalledWith(
         'SENTINEL_DRIVINGLICENSE_NAME', 'drivinglicense'
@@ -585,7 +634,7 @@ describe('DriverDetailView approved data presentation', () => {
     const button = container.querySelector('[aria-label="View criminal record document"]');
     await act(async () => {
       Simulate.click(button);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(container.querySelector('[role="alert"]').textContent)
       .toBe('ไม่มีสิทธิ์เข้าถึงเอกสารนี้');
@@ -661,7 +710,7 @@ describe('DriverDetailView approved data presentation', () => {
 
     await act(async () => {
       Simulate.click(button);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(getDriverHealthCheckDocument).toHaveBeenCalledTimes(1);
@@ -687,7 +736,7 @@ describe('DriverDetailView approved data presentation', () => {
     const button = container.querySelector('[aria-label="View health-check document"]');
     await act(async () => {
       Simulate.click(button);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(container.querySelector('[data-full-screen]')
@@ -710,7 +759,7 @@ describe('DriverDetailView approved data presentation', () => {
     const viewButton = container.querySelector('[aria-label="View health-check document"]');
     await act(async () => {
       Simulate.click(viewButton);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
     const closeButton = container.querySelector('[aria-label="Close PDF viewer"]');
     expect(closeButton).toBeTruthy();
@@ -727,7 +776,7 @@ describe('DriverDetailView approved data presentation', () => {
     const viewButton = container.querySelector('[aria-label="View health-check document"]');
     await act(async () => {
       Simulate.click(viewButton);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     await act(async () => Simulate.keyDown(
@@ -749,6 +798,7 @@ describe('DriverDetailView approved data presentation', () => {
     await act(async () => {
       Simulate.click(button);
       Simulate.click(button);
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(getDriverHealthCheckDocument).toHaveBeenCalledTimes(1);
 
@@ -764,7 +814,10 @@ describe('DriverDetailView approved data presentation', () => {
     }));
     await renderResolved(fixture);
     const button = container.querySelector('[aria-label="View health-check document"]');
-    await act(async () => Simulate.click(button));
+    await act(async () => {
+      Simulate.click(button);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
 
     mockCode = 'NEXT_SYNTHETIC_CODE';
     getDriverByCode.mockResolvedValue({ ...fixture, CODE: mockCode });
@@ -786,7 +839,7 @@ describe('DriverDetailView approved data presentation', () => {
 
     await act(async () => {
       Simulate.click(button);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(container.textContent).toContain('ใบตรวจสุขภาพ');
@@ -805,6 +858,100 @@ describe('DriverDetailView approved data presentation', () => {
     const backButton = container.querySelector('button');
     await act(async () => Simulate.click(backButton));
     expect(mockHistoryPush).toHaveBeenCalledWith('/app/safety/drivers');
+  });
+
+  it('hides sensitive cards and restricted document controls without sensitive permission', async () => {
+    mockPermissions = ['driver.read'];
+    await renderResolved({
+      ...fixture,
+      IDENNO: 'SYNTHETIC_ID_NUMBER',
+      BDATE: '1990-01-02',
+      ADDRESS: 'SYNTHETIC_HOME_ADDRESS',
+      BANK_ACCOUNT: 'SYNTHETIC_BANK_ACCOUNT',
+      BANK_NAME: 'SYNTHETIC_BANK_NAME',
+      BANK_OWNER: 'SYNTHETIC_BANK_OWNER'
+    });
+
+    expect(container.textContent).not.toContain('SYNTHETIC_ID_NUMBER');
+    expect(container.textContent).not.toContain('SYNTHETIC_HOME_ADDRESS');
+    expect(container.textContent).not.toContain('SYNTHETIC_BANK_ACCOUNT');
+    expect(container.textContent).not.toContain('SYNTHETIC_BANK_NAME');
+    expect(container.textContent).not.toContain('SYNTHETIC_BANK_OWNER');
+    expect(container.textContent).toContain('0000123456');
+    expect(container.textContent).toContain('2026/06/15');
+    expect(container.querySelector('[aria-label="View ID card document"]')).toBeNull();
+    expect(container.querySelector('[aria-label="View driving license document"]')).toBeNull();
+    expect(container.querySelector('[aria-label="View health-check document"]')).toBeNull();
+    expect(container.querySelector('[aria-label="View criminal record document"]')).toBeNull();
+    expect(container.textContent).not.toContain('SENTINEL_HEALTHCHECKUP_NAME');
+    expect(container.textContent).not.toContain('SENTINEL_CRIMINALRECORD_NAME');
+    expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
+    expect(getDriverHealthCheckDocument).not.toHaveBeenCalled();
+    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME');
+  });
+
+  it('does not request driver details while authenticated permissions are unresolved', async () => {
+    mockProfileReady = false;
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView />, container);
+      await Promise.resolve();
+    });
+    expect(getDriverByCode).not.toHaveBeenCalled();
+    expect(container.querySelector('[aria-label="View ID card document"]')).toBeNull();
+  });
+
+  it('does not load detail when the current profile permission check fails', async () => {
+    mockRefreshPermissions.mockResolvedValue(null);
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView />, container);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(getDriverByCode).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Unable to verify current Driver Information permissions');
+    expect(container.textContent).not.toContain('SENTINEL_HEALTHCHECKUP_NAME');
+  });
+
+  it('discards an authorized detail response that arrives after sensitive permission revocation', async () => {
+    let resolveDetail;
+    getDriverByCode.mockReturnValue(new Promise((resolve) => { resolveDetail = resolve; }));
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView />, container);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(getDriverByCode).toHaveBeenCalledTimes(1);
+    mockPermissions = ['driver.read'];
+    mockProfileRevision += 1;
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView />, container);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      resolveDetail({ ...fixture, IDENNO: 'SYNTHETIC_LATE_REVOKED_VALUE' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.textContent).not.toContain('SYNTHETIC_LATE_REVOKED_VALUE');
+    expect(container.querySelector('[aria-label="View ID card document"]')).toBeNull();
+  });
+
+  it('clears sensitive details and closes document dialogs when permission is revoked', async () => {
+    await renderResolved({ ...fixture, IDENNO: 'SYNTHETIC_REVOKED_ID' });
+    const historyButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent.includes('ออกเอกสารประวัติผู้ประจำรถ')
+    );
+    expect(historyButton).toBeTruthy();
+    await act(async () => {
+      Simulate.click(historyButton);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    mockPermissions = ['driver.read'];
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView />, container);
+    });
+
+    expect(container.textContent).not.toContain('SYNTHETIC_REVOKED_ID');
+    expect(container.querySelector('iframe[title="ตัวอย่างแบบประวัติผู้ประจำรถ"]')).toBeNull();
+    expect(container.querySelector('[aria-label="View ID card document"]')).toBeNull();
   });
 
   it('renders missing-driver state for a null service result', async () => {
