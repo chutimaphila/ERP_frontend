@@ -8,7 +8,7 @@ import React, {
   useState
 } from 'react';
 import PropTypes from 'prop-types';
-import { EventType, InteractionStatus } from '@azure/msal-browser';
+import { EventType, InteractionStatus, InteractionType } from '@azure/msal-browser';
 import { useMsal } from '@azure/msal-react';
 import { useHistory } from 'react-router-dom';
 import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
@@ -61,6 +61,7 @@ export function StandaloneErpAuthProvider({ children }) {
   const restoreStarted = useRef(false);
   const loginInProgress = useRef(false);
   const loginResultHandled = useRef(new Set());
+  const loginNonceInProgress = useRef(null);
   const loginResultSeen = useRef(false);
   const mounted = useRef(false);
 
@@ -141,18 +142,20 @@ export function StandaloneErpAuthProvider({ children }) {
     let expectedNonce = null;
     try {
       expectedNonce = window.sessionStorage.getItem(PENDING_NONCE_KEY);
-      clearPendingNonce();
     } catch (storageError) {
-      clearPendingNonce();
+      expectedNonce = null;
     }
 
     if (!expectedNonce || !result || !result.account || !result.idToken
       || nonceClaim !== expectedNonce) {
+      clearPendingNonce();
       loginInProgress.current = false;
       setStatus('anonymous');
       setError('Microsoft sign-in could not be verified. Please sign in again.');
       return;
     }
+    if (loginNonceInProgress.current === expectedNonce) return;
+    loginNonceInProgress.current = expectedNonce;
 
     setStatus('authenticating');
     clearUser();
@@ -170,6 +173,8 @@ export function StandaloneErpAuthProvider({ children }) {
       setStatus('anonymous');
       setError(authErrorMessage(loginError));
     } finally {
+      clearPendingNonce();
+      loginNonceInProgress.current = null;
       loginInProgress.current = false;
     }
   }, [acceptProfile, clearUser, history]);
@@ -179,6 +184,21 @@ export function StandaloneErpAuthProvider({ children }) {
   useEffect(() => {
     if (!instance || typeof instance.addEventCallback !== 'function') return undefined;
     const callbackId = instance.addEventCallback((message) => {
+      if (message.eventType === EventType.ACQUIRE_TOKEN_SUCCESS
+        && message.interactionType === InteractionType.Redirect) {
+        let expectedNonce = null;
+        try {
+          expectedNonce = window.sessionStorage.getItem(PENDING_NONCE_KEY);
+        } catch (storageError) {
+          return;
+        }
+        const result = message.payload;
+        if (expectedNonce && result && result.idTokenClaims
+          && result.idTokenClaims.nonce === expectedNonce) {
+          handleLoginResult(result);
+        }
+        return;
+      }
       if (message.eventType !== EventType.LOGIN_FAILURE) return;
       let hasPendingNonce = false;
       try {
@@ -196,7 +216,7 @@ export function StandaloneErpAuthProvider({ children }) {
     return () => {
       if (callbackId) instance.removeEventCallback(callbackId);
     };
-  }, [instance]);
+  }, [handleLoginResult, instance]);
 
   useEffect(() => {
     if (inProgress !== InteractionStatus.None || restoreStarted.current

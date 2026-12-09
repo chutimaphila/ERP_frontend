@@ -13,6 +13,7 @@ import departmentModuleRoutes from 'src/views/departmentModules/routes';
 const routesConfig = [
   {
     exact: true,
+    guard: AuthGuard,
     path: '/',
     component: () => <Redirect to="/app/safety/drivers" />
   },

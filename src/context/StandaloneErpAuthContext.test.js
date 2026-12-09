@@ -3,6 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
+import { EventType, InteractionStatus, InteractionType } from '@azure/msal-browser';
 import { useMsal } from '@azure/msal-react';
 import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
 import { subscribeToDriverAuthorizationFailure } from 'src/utils/erpSessionEvents';
@@ -48,6 +49,7 @@ const profile = {
 describe('Standalone ERP authentication lifecycle', () => {
   let container;
   let instance;
+  let msalEventCallback;
   let activeMessage;
   let authorizationFailure;
   let unsubscribeLogin;
@@ -59,7 +61,10 @@ describe('Standalone ERP authentication lifecycle', () => {
     window.sessionStorage.clear();
     jest.clearAllMocks();
     instance = {
-      addEventCallback: jest.fn(() => 'msal-callback'),
+      addEventCallback: jest.fn((callback) => {
+        msalEventCallback = callback;
+        return 'msal-callback';
+      }),
       removeEventCallback: jest.fn(),
       getActiveAccount: jest.fn(() => ({ homeAccountId: 'account-1' })),
       loginRedirect: jest.fn()
@@ -112,6 +117,141 @@ describe('Standalone ERP authentication lifecycle', () => {
     expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
     expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
     expect(container.textContent).toBe('anonymous:anonymous:');
+  });
+
+  it('waits for the MSAL redirect result during Startup and does not race profile restoration', async () => {
+    let resolveExchange;
+    exchangeStandaloneErpIdToken.mockReturnValue(new Promise((resolve) => {
+      resolveExchange = resolve;
+    }));
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.Startup });
+
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    expect(restoreStandaloneErpProfile).not.toHaveBeenCalled();
+
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'synthetic-nonce');
+    let loginResultPromise;
+    act(() => {
+      loginResultPromise = activeMessage({
+        uniqueId: 'synthetic-login-result',
+        account: { homeAccountId: 'synthetic-account' },
+        idToken: 'synthetic-id-token',
+        idTokenClaims: { nonce: 'synthetic-nonce' }
+      });
+    });
+
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.None });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    expect(restoreStandaloneErpProfile).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBe('synthetic-nonce');
+
+    await act(async () => {
+      resolveExchange();
+      await loginResultPromise;
+    });
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledTimes(1);
+    expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
+    expect(container.textContent).toBe('authenticated:driver.read:');
+  });
+
+  it('handles a redirect result reported as ACQUIRE_TOKEN_SUCCESS when its pending nonce matches', async () => {
+    let resolveExchange;
+    let resolveProfile;
+    exchangeStandaloneErpIdToken.mockReturnValue(new Promise((resolve) => {
+      resolveExchange = resolve;
+    }));
+    restoreStandaloneErpProfile.mockReturnValue(new Promise((resolve) => {
+      resolveProfile = resolve;
+    }));
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.Startup });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    expect(restoreStandaloneErpProfile).not.toHaveBeenCalled();
+
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'synthetic-nonce');
+    await act(async () => {
+      msalEventCallback({
+        eventType: EventType.ACQUIRE_TOKEN_SUCCESS,
+        interactionType: InteractionType.Redirect,
+        payload: {
+          uniqueId: 'cached-account-login-result',
+          account: { homeAccountId: 'cached-account' },
+          idToken: 'synthetic-id-token',
+          idTokenClaims: { nonce: 'synthetic-nonce' }
+        }
+      });
+      await Promise.resolve();
+    });
+
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledTimes(1);
+    expect(restoreStandaloneErpProfile).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBe('synthetic-nonce');
+
+    await act(async () => {
+      msalEventCallback({
+        eventType: EventType.ACQUIRE_TOKEN_SUCCESS,
+        interactionType: InteractionType.Redirect,
+        payload: {
+          uniqueId: 'duplicate-cached-account-login-result',
+          account: { homeAccountId: 'cached-account' },
+          idToken: 'synthetic-id-token',
+          idTokenClaims: { nonce: 'synthetic-nonce' }
+        }
+      });
+      await Promise.resolve();
+    });
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveExchange();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBe('synthetic-nonce');
+
+    await act(async () => {
+      resolveProfile(profile);
+      await Promise.resolve();
+    });
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
+    expect(container.textContent).toBe('authenticated:driver.read:');
+  });
+
+  it('ignores a silent ACQUIRE_TOKEN_SUCCESS even if its nonce matches a pending redirect', async () => {
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.Startup });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'synthetic-nonce');
+
+    await act(async () => {
+      msalEventCallback({
+        eventType: EventType.ACQUIRE_TOKEN_SUCCESS,
+        interactionType: InteractionType.Silent,
+        payload: {
+          uniqueId: 'synthetic-silent-result',
+          account: { homeAccountId: 'cached-account' },
+          idToken: 'synthetic-id-token',
+          idTokenClaims: { nonce: 'synthetic-nonce' }
+        }
+      });
+      await Promise.resolve();
+    });
+
+    expect(exchangeStandaloneErpIdToken).not.toHaveBeenCalled();
+    expect(restoreStandaloneErpProfile).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBe('synthetic-nonce');
   });
 
   it('removes both MSAL and authorization listeners on unmount', () => {
