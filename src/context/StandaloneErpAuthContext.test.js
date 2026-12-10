@@ -2,7 +2,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { EventType, InteractionStatus, InteractionType } from '@azure/msal-browser';
 import { useMsal } from '@azure/msal-react';
 import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
@@ -10,8 +10,10 @@ import { subscribeToDriverAuthorizationFailure } from 'src/utils/erpSessionEvent
 import {
   exchangeStandaloneErpIdToken,
   logoutStandaloneErpSession,
+  requestStandaloneErpChallenge,
   restoreStandaloneErpProfile
 } from 'src/services/standaloneErpAuthService';
+import { AUTH_RETURN_PATH_KEY } from 'src/utils/authReturnPath';
 import {
   StandaloneErpAuthProvider,
   useStandaloneErpAuth
@@ -33,8 +35,13 @@ jest.mock('src/services/standaloneErpAuthService', () => ({
 
 function AuthConsumer() {
   AuthConsumer.value = useStandaloneErpAuth();
+  const location = useLocation();
   const { user, status, error } = AuthConsumer.value;
-  return <div>{`${status}:${user ? user.permissions.join(',') : 'anonymous'}:${error || ''}`}</div>;
+  return (
+    <div data-path={`${location.pathname}${location.search}${location.hash}`}>
+      {`${status}:${user ? user.permissions.join(',') : 'anonymous'}:${error || ''}`}
+    </div>
+  );
 }
 
 const profile = {
@@ -60,6 +67,10 @@ describe('Standalone ERP authentication lifecycle', () => {
     document.body.appendChild(container);
     window.sessionStorage.clear();
     jest.clearAllMocks();
+    exchangeStandaloneErpIdToken.mockReset().mockResolvedValue(undefined);
+    logoutStandaloneErpSession.mockReset();
+    requestStandaloneErpChallenge.mockReset();
+    restoreStandaloneErpProfile.mockReset();
     instance = {
       addEventCallback: jest.fn((callback) => {
         msalEventCallback = callback;
@@ -89,9 +100,9 @@ describe('Standalone ERP authentication lifecycle', () => {
     container.remove();
   });
 
-  function renderProvider() {
+  function renderProvider(initialEntry = '/') {
     ReactDOM.render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <StandaloneErpAuthProvider><AuthConsumer /></StandaloneErpAuthProvider>
       </MemoryRouter>,
       container
@@ -154,7 +165,9 @@ describe('Standalone ERP authentication lifecycle', () => {
       await Promise.resolve();
     });
     let resolveRefresh;
-    restoreStandaloneErpProfile.mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve; }));
+    restoreStandaloneErpProfile.mockReturnValueOnce(new Promise((resolve) => {
+      resolveRefresh = resolve;
+    }));
     let refresh;
     await act(async () => {
       refresh = AuthConsumer.value.refreshProfile();
@@ -223,6 +236,102 @@ describe('Standalone ERP authentication lifecycle', () => {
     expect(container.textContent).toBe('authenticated:driver.read:');
   });
 
+  it('rejects a redirect result whose nonce does not match the pending challenge', async () => {
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.Startup });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'expected-nonce');
+
+    await act(async () => {
+      activeMessage({
+        uniqueId: 'nonce-mismatch-result',
+        account: { homeAccountId: 'account-1' },
+        idToken: 'synthetic-id-token',
+        idTokenClaims: { nonce: 'different-nonce' }
+      });
+      await Promise.resolve();
+    });
+
+    expect(exchangeStandaloneErpIdToken).not.toHaveBeenCalled();
+    expect(restoreStandaloneErpProfile).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
+    expect(container.textContent).toContain('Microsoft sign-in could not be verified.');
+  });
+
+  it('clears the challenge and remains anonymous when Microsoft login is cancelled', async () => {
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.Startup });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    restoreStandaloneErpProfile.mockClear();
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'synthetic-nonce');
+
+    await act(async () => {
+      msalEventCallback({ eventType: EventType.LOGIN_FAILURE, payload: { errorCode: 'user_cancelled' } });
+      await Promise.resolve();
+    });
+
+    expect(exchangeStandaloneErpIdToken).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
+    expect(container.textContent).toContain('Microsoft sign-in was cancelled or could not be completed.');
+  });
+
+  it('does not start Microsoft redirect when the Backend challenge request fails', async () => {
+    requestStandaloneErpChallenge.mockRejectedValueOnce({ status: 503, code: 'HTTP_503' });
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.Startup });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+
+    await act(async () => { await AuthConsumer.value.startLogin(); });
+
+    expect(requestStandaloneErpChallenge).toHaveBeenCalledTimes(1);
+    expect(instance.loginRedirect).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
+    expect(container.textContent).toContain('Unable to connect to ERP authentication.');
+  });
+
+  it.each([
+    [401, 'Microsoft sign-in was not accepted for an eligible ERP account.'],
+    [503, 'Unable to connect to ERP authentication. Please try again later.']
+  ])('keeps the user anonymous when Backend ID-token exchange returns HTTP %s', async (status, message) => {
+    let resolveInitialRestore;
+    restoreStandaloneErpProfile.mockReturnValueOnce(new Promise((resolve) => {
+      resolveInitialRestore = resolve;
+    }));
+    exchangeStandaloneErpIdToken.mockRejectedValueOnce({ status, code: `HTTP_${status}` });
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.None });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'synthetic-nonce');
+
+    await act(async () => {
+      await activeMessage({
+        uniqueId: `backend-failure-${status}`,
+        account: { homeAccountId: 'account-1' },
+        idToken: 'synthetic-id-token',
+        idTokenClaims: { nonce: 'synthetic-nonce' }
+      });
+    });
+
+    await act(async () => {
+      resolveInitialRestore(profile);
+      await Promise.resolve();
+    });
+
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
+    expect(container.textContent).toContain(message);
+    expect(container.textContent).toContain('anonymous:anonymous:');
+  });
+
   it('handles a redirect result reported as ACQUIRE_TOKEN_SUCCESS when its pending nonce matches', async () => {
     let resolveExchange;
     let resolveProfile;
@@ -287,6 +396,45 @@ describe('Standalone ERP authentication lifecycle', () => {
     });
     expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
     expect(container.textContent).toBe('authenticated:driver.read:');
+
+    await act(async () => {
+      activeMessage({
+        uniqueId: 'late-duplicate-redirect-result',
+        account: { homeAccountId: 'cached-account' },
+        idToken: 'synthetic-id-token',
+        idTokenClaims: { nonce: 'synthetic-nonce' }
+      });
+      await Promise.resolve();
+    });
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledTimes(1);
+    expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toBe('authenticated:driver.read:');
+  });
+
+  it('restores the validated protected destination after Backend profile restoration', async () => {
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.Startup });
+    window.sessionStorage.setItem(AUTH_RETURN_PATH_KEY, '/app/master-data/drivers?view=active#results');
+    await act(async () => {
+      renderProvider('/app/master-data/drivers?view=active#results');
+      await Promise.resolve();
+    });
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'synthetic-nonce');
+    await act(async () => {
+      activeMessage({
+        uniqueId: 'deep-link-login-result',
+        account: { homeAccountId: 'account-1' },
+        idToken: 'synthetic-id-token',
+        idTokenClaims: { nonce: 'synthetic-nonce' }
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledTimes(1);
+    expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
+    expect(container.firstChild.getAttribute('data-path'))
+      .toBe('/app/master-data/drivers?view=active#results');
+    expect(window.sessionStorage.getItem(AUTH_RETURN_PATH_KEY)).toBeNull();
   });
 
   it('ignores a silent ACQUIRE_TOKEN_SUCCESS even if its nonce matches a pending redirect', async () => {
@@ -357,8 +505,10 @@ describe('Standalone ERP authentication lifecycle', () => {
       await Promise.resolve();
     });
     logoutStandaloneErpSession.mockResolvedValue(undefined);
+    window.sessionStorage.setItem(AUTH_RETURN_PATH_KEY, '/app/master-data/drivers');
     await act(async () => { await AuthConsumer.value.logout(); });
     expect(logoutStandaloneErpSession).toHaveBeenCalledWith(profile.csrfToken);
+    expect(window.sessionStorage.getItem(AUTH_RETURN_PATH_KEY)).toBeNull();
     expect(container.textContent).toBe('anonymous:anonymous:');
   });
 

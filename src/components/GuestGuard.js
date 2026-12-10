@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { Redirect } from 'react-router-dom';
+import { Redirect, useLocation } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import SplashScreen from 'src/components/SplashScreen';
 import {
@@ -11,6 +11,11 @@ import {
 import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
 import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
+import {
+  clearAuthReturnPath,
+  storeAuthReturnPath,
+  validateAuthReturnPath
+} from 'src/utils/authReturnPath';
 
 function LegacyGuestGuard({ children }) {
   const account = useSelector((state) => state.account);
@@ -35,8 +40,12 @@ function LocalMsalGuestGuard({ children }) {
 
 function ProductionErpGuestGuard({ children }) {
   const auth = useStandaloneErpAuth();
+  const location = useLocation();
+  const stateReturnTo = location.state && validateAuthReturnPath(location.state.returnTo);
   if (['loading', 'authenticating', 'logging-out'].includes(auth.status)) return <SplashScreen />;
-  if (auth.status === 'authenticated') return <Redirect to="/app" />;
+  if (stateReturnTo) storeAuthReturnPath(stateReturnTo);
+  else if (location.pathname === '/login') clearAuthReturnPath();
+  if (auth.status === 'authenticated') return <Redirect to={stateReturnTo || '/app'} />;
   return children;
 }
 

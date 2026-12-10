@@ -11,6 +11,7 @@ import PropTypes from 'prop-types';
 import { EventType, InteractionStatus, InteractionType } from '@azure/msal-browser';
 import { useMsal } from '@azure/msal-react';
 import { useHistory } from 'react-router-dom';
+import { IS_DEVELOPMENT } from 'src/config';
 import { subscribeToMsalLoginResult } from 'src/auth/msalLoginResultBridge';
 import {
   exchangeStandaloneErpIdToken,
@@ -19,8 +20,25 @@ import {
   restoreStandaloneErpProfile
 } from 'src/services/standaloneErpAuthService';
 import { subscribeToDriverAuthorizationFailure } from 'src/utils/erpSessionEvents';
+import { clearAuthReturnPath, consumeAuthReturnPath } from 'src/utils/authReturnPath';
 
 const PENDING_NONCE_KEY = 'erp.standalone.pending-nonce';
+
+function logAuthEvent(message, details = {}) {
+  if (!IS_DEVELOPMENT) return;
+  // eslint-disable-next-line no-console
+  console.info(`[SAFE-OP] ${message}`, details);
+}
+
+function logAuthFailure(message, error) {
+  if (!IS_DEVELOPMENT) return;
+  // eslint-disable-next-line no-console
+  console.error(`[SAFE-OP] ${message}`, {
+    httpStatus: (error && (error.status || error.httpStatus)) || null,
+    errorCode: (error && (error.code || error.errorCode)) || 'AUTHENTICATION_ERROR'
+  });
+}
+
 const AuthContext = createContext({
   user: null,
   status: 'loading',
@@ -61,6 +79,7 @@ export function StandaloneErpAuthProvider({ children }) {
   const restoreStarted = useRef(false);
   const loginInProgress = useRef(false);
   const loginResultHandled = useRef(new Set());
+  const loginNonceHandled = useRef(new Set());
   const loginNonceInProgress = useRef(null);
   const loginResultSeen = useRef(false);
   const mounted = useRef(false);
@@ -127,13 +146,19 @@ export function StandaloneErpAuthProvider({ children }) {
 
   const restoreSession = useCallback(async ({ showLoading = true } = {}) => {
     if (showLoading) setStatus('loading');
+    const requestedRevision = profileRevision.current;
+    logAuthEvent('Profile restoration started');
     try {
       const profile = await restoreStandaloneErpProfile();
-      if (!mounted.current) return null;
+      if (!mounted.current || profileRevision.current !== requestedRevision
+        || loginInProgress.current || loginResultSeen.current) return null;
       acceptProfile(profile);
+      logAuthEvent('Profile restoration succeeded');
       return profile;
     } catch (restoreError) {
-      if (!mounted.current) return null;
+      if (!mounted.current || profileRevision.current !== requestedRevision
+        || loginInProgress.current || loginResultSeen.current) return null;
+      logAuthFailure('Profile restoration failed', restoreError);
       if (restoreError.status === 401 || restoreError.status === 404) {
         clearUser();
         setStatus('anonymous');
@@ -153,14 +178,18 @@ export function StandaloneErpAuthProvider({ children }) {
     setError(null);
     setStatus('authenticating');
     try {
+      logAuthEvent('Authentication challenge request started');
       const nonce = await requestStandaloneErpChallenge();
+      logAuthEvent('Authentication challenge received');
       window.sessionStorage.setItem(PENDING_NONCE_KEY, nonce);
+      logAuthEvent('Microsoft redirect started');
       await instance.loginRedirect({
         scopes: ['openid', 'profile'],
         nonce,
         prompt: 'select_account'
       });
     } catch (loginError) {
+      logAuthFailure('Challenge request or Microsoft redirect failed', loginError);
       clearPendingNonce();
       loginInProgress.current = false;
       setStatus('anonymous');
@@ -173,10 +202,12 @@ export function StandaloneErpAuthProvider({ children }) {
     const resultId = result && (result.uniqueId || accountId);
     const nonceClaim = result && result.idTokenClaims && result.idTokenClaims.nonce;
     const resultKey = `${resultId || 'unknown'}:${nonceClaim || 'missing'}`;
-    if (loginResultHandled.current.has(resultKey)) return;
+    if (loginResultHandled.current.has(resultKey)
+      || (nonceClaim && loginNonceHandled.current.has(nonceClaim))) return;
     loginResultHandled.current.add(resultKey);
     loginResultSeen.current = true;
     loginInProgress.current = true;
+    logAuthEvent('MSAL redirect result delivered to authentication context');
 
     let expectedNonce = null;
     try {
@@ -187,27 +218,41 @@ export function StandaloneErpAuthProvider({ children }) {
 
     if (!expectedNonce || !result || !result.account || !result.idToken
       || nonceClaim !== expectedNonce) {
+      let reason = 'nonce_mismatch';
+      if (!expectedNonce) reason = 'missing_pending_nonce';
+      else if (!result || !result.account || !result.idToken) reason = 'incomplete_result';
+      logAuthEvent('Nonce validation failed', {
+        reason
+      });
       clearPendingNonce();
       loginInProgress.current = false;
       setStatus('anonymous');
       setError('Microsoft sign-in could not be verified. Please sign in again.');
       return;
     }
-    if (loginNonceInProgress.current === expectedNonce) return;
+    logAuthEvent('Nonce validation succeeded');
+    if (loginNonceInProgress.current === expectedNonce
+      || loginNonceHandled.current.has(expectedNonce)) return;
+    loginNonceHandled.current.add(expectedNonce);
     loginNonceInProgress.current = expectedNonce;
 
     setStatus('authenticating');
     clearUser();
     setError(null);
     try {
+      logAuthEvent('Backend ID token exchange started');
       await exchangeStandaloneErpIdToken(result.idToken);
       if (!mounted.current) return;
+      logAuthEvent('Backend ID token exchange succeeded');
+      logAuthEvent('Post-login profile restoration started');
       const profile = await restoreStandaloneErpProfile();
       if (!mounted.current) return;
+      logAuthEvent('Post-login profile restoration succeeded');
       acceptProfile(profile);
-      history.replace('/app');
+      history.replace(consumeAuthReturnPath() || '/app');
     } catch (loginError) {
       if (!mounted.current) return;
+      logAuthFailure('Backend authentication or profile restoration failed', loginError);
       clearUser();
       setStatus('anonymous');
       setError(authErrorMessage(loginError));
@@ -246,6 +291,7 @@ export function StandaloneErpAuthProvider({ children }) {
         hasPendingNonce = true;
       }
       if (!hasPendingNonce) return;
+      logAuthEvent('Microsoft redirect login failed or was cancelled');
       loginResultSeen.current = true;
       loginInProgress.current = false;
       clearPendingNonce();
@@ -312,6 +358,7 @@ export function StandaloneErpAuthProvider({ children }) {
 
   const retryRestore = useCallback(() => {
     restoreStarted.current = true;
+    loginResultSeen.current = false;
     setError(null);
     return restoreSession();
   }, [restoreSession]);
@@ -329,6 +376,7 @@ export function StandaloneErpAuthProvider({ children }) {
     }
     if (!mounted.current) return true;
     clearPendingNonce();
+    clearAuthReturnPath();
     clearUser();
     setError(null);
     setStatus('anonymous');

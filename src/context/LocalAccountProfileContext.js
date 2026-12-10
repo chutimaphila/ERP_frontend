@@ -116,7 +116,7 @@ export function LocalAccountProfileProvider({ children }) {
       setError('Unable to complete Microsoft sign in.');
       return;
     }
-    if (!nonce || result.idTokenClaims.nonce !== nonce || !result.idTokenClaims.email) {
+    if (!nonce || result.idTokenClaims.nonce !== nonce) {
       setStatus('error');
       setError('Microsoft sign in did not return a usable account profile.');
       return;

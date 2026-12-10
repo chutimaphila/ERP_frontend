@@ -241,6 +241,43 @@ describe('LocalAccountProfileProvider refresh restore', () => {
     expect(container.textContent).toBe('ready:Example User|Safety|Driver');
   });
 
+  it('lets the backend validate an ID token when the optional email claim is absent', async () => {
+    const account = {
+      homeAccountId: 'home-account',
+      localAccountId: 'local-account',
+      tenantId: 'tenant'
+    };
+    const instance = { getActiveAccount: jest.fn(() => account) };
+    const listenerResult = {
+      uniqueId: 'login-result-without-email',
+      account,
+      idToken: 'fresh-id-token',
+      idTokenClaims: { nonce: 'expected-nonce' }
+    };
+    let listener;
+    subscribeToMsalLoginResult.mockImplementation((callback) => {
+      listener = callback;
+      return () => {};
+    });
+    window.sessionStorage.setItem('safeop.local-profile.pending-nonce', 'expected-nonce');
+    useMsal.mockReturnValue({ instance, accounts: [account], inProgress: 'login' });
+
+    act(() => {
+      ReactDOM.render(
+        <LocalAccountProfileProvider><ProfileConsumer /></LocalAccountProfileProvider>,
+        container
+      );
+    });
+    await act(async () => {
+      listener(listenerResult);
+      await Promise.resolve();
+    });
+
+    expect(exchangeAccountIdToken).toHaveBeenCalledTimes(1);
+    expect(exchangeAccountIdToken).toHaveBeenCalledWith('fresh-id-token');
+    expect(container.textContent).toBe('ready:Example User|Safety|Driver');
+  });
+
   it('does not restore the previous account profile after switching accounts during a request', async () => {
     const firstAccount = {
       homeAccountId: 'first',

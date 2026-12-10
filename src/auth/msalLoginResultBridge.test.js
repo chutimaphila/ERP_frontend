@@ -1,5 +1,5 @@
 /* global describe, expect, it, jest */
-import { EventType } from '@azure/msal-browser';
+import { EventType, InteractionType } from '@azure/msal-browser';
 import {
   registerMsalLoginResultBridge,
   subscribeToMsalLoginResult
@@ -25,5 +25,24 @@ describe('MSAL login result bridge', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledWith(result);
     unsubscribe();
+
+    const silentResult = { uniqueId: 'synthetic-silent-result' };
+    eventCallback({
+      eventType: EventType.ACQUIRE_TOKEN_SUCCESS,
+      interactionType: InteractionType.Silent,
+      payload: silentResult
+    });
+    const redirectResult = { uniqueId: 'synthetic-redirect-token-result' };
+    eventCallback({
+      eventType: EventType.ACQUIRE_TOKEN_SUCCESS,
+      interactionType: InteractionType.Redirect,
+      payload: redirectResult
+    });
+
+    const redirectListener = jest.fn();
+    const unsubscribeRedirect = subscribeToMsalLoginResult(redirectListener);
+    expect(redirectListener).toHaveBeenCalledTimes(1);
+    expect(redirectListener).toHaveBeenCalledWith(redirectResult);
+    unsubscribeRedirect();
   });
 });

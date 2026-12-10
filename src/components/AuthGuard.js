@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { Redirect } from 'react-router-dom';
+import { Redirect, useLocation } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import SplashScreen from 'src/components/SplashScreen';
 import {
@@ -12,6 +12,7 @@ import useLocalMsalAccount from 'src/auth/useLocalMsalAccount';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
 import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 import { Button, Box, Typography } from '@material-ui/core';
+import { authReturnPathFromLocation, storeAuthReturnPath } from 'src/utils/authReturnPath';
 
 function LegacyAuthGuard({ children }) {
   const account = useSelector((state) => state.account);
@@ -42,8 +43,12 @@ function LocalMsalAuthGuard({ children }) {
 
 function ProductionErpAuthGuard({ children }) {
   const auth = useStandaloneErpAuth();
+  const location = useLocation();
   if (['loading', 'authenticating', 'logging-out'].includes(auth.status)) return <SplashScreen />;
-  if (auth.status === 'anonymous') return <Redirect to="/login" />;
+  if (auth.status === 'anonymous') {
+    const returnTo = storeAuthReturnPath(authReturnPathFromLocation(location));
+    return <Redirect to={{ pathname: '/login', state: returnTo ? { returnTo } : undefined }} />;
+  }
   if (auth.status === 'error') {
     return (
       <Box role="alert" p={4}>
