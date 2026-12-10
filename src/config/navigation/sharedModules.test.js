@@ -16,7 +16,7 @@ describe('Shared Modules navigation configuration', () => {
     const paths = sharedModuleItems.map(({ path }) => path);
     const driver = sharedModuleItems.find(({ id }) => id === 'driver-information');
 
-    expect(driver.path).toBe('/app/safety/drivers');
+    expect(driver.path).toBe('/app/master-data/drivers');
     expect(new Set(paths).size).toBe(paths.length);
     expect(sharedModuleItems.every(({ icon }) => Boolean(icon))).toBe(true);
   });

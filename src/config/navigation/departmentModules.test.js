@@ -38,6 +38,6 @@ describe('Department Modules navigation configuration', () => {
       'KPI MANAGEMENT'
     ]);
     expect(sharedModuleItems.find(({ id }) => id === 'driver-information').path)
-      .toBe('/app/safety/drivers');
+      .toBe('/app/master-data/drivers');
   });
 });

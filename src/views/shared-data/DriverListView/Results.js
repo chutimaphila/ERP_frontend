@@ -347,7 +347,7 @@ function Results({
                         <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
                           <IconButton
                             component={RouterLink}
-                            to={`/app/safety/drivers/${driver.CODE}`}
+                            to={`/app/master-data/drivers/${driver.CODE}`}
                             size="small"
                             disabled={!driver.CODE}
                           >
@@ -442,7 +442,7 @@ function Results({
                   <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
                     <IconButton
                       component={RouterLink}
-                      to={`/app/safety/drivers/${driver.CODE}`}
+                      to={`/app/master-data/drivers/${driver.CODE}`}
                       size="small"
                       disabled={!driver.CODE}
                       aria-label={`ดูรายละเอียดพนักงาน ${driver.EMPLOYEE_CODE}`}

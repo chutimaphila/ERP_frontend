@@ -22,7 +22,7 @@ const sharedModuleSections = [
       {
         id: 'driver-information',
         title: 'ข้อมูลพนักงานขับรถ',
-        path: '/app/safety/drivers',
+        path: '/app/master-data/drivers',
         icon: DriveEtaOutlinedIcon
       },
       {

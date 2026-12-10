@@ -91,7 +91,7 @@ describe('ERP navigation rendering', () => {
     const navigationPaths = Array.from(container.querySelectorAll('a'))
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
-    expect(navigationPaths.filter((path) => path === '/app/safety/drivers')).toHaveLength(2);
+    expect(navigationPaths.filter((path) => path === '/app/master-data/drivers')).toHaveLength(2);
     expect(new Set(navigationPaths).size).toBe(6);
     expect(container.textContent).toContain('MASTER DATA');
     expect(container.textContent).not.toContain('DOCUMENT SERVICES');
@@ -278,6 +278,6 @@ describe('ERP navigation rendering', () => {
     operationSectionToggle.click();
 
     expect(container.querySelectorAll('a[href="/app/operation-control/booking"]')).toHaveLength(0);
-    expect(container.querySelectorAll('a[href="/app/safety/drivers"]')).toHaveLength(2);
+    expect(container.querySelectorAll('a[href="/app/master-data/drivers"]')).toHaveLength(2);
   });
 });

@@ -140,7 +140,7 @@ describe('Driver Registry responsive results', () => {
     expect(mobileCard.textContent).toContain('EXAMPLE');
     expect(mobileCard.textContent).toContain('000123');
     expect(mobileCard.querySelector('a').getAttribute('href'))
-      .toBe('/app/safety/drivers/driver-route-code');
+      .toBe('/app/master-data/drivers/driver-route-code');
   });
 
   it(

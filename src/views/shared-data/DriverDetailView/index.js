@@ -806,7 +806,7 @@ function DriverDetailView() {
     setViewer({ url: '', mimeType: '', title: '' });
   };
 
-  const handleBack = () => history.push('/app/safety/drivers');
+  const handleBack = () => history.push('/app/master-data/drivers');
 
   if (loading) {
     return (

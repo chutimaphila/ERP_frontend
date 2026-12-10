@@ -22,11 +22,11 @@ describe('subdirectory routing', () => {
   it('prefixes router navigation with the configured public base path', () => {
     ReactDOM.render(
       <BrowserRouter basename={normalizeAppBasePath('/new-erp/')}>
-        <Link to="/app/safety/drivers">Drivers</Link>
+        <Link to="/app/master-data/drivers">Drivers</Link>
       </BrowserRouter>,
       container
     );
 
-    expect(container.querySelector('a').getAttribute('href')).toBe('/new-erp/app/safety/drivers');
+    expect(container.querySelector('a').getAttribute('href')).toBe('/new-erp/app/master-data/drivers');
   });
 });

@@ -857,7 +857,7 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).toContain('synthetic detail failure');
     const backButton = container.querySelector('button');
     await act(async () => Simulate.click(backButton));
-    expect(mockHistoryPush).toHaveBeenCalledWith('/app/safety/drivers');
+    expect(mockHistoryPush).toHaveBeenCalledWith('/app/master-data/drivers');
   });
 
   it('hides sensitive cards and restricted document controls without sensitive permission', async () => {
@@ -908,6 +908,17 @@ describe('DriverDetailView approved data presentation', () => {
     });
     expect(getDriverByCode).not.toHaveBeenCalled();
     expect(container.textContent).toContain('Unable to verify current Driver Information permissions');
+    expect(container.textContent).not.toContain('SENTINEL_HEALTHCHECKUP_NAME');
+  });
+
+  it('denies Driver Information detail when the refreshed profile lacks driver.read', async () => {
+    mockRefreshPermissions.mockResolvedValue({ permissions: [] });
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView />, container);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(getDriverByCode).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('You do not have permission to view Driver Information.');
     expect(container.textContent).not.toContain('SENTINEL_HEALTHCHECKUP_NAME');
   });
 
