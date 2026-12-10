@@ -5,10 +5,10 @@ The frontend publishes only the Create React App `build/` output to `https://kpa
 ## Prerequisites
 
 - Windows PowerShell 5.1 or later, Node.js 16.20.2, npm 8.19.4, installed frontend dependencies, and WinSCP .NET Assembly. Node installations are resolved from `nodeInstallationCandidates` in `deploy.config.json`, so an inactive nvm shim does not select a different runtime.
-- The build uses CRA's effective Production environment, including `.env.production` and process-level overrides. `PUBLIC_URL` is seeded from the fixed deployment configuration (`/new-erp`) so the app path is deterministic when omitted from `.env.production`. The script verifies required values through CRA's own environment loader before tests/build and checks the resulting compiled JavaScript bundle afterward. It reports variable names and pass/fail only; it does not print configuration values. The API base must resolve to `https://kpattgroup.com`; the app appends `/new-erp` and API calls append `/api/...`.
-- `.env.production` is supported with this installed CRA version's precedence: `.env.production.local`, `.env.production`, `.env.local`, then `.env`; process environment values override dotenv files. The script blocks `.env.production.local`, which could override the approved Production settings. `.env.local` and `.env` are lower precedence than `.env.production` in the installed CRA code. `.env.example` and `.env.production.example` are documentation templates only.
+- The task requested `react-scripts` 3.4.1. The lockfile-resolved version is 3.4.4 (React is 16.13.1); the Step 07 build passed under 3.4.4, but the requested 3.4.1 toolchain is not verified. Do not treat that mismatch as Production approval.
+- Production builds use the explicit process environment only. `PUBLIC_URL` is fixed to `/new-erp`; the app base path, API base `https://kpattgroup.com`, and Microsoft redirect path are checked before build and in the compiled JavaScript. Both development authentication flags must be `false`. `.env`, `.env.local`, `.env.production`, `.env.production.local`, `.env.development*` and `.env.test*` files stop the production build before CRA loads dotenv values. `.env.example` and `.env.production.example` are documentation templates and are not loaded.
 
-The current PowerShell process may override values from `.env.production`. If setting overrides, use the IT-approved values and replace both identifier placeholders with approved UUIDs; the verifier rejects angle-bracket placeholders:
+Set the approved public Microsoft client and tenant IDs in the current PowerShell process. Do not put them in repository dotenv files. The verifier rejects angle-bracket placeholders:
 
 ```powershell
 $env:PUBLIC_URL = '/new-erp'
@@ -54,6 +54,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy.ps1 -Deploy -
 ```
 
 Tests and build cannot be skipped by this script.
+
+The Step 07 artifact has 28 allowlisted files and its exact paths, sizes, SHA-256 values, destinations and release version are recorded in the generated release manifest. Remote `upload` versus `backup then overwrite` actions are determined by the read-only FTPS existence check. The plan permits only those actions for the approved manifest paths, uploads immutable assets before `index.html`, and never deletes old assets. Review the exact plan before production approval.
 
 ## Backup, ordering, and rollback
 

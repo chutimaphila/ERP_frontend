@@ -55,11 +55,11 @@ function Get-NodeRuntime {
     throw 'Node.js 16.20.2 with npm CLI was not found. Configure nodeInstallationCandidates.'
 }
 
-function Assert-NoCraEnvironmentFiles {
-    $names = @('.env.production.local')
+function Assert-SafeCraEnvironmentFiles {
+    $names = @('.env.local', '.env.production.local', '.env.development', '.env.development.local', '.env.test', '.env.test.local')
     $present = @($names | Where-Object { Test-Path -LiteralPath (Join-Path $script:Root $_) })
     if ($present.Count -gt 0) {
-        throw 'Build stopped because .env.production.local overrides the approved Production configuration. Remove it before building.'
+        throw 'Build stopped because CRA local, development, or test dotenv overrides are present. Only .env and .env.production may participate in a Production build.'
     }
 }
 
@@ -144,7 +144,7 @@ try {
     Add-Type -Path $assemblyPath
 
     if (-not $TestConnection) {
-        Assert-NoCraEnvironmentFiles
+        Assert-SafeCraEnvironmentFiles
         $runtime = Get-NodeRuntime
         $env:PATH = $runtime.Directory + ';' + $env:PATH
         $nodeVersion = (& $runtime.Node --version 2>$null | Select-Object -First 1)
@@ -185,7 +185,7 @@ try {
             $approved = Get-Content -LiteralPath $approvedFullPath -Raw | ConvertFrom-Json
             $approvedEntries = @($approved.files | ForEach-Object { '{0}|{1}|{2}' -f $_.path, $_.size, $_.sha256 } | Sort-Object)
             $currentEntries = @($manifest | ForEach-Object { '{0}|{1}|{2}' -f $_.path, $_.size, $_.sha256 } | Sort-Object)
-            if (($approvedEntries -join "`n") -cne ($currentEntries -join "`n") -or $manifest.Count -ne 27) { throw 'Current build artifacts differ from the approved 27-file manifest. No remote files were modified.' }
+            if (($approvedEntries -join "`n") -cne ($currentEntries -join "`n") -or $manifest.Count -ne 28) { throw 'Current build artifacts differ from the approved 28-file manifest. No remote files were modified.' }
             Write-DeployLog 'Current build matches the exact approved manifest file list and SHA-256.'
         }
         $manifestRecord = [ordered]@{ application = 'NEWERP'; runId = $script:RunId; productionUrl = $script:Config.productionUrl; build = [ordered]@{ node = $nodeVersion; npm = $npmVersion }; files = $manifest }
@@ -196,6 +196,18 @@ try {
     else {
         $manifest = @()
         $buildRoot = $script:BuildRoot
+    }
+
+    $baselinePath = [IO.Path]::GetFullPath((Join-Path $script:Root $script:Config.remoteBaselineManifest))
+    $baselinePrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
+    if (-not $baselinePath.StartsWith($baselinePrefix, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $baselinePath -PathType Leaf) -or ((Get-Item -LiteralPath $baselinePath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Trusted remote baseline manifest path is invalid.' }
+    if ((Get-FileHash -LiteralPath $baselinePath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $script:Config.remoteBaselineManifestSha256) { throw 'Trusted remote baseline manifest integrity check failed.' }
+    $baselineManifest = Get-Content -LiteralPath $baselinePath -Raw | ConvertFrom-Json
+    if ($baselineManifest.application -cne 'NEWERP' -or $baselineManifest.productionUrl -cne $script:Config.productionUrl -or @($baselineManifest.files).Count -ne 28) { throw 'Trusted remote baseline manifest identity is invalid.' }
+    $script:RemoteBaseline = @{}
+    foreach ($baselineEntry in $baselineManifest.files) {
+        if (-not (Test-DeploymentArtifactPath -Path ([string]$baselineEntry.path)) -or [long]$baselineEntry.size -le 0 -or [string]$baselineEntry.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $script:RemoteBaseline.ContainsKey([string]$baselineEntry.path)) { throw 'Trusted remote baseline manifest contains invalid or duplicate artifact entries.' }
+        $script:RemoteBaseline[[string]$baselineEntry.path] = [string]$baselineEntry.sha256
     }
 
     $credentialPath = Expand-DeployPath $script:Config.credentialPath
@@ -217,29 +229,60 @@ try {
         return
     }
 
-    $existingRemote = Invoke-RemoteReadOnly -EncryptedCredential $encryptedCredential -Operation {
+    $remoteState = Invoke-RemoteReadOnly -EncryptedCredential $encryptedCredential -Operation {
         param($connectedSession)
         $result = @{}
+        $tempRoot = New-FrontendPrivateTempDirectory
+        $transfer = New-Object WinSCP.TransferOptions
+        $transfer.TransferMode = [WinSCP.TransferMode]::Binary
+        $index = 0
+        try {
         foreach ($entry in $manifest) {
             $remotePath = Join-ValidatedRemotePath -RemoteRoot $script:Config.remoteRoot -RelativePath $entry.path
-            $result[$entry.path] = $connectedSession.FileExists($remotePath)
+            if (-not $connectedSession.FileExists($remotePath)) {
+                $result[$entry.path] = [pscustomobject]@{ exists = $false; sha256 = $null; size = $null }
+                $index++
+                continue
+            }
+            $remoteInfo = $connectedSession.GetFileInfo($remotePath)
+            if ([string]$remoteInfo.FileType -cne '-' -or [long]$remoteInfo.Length -lt 0) { throw ("Remote artifact type or size is invalid: {0}." -f $entry.path) }
+            $downloadPath = Join-Path $tempRoot ("remote-{0:D3}.bin" -f $index)
+            if (-not (Test-FrontendPrivateTempPath -Path (Split-Path -Parent $downloadPath))) { throw 'Remote hash download escaped its secured temporary directory.' }
+            $connectedSession.GetFiles($remotePath, $downloadPath, $false, $transfer).Check()
+            $downloadItem = Get-Item -LiteralPath $downloadPath -Force
+            if ($downloadItem.PSIsContainer -or ($downloadItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or [long]$downloadItem.Length -ne [long]$remoteInfo.Length) { throw ("Remote artifact download size or type verification failed: {0}." -f $entry.path) }
+            $remoteHash = (Get-FileHash -LiteralPath $downloadPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            $baselineHash = if ($script:RemoteBaseline.ContainsKey([string]$entry.path)) { [string]$script:RemoteBaseline[[string]$entry.path] } else { '' }
+            $trusted = Test-RemoteArtifactHashBaseline -RemoteHash $remoteHash -CurrentHash ([string]$entry.sha256) -BaselineHash $baselineHash
+            Remove-Item -LiteralPath $downloadPath -Force
+            $result[$entry.path] = [pscustomobject]@{ exists = $true; trusted = $trusted; sha256 = $remoteHash; size = [long]$remoteInfo.Length }
+            $index++
         }
         return $result
+        } finally {
+            if (Test-Path -LiteralPath $tempRoot) { Remove-FrontendPrivateTempDirectory -Path $tempRoot }
+        }
     }
+    $existingRemote = @{}
+    foreach ($entry in $manifest) { $existingRemote[$entry.path] = [bool]$remoteState[$entry.path].exists }
+    $untrustedRemote = @($manifest | Where-Object { $remoteState[$_.path].exists -and -not $remoteState[$_.path].trusted })
         $plan = @($manifest | ForEach-Object {
-            [pscustomobject]@{ path = $_.path; action = $(if ($existingRemote[$_.path]) { 'backup then overwrite' } else { 'upload' }); bytes = $_.size }
+            $action = if (-not $existingRemote[$_.path]) { 'upload' } elseif (-not $remoteState[$_.path].trusted) { 'blocked: unexplained remote change' } else { 'backup then overwrite' }
+            [pscustomobject]@{ path = $_.path; action = $action; bytes = $_.size; localSha256 = $_.sha256; remoteSha256 = $remoteState[$_.path].sha256 }
         })
-        Write-DeployLog ("Remote plan: {0} files; index.html will be uploaded last; no remote deletion is permitted." -f $plan.Count)
+        $preflightPath = Join-Path $script:LogRoot "preflight-$script:RunId.json"
+        $preflightRecord = [ordered]@{ application = 'NEWERP'; runId = $script:RunId; status = $(if ($untrustedRemote.Count -gt 0) { 'blocked_unexplained_remote_changes' } else { 'read_only_dry_run_passed' }); manifestSha256 = (Get-FileHash -LiteralPath $script:ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant(); baselineManifestSha256 = $script:Config.remoteBaselineManifestSha256; files = @($plan) }
+        $preflightRecord | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $preflightPath -Encoding UTF8
+        if ($untrustedRemote.Count -gt 0) { Write-DeployLog ("Read-only preflight blocked: {0} existing artifacts differ from the current release and trusted baseline." -f $untrustedRemote.Count) }
+        else { Write-DeployLog ("Remote plan: {0} files; all existing remote SHA-256 values match the current release or trusted baseline; index.html will be uploaded last; no remote deletion is permitted." -f $plan.Count) }
+        Write-DeployLog ("Read-only preflight hash report saved: {0}" -f $preflightPath.Substring($script:Root.Length + 1).Replace('\', '/'))
+        if ($untrustedRemote.Count -gt 0) { throw 'Read-only FTPS preflight found existing remote files that differ from the current build and trusted baseline; no files were written.' }
         if (-not [string]::IsNullOrWhiteSpace($ApprovedManifestPath)) {
-            $mainBundleEntry = @($manifest | Where-Object { $_.path -match '^static/js/main\.[A-Za-z0-9_.-]+\.chunk\.js$' })
-            $precacheEntry = @($manifest | Where-Object { $_.path -match '^precache-manifest\.[A-Za-z0-9_.-]+\.js$' })
-            if ($mainBundleEntry.Count -ne 1 -or $precacheEntry.Count -ne 1) { throw 'Approved manifest is missing the current versioned NEWERP main bundle or precache manifest.' }
-            $expectedNew = @($mainBundleEntry[0].path, $precacheEntry[0].path) | Sort-Object
-            $expectedOverwrite = @($manifest | Where-Object { $_.path -notin $expectedNew } | ForEach-Object path | Sort-Object)
             $actualOverwrite = @($plan | Where-Object { $_.action -eq 'backup then overwrite' } | ForEach-Object path | Sort-Object)
             $actualNew = @($plan | Where-Object { $_.action -eq 'upload' } | ForEach-Object path | Sort-Object)
-            if ($plan.Count -ne 27 -or $actualNew.Count -ne 2 -or $actualOverwrite.Count -ne 25 -or ($actualNew -join "`n") -cne ($expectedNew -join "`n") -or ($actualOverwrite -join "`n") -cne ($expectedOverwrite -join "`n") -or $plan[-1].path -cne 'index.html') { throw 'Remote plan differs from the approved 27-file plan (2 new, 25 existing) or index-last order. No remote files were modified.' }
-            Write-DeployLog 'Remote plan matches the exact approved file map; index.html is last.'
+            $invalidActions = @($plan | Where-Object { $_.action -notin @('upload', 'backup then overwrite') })
+            if ($plan.Count -ne 28 -or ($actualNew.Count + $actualOverwrite.Count) -ne $plan.Count -or $invalidActions.Count -ne 0 -or $plan[-1].path -cne 'index.html') { throw 'Remote plan differs from the exact approved 28-file manifest or index-last order. No remote files were modified.' }
+            Write-DeployLog ("Remote plan contains only the exact approved manifest paths: {0} new uploads and {1} backed-up overwrites; index.html is last." -f $actualNew.Count, $actualOverwrite.Count)
         }
         if (-not $Deploy) {
             $plan | Format-Table -AutoSize
@@ -261,6 +304,7 @@ try {
                 $localParent = Split-Path -Parent $localBackup
                 if (-not (Test-Path -LiteralPath $localParent)) { New-Item -ItemType Directory -Path $localParent -Force | Out-Null }
                 $session.GetFiles($remotePath, $localBackup, $false, $transfer).Check()
+                if ((Get-FileHash -LiteralPath $localBackup -Algorithm SHA256).Hash.ToLowerInvariant() -cne [string]$remoteState[$entry.path].sha256) { throw ("Remote artifact changed after preflight; no upload was started: {0}." -f $entry.path) }
                 Write-DeployLog ("Backed up existing remote artifact: {0}" -f $entry.path)
             }
         }

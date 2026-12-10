@@ -13,6 +13,11 @@ const expected = {
 };
 const requiredNames = Object.keys(expected).concat(['REACT_APP_MSAL_CLIENT_ID', 'REACT_APP_MSAL_TENANT_ID']);
 const dotenvPrecedence = ['.env.production.local', '.env.production', '.env.local', '.env'];
+const sensitivePublicNamePattern = /SECRET|PASSWORD|PRIVATE.?KEY|ACCESS.?TOKEN|API.?KEY/i;
+
+function findSensitivePublicEnvironmentNames(raw) {
+  return Object.keys(raw).filter((name) => sensitivePublicNamePattern.test(name)).sort();
+}
 
 function sourceFor(name, processKeys, fileKeys) {
   if (processKeys.has(name)) return 'Process Environment';
@@ -45,6 +50,9 @@ function readEffectiveProductionEnvironment() {
   const raw = getClientEnvironment(publicUrl).raw;
   const values = {};
   const errors = [];
+  if (findSensitivePublicEnvironmentNames(raw).length > 0) {
+    errors.push('secret-like public environment variable names');
+  }
 
   Object.keys(expected).forEach((name) => {
     const value = name === 'REACT_APP_AUTH_CSRF_HEADER'
@@ -92,6 +100,8 @@ function verifyCompiledBundle(values, buildDirectory) {
     REACT_APP_MSAL_CLIENT_ID: values.REACT_APP_MSAL_CLIENT_ID,
     REACT_APP_MSAL_TENANT_ID: values.REACT_APP_MSAL_TENANT_ID,
     REACT_APP_MSAL_REDIRECT_URI: values.REACT_APP_MSAL_REDIRECT_URI,
+    REACT_APP_DEV_MSAL_AUTH: values.REACT_APP_DEV_MSAL_AUTH,
+    REACT_APP_DEV_AUTH_BYPASS: values.REACT_APP_DEV_AUTH_BYPASS,
     REACT_APP_AUTH_CSRF_HEADER: values.REACT_APP_AUTH_CSRF_HEADER
   };
   Object.keys(expectedCompiled).forEach((name) => {
@@ -123,4 +133,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { readEffectiveProductionEnvironment, verifyCompiledBundle };
+module.exports = { readEffectiveProductionEnvironment, verifyCompiledBundle, findSensitivePublicEnvironmentNames };

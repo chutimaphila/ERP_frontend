@@ -23,6 +23,10 @@ function Assert-DeploymentConfig {
     if ($Config.backupDirectory -cne 'deployment-backups' -or $Config.logDirectory -cne 'deployment-logs') {
         throw 'Local deployment output paths must use the repository managed directories.'
     }
+    if ($Config.remoteBaselineManifest -cne 'deployment-logs/manifest-20261210T061613Z.json' -or
+        $Config.remoteBaselineManifestSha256 -cne '30dc6555664e9490d538afa5ef0a4f64fdbff430b286e9a9cd607145068685c4') {
+        throw 'Trusted remote baseline manifest configuration was changed.'
+    }
     $required = @{
         PUBLIC_URL = '/new-erp'
         REACT_APP_SAFETY_API_URL = 'https://kpattgroup.com'
@@ -133,6 +137,70 @@ function Assert-ManifestArtifactCurrent {
     return $full
 }
 
+function Test-RemoteArtifactHashBaseline {
+    param(
+        [Parameter(Mandatory = $true)][string]$RemoteHash,
+        [Parameter(Mandatory = $true)][string]$CurrentHash,
+        [AllowEmptyString()][string]$BaselineHash = ''
+    )
+    if ($RemoteHash -cnotmatch '^[0-9a-f]{64}$' -or $CurrentHash -cnotmatch '^[0-9a-f]{64}$') { return $false }
+    if ($RemoteHash -ceq $CurrentHash) { return $true }
+    return $BaselineHash -cmatch '^[0-9a-f]{64}$' -and $RemoteHash -ceq $BaselineHash
+}
+
+function New-FrontendPrivateTempDirectory {
+    $path = Join-Path ([IO.Path]::GetTempPath()) ('frontend-deploy-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        $acl = New-Object Security.AccessControl.DirectorySecurity
+        $acl.SetAccessRuleProtection($true, $false)
+        $inheritance = [Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit
+        $identities = @(
+            [Security.Principal.WindowsIdentity]::GetCurrent().User,
+            (New-Object Security.Principal.SecurityIdentifier('S-1-5-18')),
+            (New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544'))
+        )
+        foreach ($identity in $identities) {
+            $rule = New-Object Security.AccessControl.FileSystemAccessRule($identity, 'FullControl', $inheritance, 'None', 'Allow')
+            $acl.AddAccessRule($rule)
+        }
+        [void][IO.Directory]::CreateDirectory($path, $acl)
+        if (-not (Test-FrontendPrivateTempPath -Path $path) -or -not (Get-Acl -LiteralPath $path).AreAccessRulesProtected) { throw 'Private temporary directory security check failed.' }
+        return $path
+    } catch {
+        throw 'Private temporary directory initialization failed.'
+    }
+}
+
+function Test-FrontendPrivateTempPath {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
+    $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+    return $full.StartsWith($temp, [StringComparison]::OrdinalIgnoreCase) -and
+        [IO.Path]::GetFileName($full) -match '^frontend-deploy-[0-9a-f]{32}$'
+}
+
+function Remove-FrontendPrivateTempDirectory {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (-not (Test-FrontendPrivateTempPath -Path $Path)) { throw 'Private temporary cleanup target rejected.' }
+    $root = Get-Item -LiteralPath $Path -Force
+    if (($root.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Private temporary cleanup target is a reparse point.' }
+    $directories = [Collections.Generic.List[string]]::new()
+    $files = [Collections.Generic.List[string]]::new()
+    $pending = [Collections.Generic.Stack[string]]::new()
+    $pending.Push($Path)
+    while ($pending.Count -gt 0) {
+        $current = $pending.Pop()
+        foreach ($entry in Get-ChildItem -LiteralPath $current -Force) {
+            if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Private temporary directory contains a reparse point.' }
+            if ($entry.PSIsContainer) { $directories.Add($entry.FullName); $pending.Push($entry.FullName) }
+            else { $files.Add($entry.FullName) }
+        }
+    }
+    foreach ($file in $files) { Remove-Item -LiteralPath $file -Force }
+    foreach ($directory in @($directories | Sort-Object Length -Descending)) { Remove-Item -LiteralPath $directory -Force }
+    Remove-Item -LiteralPath $Path -Force
+}
+
 function Join-ValidatedRemotePath {
     param(
         [Parameter(Mandatory = $true)][string]$RemoteRoot,
@@ -201,4 +269,4 @@ function Invoke-ReadOnlyWithReconnect {
     throw 'Read-only FTPS operation aborted.'
 }
 
-Export-ModuleMember -Function Assert-DeploymentConfig, Test-DeploymentArtifactPath, Assert-RepositoryBuildRoot, Get-AllowedBuildManifest, Assert-ManifestArtifactCurrent, Join-ValidatedRemotePath, Join-ValidatedRemoteDirectory, Test-ReadOnlyRetryableConnectionError, ConvertTo-SanitizedWinScpLine, Invoke-ReadOnlyWithReconnect
+Export-ModuleMember -Function Assert-DeploymentConfig, Test-DeploymentArtifactPath, Assert-RepositoryBuildRoot, Get-AllowedBuildManifest, Assert-ManifestArtifactCurrent, Test-RemoteArtifactHashBaseline, New-FrontendPrivateTempDirectory, Test-FrontendPrivateTempPath, Remove-FrontendPrivateTempDirectory, Join-ValidatedRemotePath, Join-ValidatedRemoteDirectory, Test-ReadOnlyRetryableConnectionError, ConvertTo-SanitizedWinScpLine, Invoke-ReadOnlyWithReconnect

@@ -34,14 +34,23 @@ Add-Check 'No user-supplied remote root or build root parameter' ($deploySource 
 Add-Check 'Read-only FTP root probes use only allowlisted static markers' ($deploySource.Contains("@('index.html', 'manifest.json', 'favicon.ico', 'favicon.svg')") -and $deploySource.Contains('Join-ValidatedRemotePath -RemoteRoot $script:Config.remoteRoot -RelativePath $marker'))
 Add-Check 'PUBLIC_URL process override comes from validated deployment config' ($deploySource.Contains('$env:PUBLIC_URL = [string]$script:Config.requiredEnvironment.PUBLIC_URL'))
 Add-Check 'Effective Production config validation precedes Jest and build' ($deploySource.IndexOf("verify-production-build.js')") -lt $deploySource.IndexOf('$runtime.NpmCli test') -and $deploySource.IndexOf('$runtime.NpmCli test') -lt $deploySource.IndexOf('$runtime.NpmCli run build'))
-Add-Check 'Only higher-priority CRA .env.production.local is blocked' ($deploySource.Contains("@('.env.production.local')"))
+Add-Check 'Production build permits only CRA .env and .env.production while rejecting local/dev/test overrides' ($deploySource.Contains("@('.env.local', '.env.production.local', '.env.development', '.env.development.local', '.env.test', '.env.test.local')") -and $deploySource.Contains('Only .env and .env.production may participate'))
 Add-Check 'Production deployment requires a caller-supplied SHA-256 and validates manifest path' ($deploySource.Contains("ExpectedManifestSha256 -notmatch '^[0-9A-Fa-f]{64}$'") -and $deploySource.Contains('ApprovedManifestPath') -and $deploySource.Contains('approvedEntries'))
-Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 27-file manifest'))
-Add-Check 'Remote plan enforces 27 entries and explicit backup/overwrite actions' ($deploySource.Contains("$plan.Count -ne 27") -and $deploySource.Contains("'backup then overwrite'").Equals($true))
-Add-Check 'Approved plan requires current main bundle and precache as two new files, with 25 existing files' ($deploySource.Contains('$mainBundleEntry.Count -ne 1') -and $deploySource.Contains('$precacheEntry.Count -ne 1') -and $deploySource.Contains('$actualNew.Count -ne 2') -and $deploySource.Contains('$actualOverwrite.Count -ne 25'))
-Add-Check 'Approved dry run compares exact remote file map and index-last order' ($deploySource.Contains('expectedOverwrite') -and $deploySource.Contains('expectedNew') -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
-Add-Check 'Approved main bundle and precache names are derived from current manifest' ($deploySource.Contains('$mainBundleEntry') -and $deploySource.Contains('$precacheEntry') -and $deploySource.Contains('current versioned NEWERP main bundle or precache manifest'))
+Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 28-file manifest'))
+Add-Check 'Remote plan enforces the exact 28-file manifest and explicit backup/overwrite actions' ($deploySource.Contains('$plan.Count -ne 28') -and $deploySource.Contains("'backup then overwrite'").Equals($true) -and $deploySource.Contains('$invalidActions.Count -ne 0'))
+Add-Check 'Approved remote plan permits only manifest uploads/overwrites and keeps index last' ($deploySource.Contains("@('upload', 'backup then overwrite')") -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
+Add-Check 'Approved dry run compares exact artifact map and index-last order' ($deploySource.Contains('approvedEntries') -and $deploySource.Contains('$currentEntries') -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
+Add-Check 'Remote plan action counts are derived from current remote existence checks' ($deploySource.Contains('$actualNew.Count + $actualOverwrite.Count') -and $deploySource.Contains('existingRemote'))
 Add-Check 'Every uploaded artifact is downloaded and SHA-256 verified' ($deploySource.Contains('Remote SHA-256 verification passed') -and $deploySource.Contains('Get-FileHash -LiteralPath $localVerify'))
+Add-Check 'Read-only preflight downloads and hashes every existing remote artifact' ($deploySource.Contains('$connectedSession.GetFileInfo($remotePath)') -and $deploySource.Contains('$connectedSession.GetFiles($remotePath, $downloadPath') -and $deploySource.Contains('Test-RemoteArtifactHashBaseline'))
+Add-Check 'Remote preflight report records local and remote SHA-256 values' ($deploySource.Contains('localSha256 = $_.sha256; remoteSha256 = $remoteState[$_.path].sha256') -and $deploySource.Contains('preflight hash report saved'))
+Add-Check 'Untrusted remote hashes are reported and block before backup or upload' ($deploySource.Contains("'blocked: unexplained remote change'") -and $deploySource.Contains('blocked_unexplained_remote_changes') -and $deploySource.IndexOf('Read-only FTPS preflight found existing remote files') -lt $deploySource.IndexOf('if (-not $Deploy)'))
+Add-Check 'Remote backup must match preflight hash before any write operation' ($deploySource.Contains('Remote artifact changed after preflight; no upload was started') -and $deploySource.IndexOf('Remote artifact changed after preflight; no upload was started') -lt $deploySource.IndexOf('$session.PutFiles($localPath'))
+Add-Check 'Trusted prior release baseline is fixed and hash-validated' ($deploySource.Contains('$script:Config.remoteBaselineManifestSha256') -and $deploySource.Contains('Trusted remote baseline manifest integrity check failed'))
+Add-Check 'Unknown remote content is rejected' (-not (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('b' * 64) -BaselineHash ('c' * 64)))
+Add-Check 'Current release remote content is accepted' (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('a' * 64) -BaselineHash ('b' * 64))
+Add-Check 'Trusted previous release remote content is accepted' (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('b' * 64) -BaselineHash ('a' * 64))
+Add-Check 'Invalid remote hash is rejected' (-not (Test-RemoteArtifactHashBaseline -RemoteHash 'not-a-hash' -CurrentHash ('b' * 64) -BaselineHash ('c' * 64)))
 Add-Check 'Session, server-response, and reconnect timeouts are explicitly bounded' ($deploySource.Contains('FromSeconds(60)') -and $deploySource.Contains('FromSeconds(45)') -and $deploySource.Contains('ReconnectTime = [TimeSpan]::Zero'))
 Add-Check 'Reconnect performs TLS/root/NEWERP marker validation for each new session' ($deploySource.Contains('New-ConnectedFtpsSession') -and $deploySource.Contains("@('index.html', 'manifest.json')") -and $deploySource.Contains('FtpSecure]::Explicit'))
 Add-Check 'WinSCP diagnostic logging is sanitized and raw log is removed' ($deploySource.Contains('SessionLogPath = $rawLog') -and $deploySource.Contains('Save-SanitizedWinScpLog') -and $deploySource.Contains('Remove-Item -LiteralPath $RawPath -Force'))
@@ -50,6 +59,19 @@ Add-Check 'Non-reconnectable errors fail closed instead of becoming missing file
 
 try { Assert-DeploymentConfig -Config $config; $validConfig = $true } catch { $validConfig = $false }
 Add-Check 'Configured target matches the fixed NEWERP FTP jail' $validConfig
+$remoteBaselinePath = Join-Path $root ([string]$config.remoteBaselineManifest)
+$remoteBaselineValid = $false
+if (Test-Path -LiteralPath $remoteBaselinePath -PathType Leaf) {
+    try {
+        $remoteBaseline = Get-Content -LiteralPath $remoteBaselinePath -Raw | ConvertFrom-Json
+        $remoteBaselineValid = (Get-FileHash -LiteralPath $remoteBaselinePath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.remoteBaselineManifestSha256 -and $remoteBaseline.application -ceq 'NEWERP' -and $remoteBaseline.productionUrl -ceq $config.productionUrl -and @($remoteBaseline.files).Count -eq 28
+    } catch { $remoteBaselineValid = $false }
+}
+$expectedBaselinePath = 'deployment-logs/manifest-20261210T061613Z.json'
+$expectedBaselineSha256 = '30dc6555664e9490d538afa5ef0a4f64fdbff430b286e9a9cd607145068685c4'
+$baselinePinMatchesVerifiedProduction = $config.remoteBaselineManifest -ceq $expectedBaselinePath -and $config.remoteBaselineManifestSha256 -ceq $expectedBaselineSha256
+Add-Check 'Trusted baseline path and SHA-256 are pinned to the verified 30dc production manifest' $baselinePinMatchesVerifiedProduction
+Add-Check 'Verified 30dc Production baseline has the fixed digest and 28 artifacts' $remoteBaselineValid
 
 foreach ($mutation in @(
     @{ Field = 'remoteRoot'; Value = '/api' },
@@ -58,7 +80,9 @@ foreach ($mutation in @(
     @{ Field = 'host'; Value = 'kpattgroup.com.evil.invalid' },
     @{ Field = 'credentialPath'; Value = '%TEMP%\password.txt' },
     @{ Field = 'backupDirectory'; Value = '..\api' },
-    @{ Field = 'logDirectory'; Value = 'public_html' }
+    @{ Field = 'logDirectory'; Value = 'public_html' },
+    @{ Field = 'remoteBaselineManifest'; Value = 'deployment-logs\untrusted.json' },
+    @{ Field = 'remoteBaselineManifestSha256'; Value = ('0' * 64) }
 )) {
     $altered = $config | ConvertTo-Json -Depth 8 | ConvertFrom-Json
     $altered.($mutation.Field) = $mutation.Value
@@ -134,6 +158,17 @@ $nonConnectionAbort = Test-Throws {
     Invoke-ReadOnlyWithReconnect -SessionFactory { $nonConnectionState.factory++; New-TestFtpsSession } -Operation { param($session) throw 'Permission denied' } -OnRetry { $nonConnectionState.retry++ } -MaxAttempts 3 -InitialDelaySeconds 0
 }
 Add-Check 'Non-connection failure aborts immediately without retry' ($nonConnectionAbort -and $nonConnectionState.factory -eq 1 -and $nonConnectionState.retry -eq 0)
+$privatePreflightTemp = $null
+try {
+    $privatePreflightTemp = New-FrontendPrivateTempDirectory
+    Add-Check 'Remote hash temporary directory uses a protected ACL' ((Test-FrontendPrivateTempPath -Path $privatePreflightTemp) -and (Get-Acl -LiteralPath $privatePreflightTemp).AreAccessRulesProtected)
+    Set-Content -LiteralPath (Join-Path $privatePreflightTemp 'remote.bin') -Value 'synthetic remote artifact'
+    Remove-FrontendPrivateTempDirectory -Path $privatePreflightTemp
+    Add-Check 'Remote hash temporary cleanup removes only its generated directory' (-not (Test-Path -LiteralPath $privatePreflightTemp))
+} catch {
+    Add-Check 'Remote hash temporary directory lifecycle is protected' $false
+    if ($privatePreflightTemp -and (Test-Path -LiteralPath $privatePreflightTemp)) { try { Remove-FrontendPrivateTempDirectory -Path $privatePreflightTemp } catch {} }
+}
 $syntheticLogLine = 'open ftp://dev-kpatt-frontend%40kpattgroup.com:synthetic-password@kpattgroup.com -explicit'
 $sanitizedLogLine = ConvertTo-SanitizedWinScpLine -Line $syntheticLogLine -Username $config.username
 Add-Check 'Session log sanitizer removes encoded account/password URL userinfo' ($sanitizedLogLine -notmatch 'dev-kpatt|synthetic-password' -and $sanitizedLogLine -match 'ftp://\[redacted\]')
@@ -142,6 +177,19 @@ Add-Check 'Effective config verifier uses CRA dotenv loader' ($verifier.Contains
 Add-Check 'Verifier records installed CRA dotenv precedence without values' ($verifier.Contains("['.env.production.local', '.env.production', '.env.local', '.env']") -and $verifier.Contains('Process Environment'))
 Add-Check 'Effective config verifier reports names without values' ($verifier.Contains('readEffectiveProductionEnvironment') -and $verifier -notmatch 'process\.stdout\.write\(`[^`]*\$\{value\}')
 Add-Check 'Compiled bundle is checked against effective config values' ($verifier.Contains('verifyCompiledBundle') -and $verifier.Contains('bundle.includes(expectedCompiled[name])'))
+Add-Check 'Compiled bundle explicitly verifies both development authentication flags' ($verifier.Contains('REACT_APP_DEV_MSAL_AUTH: values.REACT_APP_DEV_MSAL_AUTH') -and $verifier.Contains('REACT_APP_DEV_AUTH_BYPASS: values.REACT_APP_DEV_AUTH_BYPASS'))
+$nodePath = $null
+foreach ($candidate in $config.nodeInstallationCandidates) {
+    $candidatePath = [Environment]::ExpandEnvironmentVariables([string]$candidate)
+    $candidateNode = Join-Path $candidatePath 'node.exe'
+    if (Test-Path -LiteralPath $candidateNode -PathType Leaf) { $nodePath = $candidateNode; break }
+}
+$secretVerifierTestPassed = $false
+if ($nodePath) {
+    & $nodePath (Join-Path $PSScriptRoot 'test-production-build-verifier.js') | Out-Null
+    $secretVerifierTestPassed = ($LASTEXITCODE -eq 0)
+}
+Add-Check 'Production verifier rejects secret-like REACT_APP key names without values' $secretVerifierTestPassed
 
 $approvedManifestPath = Join-Path $root 'deployment-logs\manifest-20261208T183006Z.json'
 if (Test-Path -LiteralPath $approvedManifestPath -PathType Leaf) {

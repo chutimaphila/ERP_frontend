@@ -9,6 +9,8 @@
   "credentialPath": "%LOCALAPPDATA%\\KPATT-Deploy\\frontend.credential",
   "backupDirectory": "deployment-backups",
   "logDirectory": "deployment-logs",
+  "remoteBaselineManifest": "deployment-logs/manifest-20261210T061613Z.json",
+  "remoteBaselineManifestSha256": "30dc6555664e9490d538afa5ef0a4f64fdbff430b286e9a9cd607145068685c4",
   "nodeInstallationCandidates": [
     "%NVM_HOME%\\v16.20.2",
     "%LOCALAPPDATA%\\Author Software\\nvm\\installs\\v16.20.2"
