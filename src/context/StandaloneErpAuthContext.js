@@ -23,6 +23,8 @@ import { subscribeToDriverAuthorizationFailure } from 'src/utils/erpSessionEvent
 import { clearAuthReturnPath, consumeAuthReturnPath } from 'src/utils/authReturnPath';
 
 const PENDING_NONCE_KEY = 'erp.standalone.pending-nonce';
+const SILENT_ATTEMPTED_KEY = 'erp.standalone.silent-attempted';
+const LOGOUT_MARKER_KEY = 'erp.standalone.explicit-logout';
 
 function logAuthEvent(message, details = {}) {
   if (!IS_DEVELOPMENT) return;
@@ -78,6 +80,7 @@ export function StandaloneErpAuthProvider({ children }) {
   const currentUser = useRef(null);
   const restoreStarted = useRef(false);
   const loginInProgress = useRef(false);
+  const silentAttemptInProgress = useRef(false);
   const loginResultHandled = useRef(new Set());
   const loginNonceHandled = useRef(new Set());
   const loginNonceInProgress = useRef(null);
@@ -159,20 +162,23 @@ export function StandaloneErpAuthProvider({ children }) {
       if (!mounted.current || profileRevision.current !== requestedRevision
         || loginInProgress.current || loginResultSeen.current) return null;
       logAuthFailure('Profile restoration failed', restoreError);
-      if (restoreError.status === 401 || restoreError.status === 404) {
+      if (restoreError.status === 401) {
         clearUser();
         setStatus('anonymous');
         setError(null);
       } else {
         setStatus('error');
-        setError('Unable to verify the ERP application session.');
+        setError(restoreError.status === 404
+          ? 'ERP authentication is not enabled on this server.'
+          : 'Unable to verify the ERP application session.');
       }
-      return null;
+      return restoreError.status === 401 ? 'unauthenticated' : null;
     }
   }, [acceptProfile, clearUser]);
 
   const startLogin = useCallback(async () => {
     if (loginInProgress.current) return;
+    try { window.sessionStorage.removeItem(LOGOUT_MARKER_KEY); } catch (storageError) { /* optional marker */ }
     loginInProgress.current = true;
     loginResultSeen.current = false;
     setError(null);
@@ -263,6 +269,43 @@ export function StandaloneErpAuthProvider({ children }) {
     }
   }, [acceptProfile, clearUser, history]);
 
+  const startSilentSso = useCallback(async () => {
+    if (silentAttemptInProgress.current || loginInProgress.current || loginResultSeen.current) return;
+    let attempted = false;
+    let explicitlyLoggedOut = false;
+    try {
+      attempted = window.sessionStorage.getItem(SILENT_ATTEMPTED_KEY) === '1';
+      explicitlyLoggedOut = window.sessionStorage.getItem(LOGOUT_MARKER_KEY) === '1';
+      if (!attempted) window.sessionStorage.setItem(SILENT_ATTEMPTED_KEY, '1');
+    } catch (storageError) {
+      setStatus('error');
+      setError('Browser session storage is unavailable.');
+      return;
+    }
+    if (attempted || explicitlyLoggedOut) return;
+    silentAttemptInProgress.current = true;
+    loginInProgress.current = true;
+    setStatus('authenticating');
+    setError(null);
+    try {
+      const nonce = await requestStandaloneErpChallenge();
+      window.sessionStorage.setItem(PENDING_NONCE_KEY, nonce);
+      const result = await instance.ssoSilent({ scopes: ['openid', 'profile'], nonce });
+      await handleLoginResult(result);
+    } catch (silentError) {
+      clearPendingNonce();
+      loginInProgress.current = false;
+      setStatus('anonymous');
+      const code = silentError && (silentError.errorCode || silentError.code);
+      if (['interaction_required', 'login_required', 'consent_required', 'no_account_error']
+        .includes(code)) setError('Microsoft sign-in requires interaction. Please use Sign in with Microsoft.');
+      else setError(authErrorMessage(silentError));
+    } finally {
+      silentAttemptInProgress.current = false;
+      if (loginNonceInProgress.current === null) loginInProgress.current = false;
+    }
+  }, [handleLoginResult, instance]);
+
   useEffect(() => subscribeToMsalLoginResult(handleLoginResult), [handleLoginResult]);
 
   useEffect(() => {
@@ -317,8 +360,11 @@ export function StandaloneErpAuthProvider({ children }) {
     }
     if (pendingNonce) clearPendingNonce();
     restoreStarted.current = true;
-    restoreSession();
-  }, [inProgress, restoreSession]);
+    restoreSession().then((result) => {
+      if (result === 'unauthenticated' && mounted.current) return startSilentSso();
+      return null;
+    });
+  }, [inProgress, restoreSession, startSilentSso]);
 
   useEffect(() => subscribeToDriverAuthorizationFailure((httpStatus) => {
     if (httpStatus === 401) {
@@ -376,6 +422,10 @@ export function StandaloneErpAuthProvider({ children }) {
     }
     if (!mounted.current) return true;
     clearPendingNonce();
+    try {
+      window.sessionStorage.setItem(LOGOUT_MARKER_KEY, '1');
+      window.sessionStorage.removeItem(SILENT_ATTEMPTED_KEY);
+    } catch (storageError) { /* logout remains complete if storage is unavailable */ }
     clearAuthReturnPath();
     clearUser();
     setError(null);

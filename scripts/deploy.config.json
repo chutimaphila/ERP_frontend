@@ -9,8 +9,9 @@
   "credentialPath": "%LOCALAPPDATA%\\KPATT-Deploy\\frontend.credential",
   "backupDirectory": "deployment-backups",
   "logDirectory": "deployment-logs",
-  "remoteBaselineManifest": "deployment-logs/manifest-20261210T061613Z.json",
-  "remoteBaselineManifestSha256": "30dc6555664e9490d538afa5ef0a4f64fdbff430b286e9a9cd607145068685c4",
+  "remoteBaselineManifest": "deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json",
+  "remoteBaselineManifestSha256": "50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f",
+  "releaseCandidateArtifactCount": 29,
   "nodeInstallationCandidates": [
     "%NVM_HOME%\\v16.20.2",
     "%LOCALAPPDATA%\\Author Software\\nvm\\installs\\v16.20.2"

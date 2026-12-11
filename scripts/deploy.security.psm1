@@ -23,9 +23,12 @@ function Assert-DeploymentConfig {
     if ($Config.backupDirectory -cne 'deployment-backups' -or $Config.logDirectory -cne 'deployment-logs') {
         throw 'Local deployment output paths must use the repository managed directories.'
     }
-    if ($Config.remoteBaselineManifest -cne 'deployment-logs/manifest-20261210T061613Z.json' -or
-        $Config.remoteBaselineManifestSha256 -cne '30dc6555664e9490d538afa5ef0a4f64fdbff430b286e9a9cd607145068685c4') {
+    if ($Config.remoteBaselineManifest -cne 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json' -or
+        $Config.remoteBaselineManifestSha256 -cne '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f') {
         throw 'Trusted remote baseline manifest configuration was changed.'
+    }
+    if ([int]$Config.releaseCandidateArtifactCount -ne 29) {
+        throw 'Release candidate artifact count must match the explicitly reviewed 29-artifact candidate.'
     }
     $required = @{
         PUBLIC_URL = '/new-erp'

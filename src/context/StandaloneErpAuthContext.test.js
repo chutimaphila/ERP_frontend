@@ -78,7 +78,8 @@ describe('Standalone ERP authentication lifecycle', () => {
       }),
       removeEventCallback: jest.fn(),
       getActiveAccount: jest.fn(() => ({ homeAccountId: 'account-1' })),
-      loginRedirect: jest.fn()
+      loginRedirect: jest.fn(),
+      ssoSilent: jest.fn()
     };
     authorizationFailure = null;
     unsubscribeLogin = jest.fn();
@@ -116,6 +117,28 @@ describe('Standalone ERP authentication lifecycle', () => {
     });
     expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
     expect(container.textContent).toBe('authenticated:driver.read:');
+  });
+
+  it('starts silent SSO only after a 401 and exchanges the raw token with a fresh nonce', async () => {
+    restoreStandaloneErpProfile.mockRejectedValueOnce({ status: 401 });
+    requestStandaloneErpChallenge.mockResolvedValueOnce('fresh-nonce');
+    instance.ssoSilent.mockResolvedValueOnce({
+      uniqueId: 'silent-account', account: { homeAccountId: 'silent-account' },
+      idToken: 'raw-id-token', idTokenClaims: { nonce: 'fresh-nonce' }
+    });
+    await act(async () => { renderProvider(); await Promise.resolve(); await Promise.resolve(); });
+    expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(2);
+    expect(requestStandaloneErpChallenge).toHaveBeenCalledTimes(1);
+    expect(instance.ssoSilent).toHaveBeenCalledWith({ scopes: ['openid', 'profile'], nonce: 'fresh-nonce' });
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledWith('raw-id-token');
+  });
+
+  it.each([404, 500, undefined])('does not start silent SSO for profile failure %s', async (status) => {
+    restoreStandaloneErpProfile.mockRejectedValueOnce({ status });
+    await act(async () => { renderProvider(); await Promise.resolve(); });
+    expect(instance.ssoSilent).not.toHaveBeenCalled();
+    expect(requestStandaloneErpChallenge).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('error:anonymous:');
   });
 
   it('deduplicates concurrent profile freshness checks and applies the returned permissions', async () => {
@@ -182,16 +205,20 @@ describe('Standalone ERP authentication lifecycle', () => {
     expect(AuthConsumer.value.getCurrentProfile()).toBeNull();
     expect(container.textContent).toBe('anonymous:anonymous:');
   });
-  it('clears a stale pending nonce and ends loading when the Backend profile session is invalid', async () => {
+  it('replaces a stale nonce after 401 and exposes interactive fallback when silent SSO requires it', async () => {
     window.sessionStorage.setItem('erp.standalone.pending-nonce', 'stale-synthetic-nonce');
     restoreStandaloneErpProfile.mockRejectedValueOnce({ status: 401 });
+    requestStandaloneErpChallenge.mockResolvedValueOnce('new-synthetic-nonce');
+    instance.ssoSilent.mockRejectedValueOnce({ errorCode: 'interaction_required' });
     await act(async () => {
       renderProvider();
       await Promise.resolve();
     });
     expect(restoreStandaloneErpProfile).toHaveBeenCalledTimes(1);
+    expect(requestStandaloneErpChallenge).toHaveBeenCalledTimes(1);
+    expect(instance.ssoSilent).toHaveBeenCalledWith({ scopes: ['openid', 'profile'], nonce: 'new-synthetic-nonce' });
     expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
-    expect(container.textContent).toBe('anonymous:anonymous:');
+    expect(container.textContent).toContain('Microsoft sign-in requires interaction.');
   });
 
   it('waits for the MSAL redirect result during Startup and does not race profile restoration', async () => {
@@ -298,10 +325,10 @@ describe('Standalone ERP authentication lifecycle', () => {
   it.each([
     [401, 'Microsoft sign-in was not accepted for an eligible ERP account.'],
     [503, 'Unable to connect to ERP authentication. Please try again later.']
-  ])('keeps the user anonymous when Backend ID-token exchange returns HTTP %s', async (status, message) => {
-    let resolveInitialRestore;
-    restoreStandaloneErpProfile.mockReturnValueOnce(new Promise((resolve) => {
-      resolveInitialRestore = resolve;
+  ])('keeps the user anonymous when Backend ID-token exchange returns HTTP %s and no Backend session exists', async (status, message) => {
+    let rejectInitialRestore;
+    restoreStandaloneErpProfile.mockReturnValueOnce(new Promise((resolve, reject) => {
+      rejectInitialRestore = reject;
     }));
     exchangeStandaloneErpIdToken.mockRejectedValueOnce({ status, code: `HTTP_${status}` });
     useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.None });
@@ -322,13 +349,44 @@ describe('Standalone ERP authentication lifecycle', () => {
     });
 
     await act(async () => {
-      resolveInitialRestore(profile);
+      rejectInitialRestore({ status: 401, code: 'HTTP_401' });
       await Promise.resolve();
     });
 
     expect(exchangeStandaloneErpIdToken).toHaveBeenCalledTimes(1);
     expect(window.sessionStorage.getItem('erp.standalone.pending-nonce')).toBeNull();
     expect(container.textContent).toContain(message);
+    expect(container.textContent).toContain('anonymous:anonymous:');
+  });
+
+  it('does not allow a stale profile response to override a failed token exchange', async () => {
+    let resolveInitialRestore;
+    restoreStandaloneErpProfile.mockReturnValueOnce(new Promise((resolve) => {
+      resolveInitialRestore = resolve;
+    }));
+    exchangeStandaloneErpIdToken.mockRejectedValueOnce({ status: 401, code: 'HTTP_401' });
+    useMsal.mockReturnValue({ instance, inProgress: InteractionStatus.None });
+    await act(async () => {
+      renderProvider();
+      await Promise.resolve();
+    });
+    window.sessionStorage.setItem('erp.standalone.pending-nonce', 'synthetic-nonce');
+
+    await act(async () => {
+      await activeMessage({
+        uniqueId: 'failed-exchange-with-existing-session',
+        account: { homeAccountId: 'account-1' },
+        idToken: 'synthetic-id-token',
+        idTokenClaims: { nonce: 'synthetic-nonce' }
+      });
+    });
+    await act(async () => {
+      resolveInitialRestore(profile);
+      await Promise.resolve();
+    });
+
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('Microsoft sign-in was not accepted for an eligible ERP account.');
     expect(container.textContent).toContain('anonymous:anonymous:');
   });
 

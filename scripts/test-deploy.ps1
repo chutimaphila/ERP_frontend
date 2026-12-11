@@ -36,8 +36,8 @@ Add-Check 'PUBLIC_URL process override comes from validated deployment config' (
 Add-Check 'Effective Production config validation precedes Jest and build' ($deploySource.IndexOf("verify-production-build.js')") -lt $deploySource.IndexOf('$runtime.NpmCli test') -and $deploySource.IndexOf('$runtime.NpmCli test') -lt $deploySource.IndexOf('$runtime.NpmCli run build'))
 Add-Check 'Production build permits only CRA .env and .env.production while rejecting local/dev/test overrides' ($deploySource.Contains("@('.env.local', '.env.production.local', '.env.development', '.env.development.local', '.env.test', '.env.test.local')") -and $deploySource.Contains('Only .env and .env.production may participate'))
 Add-Check 'Production deployment requires a caller-supplied SHA-256 and validates manifest path' ($deploySource.Contains("ExpectedManifestSha256 -notmatch '^[0-9A-Fa-f]{64}$'") -and $deploySource.Contains('ApprovedManifestPath') -and $deploySource.Contains('approvedEntries'))
-Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 28-file manifest'))
-Add-Check 'Remote plan enforces the exact 28-file manifest and explicit backup/overwrite actions' ($deploySource.Contains('$plan.Count -ne 28') -and $deploySource.Contains("'backup then overwrite'").Equals($true) -and $deploySource.Contains('$invalidActions.Count -ne 0'))
+Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 29-file release candidate manifest'))
+Add-Check 'Remote plan enforces the exact configured candidate manifest and explicit backup/overwrite actions' ($deploySource.Contains('$plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount') -and $deploySource.Contains("'backup then overwrite'").Equals($true) -and $deploySource.Contains('$invalidActions.Count -ne 0'))
 Add-Check 'Approved remote plan permits only manifest uploads/overwrites and keeps index last' ($deploySource.Contains("@('upload', 'backup then overwrite')") -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
 Add-Check 'Approved dry run compares exact artifact map and index-last order' ($deploySource.Contains('approvedEntries') -and $deploySource.Contains('$currentEntries') -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
 Add-Check 'Remote plan action counts are derived from current remote existence checks' ($deploySource.Contains('$actualNew.Count + $actualOverwrite.Count') -and $deploySource.Contains('existingRemote'))
@@ -67,11 +67,29 @@ if (Test-Path -LiteralPath $remoteBaselinePath -PathType Leaf) {
         $remoteBaselineValid = (Get-FileHash -LiteralPath $remoteBaselinePath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.remoteBaselineManifestSha256 -and $remoteBaseline.application -ceq 'NEWERP' -and $remoteBaseline.productionUrl -ceq $config.productionUrl -and @($remoteBaseline.files).Count -eq 28
     } catch { $remoteBaselineValid = $false }
 }
-$expectedBaselinePath = 'deployment-logs/manifest-20261210T061613Z.json'
-$expectedBaselineSha256 = '30dc6555664e9490d538afa5ef0a4f64fdbff430b286e9a9cd607145068685c4'
+$expectedBaselinePath = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json'
+$expectedBaselineSha256 = '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f'
 $baselinePinMatchesVerifiedProduction = $config.remoteBaselineManifest -ceq $expectedBaselinePath -and $config.remoteBaselineManifestSha256 -ceq $expectedBaselineSha256
-Add-Check 'Trusted baseline path and SHA-256 are pinned to the verified 30dc production manifest' $baselinePinMatchesVerifiedProduction
-Add-Check 'Verified 30dc Production baseline has the fixed digest and 28 artifacts' $remoteBaselineValid
+Add-Check 'Trusted baseline path and SHA-256 are pinned to the verified 084315 production manifest' $baselinePinMatchesVerifiedProduction
+Add-Check 'Deployment script independently pins the approved baseline path and SHA-256' ($deploySource.Contains("`$expectedBaselineManifest = '$expectedBaselinePath'") -and $deploySource.Contains("`$expectedBaselineSha256 = '$expectedBaselineSha256'"))
+Add-Check 'Verified 084315 Production baseline has the fixed digest and 28 artifacts' $remoteBaselineValid
+Add-Check 'Trusted baseline remains 28 artifacts while explicit candidate count is 29' (@($remoteBaseline.files).Count -eq 28 -and [int]$config.releaseCandidateArtifactCount -eq 29 -and $deploySource.Contains('$baselineManifest.files).Count -ne 28'))
+$buildRoot = Join-Path $root 'build'
+$assetManifestPath = Join-Path $buildRoot 'asset-manifest.json'
+$precachePath = Get-ChildItem -LiteralPath $buildRoot -Filter 'precache-manifest.*.js' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+$chunk14Referenced = $false
+if ((Test-Path -LiteralPath $assetManifestPath) -and $precachePath) {
+    $assetManifest = Get-Content -LiteralPath $assetManifestPath -Raw | ConvertFrom-Json
+    $chunk14Referenced = $assetManifest.files.PSObject.Properties.Name -contains 'static/js/14.80768bcd.chunk.js' -and
+        (Get-Content -LiteralPath $precachePath.FullName -Raw).Contains('/new-erp/static/js/14.80768bcd.chunk.js') -and
+        (Test-Path -LiteralPath (Join-Path $buildRoot 'static/js/14.80768bcd.chunk.js') -PathType Leaf)
+}
+Add-Check '29th release artifact chunk 14 is referenced by asset manifest and service-worker precache' $chunk14Referenced
+
+$historicalBaselinePath = Join-Path $root 'deployment-logs\manifest-20261210T061613Z.json'
+$historicalBaselinePreserved = (Test-Path -LiteralPath $historicalBaselinePath -PathType Leaf) -and
+    (Get-FileHash -LiteralPath $historicalBaselinePath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq '30dc6555664e9490d538afa5ef0a4f64fdbff430b286e9a9cd607145068685c4'
+Add-Check 'Previous 30dc baseline remains intact as historical evidence' $historicalBaselinePreserved
 
 foreach ($mutation in @(
     @{ Field = 'remoteRoot'; Value = '/api' },
@@ -82,7 +100,8 @@ foreach ($mutation in @(
     @{ Field = 'backupDirectory'; Value = '..\api' },
     @{ Field = 'logDirectory'; Value = 'public_html' },
     @{ Field = 'remoteBaselineManifest'; Value = 'deployment-logs\untrusted.json' },
-    @{ Field = 'remoteBaselineManifestSha256'; Value = ('0' * 64) }
+    @{ Field = 'remoteBaselineManifestSha256'; Value = ('0' * 64) },
+    @{ Field = 'releaseCandidateArtifactCount'; Value = 28 }
 )) {
     $altered = $config | ConvertTo-Json -Depth 8 | ConvertFrom-Json
     $altered.($mutation.Field) = $mutation.Value
