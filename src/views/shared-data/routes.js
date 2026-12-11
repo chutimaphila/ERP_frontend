@@ -37,6 +37,11 @@ const sharedDataRoutes = [
   },
   {
     exact: true,
+    path: '/app/master-data/vehicles',
+    component: lazy(() => import('./VehicleListView'))
+  },
+  {
+    exact: true,
     path: '/app/master-data/drivers',
     component: lazy(() => import('./DriverListView'))
   },

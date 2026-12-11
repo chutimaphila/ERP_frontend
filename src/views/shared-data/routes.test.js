@@ -45,6 +45,7 @@ describe('Driver Information routes', () => {
       '/app/safety',
       '/app/safety/drivers/:code',
       '/app/safety/drivers',
+      '/app/master-data/vehicles',
       '/app/master-data/drivers',
       '/app/master-data/drivers/:code'
     ]);
