@@ -50,6 +50,7 @@ Add-Check 'Trusted prior release baseline is fixed and hash-validated' ($deployS
 Add-Check 'Unknown remote content is rejected' (-not (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('b' * 64) -BaselineHash ('c' * 64)))
 Add-Check 'Current release remote content is accepted' (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('a' * 64) -BaselineHash ('b' * 64))
 Add-Check 'Trusted previous release remote content is accepted' (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('b' * 64) -BaselineHash ('a' * 64))
+Add-Check 'Pinned previous approved Production content is accepted' (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('b' * 64) -BaselineHash ('c' * 64) -PreviousProductionHash ('a' * 64))
 Add-Check 'Invalid remote hash is rejected' (-not (Test-RemoteArtifactHashBaseline -RemoteHash 'not-a-hash' -CurrentHash ('b' * 64) -BaselineHash ('c' * 64)))
 Add-Check 'Session, server-response, and reconnect timeouts are explicitly bounded' ($deploySource.Contains('FromSeconds(60)') -and $deploySource.Contains('FromSeconds(45)') -and $deploySource.Contains('ReconnectTime = [TimeSpan]::Zero'))
 Add-Check 'Reconnect performs TLS/root/NEWERP marker validation for each new session' ($deploySource.Contains('New-ConnectedFtpsSession') -and $deploySource.Contains("@('index.html', 'manifest.json')") -and $deploySource.Contains('FtpSecure]::Explicit'))
@@ -74,6 +75,19 @@ Add-Check 'Trusted baseline path and SHA-256 are pinned to the verified 084315 p
 Add-Check 'Deployment script independently pins the approved baseline path and SHA-256' ($deploySource.Contains("`$expectedBaselineManifest = '$expectedBaselinePath'") -and $deploySource.Contains("`$expectedBaselineSha256 = '$expectedBaselineSha256'"))
 Add-Check 'Verified 084315 Production baseline has the fixed digest and 28 artifacts' $remoteBaselineValid
 Add-Check 'Trusted baseline remains 28 artifacts while explicit candidate count is 29' (@($remoteBaseline.files).Count -eq 28 -and [int]$config.releaseCandidateArtifactCount -eq 29 -and $deploySource.Contains('$baselineManifest.files).Count -ne 28'))
+$previousProductionPath = Join-Path $root $config.previousProductionManifest
+$previousProductionValid = $false
+if (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) {
+    try {
+        $previousProduction = Get-Content -LiteralPath $previousProductionPath -Raw | ConvertFrom-Json
+        $previousProductionValid = (Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.previousProductionManifestSha256 -and $previousProduction.application -ceq 'NEWERP' -and $previousProduction.productionUrl -ceq $config.productionUrl -and @($previousProduction.files).Count -eq 29
+    } catch { $previousProductionValid = $false }
+}
+$expectedPreviousProductionPath = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T234111Z.json'
+$expectedPreviousProductionSha256 = 'c4a32b0c54be3ed59d21649fd9764e2e838c7884dc5c943f9ea0899bf44f4127'
+Add-Check 'Previous approved Production manifest path and SHA-256 are pinned' ($config.previousProductionManifest -ceq $expectedPreviousProductionPath -and $config.previousProductionManifestSha256 -ceq $expectedPreviousProductionSha256)
+Add-Check 'Deployment script independently pins and validates previous Production manifest' ($deploySource.Contains("`$expectedPreviousProductionManifest = '$expectedPreviousProductionPath'") -and $deploySource.Contains("`$expectedPreviousProductionSha256 = '$expectedPreviousProductionSha256'") -and $deploySource.Contains('$previousProductionManifest.files).Count -ne 29'))
+Add-Check 'Pinned previous Production manifest has fixed digest and 29 artifacts' $previousProductionValid
 $buildRoot = Join-Path $root 'build'
 $assetManifestPath = Join-Path $buildRoot 'asset-manifest.json'
 $precachePath = Get-ChildItem -LiteralPath $buildRoot -Filter 'precache-manifest.*.js' -File -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -101,6 +115,8 @@ foreach ($mutation in @(
     @{ Field = 'logDirectory'; Value = 'public_html' },
     @{ Field = 'remoteBaselineManifest'; Value = 'deployment-logs\untrusted.json' },
     @{ Field = 'remoteBaselineManifestSha256'; Value = ('0' * 64) },
+    @{ Field = 'previousProductionManifest'; Value = 'deployment-logs\untrusted.json' },
+    @{ Field = 'previousProductionManifestSha256'; Value = ('0' * 64) },
     @{ Field = 'releaseCandidateArtifactCount'; Value = 28 }
 )) {
     $altered = $config | ConvertTo-Json -Depth 8 | ConvertFrom-Json

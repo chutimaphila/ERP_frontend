@@ -202,6 +202,9 @@ try {
     $expectedBaselineManifest = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json'
     $expectedBaselineSha256 = '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f'
     if ($script:Config.remoteBaselineManifest -cne $expectedBaselineManifest -or $script:Config.remoteBaselineManifestSha256 -cne $expectedBaselineSha256) { throw 'Trusted remote baseline configuration differs from the pinned Production release.' }
+    $expectedPreviousProductionManifest = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T234111Z.json'
+    $expectedPreviousProductionSha256 = 'c4a32b0c54be3ed59d21649fd9764e2e838c7884dc5c943f9ea0899bf44f4127'
+    if ($script:Config.previousProductionManifest -cne $expectedPreviousProductionManifest -or $script:Config.previousProductionManifestSha256 -cne $expectedPreviousProductionSha256) { throw 'Previous approved Production manifest differs from the pinned release.' }
     $baselinePath = [IO.Path]::GetFullPath((Join-Path $script:Root $script:Config.remoteBaselineManifest))
     $baselinePrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
     if (-not $baselinePath.StartsWith($baselinePrefix, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $baselinePath -PathType Leaf) -or ((Get-Item -LiteralPath $baselinePath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Trusted remote baseline manifest path is invalid.' }
@@ -212,6 +215,16 @@ try {
     foreach ($baselineEntry in $baselineManifest.files) {
         if (-not (Test-DeploymentArtifactPath -Path ([string]$baselineEntry.path)) -or [long]$baselineEntry.size -le 0 -or [string]$baselineEntry.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $script:RemoteBaseline.ContainsKey([string]$baselineEntry.path)) { throw 'Trusted remote baseline manifest contains invalid or duplicate artifact entries.' }
         $script:RemoteBaseline[[string]$baselineEntry.path] = [string]$baselineEntry.sha256
+    }
+    $previousProductionPath = [IO.Path]::GetFullPath((Join-Path $script:Root $script:Config.previousProductionManifest))
+    if (-not $previousProductionPath.StartsWith($baselinePrefix, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) -or ((Get-Item -LiteralPath $previousProductionPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Previous approved Production manifest path is invalid.' }
+    if ((Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $script:Config.previousProductionManifestSha256) { throw 'Previous approved Production manifest integrity check failed.' }
+    $previousProductionManifest = Get-Content -LiteralPath $previousProductionPath -Raw | ConvertFrom-Json
+    if ($previousProductionManifest.application -cne 'NEWERP' -or $previousProductionManifest.productionUrl -cne $script:Config.productionUrl -or @($previousProductionManifest.files).Count -ne 29) { throw 'Previous approved Production manifest identity is invalid.' }
+    $script:PreviousProduction = @{}
+    foreach ($previousEntry in $previousProductionManifest.files) {
+        if (-not (Test-DeploymentArtifactPath -Path ([string]$previousEntry.path)) -or [long]$previousEntry.size -le 0 -or [string]$previousEntry.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $script:PreviousProduction.ContainsKey([string]$previousEntry.path)) { throw 'Previous approved Production manifest contains invalid or duplicate artifact entries.' }
+        $script:PreviousProduction[[string]$previousEntry.path] = [string]$previousEntry.sha256
     }
 
     $credentialPath = Expand-DeployPath $script:Config.credentialPath
@@ -257,7 +270,8 @@ try {
             if ($downloadItem.PSIsContainer -or ($downloadItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or [long]$downloadItem.Length -ne [long]$remoteInfo.Length) { throw ("Remote artifact download size or type verification failed: {0}." -f $entry.path) }
             $remoteHash = (Get-FileHash -LiteralPath $downloadPath -Algorithm SHA256).Hash.ToLowerInvariant()
             $baselineHash = if ($script:RemoteBaseline.ContainsKey([string]$entry.path)) { [string]$script:RemoteBaseline[[string]$entry.path] } else { '' }
-            $trusted = Test-RemoteArtifactHashBaseline -RemoteHash $remoteHash -CurrentHash ([string]$entry.sha256) -BaselineHash $baselineHash
+            $previousProductionHash = if ($script:PreviousProduction.ContainsKey([string]$entry.path)) { [string]$script:PreviousProduction[[string]$entry.path] } else { '' }
+            $trusted = Test-RemoteArtifactHashBaseline -RemoteHash $remoteHash -CurrentHash ([string]$entry.sha256) -BaselineHash $baselineHash -PreviousProductionHash $previousProductionHash
             Remove-Item -LiteralPath $downloadPath -Force
             $result[$entry.path] = [pscustomobject]@{ exists = $true; trusted = $trusted; sha256 = $remoteHash; size = [long]$remoteInfo.Length }
             $index++
@@ -277,8 +291,8 @@ try {
         $preflightPath = Join-Path $script:LogRoot "preflight-$script:RunId.json"
         $preflightRecord = [ordered]@{ application = 'NEWERP'; runId = $script:RunId; status = $(if ($untrustedRemote.Count -gt 0) { 'blocked_unexplained_remote_changes' } else { 'read_only_dry_run_passed' }); manifestSha256 = (Get-FileHash -LiteralPath $script:ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant(); baselineManifestSha256 = $script:Config.remoteBaselineManifestSha256; files = @($plan) }
         $preflightRecord | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $preflightPath -Encoding UTF8
-        if ($untrustedRemote.Count -gt 0) { Write-DeployLog ("Read-only preflight blocked: {0} existing artifacts differ from the current release and trusted baseline." -f $untrustedRemote.Count) }
-        else { Write-DeployLog ("Remote plan: {0} files; all existing remote SHA-256 values match the current release or trusted baseline; index.html will be uploaded last; no remote deletion is permitted." -f $plan.Count) }
+        if ($untrustedRemote.Count -gt 0) { Write-DeployLog ("Read-only preflight blocked: {0} existing artifacts differ from the current release, previous approved Production release, and trusted baseline." -f $untrustedRemote.Count) }
+        else { Write-DeployLog ("Remote plan: {0} files; all existing remote SHA-256 values match the current release, previous approved Production release, or trusted baseline; index.html will be uploaded last; no remote deletion is permitted." -f $plan.Count) }
         Write-DeployLog ("Read-only preflight hash report saved: {0}" -f $preflightPath.Substring($script:Root.Length + 1).Replace('\', '/'))
         if ($untrustedRemote.Count -gt 0) { throw 'Read-only FTPS preflight found existing remote files that differ from the current build and trusted baseline; no files were written.' }
         if (-not [string]::IsNullOrWhiteSpace($ApprovedManifestPath)) {

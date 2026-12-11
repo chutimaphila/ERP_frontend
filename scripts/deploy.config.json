@@ -11,6 +11,8 @@
   "logDirectory": "deployment-logs",
   "remoteBaselineManifest": "deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json",
   "remoteBaselineManifestSha256": "50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f",
+  "previousProductionManifest": "deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T234111Z.json",
+  "previousProductionManifestSha256": "c4a32b0c54be3ed59d21649fd9764e2e838c7884dc5c943f9ea0899bf44f4127",
   "releaseCandidateArtifactCount": 29,
   "nodeInstallationCandidates": [
     "%NVM_HOME%\\v16.20.2",
