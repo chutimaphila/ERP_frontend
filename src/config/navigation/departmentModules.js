@@ -32,13 +32,13 @@ const departmentModuleSections = [
       },
       {
         id: 'trip-summary',
-        title: 'สรุปรอบการขนส่ง',
+        title: 'สรุปเที่ยวการเดินรถ',
         path: '/app/operation-control/trip-summary',
         icon: TimelineOutlinedIcon
       },
       {
         id: 'driver-status',
-        title: 'จัดการสถานะพนักงานขับรถ',
+        title: 'จัดการพนักงานขับรถ',
         path: '/app/operation-control/driver-status',
         icon: PersonOutlineOutlinedIcon
       }
