@@ -52,7 +52,7 @@ Add-Check 'Current release remote content is accepted' (Test-RemoteArtifactHashB
 Add-Check 'Trusted previous release remote content is accepted' (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('b' * 64) -BaselineHash ('a' * 64))
 Add-Check 'Pinned previous approved Production content is accepted' (Test-RemoteArtifactHashBaseline -RemoteHash ('a' * 64) -CurrentHash ('b' * 64) -BaselineHash ('c' * 64) -PreviousProductionHash ('a' * 64))
 Add-Check 'Invalid remote hash is rejected' (-not (Test-RemoteArtifactHashBaseline -RemoteHash 'not-a-hash' -CurrentHash ('b' * 64) -BaselineHash ('c' * 64)))
-Add-Check 'Session, server-response, and reconnect timeouts are explicitly bounded' ($deploySource.Contains('FromSeconds(60)') -and $deploySource.Contains('FromSeconds(45)') -and $deploySource.Contains('ReconnectTime = [TimeSpan]::Zero'))
+Add-Check 'Session, server-response, and reconnect timeouts are explicitly bounded' ($deploySource.Contains('FromSeconds(60)') -and $deploySource.Contains('FromSeconds(45)') -and $deploySource.Contains('ReconnectTime = [TimeSpan]::FromSeconds(60)'))
 Add-Check 'Reconnect performs TLS/root/NEWERP marker validation for each new session' ($deploySource.Contains('New-ConnectedFtpsSession') -and $deploySource.Contains("@('index.html', 'manifest.json')") -and $deploySource.Contains('FtpSecure]::Explicit'))
 Add-Check 'WinSCP diagnostic logging is sanitized and raw log is removed' ($deploySource.Contains('SessionLogPath = $rawLog') -and $deploySource.Contains('Save-SanitizedWinScpLog') -and $deploySource.Contains('Remove-Item -LiteralPath $RawPath -Force'))
 Add-Check 'Retry wrapper is used only by read-only remote probes' ($deploySource.Contains('Invoke-ReadOnlyWithReconnect') -and $deploySource.Contains('Invoke-RemoteReadOnly') -and $deploySource -notmatch 'PutFiles\([^\r\n]*Invoke-ReadOnlyWithReconnect')
@@ -83,15 +83,15 @@ if (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) {
         $previousProductionValid = (Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.previousProductionManifestSha256 -and $previousProduction.application -ceq 'NEWERP' -and $previousProduction.productionUrl -ceq $config.productionUrl -and @($previousProduction.files).Count -eq 41
     } catch { $previousProductionValid = $false }
 }
-$expectedPreviousProductionPath = 'deployment-logs/manifest-20261213T232248Z.json'
-$expectedPreviousProductionSha256 = '56eda3aa5dbce0fab9f71c005765e28dbbcf021fd23be60a2c676ad184ce02f9'
+$expectedPreviousProductionPath = 'deployment-logs/manifest-20261214T001012Z.json'
+$expectedPreviousProductionSha256 = '08901ab2749c21d0156677fe934b962b6506b4593f5aaf4e82d3929211cc3634'
 Add-Check 'Previous approved Production manifest path and SHA-256 are pinned' ($config.previousProductionManifest -ceq $expectedPreviousProductionPath -and $config.previousProductionManifestSha256 -ceq $expectedPreviousProductionSha256)
 Add-Check 'Deployment script independently pins and validates previous Production manifest' ($deploySource.Contains("`$expectedPreviousProductionManifest = '$expectedPreviousProductionPath'") -and $deploySource.Contains("`$expectedPreviousProductionSha256 = '$expectedPreviousProductionSha256'") -and $deploySource.Contains('$previousProductionManifest.files).Count -ne 41'))
 Add-Check 'Pinned previous Production manifest has fixed digest and 29 artifacts' $previousProductionValid
 $buildRoot = Join-Path $root 'build'
 $assetManifestPath = Join-Path $buildRoot 'asset-manifest.json'
 $precachePath = Get-ChildItem -LiteralPath $buildRoot -Filter 'precache-manifest.*.js' -File -ErrorAction SilentlyContinue | Select-Object -First 1
-$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-20261214-production-frontend.json') -Raw | ConvertFrom-Json
+$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-trips-current-frontend.json') -Raw | ConvertFrom-Json
 $referenced = $true
 $assets = Get-Content $assetManifestPath -Raw
 $precache = Get-Content (Join-Path $buildRoot ($candidate.files | Where-Object { $_.path -like 'precache-manifest.*.js' } | Select-Object -First 1 -ExpandProperty path)) -Raw
