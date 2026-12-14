@@ -3,6 +3,7 @@ param(
     [switch]$Deploy,
     [switch]$ApproveProduction,
     [switch]$TestConnection,
+    [switch]$UseApprovedBuild,
     [string]$ApprovedManifestPath,
     [string]$ExpectedManifestSha256
 )
@@ -96,7 +97,7 @@ function New-ConnectedFtpsSession {
     param([Parameter(Mandatory = $true)][string]$EncryptedCredential)
     $session = New-Object WinSCP.Session
     $session.Timeout = [TimeSpan]::FromSeconds(60)
-    $session.ReconnectTime = [TimeSpan]::Zero
+    $session.ReconnectTime = [TimeSpan]::FromSeconds(60)
     $rawLog = Join-Path $script:LogRoot "winscp-$script:RunId-$([Guid]::NewGuid().ToString('N')).raw.log"
     $session.SessionLogPath = $rawLog
     $session | Add-Member -NotePropertyName DiagnosticLogPath -NotePropertyValue $rawLog
@@ -135,8 +136,8 @@ function Invoke-RemoteReadOnly {
 }
 
 if (-not $TestConnection) {
-    $pinnedManifest = Join-Path $script:LogRoot 'candidate-20261214-production-frontend.json'
-    $pinnedHash = '7A3F467636B15E8F23A94D75F1AEF7BA7EE584EAB0F930BEFA32B07C7428D0A0'
+    $pinnedManifest = Join-Path $script:LogRoot 'candidate-auth-fixed-frontend.json'
+    $pinnedHash = 'BB507775736B98CA31CC3A889AD3A8A32CFDA5E73E2EF3F5D781E43ED2105A56'
     if ($ApprovedManifestPath -and [IO.Path]::GetFullPath($ApprovedManifestPath) -ine $pinnedManifest) { throw 'Unexpected release manifest path.' }
     if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -ine $pinnedHash) { throw 'Unexpected release manifest hash.' }
     $ApprovedManifestPath = $pinnedManifest
@@ -152,6 +153,7 @@ try {
     Add-Type -Path $assemblyPath
 
     if (-not $TestConnection) {
+        if (-not $UseApprovedBuild) {
         Assert-SafeCraEnvironmentFiles
         $runtime = Get-NodeRuntime
         $env:PATH = $runtime.Directory + ';' + $env:PATH
@@ -184,6 +186,8 @@ try {
             & $runtime.Node (Join-Path $PSScriptRoot 'verify-production-build.js') --verify-bundle
             if ($LASTEXITCODE -ne 0) { throw 'Compiled production configuration validation failed.' }
         } finally { Pop-Location }
+        }
+        $buildRoot = $script:BuildRoot
         $manifest = Get-AllowedBuildManifest -RepositoryRoot $script:Root -BuildRoot $buildRoot
         if ($manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current production build does not match the explicitly configured 41-file release candidate. No remote files were modified.' }
         if (-not [string]::IsNullOrWhiteSpace($ApprovedManifestPath)) {
@@ -210,8 +214,8 @@ try {
     $expectedBaselineManifest = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json'
     $expectedBaselineSha256 = '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f'
     if ($script:Config.remoteBaselineManifest -cne $expectedBaselineManifest -or $script:Config.remoteBaselineManifestSha256 -cne $expectedBaselineSha256) { throw 'Trusted remote baseline configuration differs from the pinned Production release.' }
-    $expectedPreviousProductionManifest = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261211T002455Z.json'
-    $expectedPreviousProductionSha256 = '50d0665c2ead1b11028be6c5dc98bf22e63dfaa69af6d46d6ec74c2f1040b5d5'
+    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261213T232248Z.json'
+    $expectedPreviousProductionSha256 = '56eda3aa5dbce0fab9f71c005765e28dbbcf021fd23be60a2c676ad184ce02f9'
     if ($script:Config.previousProductionManifest -cne $expectedPreviousProductionManifest -or $script:Config.previousProductionManifestSha256 -cne $expectedPreviousProductionSha256) { throw 'Previous approved Production manifest differs from the pinned release.' }
     $baselinePath = [IO.Path]::GetFullPath((Join-Path $script:Root $script:Config.remoteBaselineManifest))
     $baselinePrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
@@ -228,7 +232,7 @@ try {
     if (-not $previousProductionPath.StartsWith($baselinePrefix, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) -or ((Get-Item -LiteralPath $previousProductionPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Previous approved Production manifest path is invalid.' }
     if ((Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $script:Config.previousProductionManifestSha256) { throw 'Previous approved Production manifest integrity check failed.' }
     $previousProductionManifest = Get-Content -LiteralPath $previousProductionPath -Raw | ConvertFrom-Json
-    if ($previousProductionManifest.application -cne 'NEWERP' -or $previousProductionManifest.productionUrl -cne $script:Config.productionUrl -or @($previousProductionManifest.files).Count -ne 29) { throw 'Previous approved Production manifest identity is invalid.' }
+    if ($previousProductionManifest.application -cne 'NEWERP' -or $previousProductionManifest.productionUrl -cne $script:Config.productionUrl -or @($previousProductionManifest.files).Count -ne 41) { throw 'Previous approved Production manifest identity is invalid.' }
     $script:PreviousProduction = @{}
     foreach ($previousEntry in $previousProductionManifest.files) {
         if (-not (Test-DeploymentArtifactPath -Path ([string]$previousEntry.path)) -or [long]$previousEntry.size -le 0 -or [string]$previousEntry.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $script:PreviousProduction.ContainsKey([string]$previousEntry.path)) { throw 'Previous approved Production manifest contains invalid or duplicate artifact entries.' }

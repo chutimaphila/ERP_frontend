@@ -76,6 +76,9 @@ function readEffectiveProductionEnvironment() {
     }
     values[name] = value;
   });
+  if (values.REACT_APP_MSAL_CLIENT_ID !== '2519d5ea-d3d5-4755-9773-52b243648735') {
+    errors.push('Production Microsoft client ID differs from the approved application.');
+  }
   if (values.REACT_APP_MSAL_CLIENT_ID && values.REACT_APP_MSAL_TENANT_ID &&
       values.REACT_APP_MSAL_CLIENT_ID.toLowerCase() === values.REACT_APP_MSAL_TENANT_ID.toLowerCase()) {
     errors.push(`REACT_APP_MSAL_CLIENT_ID and REACT_APP_MSAL_TENANT_ID must be distinct (${sources.REACT_APP_MSAL_CLIENT_ID}, ${sources.REACT_APP_MSAL_TENANT_ID})`);
