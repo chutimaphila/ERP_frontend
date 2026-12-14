@@ -36,20 +36,6 @@ export function errorMessage(code, fallback = 'เกิดข้อผิดพ
 
 export const directionLabel = (direction) => (direction === 'out' ? 'ขาออก' : 'ขาเข้า');
 
-/** Location at the scan, in words (no map points are sent to the ERP). */
-export function locationLabel(location) {
-  if (!location || !location.status) return '-';
-  const distance = location.distanceM;
-  const far = distance === null ? '' : ` ${distance >= 1000 ? `${(distance / 1000).toFixed(1)} กม.` : `${distance} ม.`}`;
-  switch (location.status) {
-    case 'at_vehicle': return `ที่รถ${far}`;
-    case 'away': return `ห่างรถ${far}`;
-    case 'no_phone_location': return 'ไม่มีตำแหน่งมือถือ';
-    case 'no_vehicle_gps': return 'ไม่มี GPS รถ';
-    default: return '-';
-  }
-}
-
 /** "2026-12-10T02:00:00Z" → "10 ธ.ค. 09:00" (Bangkok). */
 export function thaiDateTime(iso) {
   if (typeof iso !== 'string' || iso === '') return '-';

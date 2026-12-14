@@ -40,7 +40,7 @@ import {
 } from 'src/services/tripService';
 import {
   STATUS_COLORS, STATUS_LABELS, bangkokToday, directionLabel, errorMessage, filterTrips,
-  locationLabel, sortTrips, summarize, thaiDate, thaiDateTime, tripKey
+  sortTrips, summarize, thaiDate, thaiDateTime, tripKey
 } from './tripRows';
 
 const useStyles = makeStyles((theme) => ({
@@ -311,7 +311,7 @@ function TripManagementView({ module }) {
                 โหลดใหม่
               </Button>
               <Typography className={classes.muted}>
-                ปลดล็อกได้เฉพาะรอบที่ “ไม่ได้สแกน” ย้อนหลังไม่เกิน 7 วัน
+                ปลดล็อกได้ทุกรอบที่ “ไม่ได้สแกน” ย้อนหลังกี่วันก็ได้
                 {' · คนขับต้องสแกนบัตรตัวเองภายใน 24 ชั่วโมง'}
               </Typography>
             </Card>
@@ -349,13 +349,11 @@ function TripManagementView({ module }) {
                       <TableRow>
                         <TableCell>รอบ</TableCell>
                         <TableCell>รถ</TableCell>
-                        <TableCell>เส้นทาง</TableCell>
+                        <TableCell>สายวิ่ง</TableCell>
                         <TableCell>ออก → ถึง</TableCell>
                         <TableCell align="right">ผู้โดยสาร</TableCell>
-                        <TableCell>คนขับ (ตอนเวลารอบ)</TableCell>
                         <TableCell>สถานะ</TableCell>
-                        <TableCell>เวลาสแกน</TableCell>
-                        <TableCell>ตำแหน่งตอนสแกน</TableCell>
+                        <TableCell>วันเวลาที่สแกน</TableCell>
                         <TableCell>จัดการ</TableCell>
                       </TableRow>
                     </TableHead>
@@ -376,13 +374,7 @@ function TripManagementView({ module }) {
                             <div className={classes.muted}>{`${trip.from || '-'} → ${trip.to || '-'}`}</div>
                           </TableCell>
                           <TableCell align="right">{trip.passengerCount === null ? '-' : trip.passengerCount}</TableCell>
-                          <TableCell>
-                            {trip.driver ? trip.driver.name || '-' : '-'}
-                            {trip.driver && trip.driver.employeeCode && (
-                              <div className={classes.muted}>{trip.driver.employeeCode}</div>
-                            )}
-                          </TableCell>
-                          <TableCell>
+                          <TableCell className={classes.statusCell}>
                             <StatusBadge trip={trip} />
                             {trip.unlock && (
                               <div className={classes.muted}>
@@ -392,17 +384,16 @@ function TripManagementView({ module }) {
                               </div>
                             )}
                           </TableCell>
-                          <TableCell>
-                            {trip.confirmedAtThai ? `${trip.confirmedAtThai} น.` : '-'}
-                            {trip.confirmedBy && trip.driver
-                              && trip.confirmedBy.employeeCode !== trip.driver.employeeCode && (
+                          <TableCell className={classes.nowrap}>
+                            {/* วันและเวลาที่คนขับสแกนบัตรยืนยัน + คนที่สแกน (2026-12-14) */}
+                            {trip.confirmedAt ? `${thaiDateTime(trip.confirmedAt)} น.` : '-'}
+                            {trip.confirmedBy && (
                               <div className={classes.muted}>
-                                {`โดย ${trip.confirmedBy.name || '-'} (${trip.confirmedBy.employeeCode || '-'})`}
+                                {`${trip.confirmedBy.name || '-'} (${trip.confirmedBy.employeeCode || '-'})`}
                               </div>
                             )}
                           </TableCell>
-                          <TableCell>{locationLabel(trip.location)}</TableCell>
-                          <TableCell>
+                          <TableCell className={classes.nowrap}>
                             {trip.canUnlock && canUnlock ? (
                               <Button size="small" variant="contained" color="primary" onClick={() => openUnlock(trip)}>
                                 ปลดล็อก
@@ -427,11 +418,12 @@ function TripManagementView({ module }) {
                 {`รอบ ${target.roundTime} ${directionLabel(target.direction)} · รถ ${target.busNo} · วันที่ ${thaiDate(target.date)}`}
               </Typography>
               <Typography gutterBottom>
-                {`คนขับ: ${target.driver ? `${target.driver.name || '-'} (${target.driver.employeeCode || '-'})` : '-'}`}
+                {`คนขับ: ${target.driver ? `${target.driver.name || '-'} (${target.driver.employeeCode || '-'})` : 'ยังไม่มีคนขับผูกรถตอนเวลารอบ'}`}
               </Typography>
               <Typography className={classes.muted} gutterBottom>
-                OP ไม่ได้ยืนยันแทน: ระบบจะเปิดรอบนี้ให้คนขับคนนี้
-                สแกนบัตรพนักงานของตัวเองได้อีกครั้งภายใน 24 ชั่วโมง
+                {target.driver
+                  ? 'OP ไม่ได้ยืนยันแทน: ระบบจะเปิดรอบนี้ให้คนขับคนนี้ (เข้าแอปจากเครื่องไหนก็ได้) สแกนบัตรพนักงานของตัวเองได้อีกครั้งภายใน 24 ชั่วโมง'
+                  : 'OP ไม่ได้ยืนยันแทน: คนขับที่ผูกรถคันนี้อยู่ จะเห็นรอบนี้และสแกนบัตรพนักงานของตัวเองยืนยันได้ภายใน 24 ชั่วโมง'}
               </Typography>
               <TextField
                 label="เหตุผล (ไม่บังคับ)"

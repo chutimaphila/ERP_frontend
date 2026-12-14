@@ -53,7 +53,6 @@ const missed = {
   status: 'missed',
   confirmedAtThai: null,
   confirmedBy: null,
-  location: null,
   unlock: null,
   canUnlock: true
 };
@@ -63,10 +62,10 @@ const confirmed = {
   roundTime: '08:00',
   direction: 'in',
   status: 'confirmed',
+  confirmedAt: '2026-12-10T01:55:00Z',
   confirmedAtThai: '08:55',
   confirmedBy: { name: 'Driver B', employeeCode: 'KPN002' },
   driver: { name: 'Driver B', employeeCode: 'KPN002' },
-  location: { status: 'at_vehicle', distanceM: 30 },
   canUnlock: false
 };
 
@@ -121,8 +120,11 @@ describe('TripManagementView', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('08:00');
     expect(rows[0].textContent).toContain('ยืนยันแล้ว');
-    expect(rows[0].textContent).toContain('08:55 น.');
-    expect(rows[0].textContent).toContain('ที่รถ 30 ม.');
+    expect(rows[0].textContent).toContain('10 ธ.ค. 08:55 น.');
+    expect(rows[0].textContent).toContain('Driver B (KPN002)');
+    expect(container.textContent).toContain('สายวิ่ง');
+    expect(container.textContent).not.toContain('คนขับ (ตอนเวลารอบ)');
+    expect(container.textContent).not.toContain('ตำแหน่ง'); // the scan location is not shown (2026-12-14)
     expect(rows[1].textContent).toContain('ไม่ได้สแกน');
   });
 
@@ -147,6 +149,16 @@ describe('TripManagementView', () => {
     }, 'b'.repeat(64));
     expect(fetchTrips).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain('ปลดล็อกรอบ 17:00 ขาออก รถ S05 แล้ว');
+  });
+
+  it('unlocks a missed round that had no driver at its time', async () => {
+    fetchTrips.mockResolvedValue({
+      company: 'AFC', date: '2026-12-01', today: '2026-12-14', trips: [{ ...missed, driver: null }]
+    });
+    await render(['trip.read', 'trip.unlock']);
+    await act(async () => { Simulate.click(buttonsNamed('ปลดล็อก')[0]); });
+    expect(document.body.textContent).toContain('ยังไม่มีคนขับผูกรถตอนเวลารอบ');
+    expect(document.body.textContent).toContain('คนขับที่ผูกรถคันนี้อยู่');
   });
 
   it('shows the reason a round cannot be unlocked', async () => {

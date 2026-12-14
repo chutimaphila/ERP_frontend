@@ -1,6 +1,6 @@
 /* global describe, expect, it */
 import {
-  bangkokToday, directionLabel, errorMessage, filterTrips, locationLabel,
+  bangkokToday, directionLabel, errorMessage, filterTrips,
   sortTrips, summarize, thaiDate, thaiDateTime, tripKey
 } from './tripRows';
 
@@ -21,15 +21,6 @@ describe('tripRows', () => {
     expect(errorMessage('TRIP_TOO_OLD')).toBe('ปลดล็อกได้ย้อนหลังไม่เกิน 7 วัน');
     expect(errorMessage('UNKNOWN', 'fallback')).toBe('fallback');
     expect(errorMessage(null)).toBe('เกิดข้อผิดพลาด ลองใหม่อีกครั้ง');
-  });
-
-  it('describes the scan location without map points', () => {
-    expect(locationLabel({ status: 'at_vehicle', distanceM: 40 })).toBe('ที่รถ 40 ม.');
-    expect(locationLabel({ status: 'away', distanceM: 1500 })).toBe('ห่างรถ 1.5 กม.');
-    expect(locationLabel({ status: 'away', distanceM: null })).toBe('ห่างรถ');
-    expect(locationLabel({ status: 'no_phone_location', distanceM: null })).toBe('ไม่มีตำแหน่งมือถือ');
-    expect(locationLabel({ status: 'no_vehicle_gps', distanceM: null })).toBe('ไม่มี GPS รถ');
-    expect(locationLabel(null)).toBe('-');
   });
 
   it('formats Bangkok dates and times', () => {
