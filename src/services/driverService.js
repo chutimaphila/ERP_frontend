@@ -1,3 +1,4 @@
+import { AUTH_CSRF_HEADER } from 'src/config';
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 
 const safetyClient = createSafetyApiClient({
@@ -108,6 +109,9 @@ export function normalizeDriver(
   };
 
   const profileDetails = includeProfileDetails ? {
+    DEPT: source.DEPT ?? null,
+    DRIVER_LC_ISSUE: source.DRIVER_LC_ISSUE ?? null,
+    TEL: source.TEL ?? null,
     EnglishTitlename: source.EnglishTitlename ?? null,
     EnglishFirstname: source.EnglishFirstname ?? null,
     EnglishLastname: source.EnglishLastname ?? null,
@@ -326,3 +330,26 @@ export default {
   buildEnglishFullName,
   buildDriverAddress
 };
+
+export async function writeDriver(action, code, fields, csrfToken, files = {}) {
+  if (!['create', 'update'].includes(action) || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
+    throw new Error('ไม่สามารถยืนยันสิทธิ์การบันทึกได้');
+  }
+  let payload = action === 'create' ? { fields } : { code };
+  if (action === 'update') payload.fields = fields;
+  const config = { headers: { [AUTH_CSRF_HEADER]: csrfToken }, withCredentials: true };
+  const attachments = Object.entries(files).filter(([, file]) => Boolean(file));
+  if (action === 'create' && attachments.length) {
+    payload = new FormData();
+    payload.append('fields', JSON.stringify(fields));
+    payload.append('documents', JSON.stringify(attachments.map(([key]) => key)));
+    attachments.forEach(([key, file]) => payload.append(key, file));
+    config.headers['Content-Type'] = 'multipart/form-data';
+  }
+  const response = action === 'update'
+    ? await safetyClient.patch('/api/driver/update', payload, config)
+    : await safetyClient.post(`/api/driver/${action}`, payload, config);
+  if (response.data?.status !== 'success' || !response.data?.data?.code) {
+    throw new Error('บันทึกข้อมูลไม่สำเร็จ');
+  }
+}

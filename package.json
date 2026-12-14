@@ -56,6 +56,7 @@
     "date-fns": "^2.16.1",
     "draft-js": "^0.11.5",
     "dropzone": "^5.7.2",
+    "exceljs": "4.4.0",
     "fontkit": "^1.8.1",
     "formik": "^2.1.4",
     "history": "^4.10.1",

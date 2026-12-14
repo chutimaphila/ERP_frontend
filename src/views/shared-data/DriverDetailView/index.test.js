@@ -189,7 +189,7 @@ jest.mock('@material-ui/core', () => {
     Checkbox: element('input'),
     Card: element('section'),
     CardContent: element('div'),
-    CardHeader: ({ title }) => actualReact.createElement('h2', null, title),
+    CardHeader: ({ title, action }) => actualReact.createElement('header', null, actualReact.createElement('h2', null, title), action),
     CircularProgress: () => actualReact.createElement('span', null, 'loading'),
     Container: ContainerMock,
     Dialog: DialogMock,
@@ -313,6 +313,15 @@ describe('DriverDetailView approved data presentation', () => {
     });
   };
 
+  it('places authorized record actions in the profile header and opens the edit route', async () => {
+    mockPermissions = ['driver.read', 'driver.sensitive.read', 'driver.update', 'driver.delete'];
+    await renderResolved({ CODE: mockCode, EMPLOYEE_CODE: '000123', vehicles: [] });
+    const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
+    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล']);
+    act(() => Simulate.click(buttons[0]));
+    expect(mockHistoryPush).toHaveBeenCalledWith(`/app/master-data/drivers/${mockCode}/edit`);
+  });
+
   it(
     'loads by route CODE and opens the driver history document manager',
     async () => {
@@ -322,11 +331,11 @@ describe('DriverDetailView approved data presentation', () => {
       expect(container.textContent).toContain('000123');
       expect(container.textContent).toContain(fixture.FULL_NAME);
       expect(container.textContent).toContain('0000123456');
-      expect(container.textContent).toContain('2026/06/15');
-      expect(container.textContent).toContain('2026/11/28 09:00:00');
+      expect(container.textContent).toContain('15/06/2026');
+      expect(container.textContent).toContain('28/11/2026 09:00:00');
       expect(container.textContent).toContain('Example Customer Ltd.');
       expect(container.textContent).toContain('EXAMPLE');
-      expect(container.textContent).toContain('2017/04/01');
+      expect(container.textContent).toContain('01/04/2017');
       [
         'ข้อมูลพนักงานขับรถ', 'รหัสพนักงาน',
         'ตำแหน่ง', 'วันที่เริ่มงาน', 'ลูกค้า / หน่วยงาน'
@@ -351,7 +360,7 @@ describe('DriverDetailView approved data presentation', () => {
     'displays Buddhist calendar start dates consistently for API year %s',
     async (REGISTOR) => {
       await renderResolved({ ...fixture, REGISTOR });
-      expect(container.textContent).toContain('2017/04/01');
+      expect(container.textContent).toContain('01/04/2017');
     }
   );
 
@@ -360,7 +369,7 @@ describe('DriverDetailView approved data presentation', () => {
     async (REGISTOR) => {
       await renderResolved({ ...fixture, REGISTOR });
       expect(container.textContent).toContain('วันที่เริ่มงาน');
-      expect(container.textContent).not.toContain('2017/04/01');
+      expect(container.textContent).not.toContain('01/04/2017');
     }
   );
 
@@ -396,8 +405,8 @@ describe('DriverDetailView approved data presentation', () => {
     });
 
     [
-      'Mr Somchai Example', '1990/08/15', '1234567890123',
-      '2027/09/12', '99 Main Road ต.Bang Rak อ.Mueang จ.Chonburi 20000',
+      'Mr Somchai Example', '15/08/1990', '1234567890123',
+      '12/09/2027', '99 Main Road ต.Bang Rak อ.Mueang จ.Chonburi 20000',
       '0012345678', 'Synthetic Bank', 'Somchai Example', 'Chonburi'
     ].forEach((value) => expect(container.textContent).toContain(value));
     expect(container.querySelector('[aria-label="View ID card document"]')).toBeTruthy();
@@ -422,7 +431,7 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).not.toContain('สถานะเอกสารตรวจสุขภาพ');
     expect(viewButton.textContent).toContain('ดูเอกสาร');
     expect(viewButton.disabled).toBe(false);
-    expect(viewButton.closest('section').textContent).toContain('2026/06/15');
+    expect(viewButton.closest('section').textContent).toContain('15/06/2026');
     expect(criminalRecordButton.closest('section')).toBe(viewButton.closest('section'));
     expect(criminalRecordButton.closest('section').textContent).toContain('ประวัติอาชญากรรม');
     expect(licenseCard.textContent).toContain('นายทะเบียนประจำจังหวัด');
@@ -755,7 +764,7 @@ describe('DriverDetailView approved data presentation', () => {
     getDriverHealthCheckDocument.mockResolvedValue(
       new Blob(['%PDF synthetic'], { type: 'application/pdf' })
     );
-    await renderResolved(fixture);
+    await renderResolved({ ...fixture, IDENNO: 'synthetic-id' });
     const viewButton = container.querySelector('[aria-label="View health-check document"]');
     await act(async () => {
       Simulate.click(viewButton);
@@ -765,6 +774,11 @@ describe('DriverDetailView approved data presentation', () => {
     expect(closeButton).toBeTruthy();
     await act(async () => Simulate.click(closeButton));
     expect(container.querySelector('iframe')).toBeNull();
+    expect(container.textContent).toContain('synthetic-id');
+    const reopen = container.querySelector('[aria-label="View health-check document"]');
+    expect(reopen).toBeTruthy();
+    await act(async () => { Simulate.click(reopen); await Promise.resolve(); });
+    expect(getDriverHealthCheckDocument).toHaveBeenCalledTimes(2);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
   });
 
@@ -878,7 +892,7 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).not.toContain('SYNTHETIC_BANK_NAME');
     expect(container.textContent).not.toContain('SYNTHETIC_BANK_OWNER');
     expect(container.textContent).toContain('0000123456');
-    expect(container.textContent).toContain('2026/06/15');
+    expect(container.textContent).toContain('15/06/2026');
     expect(container.querySelector('[aria-label="View ID card document"]')).toBeNull();
     expect(container.querySelector('[aria-label="View driving license document"]')).toBeNull();
     expect(container.querySelector('[aria-label="View health-check document"]')).toBeNull();
@@ -888,6 +902,22 @@ describe('DriverDetailView approved data presentation', () => {
     expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
     expect(getDriverHealthCheckDocument).not.toHaveBeenCalled();
     expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME');
+  });
+
+  it('shows only bank fields to a reader with driver.bank.read', async () => {
+    mockPermissions = ['driver.read', 'driver.bank.read'];
+    await renderResolved({
+      ...fixture,
+      IDENNO: 'SYNTHETIC_ID_NUMBER',
+      BANK_ACCOUNT: 'SYNTHETIC_BANK_ACCOUNT',
+      BANK_NAME: 'SYNTHETIC_BANK_NAME',
+      BANK_OWNER: 'SYNTHETIC_BANK_OWNER'
+    });
+    expect(container.textContent).toContain('SYNTHETIC_BANK_ACCOUNT');
+    expect(container.textContent).toContain('SYNTHETIC_BANK_NAME');
+    expect(container.textContent).toContain('SYNTHETIC_BANK_OWNER');
+    expect(container.textContent).not.toContain('SYNTHETIC_ID_NUMBER');
+    expect(container.querySelector('[aria-label="View ID card document"]')).toBeNull();
   });
 
   it('does not request driver details while authenticated permissions are unresolved', async () => {

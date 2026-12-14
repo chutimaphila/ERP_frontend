@@ -548,13 +548,17 @@ describe('Standalone ERP authentication lifecycle', () => {
     expect(container.textContent).toBe('authenticated::');
   });
 
-  it('clears the user after an expired Backend session response', async () => {
-    await act(async () => {
-      renderProvider();
-      await Promise.resolve();
+  it('renews an expired authenticated session once without an interactive login', async () => {
+    await act(async () => { renderProvider(); });
+    requestStandaloneErpChallenge.mockResolvedValueOnce('renew-nonce');
+    instance.ssoSilent.mockResolvedValueOnce({
+      uniqueId: 'account-1', account: { homeAccountId: 'account-1' },
+      idToken: 'renewed-token', idTokenClaims: { nonce: 'renew-nonce' }
     });
-    await act(async () => { authorizationFailure(401); });
-    expect(container.textContent).toBe('anonymous:anonymous:');
+    await act(async () => { authorizationFailure(401); authorizationFailure(401); });
+    expect(instance.ssoSilent).toHaveBeenCalledTimes(1);
+    expect(exchangeStandaloneErpIdToken).toHaveBeenCalledWith('renewed-token');
+    expect(container.textContent).toBe('authenticated:driver.read:');
   });
 
   it('clears the application profile only after Backend logout succeeds', async () => {

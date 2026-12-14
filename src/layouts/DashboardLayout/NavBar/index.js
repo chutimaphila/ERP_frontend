@@ -86,13 +86,14 @@ function NavBar({
   const classes = useStyles();
   const location = useLocation();
   // Keep the route registry intact; this filters only the visible Sidebar data.
-  const allNavigationSections = getSidebarNavigationSections(
-    sharedModuleSections,
-    departmentModuleSections
-  );
   const { user, profileReady } = useNavigationProfile();
   const { effectiveUser, isPreviewActive } = useNavigationPreview();
   const navigationUser = isPreviewActive ? effectiveUser : user;
+  const allNavigationSections = getSidebarNavigationSections(
+    sharedModuleSections,
+    departmentModuleSections,
+    profileReady && navigationUser?.role === 'AdminIT'
+  );
   const navigationSections = resolveVisibleMenus(allNavigationSections, navigationUser, {
     profileLoading: !profileReady
   });

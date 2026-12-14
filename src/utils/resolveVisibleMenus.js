@@ -1,4 +1,5 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
+import { canReadTrips } from './permissions';
 
 function hasValidRole(role) {
   return typeof role === 'string' && role.length > 0 && role.trim() === role;
@@ -31,17 +32,22 @@ export default function resolveVisibleMenus(
   user,
   { profileLoading = false } = {}
 ) {
+  const tripAccess = !profileLoading && canReadTrips(user);
+  const sourceSections = sections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => item.id !== 'trip-management' || tripAccess)
+  }));
   const role = !profileLoading && user && hasValidRole(user.role) ? user.role : null;
   const position = !profileLoading && user && typeof user.posit === 'string' ? user.posit : null;
   if (role && menuVisibilityPolicy.systemAdministratorRoles.includes(role)) {
-    return sections.map((section) => ({ ...section, items: section.items.slice() }));
+    return sourceSections.map((section) => ({ ...section, items: section.items.slice() }));
   }
 
   const departmentSectionIds = role
     ? menuVisibilityPolicy.departmentSectionsByRole[role] || []
     : [];
 
-  return sections.reduce((visibleSections, section) => {
+  return sourceSections.reduce((visibleSections, section) => {
     let visibleSection = null;
 
     if (Object.prototype.hasOwnProperty.call(menuVisibilityPolicy.sharedSections, section.id)) {
@@ -51,6 +57,10 @@ export default function resolveVisibleMenus(
       if (items.length) visibleSection = { ...section, items };
     }
 
+    const tripItem = section.items.find((item) => item.id === 'trip-management');
+    if (tripItem && tripAccess && !visibleSection) {
+      visibleSection = { ...section, items: [tripItem] };
+    }
     if (visibleSection) visibleSections.push(visibleSection);
     return visibleSections;
   }, []);

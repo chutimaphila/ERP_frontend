@@ -5,6 +5,7 @@ import {
   Box, Container, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import { useHistory } from 'react-router-dom';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
@@ -23,7 +24,10 @@ import { fetchDrivers as fetchDriversApi } from '../../../services/driverService
 import Header from './Header';
 import Results from './Results';
 import {
-  buildCustomerOptions, isCompleteDriverDataset, matchesDriverKeyword
+  buildCustomerOptions,
+  isCompleteDriverDataset,
+  matchesDriverKeyword,
+  sortDriversByVehicleNumber
 } from './driverRegistryUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -51,6 +55,9 @@ function DriverListView() {
   const {
     user, profileReady, refreshPermissions, getCurrentProfile, getProfileRevision
   } = useDriverPermissionFreshness();
+  const history = useHistory();
+  const showRegistration = profileReady && ['Admin', 'AdminHR', 'AdminIT'].includes(user?.role);
+  const canCreate = showRegistration && user.role === 'AdminIT' && user.permissions?.includes('driver.create');
   const canExport = profileReady && canExportDriverInformation(user);
   const canReadSensitive = profileReady && canReadSensitiveDriverInformation(user);
 
@@ -59,6 +66,7 @@ function DriverListView() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [isSyncing, setIsSyncing] = useState(false);
   const [datasetComplete, setDatasetComplete] = useState(false);
+  const [vehicleSortDirection, setVehicleSortDirection] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const syncInProgressRef = useRef(false);
@@ -122,6 +130,7 @@ function DriverListView() {
 
   const handleResetFilters = () => {
     setFilters(INITIAL_FILTERS);
+    setVehicleSortDirection(null);
   };
 
   const customers = useMemo(() => buildCustomerOptions(drivers), [drivers]);
@@ -130,7 +139,7 @@ function DriverListView() {
     if (!Array.isArray(drivers)) return [];
     const q = filters.query.toLowerCase().trim();
 
-    return drivers.filter((driver) => {
+    const filtered = drivers.filter((driver) => {
       const matchesQuery = matchesDriverKeyword(driver, q);
 
       const matchesFactory = filters.factory === 'ALL' || driver.M_CUSTOMER === filters.factory;
@@ -143,7 +152,10 @@ function DriverListView() {
 
       return matchesQuery && matchesFactory && matchesPosit && matchesLicense;
     });
-  }, [drivers, filters]);
+    return vehicleSortDirection
+      ? sortDriversByVehicleNumber(filtered, vehicleSortDirection)
+      : filtered;
+  }, [drivers, filters, vehicleSortDirection]);
 
   const handleSelectOne = (empCode) => {
     setSelectedIds((prev) => (prev.includes(empCode)
@@ -176,7 +188,9 @@ function DriverListView() {
     let targetDrivers = filteredDrivers;
 
     if (scope === 'SELECTED') {
-      targetDrivers = drivers.filter((d) => selectedIds.includes(d.EMPLOYEE_CODE));
+      const selected = drivers.filter((d) => selectedIds.includes(d.EMPLOYEE_CODE));
+      targetDrivers = vehicleSortDirection
+        ? sortDriversByVehicleNumber(selected, vehicleSortDirection) : selected;
     } else if (scope === 'ALL') {
       targetDrivers = filteredDrivers;
     }
@@ -243,7 +257,7 @@ function DriverListView() {
       DRIVER_EXPORT_COLUMNS,
       finalCanReadSensitive && latestCanReadSensitive
     );
-    exportDriversToExcel(finalExportDrivers, finalColumns, {
+    await exportDriversToExcel(finalExportDrivers, finalColumns, {
       canReadSensitive: finalCanReadSensitive && latestCanReadSensitive
     });
   };
@@ -255,6 +269,8 @@ function DriverListView() {
           onRefresh={() => loadDrivers(true)}
           onOpenExport={handleOpenExport}
           isSyncing={isSyncing}
+          showRegistration={showRegistration}
+          onCreate={canCreate ? () => history.push('/app/master-data/drivers/new') : undefined}
           showExport={canExport}
         />
 
@@ -286,6 +302,11 @@ function DriverListView() {
               filters={filters}
               onChangeFilter={handleChangeFilter}
               onResetFilters={handleResetFilters}
+              sortDirection={vehicleSortDirection}
+              canSortByVehicle={datasetComplete}
+              onToggleVehicleSort={() => setVehicleSortDirection((previous) => (
+                previous === 'asc' ? 'desc' : 'asc'
+              ))}
               selectedIds={selectedIds}
               onSelectOne={handleSelectOne}
               onSelectAll={setSelectedIds}
@@ -293,14 +314,16 @@ function DriverListView() {
           )}
         </Box>
 
-        {canExport && <ExportReportModal
+        {canExport && (
+        <ExportReportModal
           open={exportModalOpen}
           selectedCount={selectedIds.length}
           filteredCount={filteredDrivers.length}
           onClose={() => setExportModalOpen(false)}
           onConfirmExport={handleConfirmExport}
           canReadSensitive={canReadSensitive}
-        />}
+        />
+        )}
       </Container>
     </Page>
   );

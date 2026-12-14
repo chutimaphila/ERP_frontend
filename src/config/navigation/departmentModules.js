@@ -1,11 +1,11 @@
 import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
+import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
 import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutlined';
 import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import ReportProblemOutlinedIcon from '@material-ui/icons/ReportProblemOutlined';
-import TimelineOutlinedIcon from '@material-ui/icons/TimelineOutlined';
 
 const departmentModuleSections = [
   {
@@ -31,10 +31,10 @@ const departmentModuleSections = [
         icon: BookOutlinedIcon
       },
       {
-        id: 'trip-summary',
-        title: 'สรุปเที่ยวการเดินรถ',
-        path: '/app/operation-control/trip-summary',
-        icon: TimelineOutlinedIcon
+        id: 'trip-management',
+        title: 'จัดการเที่ยววิ่ง',
+        path: '/app/operation-control/trips',
+        icon: DirectionsBusOutlinedIcon
       },
       {
         id: 'driver-status',

@@ -1,9 +1,9 @@
 import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
+import AirportShuttleOutlinedIcon from '@material-ui/icons/AirportShuttleOutlined';
+import AssignmentIndOutlinedIcon from '@material-ui/icons/AssignmentIndOutlined';
 import BusinessOutlinedIcon from '@material-ui/icons/BusinessOutlined';
 import CreateOutlinedIcon from '@material-ui/icons/CreateOutlined';
 import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
-import DirectionsCarOutlinedIcon from '@material-ui/icons/DirectionsCarOutlined';
-import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
 import PeopleAltOutlinedIcon from '@material-ui/icons/PeopleAltOutlined';
 import RateReviewOutlinedIcon from '@material-ui/icons/RateReviewOutlined';
 import TuneOutlinedIcon from '@material-ui/icons/TuneOutlined';
@@ -23,13 +23,13 @@ const sharedModuleSections = [
         id: 'driver-information',
         title: 'ข้อมูลพนักงานขับรถ',
         path: '/app/master-data/drivers',
-        icon: DriveEtaOutlinedIcon
+        icon: AssignmentIndOutlinedIcon
       },
       {
         id: 'vehicle-information',
         title: 'ข้อมูลยานพาหนะ',
         path: '/app/master-data/vehicles',
-        icon: DirectionsCarOutlinedIcon
+        icon: AirportShuttleOutlinedIcon
       },
       {
         id: 'customer-information',

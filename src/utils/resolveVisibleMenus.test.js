@@ -13,11 +13,11 @@ describe('resolveVisibleMenus', () => {
       Account: [],
       Operation: ['operation-control'],
       Marketing: [],
-      Maintenance: ['maintenance'],
-      Admin: ['hr-ga'],
-      AdminHR: ['hr-ga'],
-      'Managing Director': ['managing-director'],
-      Safety: ['safety']
+      Maintenance: [],
+      Admin: [],
+      AdminHR: [],
+      'Managing Director': [],
+      Safety: []
     };
 
     Object.keys(expectedSections).forEach((role) => {
@@ -27,27 +27,18 @@ describe('resolveVisibleMenus', () => {
     });
   });
 
-  it('shows shared office menus while limiting KPI navigation to My KPI', () => {
+  it('shows only the driver and vehicle entries to office roles', () => {
     const visible = resolveVisibleMenus(allSections, { role: 'AdminHR', posit: 'Manager' });
     const shared = visible.filter(({ id }) => menuVisibilityPolicy.sharedSections[id]);
 
-    expect(shared.map(({ id }) => id)).toEqual([
-      'master-data',
-      'document-services',
-      'kpi-management'
-    ]);
-    expect(shared.find(({ id }) => id === 'kpi-management').items.map(({ id }) => id))
-      .toEqual(['my-kpi']);
+    expect(shared.map(({ id }) => id)).toEqual(['master-data']);
+    expect(shared[0].items.map(({ id }) => id)).toEqual(['driver-information', 'vehicle-information']);
   });
 
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
-      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit });
-      expect(visible.map(({ id }) => id)).toEqual(allSections.map(({ id }) => id));
-      expect(visible.reduce((count, section) => count + section.items.length, 0)).toBe(17);
-      expect(visible).toHaveLength(8);
-      expect(visible.find(({ id }) => id === 'kpi-management').items.map(({ id }) => id))
-        .toEqual(['my-kpi', 'kpi-evaluation', 'kpi-criteria']);
+      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read'] });
+      expect(visible).toEqual(allSections);
     });
   });
 
@@ -75,9 +66,7 @@ describe('resolveVisibleMenus', () => {
     'does not grant Master Data or Department navigation for an unknown or malformed profile',
     (user) => {
       const visible = resolveVisibleMenus(allSections, user);
-      expect(visible.map(({ id }) => id)).toEqual(['document-services', 'kpi-management']);
-      expect(visible.find(({ id }) => id === 'kpi-management').items.map(({ id }) => id))
-        .toEqual(['my-kpi']);
+      expect(visible.map(({ id }) => id)).toEqual([]);
     }
   );
 
@@ -88,14 +77,14 @@ describe('resolveVisibleMenus', () => {
       { profileLoading: true }
     );
 
-    expect(visible.map(({ id }) => id)).toEqual(['document-services', 'kpi-management']);
+    expect(visible.map(({ id }) => id)).toEqual([]);
 
     const loadingAdmin = resolveVisibleMenus(
       allSections,
       { role: 'AdminIT', posit: 'Staff' },
       { profileLoading: true }
     );
-    expect(loadingAdmin.map(({ id }) => id)).toEqual(['document-services', 'kpi-management']);
+    expect(loadingAdmin.map(({ id }) => id)).toEqual([]);
   });
 
   it('does not apply unapproved position restrictions to current menu entries', () => {
@@ -126,15 +115,10 @@ describe('resolveVisibleMenus', () => {
       }
     ];
 
-    expect(resolveVisibleMenus(sections, { role: 'Operation', posit: 'Manager' })[0].items)
-      .toEqual([{ id: 'all-positions' }, { id: 'manager-only', allowedPositions: ['Manager'] }]);
-    expect(resolveVisibleMenus(sections, { role: 'Operation', posit: 'Manager' }))
-      .toHaveLength(1);
-    expect(resolveVisibleMenus(sections, { role: 'Operation', posit: 'Staff' })[1].items)
+    expect(resolveVisibleMenus(sections, { role: 'Operation', posit: 'Manager' })).toEqual([]);
+    expect(resolveVisibleMenus(sections, { role: 'Operation', posit: 'Staff' })[0].items)
       .toEqual([{ id: 'staff-only', allowedPositions: ['Staff'] }]);
-    expect(resolveVisibleMenus(sections, { role: 'Operation' })[0].items)
-      .toEqual([{ id: 'all-positions' }]);
-    expect(resolveVisibleMenus(sections, { role: 'Operation' })[1]).toBeUndefined();
+    expect(resolveVisibleMenus(sections, { role: 'Operation' })).toEqual([]);
   });
 
   it('preserves ordering and does not mutate navigation configuration', () => {
@@ -142,7 +126,7 @@ describe('resolveVisibleMenus', () => {
     const visible = resolveVisibleMenus(allSections, { role: 'Admin', posit: 'Staff' });
 
     expect(visible.map(({ id }) => id)).toEqual([
-      'master-data', 'document-services', 'kpi-management', 'hr-ga'
+      'master-data'
     ]);
     expect(JSON.stringify(allSections)).toBe(original);
     expect(KNOWN_OFFICE_ROLES).toHaveLength(9);
@@ -151,4 +135,12 @@ describe('resolveVisibleMenus', () => {
     expect(JSON.stringify(allSections)).toBe(original);
     expect(adminVisible[0].items).not.toBe(allSections[0].items);
   });
+});
+
+it('gates trip navigation by permission independently of role', () => {
+  const tripVisible = (user) => resolveVisibleMenus(allSections, user)
+    .some((section) => section.items.some((item) => item.id === 'trip-management'));
+  expect(tripVisible({ role: 'Account', permissions: ['trip.read'] })).toBe(true);
+  expect(tripVisible({ role: 'AdminIT', permissions: [] })).toBe(false);
+  expect(tripVisible({ role: 'Operation', permissions: [] })).toBe(false);
 });

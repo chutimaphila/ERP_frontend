@@ -17,6 +17,7 @@ describe('Department Modules placeholder routes', () => {
     ))).toBe(true);
     expect(routePaths).toContain('/app/maintenance/vehicle-inspection');
     expect(routePaths).toContain('/app/safety/accidents');
+    expect(routePaths).toContain('/app/operation-control/trips');
     expect(routePaths).not.toContain('/app/safety/drivers');
   });
 });

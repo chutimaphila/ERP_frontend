@@ -9,17 +9,20 @@ export const VEHICLE_EXPORT_COLUMNS = [
   'VH_CODE',
   'VH_TYPE',
   'VH_REGIS_PLATE',
+  'VH_REGIS_PROVINCE',
   'TAX_EXP_DATE',
+  'ACT_EXP_DATE',
+  'INRC_EXP_DATE',
   'VH_GPS',
   'OWNER_NAME',
   'DRIVER_NAME',
-  'CUSTOMER_SHORT_NAME'
+  'CUSTOMER_SHORT_NAME',
+  'UDATE'
 ];
 
 function readEnvelope(response, expectedDataType) {
   const payload = response && response.data;
-  if (!payload || payload.status !== 'success' || payload.success !== true
-    || !expectedDataType(payload.data)) {
+  if (!payload || payload.status !== 'success' || !expectedDataType(payload.data)) {
     throw new Error(payload && payload.message
       ? payload.message
       : 'Vehicle Information service returned an invalid response.');
@@ -29,6 +32,13 @@ function readEnvelope(response, expectedDataType) {
 
 function nullableString(value) {
   return value == null ? null : String(value);
+}
+
+function validateCsrfToken(token) {
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
+    throw new Error('A verified account session is required for vehicle export.');
+  }
+  return token;
 }
 
 export function normalizeVehicle(row = {}) {
@@ -42,6 +52,8 @@ export function normalizeVehicle(row = {}) {
     VH_TYPE: nullableString(row.VH_TYPE),
     VH_REGIS_PLATE: nullableString(row.VH_REGIS_PLATE),
     VH_REGIS_PROVINCE: nullableString(row.VH_REGIS_PROVINCE),
+    ACT_EXP_DATE: nullableString(row.ACT_EXP_DATE),
+    INRC_EXP_DATE: nullableString(row.INRC_EXP_DATE),
     VH_GPS: nullableString(row.VH_GPS),
     CUSTOMER_SHORT_NAME: nullableString(row.CUSTOMER_SHORT_NAME),
     OWNER_NAME: nullableString(row.OWNER_NAME),
@@ -101,11 +113,116 @@ export async function fetchVehicles({
   };
 }
 
-function validateCsrfToken(token) {
-  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
-    throw new Error('A verified account session is required for vehicle export.');
+export async function fetchVehicleTypes() {
+  const first = await fetchVehicles({ limit: 1000 });
+  const rows = [...first.vehicles];
+  for (let page = 2; page <= first.pagination.totalPages; page += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    const result = await fetchVehicles({ page, limit: 1000 });
+    rows.push(...result.vehicles);
   }
-  return token;
+  return Array.from(new Set(rows.map((row) => row.VH_TYPE).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, 'th'));
+}
+
+const VEHICLE_DETAIL_FIELDS = [
+  'VH_CODE', 'VH_TYPE', 'VH_REGIS_PLATE', 'VH_REGIS_PROVINCE', 'VH_REGIS_DATE', 'VH_GPS',
+  'VH_CHECKUP_DATE', 'VH_MIDYEAR_CHECKUP_DATE', 'INRC_NAME', 'INRC_POLICY_NO', 'INRC_EXP_DATE',
+  'ACT_NAME', 'ACT_POLICY_NO', 'ACT_EXP_DATE', 'TAX_NUMBER', 'TAX_PAY_DATE', 'TAX_EXP_DATE',
+  'TAX_REF_NO', 'DRIVER_CODE', 'DRIVER_CODE_OLD', 'DRIVER_NAME', 'OWNER_NAME', 'OWNER_ADDRESS',
+  'OWNER_DISTRICTS', 'OWNER_AMPHURES', 'OWNER_PROVINCES', 'OWNER_ZIPCODE', 'OWNER_TEL',
+  'CUSTOMER_SHORT_NAME', 'CUSTOMER_FULL_NAME', 'M_CUSTOMER', 'UDATE'
+];
+
+export async function fetchVehicleDetail(id) {
+  if (!Number.isSafeInteger(Number(id)) || Number(id) < 1) {
+    throw new Error('Invalid vehicle record.');
+  }
+  const response = await client.get('/api/vehicle/get', { params: { id: Number(id) } });
+  const payload = readEnvelope(response, (data) => data && typeof data === 'object');
+  const vehicle = payload.data;
+  const detail = { ID: Number(vehicle.ID) };
+  if (!Number.isSafeInteger(detail.ID) || detail.ID !== Number(id)) {
+    throw new Error('Vehicle Information service returned an invalid record.');
+  }
+  VEHICLE_DETAIL_FIELDS.forEach((field) => {
+    detail[field] = nullableString(vehicle[field]);
+  });
+  const documents = vehicle.DOCUMENTS && typeof vehicle.DOCUMENTS === 'object'
+    ? vehicle.DOCUMENTS
+    : {};
+  detail.DOCUMENTS = {
+    registration: documents.registration === true,
+    checkup: documents.checkup === true,
+    insurance: documents.insurance === true,
+    act: documents.act === true,
+    tax: documents.tax === true
+  };
+  return detail;
+}
+
+const VEHICLE_EDIT_FIELDS = [
+  'VH_CODE', 'VH_TYPE', 'VH_REGIS_DATE', 'VH_GPS', 'VH_CHECKUP_DATE', 'VH_MIDYEAR_CHECKUP_DATE',
+  'INRC_NAME', 'INRC_POLICY_NO', 'INRC_EXP_DATE', 'ACT_NAME', 'ACT_POLICY_NO', 'ACT_EXP_DATE',
+  'TAX_NUMBER', 'TAX_PAY_DATE', 'TAX_EXP_DATE', 'TAX_REF_NO', 'DRIVER_CODE_OLD', 'DRIVER_NAME', 'OWNER_NAME',
+  'OWNER_ADDRESS', 'OWNER_DISTRICTS', 'OWNER_AMPHURES', 'OWNER_PROVINCES', 'OWNER_ZIPCODE', 'OWNER_TEL', 'M_CUSTOMER'
+];
+
+export async function fetchVehicleCustomers() {
+  const response = await client.get('/api/vehicle/customers');
+  return readEnvelope(response, Array.isArray).data;
+}
+
+export async function updateVehicle({ id, fields, csrfToken }) {
+  const numericId = Number(id);
+  if (!Number.isSafeInteger(numericId) || numericId < 1) {
+    throw new Error('Invalid vehicle record.');
+  }
+  const token = validateCsrfToken(csrfToken);
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
+    throw new Error('Vehicle fields are invalid.');
+  }
+  const entries = Object.entries(fields);
+  if (entries.length === 0 || entries.some(([field]) => !VEHICLE_EDIT_FIELDS.includes(field))) {
+    throw new Error('Vehicle fields are invalid.');
+  }
+  const response = await client.put('/api/vehicle/update', { id: numericId, fields }, {
+    withCredentials: true,
+    headers: {
+      'Content-Type': 'application/json',
+      [AUTH_CSRF_HEADER]: token
+    }
+  });
+  readEnvelope(response, (data) => data && Number(data.id) === numericId);
+  return response;
+}
+
+export async function createVehicle({ fields, files = {}, csrfToken }) {
+  const token = validateCsrfToken(csrfToken);
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
+    throw new Error('Vehicle fields are invalid.');
+  }
+  const required = ['VH_CODE', 'VH_TYPE', 'VH_REGIS_PLATE', 'VH_REGIS_PROVINCE'];
+  if (Object.keys(fields).some((field) => !VEHICLE_EDIT_FIELDS.includes(field)
+    && !['VH_REGIS_PLATE', 'VH_REGIS_PROVINCE'].includes(field))
+    || required.some((field) => typeof fields[field] !== 'string' || !fields[field].trim())) {
+    throw new Error('Required vehicle fields are missing or invalid.');
+  }
+  const attachments = Object.entries(files).filter(([, file]) => Boolean(file));
+  let body = { fields };
+  if (attachments.length) {
+    body = new FormData();
+    body.append('fields', JSON.stringify(fields));
+    body.append('documents', JSON.stringify(attachments.map(([type]) => type)));
+    attachments.forEach(([type, file]) => body.append(type, file));
+  }
+  const response = await client.post('/api/vehicle/create', body, {
+    withCredentials: true,
+    headers: { 'Content-Type': attachments.length ? 'multipart/form-data' : 'application/json', [AUTH_CSRF_HEADER]: token }
+  });
+  const payload = readEnvelope(response, (data) => data && Number.isSafeInteger(Number(data.id))
+    && Number(data.id) > 0);
+  return Number(payload.data.id);
 }
 
 export async function exportVehicles({
@@ -132,7 +249,7 @@ export async function exportVehicles({
       keyword: filters.keyword || '',
       customer: filters.customer || 'ALL',
       gps: filters.gps || 'ALL',
-      tax_status: 'ALL',
+      tax_status: filters.taxStatus || filters.tax_status || 'ALL',
       owner: 'ALL'
     }
   }, {
@@ -143,4 +260,16 @@ export async function exportVehicles({
       [AUTH_CSRF_HEADER]: token
     }
   });
+}
+
+export async function fetchVehicleDocument(id, type) {
+  const response = await client.get('/api/vehicle/document', {
+    params: { id, type }, responseType: 'blob', withCredentials: true
+  });
+  const blob = response.data;
+  if (!(blob instanceof Blob) || !blob.size
+    || !['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(blob.type)) {
+    throw new Error('ไม่สามารถแสดงเอกสารได้');
+  }
+  return blob;
 }

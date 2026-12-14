@@ -1,6 +1,11 @@
 /* global describe, expect, it */
 import {
-  buildCustomerOptions, filterCustomerOptions, isCompleteDriverDataset, matchesDriverKeyword
+  buildCustomerOptions,
+  filterCustomerOptions,
+  getDriverVehicleSortKey,
+  isCompleteDriverDataset,
+  matchesDriverKeyword,
+  sortDriversByVehicleNumber
 } from './driverRegistryUtils';
 
 describe('Driver Registry customer and search helpers', () => {
@@ -70,5 +75,19 @@ describe('Driver Registry customer and search helpers', () => {
     expect(isCompleteDriverDataset({ pagination: { total: 1 } }, rows)).toBe(true);
     expect(isCompleteDriverDataset({ pagination: { total: 2 } }, rows)).toBe(false);
     expect(isCompleteDriverDataset({ pagination: {} }, rows)).toBe(false);
+  });
+
+  it('sorts all loaded Driver rows by the actual vehicles[].VH_CODE mapping', () => {
+    const drivers = [
+      { EMPLOYEE_CODE: 'D3', vehicles: [{ VH_CODE: 'VH20' }] },
+      { EMPLOYEE_CODE: 'D2', vehicles: [{ VH_CODE: 'VH3' }, { VH_CODE: 'VH2' }] },
+      { EMPLOYEE_CODE: 'D1', vehicles: [] }
+    ];
+    expect(getDriverVehicleSortKey(drivers[1])).toBe('VH2');
+    expect(sortDriversByVehicleNumber(drivers, 'asc').map(({ EMPLOYEE_CODE }) => EMPLOYEE_CODE))
+      .toEqual(['D2', 'D3', 'D1']);
+    expect(sortDriversByVehicleNumber(drivers, 'desc').map(({ EMPLOYEE_CODE }) => EMPLOYEE_CODE))
+      .toEqual(['D3', 'D2', 'D1']);
+    expect(sortDriversByVehicleNumber(drivers, null)).toEqual(drivers);
   });
 });

@@ -2,9 +2,16 @@ import React, { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Button, InputAdornment, ListSubheader, MenuItem, SvgIcon, TextField, Typography,
-  Tooltip, makeStyles
+  makeStyles
 } from '@material-ui/core';
-import { ArrowUp as SortIcon, RotateCcw as ResetIcon, Search as SearchIcon } from 'react-feather';
+import {
+  ArrowUp as SortIcon, ArrowDown, RotateCcw as ResetIcon, Search as SearchIcon
+} from 'react-feather';
+
+const EXPIRY_OPTIONS = [
+  ['EXPIRED', 'หมดอายุแล้ว'], ['EXPIRING_SOON', 'ใกล้หมดอายุ (≤ 30 วัน)'],
+  ['VALID', 'ปกติ'], ['MISSING', 'ไม่มีข้อมูล']
+];
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -208,7 +215,8 @@ const useStyles = makeStyles((theme) => ({
 
 
 function FilterBar({
-  keyword, filters, customers, gpsOptions, total, visibleCount, selectedCount,
+  keyword, filters, vehicleTypes, customers, gpsOptions,
+  total, visibleCount, selectedCount,
   onKeywordChange, onFilterChange, onClear
 }) {
   const classes = useStyles();
@@ -221,7 +229,10 @@ function FilterBar({
   }, [customerSearch, customers]);
   const hasFilters = Boolean(keyword.trim())
     || filters.customer !== 'ALL'
-    || filters.gps !== 'ALL';
+    || filters.gps !== 'ALL'
+    || filters.taxStatus !== 'ALL' || Boolean(filters.vehicleType)
+    || Boolean(filters.sort) || (filters.actStatus || 'ALL') !== 'ALL'
+    || (filters.insuranceStatus || 'ALL') !== 'ALL';
 
   return (
     <Box className={classes.root}>
@@ -265,7 +276,7 @@ function FilterBar({
               select
               size="small"
               variant="outlined"
-              label="ลูกค้า / โรงงาน"
+              label="บริษัทที่วิ่งงาน"
               InputLabelProps={{ shrink: true }}
               className={classes.field}
               value={filters.customer}
@@ -294,7 +305,7 @@ function FilterBar({
                   inputProps={{ 'aria-label': 'ค้นหาชื่อลูกค้า' }}
                 />
               </ListSubheader>
-              <MenuItem value="ALL">ทุกลูกค้า</MenuItem>
+              <MenuItem value="ALL">ทั้งหมด</MenuItem>
               {matchingCustomers.length ? matchingCustomers.map((option) => (
                 <MenuItem key={option.value} value={option.value}>{option.label || '-'}</MenuItem>
               )) : <MenuItem disabled>ไม่พบลูกค้าที่ค้นหา</MenuItem>}
@@ -302,22 +313,20 @@ function FilterBar({
           </Box>
 
           <Box className={classes.filterItem}>
-            <Tooltip title="Vehicle Read API ยังไม่มีตัวกรองประเภทรถ">
-              <span className={classes.field}>
-                <TextField
-                  select
-                  disabled
-                  fullWidth
-                  size="small"
-                  variant="outlined"
-                  label="ประเภทรถ"
-                  InputLabelProps={{ shrink: true }}
-                  value=""
-                >
-                  <MenuItem value="">ทุกประเภท</MenuItem>
-                </TextField>
-              </span>
-            </Tooltip>
+            <TextField
+              select
+              size="small"
+              variant="outlined"
+              label="ประเภทรถ"
+              InputLabelProps={{ shrink: true }}
+              className={classes.field}
+              value={filters.vehicleType || ''}
+              onChange={(event) => onFilterChange('vehicleType', event.target.value)}
+              SelectProps={{ displayEmpty: true }}
+            >
+              <MenuItem value="">ทั้งหมด</MenuItem>
+              {vehicleTypes.map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
+            </TextField>
           </Box>
 
           <Box className={classes.filterItem}>
@@ -331,7 +340,7 @@ function FilterBar({
               value={filters.gps}
               onChange={(event) => onFilterChange('gps', event.target.value)}
             >
-              <MenuItem value="ALL">ทุกสถานะ</MenuItem>
+              <MenuItem value="ALL">ทั้งหมด</MenuItem>
               {gpsOptions.map((option) => (
                 <MenuItem key={option.value} value={option.value}>
                   {option.missing ? 'ไม่มี GPS' : option.label || '-'}
@@ -341,41 +350,58 @@ function FilterBar({
           </Box>
 
           <Box className={classes.filterItem}>
-            <Tooltip title="Vehicle Read API ยังไม่มีตัวกรองวันหมดอายุ พ.ร.บ. (ACT_EXP_DATE)">
-              <span className={classes.field}>
-                <TextField
-                  select
-                  disabled
-                  fullWidth
-                  size="small"
-                  variant="outlined"
-                  label="วันหมดอายุ พ.ร.บ."
-                  InputLabelProps={{ shrink: true }}
-                  value=""
-                >
-                  <MenuItem value="">ทุกช่วงเวลา</MenuItem>
-                </TextField>
-              </span>
-            </Tooltip>
+            <TextField
+              select
+              size="small"
+              variant="outlined"
+              label="วันหมดอายุ พ.ร.บ."
+              InputLabelProps={{ shrink: true }}
+              className={classes.field}
+              value={filters.actStatus || 'ALL'}
+              onChange={(event) => onFilterChange('actStatus', event.target.value)}
+              SelectProps={{ displayEmpty: true }}
+            >
+              <MenuItem value="ALL">ทั้งหมด</MenuItem>
+              {EXPIRY_OPTIONS.map(([value, text]) => (
+                <MenuItem key={value} value={value}>{text}</MenuItem>
+              ))}
+            </TextField>
           </Box>
 
           <Box className={classes.filterItem}>
-            <Tooltip title="Vehicle Read API ยังไม่มีตัวกรองวันหมดอายุประกัน (INRC_EXP_DATE)">
-              <span className={classes.field}>
-                <TextField
-                  select
-                  disabled
-                  fullWidth
-                  size="small"
-                  variant="outlined"
-                  label="วันหมดอายุประกัน"
-                  InputLabelProps={{ shrink: true }}
-                  value=""
-                >
-                  <MenuItem value="">ทุกช่วงเวลา</MenuItem>
-                </TextField>
-              </span>
-            </Tooltip>
+            <TextField
+              select
+              size="small"
+              variant="outlined"
+              label="วันหมดอายุประกัน"
+              InputLabelProps={{ shrink: true }}
+              className={classes.field}
+              value={filters.insuranceStatus || 'ALL'}
+              onChange={(event) => onFilterChange('insuranceStatus', event.target.value)}
+              SelectProps={{ displayEmpty: true }}
+            >
+              <MenuItem value="ALL">ทั้งหมด</MenuItem>
+              {EXPIRY_OPTIONS.map(([value, text]) => (
+                <MenuItem key={value} value={value}>{text}</MenuItem>
+              ))}
+            </TextField>
+          </Box>
+          <Box className={classes.filterItem}>
+            <TextField
+              select
+              size="small"
+              variant="outlined"
+              label="วันหมดอายุป้ายทะเบียนภาษี"
+              InputLabelProps={{ shrink: true }}
+              className={classes.field}
+              value={filters.taxStatus}
+              onChange={(event) => onFilterChange('taxStatus', event.target.value)}
+            >
+              <MenuItem value="ALL">ทั้งหมด</MenuItem>
+              {EXPIRY_OPTIONS.map(([value, label]) => (
+                <MenuItem key={value} value={value}>{label}</MenuItem>
+              ))}
+            </TextField>
           </Box>
         </Box>
       </Box>
@@ -412,21 +438,16 @@ function FilterBar({
           >
             ล้างตัวกรอง
           </Button>
-          <Tooltip title="Vehicle Read API เรียงตาม ID และยังไม่รองรับการเรียงตาม VH_CODE">
-            <span>
-              <Button
-                className={classes.sortButton}
-                size="small"
-                color="default"
-                variant="outlined"
-                startIcon={<SortIcon size={15} />}
-                disabled
-                aria-label="เรียงตามเบอร์รถยังไม่รองรับ"
-              >
-                เรียงตามเบอร์รถ
-              </Button>
-            </span>
-          </Tooltip>
+          <Button
+            className={classes.sortButton}
+            size="small"
+            variant="outlined"
+            startIcon={filters.sort === 'desc' ? <ArrowDown size={15} /> : <SortIcon size={15} />}
+            onClick={() => onFilterChange('sort', filters.sort === 'asc' ? 'desc' : 'asc')}
+            aria-label="เรียงตามเบอร์รถ"
+          >
+            เรียงตามเบอร์รถ
+          </Button>
         </Box>
       </Box>
     </Box>
@@ -436,9 +457,15 @@ function FilterBar({
 FilterBar.propTypes = {
   keyword: PropTypes.string.isRequired,
   filters: PropTypes.shape({
+    vehicleType: PropTypes.string,
+    sort: PropTypes.string,
+    actStatus: PropTypes.string,
+    insuranceStatus: PropTypes.string,
     customer: PropTypes.string.isRequired,
-    gps: PropTypes.string.isRequired
+    gps: PropTypes.string.isRequired,
+    taxStatus: PropTypes.string.isRequired
   }).isRequired,
+  vehicleTypes: PropTypes.arrayOf(PropTypes.string),
   customers: PropTypes.arrayOf(PropTypes.shape({
     value: PropTypes.string.isRequired,
     label: PropTypes.string
@@ -455,5 +482,7 @@ FilterBar.propTypes = {
   onFilterChange: PropTypes.func.isRequired,
   onClear: PropTypes.func.isRequired
 };
+
+FilterBar.defaultProps = { vehicleTypes: [] };
 
 export default FilterBar;

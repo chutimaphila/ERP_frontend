@@ -1,7 +1,9 @@
 /* global afterEach, describe, expect, it */
 import React from 'react';
 import ReactDOM from 'react-dom';
-import { MemoryRouter, Route, Switch, useLocation } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Switch, useLocation
+} from 'react-router-dom';
 import sharedDataRoutes from './routes';
 
 function LocationProbe() {
@@ -45,8 +47,13 @@ describe('Driver Information routes', () => {
       '/app/safety',
       '/app/safety/drivers/:code',
       '/app/safety/drivers',
+      '/app/master-data/vehicles/new',
+      '/app/master-data/vehicles/:id/edit',
+      '/app/master-data/vehicles/:id',
       '/app/master-data/vehicles',
       '/app/master-data/drivers',
+      '/app/master-data/drivers/new',
+      '/app/master-data/drivers/:code/edit',
       '/app/master-data/drivers/:code'
     ]);
   });

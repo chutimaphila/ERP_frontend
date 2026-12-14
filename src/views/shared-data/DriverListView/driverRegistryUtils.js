@@ -70,3 +70,34 @@ export function isCompleteDriverDataset(result, drivers) {
   const total = Number(rawTotal);
   return Number.isFinite(total) && total >= 0 && total <= drivers.length;
 }
+
+export function getDriverVehicleSortKey(driver = {}) {
+  const values = (Array.isArray(driver.vehicles) ? driver.vehicles : [])
+    .map((vehicle) => vehicle && vehicle.VH_CODE)
+    .filter((value) => value != null && String(value).trim() !== '')
+    .map((value) => String(value).trim())
+    .sort((left, right) => left.localeCompare(right, undefined, {
+      numeric: true,
+      sensitivity: 'base'
+    }));
+  return values[0] || '';
+}
+
+export function sortDriversByVehicleNumber(drivers = [], direction = 'asc') {
+  if (direction !== 'asc' && direction !== 'desc') return drivers.slice();
+  const multiplier = direction === 'asc' ? 1 : -1;
+  return drivers.slice().sort((left, right) => {
+    const leftKey = getDriverVehicleSortKey(left);
+    const rightKey = getDriverVehicleSortKey(right);
+    if (!leftKey || !rightKey) {
+      if (!leftKey && rightKey) return 1;
+      if (leftKey && !rightKey) return -1;
+    }
+    const result = leftKey.localeCompare(rightKey, undefined, {
+      numeric: true,
+      sensitivity: 'base'
+    });
+    if (result !== 0) return result * multiplier;
+    return String(left.EMPLOYEE_CODE || '').localeCompare(String(right.EMPLOYEE_CODE || ''));
+  });
+}

@@ -92,27 +92,27 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
     expect(navigationPaths.filter((path) => path === '/app/master-data/drivers')).toHaveLength(2);
-    expect(new Set(navigationPaths).size).toBe(6);
+    expect(new Set(navigationPaths).size).toBe(2);
     expect(container.textContent).toContain('MASTER DATA');
     expect(container.textContent).not.toContain('DOCUMENT SERVICES');
-    expect(container.textContent).toContain('KPI MANAGEMENT');
-    expect(container.textContent).toContain('HR & GA');
+    expect(container.textContent).not.toContain('KPI MANAGEMENT');
+    expect(container.textContent).not.toContain('HR & GA');
     expect(container.textContent).not.toContain('OPERATION CONTROL');
     expect(container.textContent).not.toContain('MAINTENANCE');
     expect(container.textContent).not.toContain('SAFETY');
     expect(container.textContent).not.toContain('MANAGING DIRECTOR');
-    expect(navigationPaths).toContain('/app/hr-ga/fuel');
+    expect(navigationPaths).not.toContain('/app/hr-ga/fuel');
     expect(navigationPaths).not.toContain('/app/kpi-management/evaluations');
     expect(navigationPaths).not.toContain('/app/kpi-management/criteria');
-    expect(navigationPaths).toHaveLength(12);
+    expect(navigationPaths).toHaveLength(4);
   });
 
-  it('shows HR & GA for Admin and AdminHR', () => {
+  it('hides HR & GA for Admin and AdminHR', () => {
     ['Admin', 'AdminHR'].forEach((role) => {
       useNavigationProfile.mockReturnValue({ user: { role }, profileReady: true });
       ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
-      expect(container.textContent).toContain('HR & GA');
-      expect(container.querySelectorAll('a[href="/app/hr-ga/fuel"]')).toHaveLength(2);
+      expect(container.textContent).not.toContain('HR & GA');
+      expect(container.querySelectorAll('a[href="/app/hr-ga/fuel"]')).toHaveLength(0);
       ReactDOM.unmountComponentAtNode(container);
     });
   });
@@ -124,8 +124,8 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
 
-    expect(new Set(navigationPaths)).toHaveProperty('size', 15);
-    expect(navigationPaths).toHaveLength(30);
+    expect(new Set(navigationPaths)).toHaveProperty('size', 16);
+    expect(navigationPaths).toHaveLength(32);
     [
       'MASTER DATA', 'KPI MANAGEMENT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
@@ -144,7 +144,7 @@ describe('ERP navigation rendering', () => {
       profileReady: true
     });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
-    expect(container.textContent).toContain('HR & GA');
+    expect(container.textContent).not.toContain('HR & GA');
     expect(container.textContent).not.toContain('OPERATION CONTROL');
     expect(container.querySelectorAll('a[href="/app/kpi/evaluation"]')).toHaveLength(0);
 
@@ -209,15 +209,15 @@ describe('ERP navigation rendering', () => {
 
   it('matches each supported preview role to its configured menu count', () => {
     const expectedMenuCounts = {
-      Account: 5,
-      Operation: 8,
-      Marketing: 5,
-      Maintenance: 6,
-      Admin: 6,
-      AdminHR: 6,
-      'Managing Director': 7,
-      Safety: 6,
-      AdminIT: 15
+      Account: 2,
+      Operation: 4,
+      Marketing: 2,
+      Maintenance: 2,
+      Admin: 2,
+      AdminHR: 2,
+      'Managing Director': 2,
+      Safety: 2,
+      AdminIT: 16
     };
     useNavigationProfile.mockReturnValue({
       user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
@@ -258,6 +258,7 @@ describe('ERP navigation rendering', () => {
   });
 
   it('collapses a section without hiding links in other sections', () => {
+    useNavigationProfile.mockReturnValue({ user: { role: 'Operation' }, profileReady: true });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     const masterSectionToggle = Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent.includes('MASTER DATA'));
@@ -266,7 +267,7 @@ describe('ERP navigation rendering', () => {
 
     expect(container.querySelectorAll('a[href="/app/master-data/employees"]')).toHaveLength(0);
     expect(container.querySelectorAll('a[href="/app/document-services/center"]')).toHaveLength(0);
-    expect(container.querySelectorAll('a[href="/app/kpi/my"]')).toHaveLength(2);
+    expect(container.querySelectorAll('a[href="/app/operation-control/booking"]')).toHaveLength(2);
   });
 
   it('collapses a department section without hiding shared navigation links', () => {

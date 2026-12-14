@@ -3,6 +3,7 @@ import { buildDriverAddress, buildEnglishFullName } from 'src/services/driverSer
 import { evaluateLicense } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { sanitizeDriverExportColumnKeys } from 'src/utils/driverExportPolicy';
+import { downloadWorkbook, workbookBlob } from 'src/utils/xlsxExport';
 
 function buildFullName(driver = {}) {
   if (driver.FULL_NAME && String(driver.FULL_NAME).trim()) {
@@ -74,7 +75,9 @@ function escapeHtml(value) {
     .replace(/\r?\n/g, '<br/>');
 }
 
-export function buildDriverExportHtml(drivers = [], selectedColumnKeys = [], canReadSensitive = false) {
+export function buildDriverExportHtml(
+  drivers = [], selectedColumnKeys = [], canReadSensitive = false
+) {
   const permittedKeys = sanitizeDriverExportColumnKeys(
     selectedColumnKeys,
     DRIVER_EXPORT_COLUMNS,
@@ -122,29 +125,32 @@ export function buildDriverExportHtml(drivers = [], selectedColumnKeys = [], can
   `;
 }
 
-export function exportDriversToExcel(
+export async function exportDriversToExcel(
   drivers = [],
   selectedColumnKeys = [],
   { canReadSensitive = false } = {}
 ) {
-  const excelTemplate = buildDriverExportHtml(drivers, selectedColumnKeys, canReadSensitive);
-
-  // เพิ่ม BOM (\uFEFF) เพื่อให้ Excel อ่านภาษาไทยถูกต้องทันที
-  const blob = new Blob(['\uFEFF', excelTemplate], {
-    type: 'application/vnd.ms-excel;charset=utf-8;'
-  });
+  const permittedKeys = sanitizeDriverExportColumnKeys(
+    selectedColumnKeys, DRIVER_EXPORT_COLUMNS, canReadSensitive
+  );
+  const activeColumns = DRIVER_EXPORT_COLUMNS.filter((column) => (
+    permittedKeys.includes(column.key)
+  ));
+  const rows = [
+    ['ลำดับ', ...activeColumns.map((column) => column.label)],
+    ...drivers.map((driver, index) => [
+      index + 1,
+      ...activeColumns.map((column) => protectSpreadsheetFormula(
+        getDriverExportValue(driver, column.key)
+      ))
+    ])
+  ];
+  const blob = await workbookBlob(rows, 'พนักงานขับรถ');
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  const fileName = `Driver_Registry_${todayStr}.xls`;
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', fileName);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  const fileName = `Driver_Registry_${todayStr}.xlsx`;
+  downloadWorkbook(blob, fileName);
+  return blob;
 }
 
 export default exportDriversToExcel;

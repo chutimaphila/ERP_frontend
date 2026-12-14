@@ -1,5 +1,6 @@
 /* global afterEach, beforeEach, describe, expect, it, jest */
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { fetchDrivers as fetchDriversApi } from 'src/services/driverService';
@@ -175,7 +176,7 @@ describe('Driver Registry refresh behavior', () => {
       pagination: { total: 1 }
     });
     await act(async () => {
-      ReactDOM.render(<DriverListView />, container);
+      ReactDOM.render(<MemoryRouter><DriverListView /></MemoryRouter>, container);
       await Promise.resolve();
     });
   }

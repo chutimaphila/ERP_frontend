@@ -1,0 +1,79 @@
+/* global describe, expect, it */
+import {
+  bangkokToday, directionLabel, errorMessage, filterTrips, locationLabel,
+  sortTrips, summarize, thaiDate, thaiDateTime, tripKey
+} from './tripRows';
+
+const trip = (over) => ({
+  date: '2026-12-10',
+  busNo: 'S01',
+  roundTime: '08:00',
+  direction: 'in',
+  removedFromPlan: false,
+  status: 'confirmed',
+  ...over
+});
+
+describe('tripRows', () => {
+  it('names directions and errors', () => {
+    expect(directionLabel('in')).toBe('ขาเข้า');
+    expect(directionLabel('out')).toBe('ขาออก');
+    expect(errorMessage('TRIP_TOO_OLD')).toBe('ปลดล็อกได้ย้อนหลังไม่เกิน 7 วัน');
+    expect(errorMessage('UNKNOWN', 'fallback')).toBe('fallback');
+    expect(errorMessage(null)).toBe('เกิดข้อผิดพลาด ลองใหม่อีกครั้ง');
+  });
+
+  it('describes the scan location without map points', () => {
+    expect(locationLabel({ status: 'at_vehicle', distanceM: 40 })).toBe('ที่รถ 40 ม.');
+    expect(locationLabel({ status: 'away', distanceM: 1500 })).toBe('ห่างรถ 1.5 กม.');
+    expect(locationLabel({ status: 'away', distanceM: null })).toBe('ห่างรถ');
+    expect(locationLabel({ status: 'no_phone_location', distanceM: null })).toBe('ไม่มีตำแหน่งมือถือ');
+    expect(locationLabel({ status: 'no_vehicle_gps', distanceM: null })).toBe('ไม่มี GPS รถ');
+    expect(locationLabel(null)).toBe('-');
+  });
+
+  it('formats Bangkok dates and times', () => {
+    expect(thaiDateTime('2026-12-10T02:05:00Z')).toMatch(/10 ธ\.ค\. 09:05$/);
+    expect(thaiDateTime('nonsense')).toBe('-');
+    expect(thaiDateTime(null)).toBe('-');
+    expect(thaiDate('2026-12-10')).toMatch(/^10 ธ\.ค\. 2569$/);
+    expect(thaiDate('bad')).toBe('-');
+    expect(bangkokToday(new Date('2026-12-10T18:00:00Z'))).toBe('2026-12-11');
+    expect(bangkokToday(new Date('2026-12-10T16:59:00Z'))).toBe('2026-12-10');
+  });
+
+  it('counts rounds per status, leaving rounds removed from the plan out', () => {
+    expect(summarize([
+      trip({ status: 'confirmed' }),
+      trip({ status: 'missed' }),
+      trip({ status: 'missed' }),
+      trip({ status: 'unlocked' }),
+      trip({ status: 'pending' }),
+      trip({ status: 'missed', removedFromPlan: true })
+    ])).toEqual({
+      total: 5, confirmed: 1, missed: 2, pending: 1, unlocked: 1
+    });
+    expect(summarize(null).total).toBe(0);
+  });
+
+  it('sorts by round time, direction, then bus number, removed rounds last', () => {
+    const sorted = sortTrips([
+      trip({ busNo: 'S10', roundTime: '17:00', direction: 'out' }),
+      trip({ busNo: 'S2', roundTime: '08:00' }),
+      trip({ busNo: 'S1', roundTime: '06:30', removedFromPlan: true }),
+      trip({ busNo: 'S9', roundTime: '17:00', direction: 'in' }),
+      trip({ busNo: 'S10', roundTime: '08:00' })
+    ]);
+    expect(sorted.map((t) => `${t.roundTime}${t.direction}${t.busNo}`)).toEqual([
+      '08:00inS2', '08:00inS10', '17:00inS9', '17:00outS10', '06:30inS1'
+    ]);
+  });
+
+  it('filters by status and keys each round', () => {
+    const list = [trip({ status: 'missed' }), trip({ status: 'confirmed' }), trip({ status: 'missed', removedFromPlan: true })];
+    expect(filterTrips(list, 'ALL')).toHaveLength(3);
+    expect(filterTrips(list, 'missed')).toHaveLength(1);
+    expect(tripKey(trip({}))).toBe('2026-12-10|S01|08:00|in');
+    expect(tripKey(trip({ direction: 'out' }))).not.toBe(tripKey(trip({})));
+  });
+});

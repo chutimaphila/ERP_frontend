@@ -4,6 +4,7 @@ import {
   Box, Button, CircularProgress, Grid, Typography, makeStyles
 } from '@material-ui/core';
 import AirportShuttleOutlinedIcon from '@material-ui/icons/AirportShuttleOutlined';
+import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
 import { Grid as ExcelIcon, RefreshCw as RefreshIcon } from 'react-feather';
 
 const useStyles = makeStyles((theme) => ({
@@ -56,14 +57,24 @@ const useStyles = makeStyles((theme) => ({
   },
   actions: {
     display: 'grid',
-    gridTemplateColumns: '200px 190px',
+    gridTemplateColumns: '200px 220px 190px',
     columnGap: theme.spacing(2),
     alignItems: 'start',
     justifyContent: 'flex-end',
     [theme.breakpoints.down('lg')]: {
-      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
       justifyContent: 'flex-start',
       marginTop: theme.spacing(2)
+    },
+    [theme.breakpoints.down('xs')]: { gridTemplateColumns: '1fr' }
+  },
+  compactActions: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    '& > *': { flex: '0 1 210px' },
+    [theme.breakpoints.down('xs')]: {
+      flexDirection: 'column',
+      '& > *': { flex: 'none' }
     }
   },
   refreshGroup: {
@@ -102,13 +113,13 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function VehicleHeader({
-  onRefresh, onOpenExport, isRefreshing, canExport
+  onRefresh, onOpenExport, onCreate, isRefreshing, canExport, canCreate, showRegistration
 }) {
   const classes = useStyles();
   return (
     <Box className={classes.root}>
       <Grid container spacing={2} alignItems="center" justify="space-between">
-        <Grid item xs={12} md={7}>
+        <Grid item xs={12} md={5}>
           <Box className={classes.identity}>
             <Box className={classes.iconWrap} aria-hidden="true">
               <AirportShuttleOutlinedIcon />
@@ -123,8 +134,8 @@ function VehicleHeader({
             </Box>
           </Box>
         </Grid>
-        <Grid item xs={12} md={5}>
-          <Box className={classes.actions}>
+        <Grid item xs={12} md={7}>
+          <Box className={showRegistration ? classes.actions : `${classes.actions} ${classes.compactActions}`}>
             <Box className={classes.refreshGroup} data-testid="vehicle-refresh-group">
               <Button
                 className={`${classes.button} ${classes.refresh}`}
@@ -135,9 +146,19 @@ function VehicleHeader({
                 {isRefreshing ? 'กำลังโหลดข้อมูล…' : 'ซิงค์ข้อมูลล่าสุด'}
               </Button>
               <Typography className={classes.syncHint} variant="caption" component="div">
-                โหลดข้อมูลล่าสุดจาก Vehicle Read API
+                คลิกเมื่อมีการอัปเดตข้อมูลในฐานข้อมูล
               </Typography>
             </Box>
+            {showRegistration && (
+              <Button
+                className={`${classes.button} ${classes.refresh}`}
+                disabled={!canCreate}
+                startIcon={<AddOutlinedIcon />}
+                onClick={onCreate}
+              >
+                ลงทะเบียนยานพาหนะใหม่
+              </Button>
+            )}
             {canExport && (
               <Button
                 className={`${classes.button} ${classes.export}`}
@@ -158,10 +179,15 @@ function VehicleHeader({
 VehicleHeader.propTypes = {
   onRefresh: PropTypes.func.isRequired,
   onOpenExport: PropTypes.func.isRequired,
+  showRegistration: PropTypes.bool,
+  onCreate: PropTypes.func,
   isRefreshing: PropTypes.bool,
-  canExport: PropTypes.bool
+  canExport: PropTypes.bool,
+  canCreate: PropTypes.bool
 };
 
-VehicleHeader.defaultProps = { isRefreshing: false, canExport: false };
+VehicleHeader.defaultProps = {
+  isRefreshing: false, canExport: false, canCreate: false, onCreate: undefined
+};
 
 export default VehicleHeader;

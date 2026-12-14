@@ -1,4 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  useEffect, useMemo, useRef, useState
+} from 'react';
+import { useHistory } from 'react-router-dom';
 import {
   Box, Container, Snackbar, makeStyles
 } from '@material-ui/core';
@@ -9,12 +12,20 @@ import { hasPermission } from 'src/utils/permissions';
 import {
   VEHICLE_EXPORT_COLUMNS, exportVehicles, fetchVehicleFilters, fetchVehicles
 } from 'src/services/vehicleService';
+import { evaluateExpiryDate } from 'src/utils/expiryDate';
+import {
+  downloadWorkbook, parseCsv, readBlobText, workbookBlob
+} from 'src/utils/xlsxExport';
 import VehicleHeader from './Header';
 import VehicleResults from './Results';
 import VehicleExportDialog from './ExportDialog';
 
 const VEHICLE_EXPORT_PERMISSION = 'vehicle.export';
-const INITIAL_FILTERS = { customer: 'ALL', gps: 'ALL' };
+const INITIAL_LOCAL_FILTERS = {
+  vehicleType: '', actStatus: 'ALL', insuranceStatus: 'ALL', sort: ''
+};
+const codeOrder = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
+const INITIAL_FILTERS = { customer: 'ALL', gps: 'ALL', taxStatus: 'ALL' };
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -30,41 +41,74 @@ function safeFilename(disposition) {
   const match = String(disposition || '').match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
   const candidate = match && decodeURIComponent(match[1].replace(/"/g, '').trim());
   return candidate && /^[A-Za-z0-9._-]+\.csv$/i.test(candidate)
-    ? candidate
-    : 'vehicle_information.csv';
+    ? candidate.replace(/\.csv$/i, '.xlsx')
+    : 'vehicle_information.xlsx';
 }
 
-function downloadCsv(response) {
+async function downloadXlsx(response, sortDirection, includeVehicleCode) {
   const blob = response && response.data;
   if (!(blob instanceof Blob) || blob.size === 0) {
     throw new Error('Vehicle Export API returned an empty file.');
   }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = safeFilename(response.headers && response.headers['content-disposition']);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  const csv = await readBlobText(blob);
+  let rows = parseCsv(csv);
+  if (rows.length === 0) throw new Error('Vehicle Export API returned no columns.');
+  if (sortDirection) {
+    const index = rows[0].indexOf('เบอร์รถ');
+    if (index < 0) throw new Error('ไม่พบคอลัมน์เบอร์รถสำหรับเรียงลำดับ');
+    const [header, ...records] = rows;
+    records.sort((a, b) => (sortDirection === 'asc' ? 1 : -1) * codeOrder.compare(a[index], b[index]));
+    rows = [header, ...records];
+    if (!includeVehicleCode) rows.forEach((row) => row.splice(index, 1));
+  }
+  const workbook = await workbookBlob(rows, 'ยานพาหนะ');
+  downloadWorkbook(workbook, safeFilename(response.headers && response.headers['content-disposition']));
 }
 
 function VehicleListView() {
   const classes = useStyles();
+  const history = useHistory();
   const { actualUser, profileReady } = useNavigationPreview();
   const canExport = profileReady && hasPermission(
     actualUser && actualUser.permissions,
     VEHICLE_EXPORT_PERMISSION
   );
-  const [vehicles, setVehicles] = useState([]);
+  const showRegistration = profileReady && ['Admin', 'AdminHR', 'AdminIT'].includes(actualUser?.role);
+  const canCreate = showRegistration && actualUser.role === 'AdminIT' && actualUser.permissions?.includes('vehicle.create');
+  const [records, setRecords] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const [filterOptions, setFilterOptions] = useState({ customer: [], gps: [] });
+  const [filterOptions, setFilterOptions] = useState({ customer: [], gps: [], taxStatus: [] });
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(25);
-  const [total, setTotal] = useState(0);
+  const [localFilters, setLocalFilters] = useState(INITIAL_LOCAL_FILTERS);
+  const vehicleTypes = useMemo(() => Array.from(new Set(records.map((row) => row.VH_TYPE)
+    .filter(Boolean))).sort(codeOrder.compare), [records]);
+  const filtered = useMemo(() => {
+    const matches = records.filter((row) => (
+      (!localFilters.vehicleType || row.VH_TYPE === localFilters.vehicleType)
+      && (localFilters.actStatus === 'ALL' || (
+        localFilters.actStatus === 'EXPIRING_SOON'
+          ? ['1_WEEK', '30_DAYS'].includes(evaluateExpiryDate(row.ACT_EXP_DATE).alertLevel)
+          : evaluateExpiryDate(row.ACT_EXP_DATE).alertLevel === localFilters.actStatus
+      ))
+      && (localFilters.insuranceStatus === 'ALL' || (
+        localFilters.insuranceStatus === 'EXPIRING_SOON'
+          ? ['1_WEEK', '30_DAYS'].includes(evaluateExpiryDate(row.INRC_EXP_DATE).alertLevel)
+          : evaluateExpiryDate(row.INRC_EXP_DATE).alertLevel === localFilters.insuranceStatus
+      ))
+    ));
+    if (localFilters.sort) {
+      matches.sort((a, b) => (localFilters.sort === 'asc' ? 1 : -1)
+        * codeOrder.compare(a.VH_CODE || '', b.VH_CODE || '') || a.ID - b.ID);
+    }
+    return matches;
+  }, [records, localFilters]);
+  const total = filtered.length;
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(total / rowsPerPage) - 1));
+  const vehicles = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -80,7 +124,13 @@ function VehicleListView() {
     let active = true;
     fetchVehicleFilters()
       .then((options) => {
-        if (active) setFilterOptions({ customer: options.customer, gps: options.gps });
+        if (active) {
+          setFilterOptions({
+            customer: options.customer,
+            gps: options.gps,
+            taxStatus: options.taxStatus
+          });
+        }
       })
       .catch((requestError) => {
         if (active) setFilterError(requestError.message || 'ไม่สามารถโหลดตัวเลือกตัวกรองได้');
@@ -99,17 +149,36 @@ function VehicleListView() {
     setLoading(isInitialLoad);
     setRefreshing(!isInitialLoad);
     setError('');
-    fetchVehicles({
-      keyword: debouncedKeyword,
-      customer: filters.customer,
-      gps: filters.gps,
-      page: page + 1,
-      limit: rowsPerPage
-    }).then((result) => {
+    const loadPages = async () => {
+      const query = {
+        keyword: debouncedKeyword,
+        ...filters,
+        taxStatus: filters.taxStatus === 'EXPIRING_SOON' ? 'ALL' : filters.taxStatus,
+        limit: 1000
+      };
+      const first = await fetchVehicles({ ...query, page: 1 });
+      const rows = [...first.vehicles];
+      for (let next = 2; active && next <= first.pagination.totalPages; next += 1) {
+        // Fetch sequentially so cancelled searches stop requesting pages.
+        // eslint-disable-next-line no-await-in-loop
+        const result = await fetchVehicles({ ...query, page: next });
+        rows.push(...result.vehicles);
+      }
+      const uniqueIds = new Set(rows.map((row) => row.ID));
+      if (active && (rows.length !== first.pagination.total || uniqueIds.size !== rows.length)) {
+        throw new Error('รายการยานพาหนะเปลี่ยนระหว่างโหลด กรุณาซิงค์ข้อมูลอีกครั้ง');
+      }
+      return filters.taxStatus === 'EXPIRING_SOON'
+        ? rows.filter((row) => ['1_WEEK', '30_DAYS'].includes(
+          evaluateExpiryDate(row.TAX_EXP_DATE).alertLevel
+        ))
+        : rows;
+    };
+    setRecords([]);
+    loadPages().then((rows) => {
       if (!active) return;
       hasLoadedVehicles.current = true;
-      setVehicles(result.vehicles);
-      setTotal(result.pagination.total);
+      setRecords(rows);
       if (showRefreshSuccess.current) setNotice('โหลดข้อมูลล่าสุดจาก Vehicle Read API แล้ว');
     }).catch((requestError) => {
       if (active) setError(requestError.message || 'ไม่สามารถโหลดข้อมูลยานพาหนะได้');
@@ -121,7 +190,9 @@ function VehicleListView() {
       }
     });
     return () => { active = false; };
-  }, [debouncedKeyword, filters.customer, filters.gps, page, rowsPerPage, reloadKey]);
+  }, [
+    debouncedKeyword, filters, reloadKey
+  ]);
 
   const refresh = () => {
     showRefreshSuccess.current = true;
@@ -129,13 +200,19 @@ function VehicleListView() {
   };
 
   const changeFilter = (name, value) => {
-    setFilters((current) => ({ ...current, [name]: value }));
+    if (Object.prototype.hasOwnProperty.call(INITIAL_LOCAL_FILTERS, name)) {
+      setLocalFilters((current) => ({ ...current, [name]: value }));
+    } else {
+      setFilters((current) => ({ ...current, [name]: value }));
+      setLocalFilters((current) => ({ ...current, vehicleType: '' }));
+    }
     setPage(0);
     setSelectedIds([]);
   };
 
   const changeKeyword = (value) => {
     setKeyword(value);
+    setLocalFilters((current) => ({ ...current, vehicleType: '' }));
     setPage(0);
     setSelectedIds([]);
   };
@@ -144,6 +221,7 @@ function VehicleListView() {
     setKeyword('');
     setDebouncedKeyword('');
     setFilters(INITIAL_FILTERS);
+    setLocalFilters(INITIAL_LOCAL_FILTERS);
     setPage(0);
     setSelectedIds([]);
   };
@@ -168,14 +246,19 @@ function VehicleListView() {
     }
     setExporting(true);
     try {
+      const useFilteredIds = scope === 'FILTERED' && (filters.taxStatus === 'EXPIRING_SOON' || localFilters.vehicleType
+        || localFilters.actStatus !== 'ALL' || localFilters.insuranceStatus !== 'ALL');
+      const exportIds = useFilteredIds ? filtered.map((row) => row.ID) : selectedIds;
+      const exportScope = useFilteredIds ? 'SELECTED' : scope;
       const response = await exportVehicles({
-        scope,
-        ids: scope === 'SELECTED' ? selectedIds : [],
-        columns: columns.filter((column) => VEHICLE_EXPORT_COLUMNS.includes(column)),
+        scope: exportScope,
+        ids: exportScope === 'SELECTED' ? exportIds : [],
+        columns: VEHICLE_EXPORT_COLUMNS.filter((key) => columns.includes(key)
+          || (localFilters.sort && key === 'VH_CODE')),
         filters: { keyword: debouncedKeyword, ...filters },
         csrfToken: actualUser.csrfToken
       });
-      downloadCsv(response);
+      await downloadXlsx(response, localFilters.sort, columns.includes('VH_CODE'));
       setExportOpen(false);
       setNotice('ส่งออกรายการยานพาหนะแล้ว');
     } finally {
@@ -189,8 +272,11 @@ function VehicleListView() {
         <VehicleHeader
           onRefresh={refresh}
           onOpenExport={() => setExportOpen(true)}
+          onCreate={() => history.push('/app/master-data/vehicles/new')}
           isRefreshing={loading || refreshing}
           canExport={canExport}
+          showRegistration={showRegistration}
+          canCreate={canCreate}
         />
         {error && <Box className={classes.alert}><Alert severity="error">{error}</Alert></Box>}
         {filterError && <Box className={classes.alert}><Alert severity="warning">{filterError}</Alert></Box>}
@@ -200,7 +286,7 @@ function VehicleListView() {
             selectedIds={selectedIds}
             onToggleOne={toggleVehicle}
             onToggleCurrentPage={toggleCurrentPage}
-            page={page}
+            page={currentPage}
             rowsPerPage={rowsPerPage}
             total={total}
             onPageChange={(event, nextPage) => setPage(nextPage)}
@@ -208,10 +294,12 @@ function VehicleListView() {
               setRowsPerPage(Number(event.target.value));
               setPage(0);
             }}
-            filters={filters}
+            filters={{ ...filters, ...localFilters }}
+            vehicleTypes={vehicleTypes}
             keyword={keyword}
             customers={filterOptions.customer}
             gpsOptions={filterOptions.gps}
+            taxStatusOptions={filterOptions.taxStatus}
             selectedCount={selectedIds.length}
             onKeywordChange={changeKeyword}
             onFilterChange={changeFilter}
@@ -219,6 +307,8 @@ function VehicleListView() {
             isLoading={loading}
             actualUser={actualUser}
             profileReady={profileReady}
+            onViewVehicle={(vehicle) => history.push(`/app/master-data/vehicles/${vehicle.ID}`)}
+            onEditVehicle={(vehicle) => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`)}
           />
         </Box>
         <VehicleExportDialog

@@ -23,8 +23,7 @@ import { makeStyles } from '@material-ui/core/styles';
 import clsx from 'clsx';
 import { FileText as ExportIcon, Download as DownloadIcon } from 'react-feather';
 import {
-  getPermittedDriverExportColumns,
-  sanitizeDriverExportColumnKeys
+  getPermittedDriverExportColumns
 } from 'src/utils/driverExportPolicy';
 
 const useStyles = makeStyles((theme) => ({
@@ -190,7 +189,7 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'M_CUSTOMER', label: 'รหัสลูกค้า', defaultChecked: true, group: 'ลูกค้า'
   },
   {
-    key: 'VEHICLE_CODES', label: 'รหัสรถ', defaultChecked: false, group: 'ยานพาหนะ'
+    key: 'VEHICLE_CODES', label: 'เบอร์รถ', defaultChecked: false, group: 'ยานพาหนะ'
   },
   {
     key: 'VEHICLE_REGISTRATIONS', label: 'ทะเบียนรถ', defaultChecked: true, group: 'ยานพาหนะ'
@@ -219,40 +218,26 @@ export const DRIVER_EXPORT_PROFILE_COLUMNS = [
   'DRIVER_LC_ISSUE_LOCA'
 ];
 
-function ExportReportModal({
-  open,
-  onClose,
-  selectedCount,
-  filteredCount,
-  onConfirmExport,
-  canReadSensitive = false
+export function ReportColumnDialog({
+  open, onClose, selectedCount, filteredCount, onConfirmExport, permittedColumns,
+  groups, title, subtitle, selectedLabel, unit, filteredScope = 'ALL'
 }) {
   const classes = useStyles();
   const [scope, setScope] = useState('SELECTED');
   const [selectedCols, setSelectedCols] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const permittedColumns = useMemo(() => getPermittedDriverExportColumns(
-    DRIVER_EXPORT_COLUMNS,
-    canReadSensitive
-  ), [canReadSensitive]);
   const permittedColumnKeys = permittedColumns.map((column) => column.key);
 
   useEffect(() => {
     if (open) {
-      setScope(selectedCount > 0 ? 'SELECTED' : 'ALL');
+      setScope(selectedCount > 0 ? 'SELECTED' : filteredScope);
       setSubmitError('');
       setSelectedCols(
         permittedColumns.filter((column) => column.defaultChecked).map((column) => column.key)
       );
-    } else {
-      setSelectedCols((current) => sanitizeDriverExportColumnKeys(
-        current,
-        DRIVER_EXPORT_COLUMNS,
-        canReadSensitive
-      ));
     }
-  }, [canReadSensitive, open, permittedColumns, selectedCount]);
+  }, [filteredScope, open, permittedColumns, selectedCount]);
 
   const handleToggleColumn = (key) => {
     setSelectedCols((prev) => (
@@ -273,11 +258,7 @@ function ExportReportModal({
   };
 
   const handleSubmit = async () => {
-    const safeSelectedCols = sanitizeDriverExportColumnKeys(
-      selectedCols,
-      DRIVER_EXPORT_COLUMNS,
-      canReadSensitive
-    );
+    const safeSelectedCols = selectedCols.filter((key) => permittedColumnKeys.includes(key));
     if (submitting || safeSelectedCols.length === 0) return;
     setSubmitting(true);
     setSubmitError('');
@@ -297,7 +278,7 @@ function ExportReportModal({
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={submitting ? undefined : onClose}
       maxWidth="sm"
       fullWidth
       PaperProps={{ className: classes.paper }}
@@ -307,10 +288,10 @@ function ExportReportModal({
           <Box className={classes.titleIcon}><ExportIcon /></Box>
           <Box>
             <Typography variant="h6" className={classes.titleText}>
-              ส่งออกรายงานพนักงานขับรถ
+              {title}
             </Typography>
             <Typography variant="body2" className={classes.subtitle}>
-              เลือกรายชื่อและคอลัมน์ที่ต้องการบันทึกเป็นไฟล์ Excel
+              {subtitle}
             </Typography>
           </Box>
         </Box>
@@ -327,13 +308,13 @@ function ExportReportModal({
                 value="SELECTED"
                 disabled={selectedCount === 0}
                 control={<Radio color="primary" />}
-                label={`ส่งออกเฉพาะรายชื่อที่เลือก (${selectedCount} คน)`}
+                label={`${selectedLabel} (${selectedCount} ${unit})`}
               />
               <FormControlLabel
-                className={clsx(classes.scopeOption, scope === 'ALL' && classes.scopeSelected)}
-                value="ALL"
+                className={clsx(classes.scopeOption, scope === filteredScope && classes.scopeSelected)}
+                value={filteredScope}
                 control={<Radio color="primary" />}
-                label={`ส่งออกตามตัวกรองปัจจุบัน (${filteredCount} คน)`}
+                label={`ส่งออกตามตัวกรองปัจจุบัน (${filteredCount} ${unit})`}
               />
             </RadioGroup>
           </FormControl>
@@ -356,8 +337,8 @@ function ExportReportModal({
               />
             </Box>
           </Box>
-          <Grid container spacing={1.5}>
-            {DRIVER_EXPORT_GROUPS.map((group) => {
+          <Grid container spacing={0}>
+            {groups.map((group) => {
               const groupColumns = permittedColumns.filter((column) => column.group === group);
               if (groupColumns.length === 0) return null;
               return (
@@ -417,6 +398,38 @@ function ExportReportModal({
     </Dialog>
   );
 }
+
+function ExportReportModal({ canReadSensitive = false, ...props }) {
+  const permittedColumns = useMemo(() => getPermittedDriverExportColumns(
+    DRIVER_EXPORT_COLUMNS, canReadSensitive
+  ), [canReadSensitive]);
+  return (
+    <ReportColumnDialog
+      {...props}
+      permittedColumns={permittedColumns}
+      groups={DRIVER_EXPORT_GROUPS}
+      title="ส่งออกรายงานพนักงานขับรถ"
+      subtitle="ส่งออกรายงานพนักงานขับรถ"
+      selectedLabel="ส่งออกเฉพาะรายชื่อที่เลือก"
+      unit="คน"
+    />
+  );
+}
+
+ReportColumnDialog.propTypes = {
+  open: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  selectedCount: PropTypes.number.isRequired,
+  filteredCount: PropTypes.number.isRequired,
+  onConfirmExport: PropTypes.func.isRequired,
+  permittedColumns: PropTypes.arrayOf(PropTypes.object).isRequired,
+  groups: PropTypes.arrayOf(PropTypes.string).isRequired,
+  title: PropTypes.string.isRequired,
+  subtitle: PropTypes.string.isRequired,
+  selectedLabel: PropTypes.string.isRequired,
+  unit: PropTypes.string.isRequired,
+  filteredScope: PropTypes.string
+};
 
 ExportReportModal.propTypes = {
   open: PropTypes.bool.isRequired,

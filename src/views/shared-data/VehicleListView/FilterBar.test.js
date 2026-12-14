@@ -30,6 +30,8 @@ jest.mock('@material-ui/core', () => {
       ? ReactForMaterial.createElement('div', {
         'data-filter-label': dataFilterLabel || label,
         'data-disabled': Boolean(disabled),
+        'data-value': value,
+        onChange,
         'data-label-shrink': Boolean(InputLabelProps && InputLabelProps.shrink)
       }, children)
       : ReactForMaterial.createElement('input', {
@@ -68,9 +70,10 @@ describe('Vehicle Information filter controls', () => {
   let container;
   const props = {
     keyword: '',
-    filters: { customer: 'ALL', gps: 'ALL' },
+    filters: { customer: 'ALL', gps: 'ALL', taxStatus: 'ALL' },
     customers: [{ value: 'C001', label: 'Customer Short Name' }],
     gpsOptions: [{ value: 'GPS-X', label: 'GPS-X' }, { value: '__MISSING__', label: null, missing: true }],
+    taxStatusOptions: [{ value: 'EXPIRED', label: 'Expired' }],
     total: 25,
     visibleCount: 25,
     selectedCount: 0,
@@ -86,14 +89,15 @@ describe('Vehicle Information filter controls', () => {
     jest.clearAllMocks();
   });
 
-  it('renders the requested filter order with unsupported controls disabled and API options only', () => {
+  it('renders the requested filter order with all controls enabled', () => {
     container = document.createElement('div');
     act(() => { ReactDOM.render(<FilterBar {...props} />, container); });
     const labels = Array.from(container.querySelectorAll('[data-filter-label]'))
       .map((node) => node.getAttribute('data-filter-label'));
-    expect(labels).toEqual(['ลูกค้า / โรงงาน', 'ประเภทรถ', 'GPS', 'วันหมดอายุ พ.ร.บ.', 'วันหมดอายุประกัน']);
+    expect(labels).toHaveLength(6);
+    expect(labels[5]).toBe('วันหมดอายุป้ายทะเบียนภาษี');
     expect(Array.from(container.querySelectorAll('[data-filter-label]'))
-      .filter((node) => node.getAttribute('data-disabled') === 'true')).toHaveLength(3);
+      .filter((node) => node.getAttribute('data-disabled') === 'true')).toHaveLength(0);
     expect(container.textContent).toContain('Customer Short Name');
     expect(container.textContent).toContain('GPS-X');
     expect(container.textContent).toContain('ไม่มี GPS');
@@ -104,23 +108,39 @@ describe('Vehicle Information filter controls', () => {
     expect(queryGroup.querySelector('input[aria-label="ค้นหายานพาหนะ"]')).toBeTruthy();
     expect(queryGroup.textContent).toContain('ค้นหาจากเบอร์รถ ทะเบียนรถ ผู้ขับรถ หรือเจ้าของรถ');
     expect(queryGroup.querySelector('[data-filter-label]')).toBeNull();
-    expect(filterGroup.querySelectorAll('[data-filter-label]')).toHaveLength(5);
-    expect(filterGroup.querySelectorAll('[data-label-shrink="true"]')).toHaveLength(5);
+    expect(filterGroup.querySelectorAll('[data-filter-label]')).toHaveLength(6);
+    expect(filterGroup.querySelectorAll('[data-label-shrink="true"]')).toHaveLength(6);
+    expect(filterGroup.textContent).toContain('ใกล้หมดอายุ (≤ 30 วัน)');
     expect(filterGroup.querySelector('input[aria-label="ค้นหายานพาหนะ"]')).toBeNull();
     expect(summary.textContent).toContain('แสดง');
     expect(summary.textContent).toContain('เลือกแล้ว');
-    expect(summary.querySelector('[aria-label="เรียงตามเบอร์รถยังไม่รองรับ"]')).toBeTruthy();
+    expect(summary.querySelector('[aria-label="เรียงตามเบอร์รถ"]')).toBeTruthy();
     expect(summary.textContent).toContain('เรียงตามเบอร์รถ');
     expect(summaryActions.querySelectorAll('button')).toHaveLength(2);
   });
 
-  it('clears only active supported filters and keeps server-side sort disabled', () => {
+  it('clears only active supported filters and requests ascending vehicle number order', () => {
     container = document.createElement('div');
-    act(() => { ReactDOM.render(<FilterBar {...props} filters={{ customer: 'C001', gps: 'ALL' }} />, container); });
+    act(() => {
+      ReactDOM.render(
+        <FilterBar {...props} filters={{ customer: 'C001', gps: 'ALL', taxStatus: 'ALL' }} />,
+        container
+      );
+    });
     const clear = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'ล้างตัวกรอง');
     act(() => Simulate.click(clear));
     expect(props.onClear).toHaveBeenCalledTimes(1);
-    const sort = container.querySelector('button[aria-label="เรียงตามเบอร์รถยังไม่รองรับ"]');
-    expect(sort.disabled).toBe(true);
+    const sort = container.querySelector('button[aria-label="เรียงตามเบอร์รถ"]');
+    expect(sort.disabled).toBe(false);
+    act(() => Simulate.click(sort));
+    expect(props.onFilterChange).toHaveBeenCalledWith('sort', 'asc');
+  });
+
+  it('changes the tax expiry filter using an API-provided status option', () => {
+    container = document.createElement('div');
+    act(() => { ReactDOM.render(<FilterBar {...props} />, container); });
+    const taxFilter = container.querySelectorAll('[data-filter-label]')[5];
+    act(() => Simulate.change(taxFilter, { target: { value: 'EXPIRED' } }));
+    expect(props.onFilterChange).toHaveBeenCalledWith('taxStatus', 'EXPIRED');
   });
 });

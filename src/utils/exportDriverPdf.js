@@ -1,3 +1,4 @@
+import { reportHeading, reportNotice, reportWatermark } from './reportBranding';
 import { parseToADDate } from 'src/utils/dateConverter';
 import { buildDriverAddress } from 'src/services/driverService';
 
@@ -204,6 +205,9 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
       .signature-name { display:flex; align-items:baseline; justify-content:center; gap:0.6mm; margin-top:3mm; }
       .signature-name-line { width:69mm; max-width:80%; border-bottom:0.75px dotted #555; min-height:1em; overflow-wrap:anywhere; }
       .warning { margin:6mm 0 0; font-size:9.5pt; line-height:1.45; font-weight:400; break-inside:avoid; }
+      .report-brand { text-align:center; color:#235976; font-size:8pt; }
+      .document-body { position:relative; isolation:isolate; }
+      .report-mark { position:absolute; left:25%; top:45%; width:50%; z-index:-1; }
       .document-footer { display:flex; justify-content:space-between; align-items:flex-end; gap:5mm;
         margin-top:auto; padding-top:3mm; font-size:8pt; line-height:1.3; }
       .document-footer span:last-child { text-align:right; }
@@ -217,7 +221,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
       }
     </style></head><body>${preview ? '<div class="preview-page-wrap">' : ''}
     <main class="document-page"><div class="document-body">
-      <h1>แบบประวัติผู้ประจำรถ</h1>
+      <div class="report-brand">${reportHeading()}</div><img class="report-mark" src="${reportWatermark}" alt="" /><h1>แบบประวัติผู้ประจำรถ</h1>
       <div class="photo-wrap">${photoMarkup}</div>
       <p class="intro company-line">
         <span class="company-line-text">
@@ -252,7 +256,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
         <div class="signature-name"><span>(</span><span class="signature-name-line">${signatureNameMarkup}</span><span>)</span></div>
       </div></div>
       <p class="warning"><strong>คำเตือน</strong> ผู้ประกอบการขนส่งต้องจัดทำประวัติผู้ประจำรถ ตามแบบรายงานนี้ส่งไปยังนายทะเบียนที่ออกใบอนุญาตประกอบการขนส่งภายใน ๑๕ วัน นับแต่วันที่รับ หรือเลิกจ้างผู้ประจำรถ หรือนับแต่วันเปลี่ยนแปลงหน้าที่</p>
-    </div><footer class="document-footer"><span>${filled(customerName)}</span><span>เบอร์รถ ${filled(vehicleNumbers)}</span></footer>
+    </div><footer class="document-footer"><span>${filled(customerName)}</span><span>เบอร์รถ ${filled(vehicleNumbers)}</span></footer><div class="report-brand">${reportNotice}</div>
     </main>${preview ? '</div>' : ''}</body></html>`;
 }
 

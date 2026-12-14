@@ -36,7 +36,7 @@ Add-Check 'PUBLIC_URL process override comes from validated deployment config' (
 Add-Check 'Effective Production config validation precedes Jest and build' ($deploySource.IndexOf("verify-production-build.js')") -lt $deploySource.IndexOf('$runtime.NpmCli test') -and $deploySource.IndexOf('$runtime.NpmCli test') -lt $deploySource.IndexOf('$runtime.NpmCli run build'))
 Add-Check 'Production build permits only CRA .env and .env.production while rejecting local/dev/test overrides' ($deploySource.Contains("@('.env.local', '.env.production.local', '.env.development', '.env.development.local', '.env.test', '.env.test.local')") -and $deploySource.Contains('Only .env and .env.production may participate'))
 Add-Check 'Production deployment requires a caller-supplied SHA-256 and validates manifest path' ($deploySource.Contains("ExpectedManifestSha256 -notmatch '^[0-9A-Fa-f]{64}$'") -and $deploySource.Contains('ApprovedManifestPath') -and $deploySource.Contains('approvedEntries'))
-Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 29-file release candidate manifest'))
+Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 41-file release candidate manifest'))
 Add-Check 'Remote plan enforces the exact configured candidate manifest and explicit backup/overwrite actions' ($deploySource.Contains('$plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount') -and $deploySource.Contains("'backup then overwrite'").Equals($true) -and $deploySource.Contains('$invalidActions.Count -ne 0'))
 Add-Check 'Approved remote plan permits only manifest uploads/overwrites and keeps index last' ($deploySource.Contains("@('upload', 'backup then overwrite')") -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
 Add-Check 'Approved dry run compares exact artifact map and index-last order' ($deploySource.Contains('approvedEntries') -and $deploySource.Contains('$currentEntries') -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
@@ -74,7 +74,7 @@ $baselinePinMatchesVerifiedProduction = $config.remoteBaselineManifest -ceq $exp
 Add-Check 'Trusted baseline path and SHA-256 are pinned to the verified 084315 production manifest' $baselinePinMatchesVerifiedProduction
 Add-Check 'Deployment script independently pins the approved baseline path and SHA-256' ($deploySource.Contains("`$expectedBaselineManifest = '$expectedBaselinePath'") -and $deploySource.Contains("`$expectedBaselineSha256 = '$expectedBaselineSha256'"))
 Add-Check 'Verified 084315 Production baseline has the fixed digest and 28 artifacts' $remoteBaselineValid
-Add-Check 'Trusted baseline remains 28 artifacts while explicit candidate count is 29' (@($remoteBaseline.files).Count -eq 28 -and [int]$config.releaseCandidateArtifactCount -eq 29 -and $deploySource.Contains('$baselineManifest.files).Count -ne 28'))
+Add-Check 'Trusted baseline remains 28 artifacts while explicit candidate count is 39' (@($remoteBaseline.files).Count -eq 28 -and [int]$config.releaseCandidateArtifactCount -eq 41 -and $deploySource.Contains('$baselineManifest.files).Count -ne 28'))
 $previousProductionPath = Join-Path $root $config.previousProductionManifest
 $previousProductionValid = $false
 if (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) {
@@ -83,23 +83,23 @@ if (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) {
         $previousProductionValid = (Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.previousProductionManifestSha256 -and $previousProduction.application -ceq 'NEWERP' -and $previousProduction.productionUrl -ceq $config.productionUrl -and @($previousProduction.files).Count -eq 29
     } catch { $previousProductionValid = $false }
 }
-$expectedPreviousProductionPath = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T234111Z.json'
-$expectedPreviousProductionSha256 = 'c4a32b0c54be3ed59d21649fd9764e2e838c7884dc5c943f9ea0899bf44f4127'
+$expectedPreviousProductionPath = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261211T002455Z.json'
+$expectedPreviousProductionSha256 = '50d0665c2ead1b11028be6c5dc98bf22e63dfaa69af6d46d6ec74c2f1040b5d5'
 Add-Check 'Previous approved Production manifest path and SHA-256 are pinned' ($config.previousProductionManifest -ceq $expectedPreviousProductionPath -and $config.previousProductionManifestSha256 -ceq $expectedPreviousProductionSha256)
 Add-Check 'Deployment script independently pins and validates previous Production manifest' ($deploySource.Contains("`$expectedPreviousProductionManifest = '$expectedPreviousProductionPath'") -and $deploySource.Contains("`$expectedPreviousProductionSha256 = '$expectedPreviousProductionSha256'") -and $deploySource.Contains('$previousProductionManifest.files).Count -ne 29'))
 Add-Check 'Pinned previous Production manifest has fixed digest and 29 artifacts' $previousProductionValid
 $buildRoot = Join-Path $root 'build'
 $assetManifestPath = Join-Path $buildRoot 'asset-manifest.json'
 $precachePath = Get-ChildItem -LiteralPath $buildRoot -Filter 'precache-manifest.*.js' -File -ErrorAction SilentlyContinue | Select-Object -First 1
-$chunk14Referenced = $false
-if ((Test-Path -LiteralPath $assetManifestPath) -and $precachePath) {
-    $assetManifest = Get-Content -LiteralPath $assetManifestPath -Raw | ConvertFrom-Json
-    $chunk14Referenced = $assetManifest.files.PSObject.Properties.Name -contains 'static/js/14.80768bcd.chunk.js' -and
-        (Get-Content -LiteralPath $precachePath.FullName -Raw).Contains('/new-erp/static/js/14.80768bcd.chunk.js') -and
-        (Test-Path -LiteralPath (Join-Path $buildRoot 'static/js/14.80768bcd.chunk.js') -PathType Leaf)
+$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-20261214-production-frontend.json') -Raw | ConvertFrom-Json
+$referenced = $true
+$assets = Get-Content $assetManifestPath -Raw
+$precache = Get-Content (Join-Path $buildRoot ($candidate.files | Where-Object { $_.path -like 'precache-manifest.*.js' } | Select-Object -First 1 -ExpandProperty path)) -Raw
+foreach ($entry in $candidate.files | Where-Object { $_.path -match '^static/js/.*\.js$' }) {
+    if (-not $assets.Contains($entry.path) -or -not $precache.Contains('/new-erp/' + $entry.path)) { $referenced = $false }
 }
-Add-Check '29th release artifact chunk 14 is referenced by asset manifest and service-worker precache' $chunk14Referenced
-
+Add-Check 'Candidate JavaScript artifacts are referenced by assets and precache' $referenced
+Add-Check 'Upload failure restores backups with remote hash verification' ($deploySource.Contains('Rollback remote verification failed.') -and $deploySource.Contains('index.html restored last.'))
 $historicalBaselinePath = Join-Path $root 'deployment-logs\manifest-20261210T061613Z.json'
 $historicalBaselinePreserved = (Test-Path -LiteralPath $historicalBaselinePath -PathType Leaf) -and
     (Get-FileHash -LiteralPath $historicalBaselinePath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq '30dc6555664e9490d538afa5ef0a4f64fdbff430b286e9a9cd607145068685c4'

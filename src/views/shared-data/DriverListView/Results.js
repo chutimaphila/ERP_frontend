@@ -159,6 +159,9 @@ function Results({
   onSelectOne,
   onSelectAll,
   onResetFilters,
+  sortDirection,
+  canSortByVehicle,
+  onToggleVehicleSort,
   ...rest
 }) {
   const classes = useStyles();
@@ -218,6 +221,9 @@ function Results({
         filteredCount={filteredDrivers.length}
         onChangeFilter={onChangeFilter}
         onResetFilters={onResetFilters}
+        sortDirection={sortDirection}
+        canSortByVehicle={canSortByVehicle}
+        onToggleVehicleSort={onToggleVehicleSort}
       />
 
       <Divider />
@@ -499,7 +505,10 @@ Results.propTypes = {
   selectedIds: PropTypes.array.isRequired,
   onSelectOne: PropTypes.func.isRequired,
   onSelectAll: PropTypes.func.isRequired,
-  onResetFilters: PropTypes.func.isRequired
+  onResetFilters: PropTypes.func.isRequired,
+  sortDirection: PropTypes.oneOf([null, 'asc', 'desc']),
+  canSortByVehicle: PropTypes.bool,
+  onToggleVehicleSort: PropTypes.func
 };
 
 export default Results;

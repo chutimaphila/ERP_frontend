@@ -26,7 +26,6 @@ jest.mock('@material-ui/lab', () => ({
   Alert: ({ children }) => jest.requireActual('react').createElement('div', null, children)
 }));
 
-jest.mock('src/utils/dateConverter', () => ({ formatDateToAD: (value) => value || '-' }));
 
 jest.mock('react-feather', () => ({
   Edit2: () => jest.requireActual('react').createElement('i', { 'data-testid': 'edit-icon' }),
@@ -86,6 +85,8 @@ describe('Vehicle Information results', () => {
     OWNER_NAME: 'Example Owner',
     DRIVER_NAME: 'Example Driver',
     UDATE: '2026-12-01 10:20:00',
+    ACT_EXP_DATE: '2027-03-26',
+    INRC_EXP_DATE: '2027-09-25',
     TAX_EXP_DATE: '2027-01-01'
   };
   const props = {
@@ -107,7 +108,9 @@ describe('Vehicle Information results', () => {
     onFilterChange: jest.fn(),
     onClearFilters: jest.fn(),
     isLoading: false,
-    actualUser: { role: 'Safety' },
+    actualUser: { role: 'Safety', permissions: ['vehicle.read'] },
+    onViewVehicle: jest.fn(),
+    onEditVehicle: jest.fn(),
     profileReady: true
   };
 
@@ -122,13 +125,24 @@ describe('Vehicle Information results', () => {
     container = document.createElement('div');
     act(() => { ReactDOM.render(<VehicleResults {...props} />, container); });
     const headers = Array.from(container.querySelectorAll('thead tr:first-child td')).map((cell) => cell.textContent.trim());
-    expect(headers).toEqual([
-      '', 'เบอร์รถ', 'ประเภทรถ', 'ทะเบียนรถ', 'GPS', 'บริษัทวิ่งงาน', 'เจ้าของรถ', 'ผู้ขับรถ',
-      'วันหมดอายุ พ.ร.บ.', 'วันหมดอายุประกัน', 'อัปเดตล่าสุด', 'จัดการ'
+    expect(headers).toHaveLength(10);
+    expect(headers.slice(1, 5)).toEqual([
+      'เบอร์รถ /บริษัทที่วิ่งงาน', 'ทะเบียนรถ / GPS', 'เจ้าของ / ประเภทรถ', 'ชื่อ พขร.'
     ]);
+    expect(headers).toContain('วันหมดอายุป้ายทะเบียนภาษี');
     expect(container.textContent).toContain('VH-04');
     expect(container.textContent).toContain('AB 123');
     expect(container.textContent).toContain('Chonburi');
+    expect(container.textContent).toContain('01/01/2027');
+    expect(container.textContent).toContain('26/03/2027');
+    expect(container.textContent).toContain('25/09/2027');
+    const cells = container.querySelectorAll('tbody tr:first-child td');
+    expect(cells[1].textContent).toContain('VH-04');
+    expect(cells[2].textContent).toContain('GPS: -');
+    expect(cells[3].textContent).toContain('Example Owner');
+    expect(cells[8].textContent).toContain('01/12/2026');
+    expect(cells[8].textContent).toContain('10:20:00');
+    expect(container.textContent).not.toContain('Read API');
     expect(container.textContent).not.toContain('RAW_CUSTOMER_CODE_MUST_NOT_RENDER');
     expect(container.querySelector('tbody tr').textContent).toContain('-');
   });
@@ -142,31 +156,42 @@ describe('Vehicle Information results', () => {
         container
       );
     });
-    const selectAll = container.querySelector('input[aria-label="เลือกยานพาหนะในหน้านี้ทั้งหมด"]');
+    const selectAll = container.querySelector('input[aria-label="Select vehicles on this page"]');
     act(() => Simulate.change(selectAll, { target: { checked: true } }));
     expect(onToggleCurrentPage).toHaveBeenCalledWith([4], true);
   });
 
-  it('shows View to each approved office role and Edit only to the actual Admin profile', () => {
-    const roles = ['Account', 'Operation', 'Marketing', 'Maintenance', 'Admin', 'AdminHR', 'Managing Director', 'Safety', 'AdminIT'];
+  it('shows Edit only with the effective Backend update permission', () => {
+    const roles = ['Account', 'Operation', 'Marketing', 'Maintenance', 'Admin', 'AdminHR', 'Managing Director', 'Safety', 'AdminIT', 'UnlistedRole'];
     roles.forEach((role) => {
       container = document.createElement('div');
+      const permissions = ['Admin', 'AdminHR'].includes(role)
+        ? ['vehicle.read', 'vehicle.update'] : ['vehicle.read'];
       act(() => {
-        ReactDOM.render(<VehicleResults {...props} actualUser={{ role }} />, container);
+        ReactDOM.render(
+          <VehicleResults {...props} actualUser={{ role, permissions }} />,
+          container
+        );
       });
-      expect(container.querySelector('[aria-label="ดูรายละเอียดรถยังไม่พร้อม"]')).toBeTruthy();
-      const edit = container.querySelector('[aria-label="แก้ไขข้อมูลรถยังไม่พร้อม"]');
-      expect(Boolean(edit)).toBe(role === 'Admin');
+      const view = container.querySelector('[aria-label="View vehicle details"]');
+      expect(view).toBeTruthy();
+      act(() => Simulate.click(view));
+      expect(props.onViewVehicle).toHaveBeenCalledWith(vehicle);
+      const edit = container.querySelector('[aria-label="Edit vehicle"]');
+      expect(Boolean(edit)).toBe(['Admin', 'AdminHR'].includes(role));
+      if (edit) {
+        act(() => Simulate.click(edit));
+        expect(props.onEditVehicle).toHaveBeenCalledWith(vehicle);
+      }
       ReactDOM.unmountComponentAtNode(container);
       container.remove();
       container = null;
     });
   });
-
   it('does not show role actions until the actual profile is ready', () => {
     container = document.createElement('div');
-    act(() => { ReactDOM.render(<VehicleResults {...props} actualUser={{ role: 'Admin' }} profileReady={false} />, container); });
-    expect(container.querySelector('[aria-label="ดูรายละเอียดรถยังไม่พร้อม"]')).toBeNull();
-    expect(container.querySelector('[aria-label="แก้ไขข้อมูลรถยังไม่พร้อม"]')).toBeNull();
+    act(() => { ReactDOM.render(<VehicleResults {...props} actualUser={{ role: 'Admin', permissions: ['vehicle.read', 'vehicle.update'] }} profileReady={false} />, container); });
+    expect(container.querySelector('[aria-label="View vehicle details"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Edit vehicle"]')).toBeNull();
   });
 });

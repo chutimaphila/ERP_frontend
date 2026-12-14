@@ -16,20 +16,15 @@ import {
   CircularProgress,
   Container,
   Divider,
-  Dialog,
-  DialogContent,
-  DialogTitle,
   Grid,
   Hidden,
-  IconButton,
   Table,
   TableContainer,
   TableBody,
   TableCell,
   TableRow,
   Typography,
-  makeStyles,
-  useMediaQuery
+  makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import BusinessOutlinedIcon from '@material-ui/icons/BusinessOutlined';
@@ -45,9 +40,11 @@ import {
   ArrowLeft as BackIcon,
   Download as PdfIcon,
   Eye as ViewIcon,
-  User as UserIcon,
-  X as CloseIcon
+  User as UserIcon
 } from 'react-feather';
+import InfoField from 'src/components/InfoField';
+import DriverWriteDialog from 'src/components/DriverWriteDialog';
+import DocumentPreview from 'src/components/DocumentPreview';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
@@ -63,6 +60,7 @@ import {
 import { evaluateIdCard, evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import {
+  canReadDriverBankInformation,
   canReadDriverInformation,
   canReadSensitiveDriverInformation
 } from 'src/utils/permissions';
@@ -79,7 +77,7 @@ function getVehicleKey(vehicle) {
   return vehicleKeys.get(vehicle);
 }
 
-function removeSensitiveDriverFields(driver) {
+function removeSensitiveDriverFields(driver, keepBank = false) {
   if (!driver) return driver;
   const {
     IDENNO, BDATE, IDCARD_EXP, IDCARD_NAME, ADDRESS, DISTRICTS, AMPHURES,
@@ -87,7 +85,11 @@ function removeSensitiveDriverFields(driver) {
     HEALTHCHECKUP_NAME, CRIMINALRECORD_NAME, DRIVINGLICENSE_NAME,
     documents, ...permittedFields
   } = driver;
-  return { ...permittedFields, documents: null };
+  return {
+    ...permittedFields,
+    ...(keepBank ? { BANK_ACCOUNT, BANK_NAME, BANK_OWNER } : {}),
+    documents: null
+  };
 }
 
 const useStyles = makeStyles((theme) => ({
@@ -280,19 +282,6 @@ const useStyles = makeStyles((theme) => ({
     marginTop: theme.spacing(1),
     marginBottom: theme.spacing(1)
   },
-  infoField: {
-    minWidth: 0,
-    padding: theme.spacing(0.25, 0)
-  },
-  fieldLabel: {
-    display: 'block',
-    color: theme.palette.text.secondary,
-    marginBottom: theme.spacing(0.5)
-  },
-  fieldValue: {
-    overflowWrap: 'anywhere',
-    wordBreak: 'break-word'
-  },
   documentRow: {
     display: 'flex',
     alignItems: 'center',
@@ -386,79 +375,8 @@ const useStyles = makeStyles((theme) => ({
     fontSize: 11,
     lineHeight: 1.25,
     overflowWrap: 'anywhere'
-  },
-  documentFrame: {
-    display: 'block',
-    width: '100%',
-    maxWidth: '100%',
-    height: '75vh',
-    minHeight: 320,
-    border: 0
-  },
-  documentImage: {
-    display: 'block',
-    maxWidth: '100%',
-    maxHeight: '75vh',
-    height: 'auto',
-    objectFit: 'contain',
-    margin: '0 auto'
-  },
-  documentPaper: {
-    '&.MuiDialog-paperWidthLg': {
-      maxHeight: 'calc(100% - 48px)',
-      [theme.breakpoints.down('sm')]: {
-        maxWidth: 'calc(100% - 32px)'
-      },
-      [theme.breakpoints.down('xs')]: {
-        width: '100%',
-        maxWidth: '100%',
-        height: '100%',
-        maxHeight: '100%',
-        margin: 0,
-        borderRadius: 0
-      }
-    }
-  },
-  documentContent: {
-    minWidth: 0,
-    overflowX: 'hidden',
-    [theme.breakpoints.down('xs')]: {
-      padding: theme.spacing(1.5)
-    }
-  },
-  mobileDocumentFrame: {
-    [theme.breakpoints.down('xs')]: {
-      height: 'calc(100vh - 112px)',
-      minHeight: 0
-    }
   }
 }));
-
-function InfoField({ label, value, sm = 6 }) {
-  const classes = useStyles();
-  const hasValue = value !== null && value !== undefined && value !== '';
-  return (
-    <Grid item xs={12} sm={sm}>
-      <Box className={classes.infoField}>
-        <Typography className={classes.fieldLabel} variant="body2">{label}</Typography>
-        <Typography
-          className={classes.fieldValue}
-          variant="body1"
-          color="textPrimary"
-          component="div"
-        >
-          {hasValue ? value : '-'}
-        </Typography>
-      </Box>
-    </Grid>
-  );
-}
-
-InfoField.propTypes = {
-  label: PropTypes.string.isRequired,
-  value: PropTypes.node,
-  sm: PropTypes.number
-};
 
 function formatDriverDate(value) {
   return formatDateToAD(value);
@@ -537,18 +455,20 @@ DocumentRow.propTypes = {
   ariaLabel: PropTypes.string.isRequired
 };
 
-function DriverDetailView() {
+function DriverDetailView({ editing = false }) {
   const classes = useStyles();
   const history = useHistory();
   const isMountedRef = useIsMountedRef();
   const { code } = useParams();
-  const isMobile = useMediaQuery((theme) => theme.breakpoints.down('xs'));
   const {
     user, profileReady, refreshPermissions, getCurrentProfile, getProfileRevision
   } = useDriverPermissionFreshness();
+  const [writeAction, setWriteAction] = useState('');
   const [permissionsVerified, setPermissionsVerified] = useState(false);
   const canReadSensitive = permissionsVerified && profileReady
     && canReadSensitiveDriverInformation(user);
+  const canReadBank = permissionsVerified && profileReady
+    && canReadDriverBankInformation(user);
   const canReadSensitiveRef = useRef(canReadSensitive);
   const previousSensitivePermissionRef = useRef(canReadSensitive);
   const permissionRevisionRef = useRef(0);
@@ -605,7 +525,7 @@ function DriverDetailView() {
         && getProfileRevision() === requestProfileRevision
       ) {
         const nextDriver = canReadSensitiveDriverInformation(latestProfile)
-          ? data : removeSensitiveDriverFields(data);
+          ? data : removeSensitiveDriverFields(data, canReadDriverBankInformation(latestProfile));
         driverRef.current = nextDriver;
         setDriver(nextDriver);
       }
@@ -643,7 +563,7 @@ function DriverDetailView() {
     }
     if (canReadSensitive) return;
     setDriver((current) => {
-      const projected = removeSensitiveDriverFields(current);
+      const projected = removeSensitiveDriverFields(current, canReadBank);
       driverRef.current = projected;
       return projected;
     });
@@ -656,7 +576,7 @@ function DriverDetailView() {
       viewerUrl.current = '';
     }
     setViewer({ url: '', mimeType: '', title: '' });
-  }, [canReadSensitive]);
+  }, [canReadSensitive, canReadBank]);
 
   useEffect(() => {
     loadDriverDetail();
@@ -701,12 +621,10 @@ function DriverDetailView() {
 
   const handleDocument = async (type) => {
     if (!canReadSensitiveRef.current || !code || documentRequest.current) return;
-    const requestId = `${code}:${type}`;
+    const requestId = { code, type };
     const currentDriver = driverRef.current;
     if (!currentDriver) return;
     documentRequest.current = requestId;
-    canReadSensitiveRef.current = false;
-    setPermissionsVerified(false);
     setDocumentLoading(type);
     setDocumentErrors((current) => ({ ...current, [type]: '' }));
 
@@ -717,12 +635,16 @@ function DriverDetailView() {
       idcard: { title: 'บัตรประชาชน' }
     };
     let profileRevision = null;
+    let verified = false;
     try {
       const freshProfile = await refreshPermissions();
-      if (!freshProfile || !canReadSensitiveDriverInformation(freshProfile)) return;
+      if (!isMountedRef.current || activeCode.current !== code || documentRequest.current !== requestId) return;
+      if (!canReadDriverInformation(freshProfile) || !canReadSensitiveDriverInformation(freshProfile)) {
+        setPermissionsVerified(false);
+        return;
+      }
+      verified = true;
       profileRevision = getProfileRevision();
-      if (activeCode.current !== code) return;
-      setPermissionsVerified(true);
       const blob = type === 'health'
         ? await getDriverHealthCheckDocument(currentDriver.HEALTHCHECKUP_NAME)
         : await getDriverEmployeeDocument(
@@ -734,7 +656,7 @@ function DriverDetailView() {
           type
         );
       if (
-        activeCode.current !== code
+        !isMountedRef.current || documentRequest.current !== requestId || activeCode.current !== code
         || !canReadSensitiveDriverInformation(getCurrentProfile())
         || (profileRevision !== null && getProfileRevision() !== profileRevision)
       ) return;
@@ -747,8 +669,12 @@ function DriverDetailView() {
         title: documentConfig[type].title
       });
     } catch (error) {
+      if (!verified && isMountedRef.current && documentRequest.current === requestId && activeCode.current === code) {
+        setPermissionsVerified(false);
+        return;
+      }
       if (
-        activeCode.current !== code
+        !isMountedRef.current || documentRequest.current !== requestId || activeCode.current !== code
         || !canReadSensitiveDriverInformation(getCurrentProfile())
         || (profileRevision !== null && getProfileRevision() !== profileRevision)
       ) return;
@@ -877,6 +803,10 @@ function DriverDetailView() {
     </TableRow>
   ));
 
+  const detailPath = `/app/master-data/drivers/${encodeURIComponent(code)}`;
+  const mayEdit = canReadSensitive && user.permissions.includes('driver.update');
+  const mayResign = false;
+  if (editing && !mayEdit) return <Alert severity="error">ไม่มีสิทธิ์แก้ไขข้อมูลพนักงานขับรถ</Alert>;
   return (
     <Page className={classes.root} title={`รายละเอียดพนักงานขับรถ - ${fullNameTh}`}>
       <Container maxWidth="xl">
@@ -890,14 +820,24 @@ function DriverDetailView() {
           </Button>
           <ChevronRightIcon fontSize="small" color="disabled" />
           <Typography className={classes.breadcrumbCurrent} variant="body2">
-            รายละเอียดพนักงาน
+            {editing ? 'แก้ไขข้อมูลพนักงาน' : 'รายละเอียดพนักงาน'}
           </Typography>
         </Box>
+        {mayResign && writeAction === 'resign' && (
+          <DriverWriteDialog key={code} action="resign" driver={driver} refreshPermissions={refreshPermissions}
+            onClose={() => setWriteAction('')} onSaved={() => history.replace('/app/master-data/drivers')} />
+        )}
         <Card className={classes.profileCard}>
           <CardHeader
             className={classes.profileCardHeader}
             avatar={<AssignmentIndOutlinedIcon color="primary" />}
-            title="ข้อมูลพนักงานขับรถ"
+            title={editing ? 'แก้ไขข้อมูลพนักงานขับรถ' : 'ข้อมูลพนักงานขับรถ'}
+            action={!editing && (mayEdit || mayResign) && (
+              <Box display="flex" flexWrap="wrap">
+                {mayEdit && <Button variant="contained" color="primary" onClick={() => history.push(`${detailPath}/edit`)}>แก้ไขข้อมูล</Button>}
+                {mayResign && <Box ml={1}><Button style={{ backgroundColor: '#fff' }} variant="outlined" color="primary" onClick={() => setWriteAction('resign')}>ปิดสถานะพนักงาน</Button></Box>}
+              </Box>
+            )}
           />
           <Divider />
           <CardContent className={classes.profileCardContent}>
@@ -982,6 +922,29 @@ function DriverDetailView() {
           </CardContent>
         </Card>
 
+        {editing ? (
+          <Box mt={3}>
+            <DriverWriteDialog key={code} action="update" driver={driver} refreshPermissions={refreshPermissions}
+              onClose={() => history.replace(detailPath)} onSaved={() => history.replace(detailPath)}
+              documentActions={(
+                <Grid item xs={12}><Card><CardHeader title="เอกสารพนักงาน" /><Divider /><CardContent>
+                  {[
+                    ['idcard', 'บัตรประชาชน', Boolean(driver.IDCARD_NAME)],
+                    ['drivinglicense', 'ใบขับขี่', documentMetadata.drivingLicense?.available],
+                    ['health', 'ใบตรวจสุขภาพ', healthDocumentAvailable],
+                    ['criminalrecord', 'ประวัติอาชญากรรม', documentMetadata.criminalRecord?.available]
+                  ].map(([type, title, available]) => (
+                    <Box key={type} my={1} display="flex" alignItems="center" justifyContent="space-between">
+                      <Typography>{title}</Typography>
+                      <Button type="button" variant="outlined" color="primary" disabled={available === false || Boolean(documentLoading)}
+                        onClick={() => handleDocument(type)}>{available === false ? 'ไม่มีเอกสาร' : 'ดูเอกสาร'}</Button>
+                      {documentErrors[type] && <Alert severity="error">{documentErrors[type]}</Alert>}
+                    </Box>
+                  ))}
+                </CardContent></Card></Grid>
+              )} />
+          </Box>
+        ) : (
         <Box mt={3}>
           <Grid container spacing={3}>
             {canReadSensitive && <Grid item xs={12}>
@@ -1025,7 +988,7 @@ function DriverDetailView() {
               </Card>
             </Grid>}
 
-            {canReadSensitive && <Grid item xs={12}>
+            {canReadBank && <Grid item xs={12}>
               <Card className={classes.card}>
                 <CardHeader
                   avatar={<AccountBalanceOutlinedIcon color="primary" />}
@@ -1083,7 +1046,7 @@ function DriverDetailView() {
               <Card className={classes.card}>
                 <CardHeader
                   avatar={<LocalHospitalOutlinedIcon color="primary" />}
-                  title={canReadSensitive ? "Health and criminal history" : "Health information"}
+                  title={canReadSensitive ? 'ข้อมูลสุขภาพและประวัติอาชญากรรม' : 'ข้อมูลสุขภาพ'}
                 />
                 <Divider />
                 <CardContent>
@@ -1212,6 +1175,7 @@ function DriverDetailView() {
           </Grid>
         </Box>
 
+        )}
         <Box mt={3}>
           <Typography variant="caption" color="textSecondary">
             อัปเดตข้อมูลล่าสุด:
@@ -1226,45 +1190,16 @@ function DriverDetailView() {
           onClose={() => setHistoryDocumentOpen(false)}
         />}
 
-        {canReadSensitive && <Dialog
-          open={Boolean(viewer.url)}
-          onClose={closeDocumentViewer}
-          disablePortal
-          fullScreen={isMobile}
-          fullWidth
-          maxWidth="lg"
-          scroll="paper"
-          style={{
-            position: 'absolute', top: 0, right: 0, bottom: 0, left: 0
-          }}
-          PaperProps={{ className: classes.documentPaper }}
-          BackdropProps={{ style: { position: 'absolute' } }}
-          aria-labelledby="employee-document-dialog-title"
-        >
-          <DialogTitle id="employee-document-dialog-title">
-            <Box display="flex" alignItems="center" justifyContent="space-between">
-              <span>{viewer.title}</span>
-              <IconButton aria-label="Close PDF viewer" onClick={closeDocumentViewer} size="small">
-                <CloseIcon size={20} />
-              </IconButton>
-            </Box>
-          </DialogTitle>
-          <DialogContent className={classes.documentContent} dividers>
-            {viewer.url && viewer.mimeType === 'application/pdf' && (
-              <iframe
-                className={`${classes.documentFrame} ${classes.mobileDocumentFrame}`}
-                src={viewer.url}
-                title={viewer.title}
-              />
-            )}
-            {viewer.url && viewer.mimeType.startsWith('image/') && (
-              <img className={classes.documentImage} src={viewer.url} alt={viewer.title} />
-            )}
-          </DialogContent>
-        </Dialog>}
+        {canReadSensitive && <DocumentPreview viewer={viewer} onClose={closeDocumentViewer} />}
       </Container>
     </Page>
   );
+}
+
+DriverDetailView.propTypes = { editing: PropTypes.bool };
+
+export function DriverEditView() {
+  return <DriverDetailView editing />;
 }
 
 export default DriverDetailView;

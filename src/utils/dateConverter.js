@@ -75,18 +75,16 @@ export function formatDateToAD(
   const parsed = parseToADDate(raw);
   if (!parsed) return fallback;
 
-  const ymd = `${parsed.getFullYear()}/${pad2(parsed.getMonth() + 1)}/${pad2(
-    parsed.getDate()
-  )}`;
+  const displayDate = `${pad2(parsed.getDate())}/${pad2(parsed.getMonth() + 1)}/${parsed.getFullYear()}`;
 
   if (preserveTime) {
     const timeMatch = raw.match(/[\sT](\d{2}:\d{2}(?::\d{2})?)/);
     if (timeMatch) {
-      return `${ymd} ${timeMatch[1]}`;
+      return `${displayDate} ${timeMatch[1]}`;
     }
   }
 
-  return ymd;
+  return displayDate;
 }
 
 export default {

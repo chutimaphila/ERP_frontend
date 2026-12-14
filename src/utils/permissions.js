@@ -1,6 +1,8 @@
 export const DRIVER_READ_PERMISSION = 'driver.read';
 export const DRIVER_EXPORT_PERMISSION = 'driver.export';
 export const DRIVER_SENSITIVE_READ_PERMISSION = 'driver.sensitive.read';
+export const DRIVER_BANK_READ_PERMISSION = 'driver.bank.read';
+export const VEHICLE_DOCUMENT_READ_PERMISSION = 'vehicle.document.read';
 
 export function hasPermission(permissions, permission) {
   return Array.isArray(permissions)
@@ -19,3 +21,11 @@ export const canExportDriverInformation = (user) => (
 export const canReadSensitiveDriverInformation = (user) => (
   hasPermission(user && user.permissions, DRIVER_SENSITIVE_READ_PERMISSION)
 );
+
+export const canReadDriverBankInformation = (user) => (
+  hasPermission(user && user.permissions, DRIVER_BANK_READ_PERMISSION)
+  || canReadSensitiveDriverInformation(user)
+);
+
+export const canReadTrips = (user) => hasPermission(user && user.permissions, 'trip.read');
+export const canUnlockTrips = (user) => hasPermission(user && user.permissions, 'trip.unlock');

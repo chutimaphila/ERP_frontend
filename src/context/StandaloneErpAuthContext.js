@@ -78,6 +78,8 @@ export function StandaloneErpAuthProvider({ children }) {
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState(null);
   const currentUser = useRef(null);
+  const renewExpiredSession = useRef(null);
+  const logoutPending = useRef(false);
   const restoreStarted = useRef(false);
   const loginInProgress = useRef(false);
   const silentAttemptInProgress = useRef(false);
@@ -109,6 +111,8 @@ export function StandaloneErpAuthProvider({ children }) {
     if (previous && previous.id !== profile.id) {
       history.replace('/app');
     }
+    try { window.sessionStorage.removeItem(SILENT_ATTEMPTED_KEY); } catch (storageError) { /* optional marker */ }
+    logoutPending.current = false;
     currentUser.current = profile;
     setUser(profile);
     setStatus('authenticated');
@@ -128,7 +132,9 @@ export function StandaloneErpAuthProvider({ children }) {
       return profile;
     }).catch((refreshError) => {
       if (!mounted.current || profileRevision.current !== requestedRevision) return null;
-      if (refreshError.status === 401 || refreshError.status === 404) {
+      if (refreshError.status === 401 && renewExpiredSession.current) {
+        renewExpiredSession.current();
+      } else if (refreshError.status === 404) {
         clearUser();
         setStatus('anonymous');
         setError(null);
@@ -306,6 +312,20 @@ export function StandaloneErpAuthProvider({ children }) {
     }
   }, [handleLoginResult, instance]);
 
+  const recoverSession = useCallback(() => {
+    if (!currentUser.current || logoutPending.current) return;
+    clearUser();
+    setStatus('anonymous');
+    setError(null);
+    loginResultSeen.current = false;
+    startSilentSso();
+  }, [clearUser, startSilentSso]);
+
+  useEffect(() => {
+    renewExpiredSession.current = recoverSession;
+    return () => { renewExpiredSession.current = null; };
+  }, [recoverSession]);
+
   useEffect(() => subscribeToMsalLoginResult(handleLoginResult), [handleLoginResult]);
 
   useEffect(() => {
@@ -368,9 +388,7 @@ export function StandaloneErpAuthProvider({ children }) {
 
   useEffect(() => subscribeToDriverAuthorizationFailure((httpStatus) => {
     if (httpStatus === 401) {
-      clearUser();
-      setStatus('anonymous');
-      setError(null);
+      recoverSession();
       return;
     }
     if (httpStatus === 403 && currentUser.current) {
@@ -388,7 +406,7 @@ export function StandaloneErpAuthProvider({ children }) {
         }
       });
     }
-  }), [acceptProfile, clearUser]);
+  }), [acceptProfile, clearUser, recoverSession]);
 
   useEffect(() => {
     const refreshVisibleSession = () => {
@@ -411,10 +429,12 @@ export function StandaloneErpAuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     if (!currentUser.current) return false;
+    logoutPending.current = true;
     setStatus('logging-out');
     try {
       await logoutStandaloneErpSession(currentUser.current.csrfToken);
     } catch (logoutError) {
+      logoutPending.current = false;
       if (!mounted.current) throw logoutError;
       setStatus('authenticated');
       setError('ERP could not confirm logout. You remain signed in; please try again.');

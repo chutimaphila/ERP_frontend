@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import clsx from 'clsx';
@@ -12,86 +13,157 @@ import {
   Typography,
   makeStyles
 } from '@material-ui/core';
-import { RotateCcw as ResetIcon, Search as SearchIcon } from 'react-feather';
+import {
+  ArrowDown as DescendingIcon,
+  ArrowUp as AscendingIcon,
+  RotateCcw as ResetIcon,
+  Search as SearchIcon
+} from 'react-feather';
 import { filterCustomerOptions } from './driverRegistryUtils';
 
 const useStyles = makeStyles((theme) => ({
   root: {
+    width: '100%',
     padding: theme.spacing(2),
     display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap'
+    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    columnGap: theme.spacing(2),
+    rowGap: theme.spacing(2),
+    boxSizing: 'border-box',
+    [theme.breakpoints.down('sm')]: { rowGap: 0 }
   },
+
+  // Search
   queryField: {
-    width: 280,
-    maxWidth: '100%',
-    [theme.breakpoints.down('sm')]: {
-      width: '100%'
-    }
+    width: '100%',
+    maxWidth: '100%'
   },
+
   queryGroup: {
-    width: 280,
+    width: 320,
+    flex: '0 1 320px',
+    minWidth: 260,
     maxWidth: '100%',
     display: 'flex',
     flexDirection: 'column',
+    boxSizing: 'border-box',
+
     [theme.breakpoints.down('sm')]: {
-      width: '100%'
+      width: '100%',
+      flex: '1 1 100%',
+      minWidth: 0,
+      marginBottom: theme.spacing(2)
     }
   },
+
   searchHint: {
-    marginTop: theme.spacing(0.5),
+    marginTop: theme.spacing(0.75),
     color: theme.palette.text.secondary,
-    fontSize: theme.typography.pxToRem(11)
+    fontSize: theme.typography.pxToRem(11),
+    lineHeight: 1.5
   },
+
+  // Filters
   filterField: {
+    flex: '1 1 190px',
+    width: '100%',
     minWidth: 190,
-    marginLeft: theme.spacing(2),
-    [theme.breakpoints.down('sm')]: {
-      marginLeft: 0,
-      marginTop: theme.spacing(1.5),
+    maxWidth: 'none',
+    marginLeft: 0,
+    boxSizing: 'border-box',
+
+    '& .MuiFormControl-root': {
       width: '100%'
+    },
+
+    [theme.breakpoints.down('md')]: {
+      flex: '1 1 calc(50% - 16px)'
+    },
+
+    [theme.breakpoints.down('sm')]: {
+      flex: '1 1 100%',
+      minWidth: 0,
+      width: '100%',
+      marginTop: 0,
+      marginBottom: theme.spacing(2)
     }
   },
+
   factorySearchHeader: {
     backgroundColor: theme.palette.background.paper,
     paddingTop: theme.spacing(1),
     paddingBottom: theme.spacing(1)
   },
+
   menuPaper: {
     maxHeight: 340
   },
-  resetBtn: {
-    marginLeft: theme.spacing(1.5),
-    flexShrink: 0,
-    [theme.breakpoints.down('sm')]: {
-      marginLeft: 'auto',
-      marginTop: theme.spacing(1.5)
-    }
-  },
-  filterSpacer: {
-    flexGrow: 1,
-    [theme.breakpoints.down('sm')]: {
-      display: 'none'
-    }
-  },
+
+  // Summary Section
   filterSummaryGroup: {
     display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    marginLeft: theme.spacing(2),
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+
+    width: 'calc(100% + 32px)',
+    flex: '0 0 calc(100% + 32px)',
+    minWidth: 0,
+
+    marginLeft: -theme.spacing(2),
+    marginRight: -theme.spacing(2),
+    marginTop: theme.spacing(1),
+
+    padding: theme.spacing(1.5, 2),
+    boxSizing: 'border-box',
+
+    border: 0,
+    borderTop: `1px solid ${theme.palette.divider}`,
+
     [theme.breakpoints.down('sm')]: {
-      marginLeft: 'auto',
-      marginTop: theme.spacing(1.5)
+      marginTop: 0,
+      rowGap: 0,
+      padding: theme.spacing(1.5, 2)
     }
   },
+
   summaryText: {
     margin: 0,
     fontSize: theme.typography.pxToRem(11),
-    lineHeight: 1.4,
+    lineHeight: 1.5,
+    color: theme.palette.text.secondary,
+    whiteSpace: 'nowrap',
+
     [theme.breakpoints.down('sm')]: {
-      width: 'auto',
-      textAlign: 'right'
+      width: '100%',
+      whiteSpace: 'normal'
     }
+  },
+
+  summaryActions: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1),
+    marginLeft: 'auto',
+
+    [theme.breakpoints.down('sm')]: {
+      width: '100%',
+      justifyContent: 'flex-end'
+    }
+  },
+
+  resetBtn: {
+    flexShrink: 0,
+    margin: 0
+  },
+
+  sortBtn: {
+    flexShrink: 0,
+    margin: 0
   }
 }));
 
@@ -103,6 +175,9 @@ function FilterBar({
   filteredCount,
   onChangeFilter,
   onResetFilters,
+  sortDirection,
+  canSortByVehicle,
+  onToggleVehicleSort,
   ...rest
 }) {
   const classes = useStyles();
@@ -125,6 +200,7 @@ function FilterBar({
 
   return (
     <Box className={clsx(classes.root, className)} {...rest}>
+      {/* Search */}
       <Box className={classes.queryGroup}>
         <TextField
           className={classes.queryField}
@@ -143,13 +219,16 @@ function FilterBar({
             )
           }}
         />
+
         <Typography className={classes.searchHint} variant="caption">
           ค้นหาโดยกรอกชื่อ / เลขทะเบียนรถ / ลูกค้า (อักษรย่อ)
         </Typography>
       </Box>
 
+      {/* Customer / Factory Filter */}
       <TextField
         select
+        fullWidth
         size="small"
         variant="outlined"
         label="ลูกค้า / โรงงาน"
@@ -205,8 +284,10 @@ function FilterBar({
         )}
       </TextField>
 
+      {/* Driver Type Filter */}
       <TextField
         select
+        fullWidth
         size="small"
         variant="outlined"
         label="ประเภทคนขับ (POSIT)"
@@ -215,15 +296,21 @@ function FilterBar({
         onChange={(e) => onChangeFilter('posit', e.target.value)}
       >
         <MenuItem value="ALL">ทุกประเภทคนขับ</MenuItem>
-        <MenuItem value="Driver">Driver (พนักงานขับรถประจำ)</MenuItem>
+        <MenuItem value="Driver">
+          Driver (พนักงานขับรถประจำ)
+        </MenuItem>
         <MenuItem value="Driver Subcontract">
           Driver Subcontract (รถร่วม)
         </MenuItem>
-        <MenuItem value="Driver Addon">Driver Addon (คนขับเสริม)</MenuItem>
+        <MenuItem value="Driver Addon">
+          Driver Addon (คนขับเสริม)
+        </MenuItem>
       </TextField>
 
+      {/* License Status Filter */}
       <TextField
         select
+        fullWidth
         size="small"
         variant="outlined"
         label="สถานะใบขับขี่"
@@ -233,13 +320,14 @@ function FilterBar({
       >
         <MenuItem value="ALL">ทุกสถานะใบขับขี่</MenuItem>
         <MenuItem value="EXPIRED">หมดอายุแล้ว</MenuItem>
-        <MenuItem value="EXPIRING_SOON">ใกล้หมดอายุ (≤ 30 วัน)</MenuItem>
+        <MenuItem value="EXPIRING_SOON">
+          ใกล้หมดอายุ (≤ 30 วัน)
+        </MenuItem>
         <MenuItem value="VALID">ปกติ</MenuItem>
         <MenuItem value="MISSING">ไม่มีข้อมูล</MenuItem>
       </TextField>
 
-      <Box className={classes.filterSpacer} />
-
+      {/* Summary Section */}
       <Box className={classes.filterSummaryGroup}>
         <Typography
           variant="caption"
@@ -257,17 +345,45 @@ function FilterBar({
           คน
         </Typography>
 
-        <Button
-          size="small"
-          color="default"
-          variant="outlined"
-          className={classes.resetBtn}
-          startIcon={<ResetIcon size={15} />}
-          onClick={handleResetAll}
-          disabled={!hasActiveFilter}
-        >
-          ล้างตัวกรอง
-        </Button>
+        <Box className={classes.summaryActions}>
+          <Button
+            size="small"
+            color="default"
+            variant="outlined"
+            className={classes.resetBtn}
+            startIcon={<ResetIcon size={15} />}
+            onClick={handleResetAll}
+            disabled={!hasActiveFilter}
+          >
+            ล้างตัวกรอง
+          </Button>
+
+          <Button
+            size="small"
+            color="default"
+            variant="outlined"
+            className={classes.sortBtn}
+            startIcon={
+              sortDirection === 'desc'
+                ? <DescendingIcon size={15} />
+                : <AscendingIcon size={15} />
+            }
+            onClick={onToggleVehicleSort}
+            disabled={!canSortByVehicle}
+            aria-label={
+              sortDirection === 'asc'
+                ? 'Sort by vehicle number descending'
+                : 'Sort by vehicle number ascending'
+            }
+            title={
+              canSortByVehicle
+                ? `Sort by vehicle number ${sortDirection === 'asc' ? 'descending' : 'ascending'}`
+                : 'Sorting requires the complete Driver Information dataset'
+            }
+          >
+            เรียงเบอร์รถ
+          </Button>
+        </Box>
       </Box>
     </Box>
   );
@@ -290,7 +406,16 @@ FilterBar.propTypes = {
   selectedCount: PropTypes.number.isRequired,
   filteredCount: PropTypes.number.isRequired,
   onChangeFilter: PropTypes.func.isRequired,
-  onResetFilters: PropTypes.func.isRequired
+  onResetFilters: PropTypes.func.isRequired,
+  sortDirection: PropTypes.oneOf([null, 'asc', 'desc']),
+  canSortByVehicle: PropTypes.bool,
+  onToggleVehicleSort: PropTypes.func
+};
+
+FilterBar.defaultProps = {
+  sortDirection: null,
+  canSortByVehicle: false,
+  onToggleVehicleSort: () => {}
 };
 
 export default FilterBar;

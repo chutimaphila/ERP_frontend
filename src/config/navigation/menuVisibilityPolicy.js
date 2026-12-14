@@ -13,20 +13,9 @@ export const KNOWN_OFFICE_ROLES = [
 const menuVisibilityPolicy = {
   systemAdministratorRoles: ['AdminIT'],
   sharedSections: {
-    'master-data': { allowedRoles: KNOWN_OFFICE_ROLES },
-    'document-services': { includeAllItems: true },
-    'kpi-management': { allowedMenuIds: ['my-kpi'] }
+    'master-data': { allowedRoles: KNOWN_OFFICE_ROLES, allowedMenuIds: ['driver-information', 'vehicle-information'] }
   },
-  departmentSectionsByRole: {
-    Account: [],
-    Operation: ['operation-control'],
-    Marketing: [],
-    Maintenance: ['maintenance'],
-    Admin: ['hr-ga'],
-    AdminHR: ['hr-ga'],
-    'Managing Director': ['managing-director'],
-    Safety: ['safety']
-  }
+  departmentSectionsByRole: { Operation: ['operation-control'] }
 };
 
 export default menuVisibilityPolicy;

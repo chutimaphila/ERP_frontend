@@ -13,6 +13,11 @@ describe('Department Modules navigation configuration', () => {
     ]);
     expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 3, 1, 1, 2]);
     expect(departmentModuleItems).toHaveLength(8);
+    expect(departmentModuleItems.find(({ id }) => id === 'trip-management')).toMatchObject({
+      title: 'จัดการเที่ยววิ่ง',
+      path: '/app/operation-control/trips',
+      sectionId: 'operation-control'
+    });
   });
 
   it('uses unique identifiers and paths without adding empty Account or Marketing sections', () => {

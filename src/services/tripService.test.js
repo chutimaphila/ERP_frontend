@@ -1,0 +1,127 @@
+/* global beforeEach, describe, expect, it, jest */
+import createSafetyApiClient from 'src/utils/safetyApiClient';
+import {
+  fetchTripCompanies, fetchTrips, normalizeTrip, tripErrorCode, unlockTrip
+} from './tripService';
+
+jest.mock('src/utils/safetyApiClient', () => {
+  const client = { get: jest.fn(), post: jest.fn() };
+  return () => client;
+});
+jest.mock('src/config', () => ({ AUTH_CSRF_HEADER: 'X-CSRF-Token' }));
+
+const mockClient = createSafetyApiClient();
+
+const CSRF = 'a'.repeat(64);
+const ok = (data) => ({ data: { status: 'success', message: 'ok', data } });
+
+const row = {
+  date: '2026-12-10',
+  busNo: 'S05',
+  roundTime: '17:00',
+  direction: 'out',
+  route: 'Route 1',
+  passengerCount: 12,
+  out: '17:00',
+  arrive: '18:10',
+  from: 'Factory',
+  to: 'Stop 9',
+  removedFromPlan: false,
+  driver: { name: 'Driver A', employeeCode: 'SUB001', phone: '0800000000' },
+  status: 'missed',
+  scanUntil: '2026-12-10T12:10:00Z',
+  confirmedAt: null,
+  confirmedAtThai: null,
+  confirmedBy: null,
+  location: { status: 'away', distanceM: 1500, phone: { lat: 1, lng: 2 } },
+  unlock: null,
+  canUnlock: true,
+  lineUserId: 'Uxxxx'
+};
+
+describe('tripService', () => {
+  beforeEach(() => {
+    mockClient.get.mockReset();
+    mockClient.post.mockReset();
+  });
+
+  it('keeps only the fields the page shows', () => {
+    const trip = normalizeTrip(row);
+    expect(trip.lineUserId).toBeUndefined();
+    expect(trip.driver).toEqual({ name: 'Driver A', employeeCode: 'SUB001' });
+    expect(trip.location).toEqual({ status: 'away', distanceM: 1500 });
+    expect(trip.canUnlock).toBe(true);
+    expect(normalizeTrip({ status: 'hacked', canUnlock: 'yes' })).toMatchObject({
+      status: 'pending', canUnlock: false, direction: 'in', driver: null
+    });
+  });
+
+  it('reads the factory list and drops invalid names', async () => {
+    mockClient.get.mockResolvedValue(ok({ companies: ['OTHER', 'SOLSTICE', '<script>', 5] }));
+    await expect(fetchTripCompanies()).resolves.toEqual(['OTHER', 'SOLSTICE']);
+    expect(mockClient.get).toHaveBeenCalledWith('/api/trip/companies', { withCredentials: true });
+  });
+
+  it('reads one factory day', async () => {
+    mockClient.get.mockResolvedValue(ok({
+      company: 'SOLSTICE', date: '2026-12-10', today: '2026-12-11', trips: [row]
+    }));
+    const result = await fetchTrips({ company: 'SOLSTICE', date: '2026-12-10' });
+    expect(mockClient.get).toHaveBeenCalledWith('/api/trip/read', {
+      withCredentials: true, params: { company: 'SOLSTICE', date: '2026-12-10' }
+    });
+    expect(result.today).toBe('2026-12-11');
+    expect(result.trips).toHaveLength(1);
+  });
+
+  it('refuses a bad factory or date before calling the API', async () => {
+    await expect(fetchTrips({ company: '', date: '2026-12-10' })).rejects.toThrow();
+    await expect(fetchTrips({ company: 'SOLSTICE', date: '10/12/2026' })).rejects.toThrow();
+    expect(mockClient.get).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid envelope', async () => {
+    mockClient.get.mockResolvedValue({ data: { status: 'error' } });
+    await expect(fetchTripCompanies()).rejects.toThrow('invalid');
+  });
+
+  it('unlocks with the CSRF header and never sends who unlocked', async () => {
+    mockClient.post.mockResolvedValue(ok({
+      duplicate: false, until: '2026-12-12T02:00:00Z', driver: { name: 'Driver A', employeeCode: 'SUB001' }
+    }));
+    const result = await unlockTrip({
+      company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: '  ลืมสแกน  '
+    }, CSRF);
+    const [url, body, config] = mockClient.post.mock.calls[0];
+    expect(url).toBe('/api/trip/unlock');
+    expect(body).toEqual({
+      company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: 'ลืมสแกน'
+    });
+    expect(body.by).toBeUndefined();
+    expect(config.headers['X-CSRF-Token']).toBe(CSRF);
+    expect(result).toEqual({
+      duplicate: false, until: '2026-12-12T02:00:00Z', driver: { name: 'Driver A', employeeCode: 'SUB001' }
+    });
+  });
+
+  it('sends an empty reason as null', async () => {
+    mockClient.post.mockResolvedValue(ok({ duplicate: true }));
+    await unlockTrip({
+      company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: '   '
+    }, CSRF);
+    expect(mockClient.post.mock.calls[0][1].reason).toBeNull();
+  });
+
+  it('refuses to unlock without a valid CSRF token or with a long reason', async () => {
+    await expect(unlockTrip({ reason: '' }, null)).rejects.toThrow();
+    await expect(unlockTrip({ reason: '' }, 'short')).rejects.toThrow();
+    await expect(unlockTrip({ reason: 'ก'.repeat(256) }, CSRF)).rejects.toThrow('too long');
+    expect(mockClient.post).not.toHaveBeenCalled();
+  });
+
+  it('reads the Backend error code', () => {
+    expect(tripErrorCode({ response: { data: { data: { code: 'TRIP_TOO_OLD' } } } })).toBe('TRIP_TOO_OLD');
+    expect(tripErrorCode(new Error('network'))).toBeNull();
+    expect(tripErrorCode(null)).toBeNull();
+  });
+});

@@ -4,17 +4,48 @@ import {
   Box, Card, Checkbox, Hidden, IconButton, Table, TableBody, TableCell,
   TableHead, TablePagination, TableRow, Tooltip, Typography, makeStyles
 } from '@material-ui/core';
-import { Alert } from '@material-ui/lab';
 import { Edit2 as EditIcon, Eye as EyeIcon } from 'react-feather';
-import { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
+import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
+import { hasPermission } from 'src/utils/permissions';
 import FilterBar from './FilterBar';
 
 const useStyles = makeStyles((theme) => ({
   root: { overflow: 'hidden', borderRadius: 16 },
-  tableWrapper: { width: '100%', overflowX: 'auto', marginTop: theme.spacing(2) },
-  table: { minWidth: 1240 },
-  header: { backgroundColor: '#F2F8FA', whiteSpace: 'nowrap' },
+  tableWrapper: { width: '100%', overflowX: 'auto' },
+  table: {
+    width: '100%',
+    tableLayout: 'fixed',
+    '& .MuiTableCell-root:not(.MuiTableCell-paddingCheckbox)': {
+      paddingLeft: theme.spacing(1),
+      paddingRight: theme.spacing(1)
+    }
+  },
+  header: {
+    backgroundColor: '#F2F8FA',
+    '& .MuiTableCell-head': {
+      paddingTop: theme.spacing(1.5),
+      paddingBottom: theme.spacing(1.5)
+    }
+  },
+  primaryText: {
+    color: theme.palette.text.primary, fontWeight: 400, lineHeight: 1.4, overflowWrap: 'anywhere'
+  },
+  secondaryText: {
+    color: theme.palette.text.secondary,
+    fontSize: 12,
+    lineHeight: 1.4,
+    marginTop: 3,
+    overflowWrap: 'anywhere'
+  },
+  updatedText: {
+    color: theme.palette.text.secondary, fontWeight: 400, fontSize: 12, lineHeight: 1.4
+  },
+  driverCell: { overflowWrap: 'anywhere' },
+  ownerCell: { overflowWrap: 'anywhere' },
+  plateCell: { overflowWrap: 'anywhere' },
+  expiryCell: { overflowWrap: 'anywhere' },
+  updatedCell: { overflowWrap: 'anywhere' },
   plate: {
     width: 136,
     maxWidth: '100%',
@@ -44,6 +75,32 @@ const useStyles = makeStyles((theme) => ({
 
 const formatDate = (value, preserveTime = false) => formatDateToAD(value, { preserveTime });
 
+function PrimarySecondary({ primary, secondary }) {
+  const classes = useStyles();
+  return (
+    <Box>
+      <Typography component="div" variant="body2" className={classes.primaryText}>{primary || '-'}</Typography>
+      <Typography component="div" className={classes.secondaryText}>{secondary || '-'}</Typography>
+    </Box>
+  );
+}
+
+PrimarySecondary.propTypes = { primary: PropTypes.node, secondary: PropTypes.node };
+
+function UpdatedAt({ value }) {
+  const classes = useStyles();
+  const formatted = formatDate(value, true);
+  const [date, time] = formatted.split(' ');
+  return (
+    <Box>
+      <Typography component="div" className={classes.updatedText}>{date}</Typography>
+      {time && <Typography component="div" className={classes.updatedText}>{time}</Typography>}
+    </Box>
+  );
+}
+
+UpdatedAt.propTypes = { value: PropTypes.string };
+
 function RegistrationPlate({ vehicle, className }) {
   const classes = useStyles();
   return (
@@ -68,27 +125,26 @@ RegistrationPlate.propTypes = {
   className: PropTypes.string
 };
 
-function VehicleActions({ actualUser, profileReady }) {
-  const isOfficeRole = profileReady && actualUser && KNOWN_OFFICE_ROLES.includes(actualUser.role);
-  const canEdit = profileReady && actualUser && actualUser.role === 'Admin';
+function VehicleActions({
+  vehicle, actualUser, profileReady, onView, onEdit
+}) {
+  const hasAuthenticatedProfile = profileReady && Boolean(actualUser);
+  const canEdit = hasAuthenticatedProfile
+    && hasPermission(actualUser.permissions, 'vehicle.update');
   return (
     <Box display="flex" justifyContent="flex-end" className="vehicle-actions">
       {canEdit && (
-        <Tooltip title="หน้าแก้ไขข้อมูลรถจะพร้อมในระยะถัดไป">
-          <span>
-            <IconButton size="small" disabled aria-label="แก้ไขข้อมูลรถยังไม่พร้อม">
-              <EditIcon size={18} />
-            </IconButton>
-          </span>
+        <Tooltip title="Edit vehicle">
+          <IconButton size="small" onClick={() => onEdit(vehicle)} aria-label="Edit vehicle">
+            <EditIcon size={18} />
+          </IconButton>
         </Tooltip>
       )}
-      {isOfficeRole && (
-        <Tooltip title="หน้ารายละเอียดข้อมูลรถจะพร้อมในระยะถัดไป">
-          <span>
-            <IconButton size="small" disabled aria-label="ดูรายละเอียดรถยังไม่พร้อม">
-              <EyeIcon size={18} />
-            </IconButton>
-          </span>
+      {hasAuthenticatedProfile && (
+        <Tooltip title="View vehicle details">
+          <IconButton size="small" onClick={() => onView(vehicle)} aria-label="View vehicle details">
+            <EyeIcon size={18} />
+          </IconButton>
         </Tooltip>
       )}
     </Box>
@@ -96,15 +152,21 @@ function VehicleActions({ actualUser, profileReady }) {
 }
 
 VehicleActions.propTypes = {
-  actualUser: PropTypes.shape({ role: PropTypes.string }),
-  profileReady: PropTypes.bool.isRequired
+  actualUser: PropTypes.shape({
+    role: PropTypes.string,
+    permissions: PropTypes.arrayOf(PropTypes.string)
+  }),
+  profileReady: PropTypes.bool.isRequired,
+  vehicle: PropTypes.object.isRequired,
+  onView: PropTypes.func,
+  onEdit: PropTypes.func
 };
-
 function VehicleResults({
   vehicles, selectedIds, onToggleOne, onToggleCurrentPage, page, rowsPerPage,
   total, onPageChange, onRowsPerPageChange, filters, keyword, customers, gpsOptions,
+  vehicleTypes, taxStatusOptions,
   selectedCount, onKeywordChange, onFilterChange, onClearFilters,
-  isLoading, actualUser, profileReady
+  isLoading, actualUser, profileReady, onViewVehicle, onEditVehicle
 }) {
   const classes = useStyles();
   const pageIds = vehicles.map((vehicle) => vehicle.ID);
@@ -115,8 +177,14 @@ function VehicleResults({
   if (isLoading) emptyMessage = 'กำลังโหลดข้อมูลยานพาหนะ…';
   else if (total === 0) emptyMessage = 'ไม่พบข้อมูลยานพาหนะตามเงื่อนไขที่เลือก';
 
-  const renderActions = () => (
-    <VehicleActions actualUser={actualUser} profileReady={profileReady} />
+  const renderActions = (vehicle) => (
+    <VehicleActions
+      vehicle={vehicle}
+      actualUser={actualUser}
+      profileReady={profileReady}
+      onView={onViewVehicle}
+      onEdit={onEditVehicle}
+    />
   );
 
   return (
@@ -124,8 +192,10 @@ function VehicleResults({
       <FilterBar
         keyword={keyword}
         filters={filters}
+        vehicleTypes={vehicleTypes}
         customers={customers}
         gpsOptions={gpsOptions}
+        taxStatusOptions={taxStatusOptions}
         total={total}
         visibleCount={vehicles.length}
         selectedCount={selectedCount}
@@ -133,13 +203,19 @@ function VehicleResults({
         onFilterChange={onFilterChange}
         onClear={onClearFilters}
       />
-      <Alert severity="info" icon={false}>
-        วันหมดอายุ ACT และประกันไม่มีใน Read API จึงแสดง “-” จนกว่า Backend
-        จะเพิ่มข้อมูลทั้งสองรายการ
-      </Alert>
+
       <Hidden smDown>
         <Box className={classes.tableWrapper}>
           <Table className={classes.table}>
+            <colgroup>
+              {[
+                ['select', 4], ['company', 13], ['plate', 15], ['owner', 16],
+                ['driver', 12], ['tax', 9], ['act', 9], ['insurance', 9],
+                ['updated', 7], ['actions', 6]
+              ].map(([name, width]) => (
+                <col key={name} style={{ width: `${width}%` }} />
+              ))}
+            </colgroup>
             <TableHead>
               <TableRow className={classes.header}>
                 <TableCell padding="checkbox">
@@ -148,25 +224,39 @@ function VehicleResults({
                     checked={selectAll}
                     indeterminate={selectSome}
                     onChange={(event) => onToggleCurrentPage(pageIds, event.target.checked)}
-                    inputProps={{ 'aria-label': 'เลือกยานพาหนะในหน้านี้ทั้งหมด' }}
+                    inputProps={{ 'aria-label': 'Select vehicles on this page' }}
                   />
                 </TableCell>
-                <TableCell>เบอร์รถ</TableCell>
-                <TableCell>ประเภทรถ</TableCell>
-                <TableCell>ทะเบียนรถ</TableCell>
-                <TableCell>GPS</TableCell>
-                <TableCell>บริษัทวิ่งงาน</TableCell>
-                <TableCell>เจ้าของรถ</TableCell>
-                <TableCell>ผู้ขับรถ</TableCell>
-                <TableCell>วันหมดอายุ พ.ร.บ.</TableCell>
-                <TableCell>วันหมดอายุประกัน</TableCell>
-                <TableCell>อัปเดตล่าสุด</TableCell>
+                <TableCell className={classes.vehicleCompanyCell}>
+                  เบอร์รถ /
+                  <br />
+                  บริษัทที่วิ่งงาน
+                </TableCell>
+                <TableCell className={classes.plateCell}>ทะเบียนรถ / GPS</TableCell>
+                <TableCell className={classes.ownerCell}>เจ้าของ / ประเภทรถ</TableCell>
+                <TableCell className={classes.driverCell}>ชื่อ พขร.</TableCell>
+                <TableCell className={classes.expiryCell}>
+                  วันหมดอายุ
+                  <br />
+                  ป้ายทะเบียนภาษี
+                </TableCell>
+                <TableCell className={classes.expiryCell}>
+                  วันหมดอายุ
+                  <br />
+                  พ.ร.บ.
+                </TableCell>
+                <TableCell className={classes.expiryCell}>
+                  วันหมดอายุ
+                  <br />
+                  ประกัน
+                </TableCell>
+                <TableCell className={classes.updatedCell}>อัปเดตล่าสุด</TableCell>
                 <TableCell align="right">จัดการ</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {vehicles.length === 0 ? (
-                <TableRow><TableCell colSpan={12} align="center"><Box py={4}>{emptyMessage}</Box></TableCell></TableRow>
+                <TableRow><TableCell colSpan={10} align="center"><Box py={4}>{emptyMessage}</Box></TableCell></TableRow>
               ) : vehicles.map((vehicle) => (
                 <TableRow hover key={vehicle.ID}>
                   <TableCell padding="checkbox">
@@ -174,20 +264,42 @@ function VehicleResults({
                       color="primary"
                       checked={selectedIds.includes(vehicle.ID)}
                       onChange={() => onToggleOne(vehicle.ID)}
-                      inputProps={{ 'aria-label': `เลือกยานพาหนะ ${vehicle.VH_CODE || vehicle.ID}` }}
+                      inputProps={{ 'aria-label': `Select vehicle ${vehicle.VH_CODE || vehicle.ID}` }}
                     />
                   </TableCell>
-                  <TableCell>{vehicle.VH_CODE || '-'}</TableCell>
-                  <TableCell>{vehicle.VH_TYPE || '-'}</TableCell>
-                  <TableCell><RegistrationPlate vehicle={vehicle} /></TableCell>
-                  <TableCell>{vehicle.VH_GPS || '-'}</TableCell>
-                  <TableCell>{vehicle.CUSTOMER_SHORT_NAME || '-'}</TableCell>
-                  <TableCell>{vehicle.OWNER_NAME || '-'}</TableCell>
-                  <TableCell>{vehicle.DRIVER_NAME || '-'}</TableCell>
-                  <TableCell>-</TableCell>
-                  <TableCell>-</TableCell>
-                  <TableCell>{formatDate(vehicle.UDATE, true)}</TableCell>
-                  <TableCell align="right" className={classes.actions}>{renderActions()}</TableCell>
+                  <TableCell className={classes.vehicleCompanyCell}>
+                    <PrimarySecondary
+                      primary={vehicle.VH_CODE}
+                      secondary={vehicle.CUSTOMER_SHORT_NAME}
+                    />
+                  </TableCell>
+                  <TableCell className={classes.plateCell}>
+                    <RegistrationPlate vehicle={vehicle} />
+                    <Typography component="div" className={classes.secondaryText}>
+                      GPS:
+                      {' '}
+                      {vehicle.VH_GPS || '-'}
+                    </Typography>
+                  </TableCell>
+                  <TableCell className={classes.ownerCell}>
+                    <PrimarySecondary primary={vehicle.OWNER_NAME} secondary={vehicle.VH_TYPE} />
+                  </TableCell>
+                  <TableCell className={classes.driverCell}>
+                    <Typography className={classes.primaryText}>{vehicle.DRIVER_NAME || '-'}</Typography>
+                  </TableCell>
+                  <TableCell className={classes.expiryCell}>
+                    <ExpiryBadge status={evaluateExpiryDate(vehicle.TAX_EXP_DATE)} />
+                  </TableCell>
+                  <TableCell className={classes.expiryCell}>
+                    <ExpiryBadge status={evaluateExpiryDate(vehicle.ACT_EXP_DATE)} />
+                  </TableCell>
+                  <TableCell className={classes.expiryCell}>
+                    <ExpiryBadge status={evaluateExpiryDate(vehicle.INRC_EXP_DATE)} />
+                  </TableCell>
+                  <TableCell className={classes.updatedCell}>
+                    <UpdatedAt value={vehicle.UDATE} />
+                  </TableCell>
+                  <TableCell align="right" className={classes.actions}>{renderActions(vehicle)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -205,7 +317,7 @@ function VehicleResults({
                 checked={selectAll}
                 indeterminate={selectSome}
                 onChange={(event) => onToggleCurrentPage(pageIds, event.target.checked)}
-                inputProps={{ 'aria-label': 'เลือกยานพาหนะในหน้านี้ทั้งหมด' }}
+                inputProps={{ 'aria-label': 'Select vehicles on this page' }}
               />
             </Box>
           </Box>
@@ -218,13 +330,13 @@ function VehicleResults({
                   color="primary"
                   checked={selectedIds.includes(vehicle.ID)}
                   onChange={() => onToggleOne(vehicle.ID)}
-                  inputProps={{ 'aria-label': `เลือกยานพาหนะ ${vehicle.VH_CODE || vehicle.ID}` }}
+                  inputProps={{ 'aria-label': `Select vehicle ${vehicle.VH_CODE || vehicle.ID}` }}
                 />
                 <Box flexGrow={1} minWidth={0}>
                   <Typography variant="subtitle2">{vehicle.VH_CODE || '-'}</Typography>
                   <Typography variant="caption" color="textSecondary">{vehicle.VH_TYPE || '-'}</Typography>
                 </Box>
-                {renderActions()}
+                {renderActions(vehicle)}
               </Box>
               <Box className={classes.mobileRow}>
                 <Typography className={classes.mobileLabel}>ทะเบียนรถ</Typography>
@@ -247,12 +359,24 @@ function VehicleResults({
                 <Typography className={classes.mobileValue}>{vehicle.DRIVER_NAME || '-'}</Typography>
               </Box>
               <Box className={classes.mobileRow}>
+                <Typography className={classes.mobileLabel}>
+                  วันหมดอายุป้ายทะเบียนภาษี
+                </Typography>
+                <Typography className={classes.mobileValue}>
+                  <ExpiryBadge status={evaluateExpiryDate(vehicle.TAX_EXP_DATE)} />
+                </Typography>
+              </Box>
+              <Box className={classes.mobileRow}>
                 <Typography className={classes.mobileLabel}>วันหมดอายุ พ.ร.บ.</Typography>
-                <Typography className={classes.mobileValue}>-</Typography>
+                <Typography className={classes.mobileValue}>
+                  <ExpiryBadge status={evaluateExpiryDate(vehicle.ACT_EXP_DATE)} />
+                </Typography>
               </Box>
               <Box className={classes.mobileRow}>
                 <Typography className={classes.mobileLabel}>วันหมดอายุประกัน</Typography>
-                <Typography className={classes.mobileValue}>-</Typography>
+                <Typography className={classes.mobileValue}>
+                  <ExpiryBadge status={evaluateExpiryDate(vehicle.INRC_EXP_DATE)} />
+                </Typography>
               </Box>
               <Box className={classes.mobileRow}>
                 <Typography className={classes.mobileLabel}>อัปเดตล่าสุด</Typography>
@@ -293,15 +417,29 @@ VehicleResults.propTypes = {
   keyword: PropTypes.string.isRequired,
   customers: PropTypes.array.isRequired,
   gpsOptions: PropTypes.array.isRequired,
+  vehicleTypes: PropTypes.arrayOf(PropTypes.string),
+  taxStatusOptions: PropTypes.array,
   selectedCount: PropTypes.number.isRequired,
   onKeywordChange: PropTypes.func.isRequired,
   onFilterChange: PropTypes.func.isRequired,
   onClearFilters: PropTypes.func.isRequired,
   isLoading: PropTypes.bool,
-  actualUser: PropTypes.shape({ role: PropTypes.string }),
-  profileReady: PropTypes.bool.isRequired
+  actualUser: PropTypes.shape({
+    role: PropTypes.string,
+    permissions: PropTypes.arrayOf(PropTypes.string)
+  }),
+  profileReady: PropTypes.bool.isRequired,
+  onViewVehicle: PropTypes.func,
+  onEditVehicle: PropTypes.func
 };
 
-VehicleResults.defaultProps = { isLoading: false, actualUser: null };
+VehicleResults.defaultProps = {
+  isLoading: false,
+  actualUser: null,
+  vehicleTypes: [],
+  taxStatusOptions: [],
+  onViewVehicle: () => {},
+  onEditVehicle: () => {}
+};
 
 export default VehicleResults;

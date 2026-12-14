@@ -4,7 +4,8 @@ import clsx from 'clsx';
 import {
   Box, Button, CircularProgress, Grid, Typography, makeStyles
 } from '@material-ui/core';
-import PermContactCalendarOutlinedIcon from '@material-ui/icons/PermContactCalendarOutlined';
+import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
+import AssignmentIndOutlinedIcon from '@material-ui/icons/AssignmentIndOutlined';
 import {
   Grid as ExcelIcon,
   RefreshCw as RefreshIcon
@@ -90,23 +91,29 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down('xs')]: { fontSize: 12 }
   },
   actions: {
-    display: 'flex',
-    alignItems: 'flex-start',
+    display: 'grid',
+    gridTemplateColumns: '200px 220px 190px',
+    columnGap: theme.spacing(2),
+    alignItems: 'start',
     justifyContent: 'flex-end',
-    [theme.breakpoints.down('sm')]: {
+    [theme.breakpoints.down('lg')]: {
+      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
       justifyContent: 'flex-start',
-      flexWrap: 'wrap',
       marginTop: theme.spacing(2)
     },
+    [theme.breakpoints.down('xs')]: { gridTemplateColumns: '1fr' }
+  },
+  compactActions: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    '& > *': { flex: '0 1 210px' },
     [theme.breakpoints.down('xs')]: {
       flexDirection: 'column',
-      alignItems: 'stretch'
+      '& > *': { flex: 'none' }
     }
   },
   refreshGroup: {
-    width: 200,
-    maxWidth: '100%',
-    [theme.breakpoints.down('xs')]: { width: '100%' }
+    width: '100%'
   },
   actionButton: {
     width: '100%',
@@ -132,16 +139,10 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   exportButton: {
-    width: 190,
-    marginLeft: theme.spacing(2),
+    width: '100%',
     color: '#fff',
     backgroundColor: theme.palette.primary.main,
-    '&:hover': { backgroundColor: theme.palette.primary.dark },
-    [theme.breakpoints.down('sm')]: {
-      marginLeft: 0,
-      marginTop: theme.spacing(1.5)
-    },
-    [theme.breakpoints.down('xs')]: { width: '100%' }
+    '&:hover': { backgroundColor: theme.palette.primary.dark }
   },
   syncHint: {
     marginTop: theme.spacing(0.75),
@@ -154,17 +155,17 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function Header({
-  className, onRefresh, onOpenExport, isSyncing, showExport = true, ...rest
+  className, onRefresh, onCreate, showRegistration, onOpenExport, isSyncing, showExport = true, ...rest
 }) {
   const classes = useStyles();
 
   return (
     <Box className={clsx(classes.root, className)} {...rest}>
       <Grid container spacing={3} alignItems="center" justify="space-between">
-        <Grid item xs={12} md={7} className={classes.content}>
+        <Grid item xs={12} md={5} className={classes.content}>
           <Box className={classes.identity}>
             <Box className={classes.iconWrap} aria-hidden="true">
-              <PermContactCalendarOutlinedIcon />
+              <AssignmentIndOutlinedIcon />
             </Box>
             <Box minWidth={0}>
               <Typography className={classes.eyebrow}>
@@ -173,15 +174,12 @@ function Header({
               <Typography className={classes.title} variant="h3" color="textPrimary">
                 ทะเบียนข้อมูลพนักงานขับรถ
               </Typography>
-              <Typography className={classes.description}>
-                ตรวจสอบความพร้อมใบอนุญาตขับขี่ เอกสารสำคัญ และส่งออกรายงานแบบกลุ่ม
-              </Typography>
             </Box>
           </Box>
         </Grid>
 
-        <Grid item xs={12} md={5}>
-          <Box className={classes.actions}>
+        <Grid item xs={12} md={7}>
+          <Box className={showRegistration ? classes.actions : `${classes.actions} ${classes.compactActions}`}>
             <Box className={classes.refreshGroup}>
               <Button
                 className={clsx(classes.actionButton, classes.refreshButton)}
@@ -197,13 +195,16 @@ function Header({
                 คลิกเมื่อมีการอัปเดตข้อมูลในฐานข้อมูล
               </Typography>
             </Box>
-            {showExport && <Button
+            {showRegistration && <Button disabled={!onCreate} className={clsx(classes.actionButton, classes.refreshButton)} startIcon={<AddOutlinedIcon />} variant="outlined" color="primary" onClick={onCreate}>ลงทะเบียนพขร.ใหม่</Button>}
+            {showExport && (
+            <Button
               className={clsx(classes.actionButton, classes.exportButton)}
               startIcon={<ExcelIcon />}
               onClick={() => onOpenExport('EXCEL')}
             >
               ส่งออก Excel
-            </Button>}
+            </Button>
+            )}
           </Box>
         </Grid>
       </Grid>
@@ -214,6 +215,8 @@ function Header({
 Header.propTypes = {
   className: PropTypes.string,
   onRefresh: PropTypes.func.isRequired,
+  showRegistration: PropTypes.bool,
+  onCreate: PropTypes.func,
   onOpenExport: PropTypes.func.isRequired,
   isSyncing: PropTypes.bool,
   showExport: PropTypes.bool

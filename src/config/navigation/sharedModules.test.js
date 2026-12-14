@@ -1,4 +1,6 @@
 /* global describe, expect, it */
+import AirportShuttleOutlinedIcon from '@material-ui/icons/AirportShuttleOutlined';
+import AssignmentIndOutlinedIcon from '@material-ui/icons/AssignmentIndOutlined';
 import sharedModuleSections, { sharedModuleItems } from './sharedModules';
 
 describe('Shared Modules navigation configuration', () => {
@@ -19,5 +21,8 @@ describe('Shared Modules navigation configuration', () => {
     expect(driver.path).toBe('/app/master-data/drivers');
     expect(new Set(paths).size).toBe(paths.length);
     expect(sharedModuleItems.every(({ icon }) => Boolean(icon))).toBe(true);
+    expect(driver.icon).toBe(AssignmentIndOutlinedIcon);
+    expect(sharedModuleItems.find(({ id }) => id === 'vehicle-information').icon)
+      .toBe(AirportShuttleOutlinedIcon);
   });
 });
