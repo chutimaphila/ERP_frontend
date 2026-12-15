@@ -1,3 +1,4 @@
+import { AUTH_CSRF_HEADER } from 'src/config';
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 
 const safetyClient = createSafetyApiClient({
@@ -25,7 +26,30 @@ export function buildFullName(item = {}) {
   return combined.replace(/\s+/g, ' ').trim() || '-';
 }
 
-export function normalizeDriver(item = {}) {
+export function buildEnglishFullName(item = {}) {
+  return [item.EnglishTitlename, item.EnglishFirstname, item.EnglishLastname]
+    .map((part) => (part ? String(part).trim() : ''))
+    .filter(Boolean)
+    .join(' ') || '-';
+}
+
+export function buildDriverAddress(item = {}) {
+  return [
+    item.ADDRESS,
+    item.DISTRICTS && `ต.${item.DISTRICTS}`,
+    item.AMPHURES && `อ.${item.AMPHURES}`,
+    item.PROVINCES && `จ.${item.PROVINCES}`,
+    item.ZIPCODE
+  ]
+    .map((part) => (part == null ? '' : String(part).trim()))
+    .filter(Boolean)
+    .join(' ') || '-';
+}
+
+export function normalizeDriver(
+  item = {},
+  { includeProfileDetails = false, includeExportDetails = false } = {}
+) {
   const source = item && typeof item === 'object' ? item : {};
   const code = source.CODE;
   const employeeCode = source.EMPLOYEE_CODE;
@@ -84,7 +108,63 @@ export function normalizeDriver(item = {}) {
       : []
   };
 
-  return { ...normalized, FULL_NAME: buildFullName(normalized) };
+  const profileDetails = includeProfileDetails ? {
+    DEPT: source.DEPT ?? null,
+    DRIVER_LC_ISSUE: source.DRIVER_LC_ISSUE ?? null,
+    TEL: source.TEL ?? null,
+    EnglishTitlename: source.EnglishTitlename ?? null,
+    EnglishFirstname: source.EnglishFirstname ?? null,
+    EnglishLastname: source.EnglishLastname ?? null,
+    BDATE: source.BDATE ?? null,
+    RESIGN: source.RESIGN ?? null,
+    IDENNO: source.IDENNO ?? null,
+    IDCARD_EXP: source.IDCARD_EXP ?? null,
+    IDCARD_NAME: source.IDCARD_NAME ?? null,
+    ADDRESS: source.ADDRESS ?? null,
+    DISTRICTS: source.DISTRICTS ?? null,
+    AMPHURES: source.AMPHURES ?? null,
+    PROVINCES: source.PROVINCES ?? null,
+    ZIPCODE: source.ZIPCODE ?? null,
+    BANK_ACCOUNT: source.BANK_ACCOUNT ?? null,
+    BANK_NAME: source.BANK_NAME ?? null,
+    BANK_OWNER: source.BANK_OWNER ?? null,
+    DRIVER_LC_ISSUE_LOCA: source.DRIVER_LC_ISSUE_LOCA ?? null,
+    HEALTHCHECKUP_NAME: source.HEALTHCHECKUP_NAME ?? null,
+    CRIMINALRECORD_NAME: source.CRIMINALRECORD_NAME ?? null,
+    DRIVINGLICENSE_NAME: source.DRIVINGLICENSE_NAME ?? null,
+    PROFILEIMAGE_NAME: source.PROFILEIMAGE_NAME ?? null
+  } : {};
+
+  const exportDetails = includeExportDetails ? {
+    EnglishTitlename: source.EnglishTitlename ?? null,
+    EnglishFirstname: source.EnglishFirstname ?? null,
+    EnglishLastname: source.EnglishLastname ?? null,
+    BDATE: source.BDATE ?? null,
+    IDENNO: source.IDENNO ?? null,
+    IDCARD_EXP: source.IDCARD_EXP ?? null,
+    IDCARD_AVAILABLE: typeof source.IDCARD_NAME === 'string'
+      ? Boolean(source.IDCARD_NAME.trim())
+      : null,
+    ADDRESS: source.ADDRESS ?? null,
+    DISTRICTS: source.DISTRICTS ?? null,
+    AMPHURES: source.AMPHURES ?? null,
+    PROVINCES: source.PROVINCES ?? null,
+    ZIPCODE: source.ZIPCODE ?? null,
+    BANK_ACCOUNT: source.BANK_ACCOUNT ?? null,
+    BANK_NAME: source.BANK_NAME ?? null,
+    BANK_OWNER: source.BANK_OWNER ?? null,
+    DRIVER_LC_ISSUE_LOCA: source.DRIVER_LC_ISSUE_LOCA ?? null,
+    CRIMINALRECORD_AVAILABLE: typeof source.documents?.criminalRecord?.available === 'boolean'
+      ? source.documents.criminalRecord.available
+      : null
+  } : {};
+
+  return {
+    ...normalized,
+    ...exportDetails,
+    ...profileDetails,
+    FULL_NAME: buildFullName(normalized)
+  };
 }
 
 export async function fetchDrivers(params = {}) {
@@ -115,7 +195,9 @@ export async function fetchDrivers(params = {}) {
   }
 
   return {
-    drivers: rawList.map(normalizeDriver),
+    drivers: rawList.map((item) => normalizeDriver(item, {
+      includeExportDetails: params.includeExportDetails === true
+    })),
     pagination: payload?.pagination || null
   };
 }
@@ -130,7 +212,7 @@ export async function getDriverByCode(code) {
     throw new Error(payload.message || 'ไม่พบข้อมูลพนักงานขับรถ');
   }
 
-  return normalizeDriver(payload?.data || {});
+  return normalizeDriver(payload?.data || {}, { includeProfileDetails: true });
 }
 
 function readBlobText(blob) {
@@ -198,17 +280,21 @@ async function getDriverBinary(path, parameterName, value, acceptedTypes) {
   return getDriverBinaryWithParams(path, { [parameterName]: value }, acceptedTypes);
 }
 
-export const getDriverProfileImage = (code) => getDriverBinary(
-  '/api/download/employee_profile', 'profile', code, ['image/jpeg', 'image/png', 'image/webp']
+export const getDriverProfileImage = (fileReference) => getDriverBinary(
+  '/api/download/employee_profile', 'profile', fileReference, ['image/jpeg', 'image/png', 'image/webp']
 );
 
-export const getDriverHealthCheckDocument = (code) => getDriverBinary(
-  '/api/download/employee_healthcheckup', 'healthcheck_file', code, ['application/pdf']
+export const getDriverHealthCheckDocument = (fileReference) => getDriverBinary(
+  '/api/download/employee_healthcheckup', 'healthcheck_file', fileReference, ['application/pdf']
 );
 
-export async function getDriverEmployeeDocument(employeeCode, type) {
-  if (typeof employeeCode !== 'string' || !employeeCode.trim()) {
-    throw new Error('Invalid employee code.');
+export async function getDriverEmployeeDocument(reference, type) {
+  if (!['drivinglicense', 'criminalrecord', 'idcard'].includes(type)) {
+    throw new Error('Invalid employee document type.');
+  }
+
+  if (typeof reference !== 'string' || !reference.trim()) {
+    throw new Error('Invalid document reference.');
   }
   const documentRequests = {
     drivinglicense: {
@@ -218,17 +304,17 @@ export async function getDriverEmployeeDocument(employeeCode, type) {
     criminalrecord: {
       path: '/api/download/employee_criminalrecord',
       parameterName: 'criminalrecord_file'
+    },
+    idcard: {
+      path: '/api/download/employee_idcard',
+      parameterName: 'idcard'
     }
   };
-  const documentRequest = documentRequests[type];
-  if (!documentRequest) {
-    throw new Error('Invalid employee document type.');
-  }
-
+  const { path, parameterName } = documentRequests[type];
   return getDriverBinary(
-    documentRequest.path,
-    documentRequest.parameterName,
-    employeeCode,
+    path,
+    parameterName,
+    reference,
     ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
   );
 }
@@ -240,5 +326,30 @@ export default {
   getDriverHealthCheckDocument,
   getDriverEmployeeDocument,
   normalizeDriver,
-  buildFullName
+  buildFullName,
+  buildEnglishFullName,
+  buildDriverAddress
 };
+
+export async function writeDriver(action, code, fields, csrfToken, files = {}) {
+  if (!['create', 'update'].includes(action) || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
+    throw new Error('ไม่สามารถยืนยันสิทธิ์การบันทึกได้');
+  }
+  let payload = action === 'create' ? { fields } : { code };
+  if (action === 'update') payload.fields = fields;
+  const config = { headers: { [AUTH_CSRF_HEADER]: csrfToken }, withCredentials: true };
+  const attachments = Object.entries(files).filter(([, file]) => Boolean(file));
+  if (action === 'create' && attachments.length) {
+    payload = new FormData();
+    payload.append('fields', JSON.stringify(fields));
+    payload.append('documents', JSON.stringify(attachments.map(([key]) => key)));
+    attachments.forEach(([key, file]) => payload.append(key, file));
+    config.headers['Content-Type'] = 'multipart/form-data';
+  }
+  const response = action === 'update'
+    ? await safetyClient.patch('/api/driver/update', payload, config)
+    : await safetyClient.post(`/api/driver/${action}`, payload, config);
+  if (response.data?.status !== 'success' || !response.data?.data?.code) {
+    throw new Error('บันทึกข้อมูลไม่สำเร็จ');
+  }
+}

@@ -10,6 +10,8 @@
 
 # production
 /build
+/deployment-backups
+/deployment-logs
 
 # misc
 .DS_Store

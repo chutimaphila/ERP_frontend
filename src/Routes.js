@@ -6,14 +6,17 @@ import DashboardLayout from 'src/layouts/DashboardLayout';
 import LoadingScreen from 'src/components/LoadingScreen';
 import AuthGuard from 'src/components/AuthGuard';
 import GuestGuard from 'src/components/GuestGuard';
-import safetyRoutes from 'src/views/safety/routes';
+import sharedDataRoutes from 'src/views/shared-data/routes';
+import sharedModuleRoutes from 'src/views/sharedModules/routes';
+import departmentModuleRoutes from 'src/views/departmentModules/routes';
 import vehicleInspectionRoutes from 'src/views/vehicleInspection/routes';
 
 const routesConfig = [
   {
     exact: true,
+    guard: AuthGuard,
     path: '/',
-    component: () => <Redirect to="/app/safety/drivers" />
+    component: () => <Redirect to="/app/master-data/drivers" />
   },
   {
     exact: true,
@@ -50,14 +53,16 @@ const routesConfig = [
       {
         exact: true,
         path: '/app',
-        component: () => <Redirect to="/app/safety/drivers" />
+        component: () => <Redirect to="/app/master-data/drivers" />
       },
       {
         exact: true,
         path: '/app/access-denied',
         component: lazy(() => import('src/views/pages/AccessDeniedView'))
       },
-      ...safetyRoutes,
+      ...sharedDataRoutes,
+      ...sharedModuleRoutes,
+      ...departmentModuleRoutes,
       ...vehicleInspectionRoutes,
       {
         component: () => <Redirect to="/404" />

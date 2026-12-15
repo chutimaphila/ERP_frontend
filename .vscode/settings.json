@@ -32,5 +32,6 @@
       "source.fixAll.eslint": "never",
       "source.organizeImports": "never"
     }
-  }
+  },
+  "python.terminal.useEnvFile": true
 }

@@ -100,6 +100,7 @@ function MicrosoftLoginButton({ buttonClassName, buttonLabel, endIcon }) {
     } catch (loginError) {
       window.sessionStorage.removeItem('safeop.local-profile.pending-nonce');
       if (localMsalAuthEnabled && IS_DEVELOPMENT) {
+        // eslint-disable-next-line no-console
         console.error('[SAFE-OP] Microsoft sign-in failed', {
           stage: loginError.stage || 'msal_login_redirect',
           httpStatus: loginError.httpStatus || null,

@@ -20,16 +20,18 @@ function requestError(stage, error) {
 
 function readProfile(envelope) {
   const data = envelope && envelope.data;
+  const { csrfToken } = data || {};
   if (!envelope || envelope.status !== 'success' || !data
     || typeof data.fullname !== 'string' || typeof data.role !== 'string'
-    || typeof data.posit !== 'string') {
+    || typeof data.posit !== 'string'
+    || typeof csrfToken !== 'string' || !/^[a-f0-9]{64}$/.test(csrfToken)) {
     throw new Error('Account profile response is incomplete.');
   }
   const permissions = Array.isArray(data.permissions)
     ? data.permissions.filter((permission) => typeof permission === 'string')
     : [];
   return {
-    fullname: data.fullname, role: data.role, posit: data.posit, permissions
+    fullname: data.fullname, role: data.role, posit: data.posit, permissions, csrfToken
   };
 }
 
@@ -71,6 +73,7 @@ export async function exchangeAccountIdToken(idToken) {
     ...requestConfig, headers: { 'Content-Type': 'application/json' }
   }).catch((error) => { throw requestError('profile_exchange', error); });
   if (IS_DEVELOPMENT) {
+    // eslint-disable-next-line no-console
     console.info('[SAFE-OP] Profile exchange response', { httpStatus: response.status });
   }
   return readProfile(response.data);
@@ -79,6 +82,7 @@ export async function exchangeAccountIdToken(idToken) {
 export async function restoreAccountProfile() {
   const response = await profileClient.get('/api/account/profile', requestConfig);
   if (IS_DEVELOPMENT) {
+    // eslint-disable-next-line no-console
     console.info('[SAFE-OP] Profile restore response', { httpStatus: response.status });
   }
   return readProfile(response.data);

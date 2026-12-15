@@ -12,8 +12,9 @@ import {
   SvgIcon
 } from '@material-ui/core';
 import { Menu as MenuIcon } from 'react-feather';
+import RolePreviewControl from 'src/components/navigation/RolePreviewControl';
 import Account from './Account';
-import Settings from './Settings';
+import { DASHBOARD_TOPBAR_HEIGHT } from '../layoutConstants';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -24,7 +25,7 @@ const useStyles = makeStyles((theme) => ({
     borderBottom: '1px solid rgba(127, 150, 170, 0.16)'
   },
   toolbar: {
-    minHeight: 64,
+    minHeight: DASHBOARD_TOPBAR_HEIGHT,
     paddingLeft: 8
   }
 }));
@@ -65,7 +66,7 @@ function TopBar({
           ml={2}
           flexGrow={1}
         />
-        <Settings />
+        <RolePreviewControl />
         <Box ml={2}>
           <Account />
         </Box>

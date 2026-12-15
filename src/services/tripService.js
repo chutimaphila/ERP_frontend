@@ -1,0 +1,146 @@
+import createSafetyApiClient from 'src/utils/safetyApiClient';
+import { AUTH_CSRF_HEADER } from 'src/config';
+
+/**
+ * "จัดการเที่ยววิ่ง" (OPERATION CONTROL): the Backend forwards these calls to KPN DRIVER
+ * with its own server-side token. The browser never sees that token, phones, LINE ids
+ * or GPS points.
+ */
+const client = createSafetyApiClient({ withCredentials: true });
+const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
+const COMPANY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._&()-]{0,99}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const STATUSES = ['confirmed', 'missed', 'pending', 'unlocked'];
+
+function readEnvelope(response) {
+  const envelope = response && response.data;
+  if (!envelope || envelope.status !== 'success' || !envelope.data
+    || typeof envelope.data !== 'object') {
+    throw new Error('Trip service returned an invalid response.');
+  }
+  return envelope.data;
+}
+
+const text = (value) => (typeof value === 'string' && value !== '' ? value : null);
+
+function person(value) {
+  if (!value || typeof value !== 'object') return null;
+  return { name: text(value.name), employeeCode: text(value.employeeCode) };
+}
+
+/** One row of GET /api/trip/read, keeping only the fields the page shows. */
+export function normalizeTrip(row) {
+  const source = row && typeof row === 'object' ? row : {};
+  const location = source.location && typeof source.location === 'object' ? source.location : null;
+  const unlock = source.unlock && typeof source.unlock === 'object' ? source.unlock : null;
+  return {
+    date: text(source.date),
+    busNo: text(source.busNo),
+    roundTime: text(source.roundTime),
+    direction: source.direction === 'out' ? 'out' : 'in',
+    route: text(source.route),
+    passengerCount: Number.isInteger(source.passengerCount) ? source.passengerCount : null,
+    out: text(source.out),
+    arrive: text(source.arrive),
+    from: text(source.from),
+    to: text(source.to),
+    removedFromPlan: source.removedFromPlan === true,
+    driver: person(source.driver),
+    status: STATUSES.includes(source.status) ? source.status : 'pending',
+    scanUntil: text(source.scanUntil),
+    confirmedAt: text(source.confirmedAt),
+    confirmedAtThai: text(source.confirmedAtThai),
+    confirmedBy: person(source.confirmedBy),
+    location: location === null ? null : {
+      phone: location.phone
+        && Number.isFinite(location.phone.lat) && Math.abs(location.phone.lat) <= 90
+        && Number.isFinite(location.phone.lng) && Math.abs(location.phone.lng) <= 180
+        ? { lat: location.phone.lat, lng: location.phone.lng } : null,
+      status: text(location.status),
+      distanceM: Number.isInteger(location.distanceM) ? location.distanceM : null
+    },
+    unlock: unlock === null ? null : {
+      at: text(unlock.at),
+      by: text(unlock.by),
+      until: text(unlock.until),
+      reason: text(unlock.reason),
+      active: unlock.active === true
+    },
+    canUnlock: source.canUnlock === true
+  };
+}
+
+export async function fetchTripCompanies() {
+  const response = await client.get('/api/trip/companies', { withCredentials: true });
+  const data = readEnvelope(response);
+  if (!Array.isArray(data.companies)) {
+    throw new Error('Trip service returned an invalid factory list.');
+  }
+  return data.companies.filter((company) => typeof company === 'string' && COMPANY_PATTERN.test(company));
+}
+
+export async function fetchTrips({ company, date }) {
+  if (typeof company !== 'string' || !COMPANY_PATTERN.test(company)) {
+    throw new Error('Please choose a factory.');
+  }
+  if (typeof date !== 'string' || !DATE_PATTERN.test(date)) {
+    throw new Error('Please choose a date.');
+  }
+  const response = await client.get('/api/trip/read', {
+    withCredentials: true,
+    params: { company, date }
+  });
+  const data = readEnvelope(response);
+  if (!Array.isArray(data.trips)) {
+    throw new Error('Trip service returned an invalid trip list.');
+  }
+  return {
+    company: data.company,
+    date: data.date,
+    today: typeof data.today === 'string' && DATE_PATTERN.test(data.today) ? data.today : null,
+    trips: data.trips.map(normalizeTrip)
+  };
+}
+
+/**
+ * Let the driver scan a missed round again (24 hours). OP never confirms the round.
+ * Who unlocked is taken by the Backend from the signed-in session, never sent from here.
+ */
+export async function unlockTrip({
+  company, date, busNo, roundTime, direction, reason
+}, csrfToken) {
+  if (typeof csrfToken !== 'string' || !CSRF_TOKEN_PATTERN.test(csrfToken)) {
+    throw new Error('A verified account session is required for this action.');
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+  if (cleanReason.length > 255) {
+    throw new Error('Reason is too long.');
+  }
+  const response = await client.post('/api/trip/unlock', {
+    company,
+    date,
+    busNo,
+    roundTime,
+    direction,
+    reason: cleanReason === '' ? null : cleanReason
+  }, {
+    withCredentials: true,
+    headers: {
+      'Content-Type': 'application/json',
+      [AUTH_CSRF_HEADER]: csrfToken
+    }
+  });
+  const data = readEnvelope(response);
+  return {
+    duplicate: data.duplicate === true,
+    until: text(data.until),
+    driver: person(data.driver)
+  };
+}
+
+/** The Backend error code of a failed call, or null (network error, invalid answer). */
+export function tripErrorCode(error) {
+  const code = error && error.response && error.response.data
+    && error.response.data.data && error.response.data.data.code;
+  return typeof code === 'string' ? code : null;
+}

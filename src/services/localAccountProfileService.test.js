@@ -20,7 +20,11 @@ jest.mock('axios', () => {
 const envelope = {
   status: 'success',
   data: {
-    fullname: 'Example', role: 'Admin', posit: 'Staff', permissions: []
+    fullname: 'Example',
+    role: 'Admin',
+    posit: 'Staff',
+    permissions: [],
+    csrfToken: 'a'.repeat(64)
   }
 };
 
@@ -81,5 +85,12 @@ describe('local account profile API service', () => {
     await expect(restoreAccountProfile()).rejects.toThrow('Account profile response is incomplete.');
     axios.mockClient.post.mockResolvedValue({ data: { status: 'error' } });
     await expect(logoutAccountProfile()).rejects.toThrow('Unable to end account profile session.');
+  });
+
+  it('rejects profile responses that do not include a valid session CSRF token', async () => {
+    axios.mockClient.get.mockResolvedValue({
+      data: { ...envelope, data: { ...envelope.data, csrfToken: 'invalid' } }
+    });
+    await expect(restoreAccountProfile()).rejects.toThrow('Account profile response is incomplete.');
   });
 });

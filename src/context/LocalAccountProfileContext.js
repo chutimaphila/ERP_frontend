@@ -34,6 +34,10 @@ export function LocalAccountProfileProvider({ children }) {
   const profileIdentity = useRef('');
   const profileExchangeIdentity = useRef('');
   const mounted = useRef(false);
+  const currentProfile = useRef(null);
+  const profileRevision = useRef(0);
+  const profileRefreshPromise = useRef(null);
+  const lastVisibilityRefreshAt = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -41,13 +45,59 @@ export function LocalAccountProfileProvider({ children }) {
   }, []);
 
   const clearProfile = useCallback(() => {
+    profileRevision.current += 1;
+    profileRefreshPromise.current = null;
     profileIdentity.current = '';
+    currentProfile.current = null;
     setProfile(null);
     setError(null);
   }, []);
 
+  const acceptProfile = useCallback((nextProfile, identity) => {
+    profileRevision.current += 1;
+    profileRefreshPromise.current = null;
+    currentProfile.current = nextProfile;
+    profileIdentity.current = identity;
+    setProfile(nextProfile);
+    setStatus('ready');
+    setError(null);
+  }, []);
+
+  const refreshProfile = useCallback(() => {
+    const identity = identityKey(instance.getActiveAccount());
+    if (!mounted.current || !identity || identity !== profileIdentity.current
+      || !currentProfile.current || status !== 'ready') return Promise.resolve(null);
+    if (profileRefreshPromise.current) return profileRefreshPromise.current;
+    const requestedRevision = profileRevision.current;
+    const refreshPromise = restoreAccountProfile().then((nextProfile) => {
+      if (!mounted.current || profileRevision.current !== requestedRevision
+        || identityKey(instance.getActiveAccount()) !== identity) return null;
+      acceptProfile(nextProfile, identity);
+      return nextProfile;
+    }).catch((requestError) => {
+      if (!mounted.current || profileRevision.current !== requestedRevision
+        || identityKey(instance.getActiveAccount()) !== identity) return null;
+      const statusCode = requestError.response && requestError.response.status;
+      if (statusCode === 401 || statusCode === 404) {
+        clearProfile();
+        setStatus(statusCode === 401 ? 'expired' : 'missing');
+      }
+      // Preserve the current profile on transient failures, but callers must fail closed.
+      return null;
+    }).finally(() => {
+      if (profileRefreshPromise.current === refreshPromise) profileRefreshPromise.current = null;
+    });
+    profileRefreshPromise.current = refreshPromise;
+    return refreshPromise;
+  }, [acceptProfile, clearProfile, instance, status]);
+
+  const getCurrentProfile = useCallback(() => currentProfile.current, []);
+  const getCurrentIdentity = useCallback(() => profileIdentity.current || null, []);
+  const getProfileRevision = useCallback(() => profileRevision.current, []);
+
   useEffect(() => subscribeToMsalLoginResult((result) => {
     if (IS_DEVELOPMENT) {
+      // eslint-disable-next-line no-console
       console.info('[SAFE-OP] MSAL LOGIN_SUCCESS received');
     }
     if (!result || !result.idToken || !result.account || !result.idTokenClaims) {
@@ -66,7 +116,7 @@ export function LocalAccountProfileProvider({ children }) {
       setError('Unable to complete Microsoft sign in.');
       return;
     }
-    if (!nonce || result.idTokenClaims.nonce !== nonce || !result.idTokenClaims.email) {
+    if (!nonce || result.idTokenClaims.nonce !== nonce) {
       setStatus('error');
       setError('Microsoft sign in did not return a usable account profile.');
       return;
@@ -77,15 +127,15 @@ export function LocalAccountProfileProvider({ children }) {
     clearProfile();
     setStatus('loading');
     if (IS_DEVELOPMENT) {
+      // eslint-disable-next-line no-console
       console.info('[SAFE-OP] Profile exchange started');
     }
     exchangeAccountIdToken(result.idToken).then((nextProfile) => {
       if (!mounted.current || identityKey(instance.getActiveAccount()) !== identity) return;
-      profileIdentity.current = identity;
-      setProfile(nextProfile);
-      setStatus('ready');
+      acceptProfile(nextProfile, identity);
     }).catch((requestError) => {
       if (IS_DEVELOPMENT) {
+        // eslint-disable-next-line no-console
         console.error('[SAFE-OP] Profile exchange failed', {
           httpStatus: requestError.httpStatus || null,
           errorCode: requestError.errorCode || 'PROFILE_EXCHANGE_ERROR'
@@ -99,7 +149,7 @@ export function LocalAccountProfileProvider({ children }) {
       setError(errorMessage);
       setStatus('error');
     });
-  }), [clearProfile, instance]);
+  }), [acceptProfile, clearProfile, instance]);
 
   useEffect(() => {
     if (inProgress !== 'none') return undefined;
@@ -128,17 +178,16 @@ export function LocalAccountProfileProvider({ children }) {
     let cancelled = false;
     setStatus('loading');
     if (IS_DEVELOPMENT) {
+      // eslint-disable-next-line no-console
       console.info('[SAFE-OP] Profile restore started');
     }
     restoreAccountProfile().then((nextProfile) => {
       if (cancelled || identityKey(instance.getActiveAccount()) !== identity) return;
-      profileIdentity.current = identity;
-      setProfile(nextProfile);
-      setStatus('ready');
-      setError(null);
+      acceptProfile(nextProfile, identity);
     }).catch((requestError) => {
       if (cancelled) return;
       if (IS_DEVELOPMENT) {
+        // eslint-disable-next-line no-console
         console.error('[SAFE-OP] Profile restore failed', {
           httpStatus: requestError.response ? requestError.response.status : null,
           errorCode: requestError.response ? `HTTP_${requestError.response.status}` : 'NETWORK_OR_CORS'
@@ -156,7 +205,19 @@ export function LocalAccountProfileProvider({ children }) {
       }
     });
     return () => { cancelled = true; };
-  }, [accounts, clearProfile, inProgress, instance, activeIdentity]);
+  }, [accounts, acceptProfile, clearProfile, inProgress, instance, activeIdentity]);
+
+  useEffect(() => {
+    const refreshVisibleProfile = () => {
+      if (document.visibilityState !== 'visible' || status !== 'ready') return;
+      const now = Date.now();
+      if (now - lastVisibilityRefreshAt.current < 30000) return;
+      lastVisibilityRefreshAt.current = now;
+      refreshProfile();
+    };
+    document.addEventListener('visibilitychange', refreshVisibleProfile);
+    return () => document.removeEventListener('visibilitychange', refreshVisibleProfile);
+  }, [refreshProfile, status]);
 
   const logout = useCallback(async () => {
     clearProfile();
@@ -187,10 +248,15 @@ export function LocalAccountProfileProvider({ children }) {
     status,
     error,
     clearProfile,
+    refreshProfile,
+    getCurrentProfile,
+    getCurrentIdentity,
+    getProfileRevision,
     logout,
     recoverSession
   }), [
-    visibleProfile, status, error, clearProfile, logout, recoverSession
+    visibleProfile, status, error, clearProfile, refreshProfile,
+    getCurrentProfile, getCurrentIdentity, getProfileRevision, logout, recoverSession
   ]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

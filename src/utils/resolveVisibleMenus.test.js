@@ -1,0 +1,146 @@
+/* global describe, expect, it */
+import sharedModuleSections from 'src/config/navigation/sharedModules';
+import departmentModuleSections from 'src/config/navigation/departmentModules';
+import menuVisibilityPolicy, { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
+import resolveVisibleMenus from './resolveVisibleMenus';
+
+const allSections = sharedModuleSections.concat(departmentModuleSections);
+const departmentSections = departmentModuleSections.map(({ id }) => id);
+
+describe('resolveVisibleMenus', () => {
+  it('maps each known Role to only its approved Department section', () => {
+    const expectedSections = {
+      Account: [],
+      Operation: ['operation-control'],
+      Marketing: [],
+      Maintenance: [],
+      Admin: [],
+      AdminHR: [],
+      'Managing Director': [],
+      Safety: []
+    };
+
+    Object.keys(expectedSections).forEach((role) => {
+      const visible = resolveVisibleMenus(allSections, { role, posit: 'Staff' });
+      expect(visible.filter(({ id }) => departmentSections.includes(id)).map(({ id }) => id))
+        .toEqual(expectedSections[role]);
+    });
+  });
+
+  it('shows only the driver and vehicle entries to office roles', () => {
+    const visible = resolveVisibleMenus(allSections, { role: 'AdminHR', posit: 'Manager' });
+    const shared = visible.filter(({ id }) => menuVisibilityPolicy.sharedSections[id]);
+
+    expect(shared.map(({ id }) => id)).toEqual(['master-data']);
+    expect(shared[0].items.map(({ id }) => id)).toEqual(['driver-information', 'vehicle-information']);
+  });
+
+  it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
+    ['Staff', 'Unknown Position', undefined].forEach((posit) => {
+      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read'] });
+      expect(visible).toEqual(allSections);
+    });
+  });
+
+  it('automatically exposes future sections and items to AdminIT from navigation configuration', () => {
+    const sections = allSections.concat({
+      id: 'future-module',
+      title: 'FUTURE MODULE',
+      items: [{ id: 'future-item', path: '/app/future/item' }]
+    });
+    sections[0] = {
+      ...sections[0],
+      items: sections[0].items.concat({ id: 'future-master-item', path: '/app/master-data/future' })
+    };
+    const original = JSON.stringify(sections);
+
+    const visible = resolveVisibleMenus(sections, { role: 'AdminIT', posit: 'Staff' });
+
+    expect(visible).toHaveLength(9);
+    expect(visible[0].items[visible[0].items.length - 1].id).toBe('future-master-item');
+    expect(visible[visible.length - 1].items[0].id).toBe('future-item');
+    expect(JSON.stringify(sections)).toBe(original);
+  });
+
+  it.each([null, {}, { role: '' }, { role: '   ' }, { role: 5 }, { role: 'Unknown' }])(
+    'does not grant Master Data or Department navigation for an unknown or malformed profile',
+    (user) => {
+      const visible = resolveVisibleMenus(allSections, user);
+      expect(visible.map(({ id }) => id)).toEqual([]);
+    }
+  );
+
+  it('hides Department and role-dependent sections while profile is loading', () => {
+    const visible = resolveVisibleMenus(
+      allSections,
+      { role: 'Operation', posit: 'Manager' },
+      { profileLoading: true }
+    );
+
+    expect(visible.map(({ id }) => id)).toEqual([]);
+
+    const loadingAdmin = resolveVisibleMenus(
+      allSections,
+      { role: 'AdminIT', posit: 'Staff' },
+      { profileLoading: true }
+    );
+    expect(loadingAdmin.map(({ id }) => id)).toEqual([]);
+  });
+
+  it('does not apply unapproved position restrictions to current menu entries', () => {
+    const forMissingPosition = resolveVisibleMenus(allSections, { role: 'Operation' });
+    const forKnownPosition = resolveVisibleMenus(allSections, { role: 'Operation', posit: 'Staff' });
+
+    expect(forMissingPosition.find(({ id }) => id === 'operation-control').items)
+      .toEqual(forKnownPosition.find(({ id }) => id === 'operation-control').items);
+  });
+
+  it('supports optional exact position rules and removes sections with no visible entries', () => {
+    const sections = [
+      {
+        id: 'document-services',
+        title: 'DOCUMENT SERVICES',
+        items: [
+          { id: 'all-positions' },
+          { id: 'manager-only', allowedPositions: ['Manager'] }
+        ]
+      },
+      {
+        id: 'operation-control',
+        title: 'OPERATION CONTROL',
+        items: [
+          { id: 'staff-only', allowedPositions: ['Staff'] },
+          { id: 'malformed-rule', allowedPositions: 'Manager' }
+        ]
+      }
+    ];
+
+    expect(resolveVisibleMenus(sections, { role: 'Operation', posit: 'Manager' })).toEqual([]);
+    expect(resolveVisibleMenus(sections, { role: 'Operation', posit: 'Staff' })[0].items)
+      .toEqual([{ id: 'staff-only', allowedPositions: ['Staff'] }]);
+    expect(resolveVisibleMenus(sections, { role: 'Operation' })).toEqual([]);
+  });
+
+  it('preserves ordering and does not mutate navigation configuration', () => {
+    const original = JSON.stringify(allSections);
+    const visible = resolveVisibleMenus(allSections, { role: 'Admin', posit: 'Staff' });
+
+    expect(visible.map(({ id }) => id)).toEqual([
+      'master-data'
+    ]);
+    expect(JSON.stringify(allSections)).toBe(original);
+    expect(KNOWN_OFFICE_ROLES).toHaveLength(9);
+
+    const adminVisible = resolveVisibleMenus(allSections, { role: 'AdminIT' });
+    expect(JSON.stringify(allSections)).toBe(original);
+    expect(adminVisible[0].items).not.toBe(allSections[0].items);
+  });
+});
+
+it('gates trip navigation by permission independently of role', () => {
+  const tripVisible = (user) => resolveVisibleMenus(allSections, user)
+    .some((section) => section.items.some((item) => item.id === 'trip-management'));
+  expect(tripVisible({ role: 'Account', permissions: ['trip.read'] })).toBe(true);
+  expect(tripVisible({ role: 'AdminIT', permissions: [] })).toBe(false);
+  expect(tripVisible({ role: 'Operation', permissions: [] })).toBe(false);
+});

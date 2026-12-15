@@ -1,0 +1,37 @@
+{
+  "host": "kpattgroup.com",
+  "protocol": "ExplicitTls",
+  "port": 21,
+  "username": "dev-kpatt-frontend@kpattgroup.com",
+  "remoteRoot": "/",
+  "physicalRoot": "/home/kpattgroup/domains/kpattgroup.com/public_html/new-erp/",
+  "productionUrl": "https://kpattgroup.com/new-erp",
+  "credentialPath": "%LOCALAPPDATA%\\KPATT-Deploy\\frontend.credential",
+  "backupDirectory": "deployment-backups",
+  "logDirectory": "deployment-logs",
+  "remoteBaselineManifest": "deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json",
+  "remoteBaselineManifestSha256": "50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f",
+  "previousProductionManifest": "deployment-logs/manifest-20261214T001012Z.json",
+  "previousProductionManifestSha256": "08901ab2749c21d0156677fe934b962b6506b4593f5aaf4e82d3929211cc3634",
+  "releaseCandidateArtifactCount": 41,
+  "nodeInstallationCandidates": [
+    "%NVM_HOME%\\v16.20.2",
+    "%LOCALAPPDATA%\\Author Software\\nvm\\installs\\v16.20.2"
+  ],
+  "winscpAssemblyCandidates": [
+    "%ProgramFiles(x86)%\\WinSCP\\WinSCPnet.dll",
+    "%ProgramFiles%\\WinSCP\\WinSCPnet.dll"
+  ],
+  "requiredEnvironment": {
+    "PUBLIC_URL": "/new-erp",
+    "REACT_APP_SAFETY_API_URL": "https://kpattgroup.com",
+    "REACT_APP_MSAL_REDIRECT_URI": "https://kpattgroup.com/new-erp",
+    "REACT_APP_DEV_MSAL_AUTH": "false",
+    "REACT_APP_DEV_AUTH_BYPASS": "false",
+    "REACT_APP_AUTH_CSRF_HEADER": "X-CSRF-Token"
+  },
+  "requiredUuidEnvironment": [
+    "REACT_APP_MSAL_CLIENT_ID",
+    "REACT_APP_MSAL_TENANT_ID"
+  ]
+}

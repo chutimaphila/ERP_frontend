@@ -52,21 +52,11 @@ describe('Driver binary file service', () => {
   });
 
   it.each([
-    [
-      'criminalrecord',
-      '/api/download/employee_criminalrecord',
-      'criminalrecord_file',
-      'application/pdf'
-    ],
-    [
-      'drivinglicense',
-      '/api/download/employee_drivinglicense',
-      'drivinglicense',
-      'image/jpeg'
-    ]
+    ['criminalrecord', 'application/pdf'],
+    ['drivinglicense', 'image/jpeg']
   ])(
-    'requests %s with its download parameter and preserves the employee code',
-    async (type, path, parameterName, contentType) => {
+    'requests %s through its configured employee document API',
+    async (type, contentType) => {
       const file = new Blob(['synthetic document'], { type: contentType });
       global.driverBinaryMockGet.mockResolvedValue({
         data: file,
@@ -75,10 +65,17 @@ describe('Driver binary file service', () => {
       });
 
       await expect(getDriverEmployeeDocument('000123', type)).resolves.toBe(file);
-      expect(global.driverBinaryMockGet).toHaveBeenCalledWith(path, {
-        params: { [parameterName]: '000123' },
-        responseType: 'blob'
-      });
+      if (type === 'criminalrecord') {
+        expect(global.driverBinaryMockGet).toHaveBeenCalledWith(
+          '/api/download/employee_criminalrecord',
+          { params: { criminalrecord_file: '000123' }, responseType: 'blob' }
+        );
+      } else {
+        expect(global.driverBinaryMockGet).toHaveBeenCalledWith(
+          '/api/download/employee_drivinglicense',
+          { params: { drivinglicense: '000123' }, responseType: 'blob' }
+        );
+      }
     }
   );
 

@@ -13,14 +13,18 @@ const SettingsContext = createContext();
 const defaultSettings = {
   direction: 'ltr',
   responsiveFontSizes: true,
-  theme: THEMES.ONE_DARK
+  theme: THEMES.LIGHT
 };
 
 export function SettingsProvider({ settings, children }) {
-  const [currentSettings, setCurrentSettings] = useState(settings || defaultSettings);
+  const [currentSettings, setCurrentSettings] = useState({
+    ...defaultSettings,
+    ...(settings || {}),
+    theme: THEMES.LIGHT
+  });
 
   const handleSaveSettings = (updatedSettings = {}) => {
-    const mergedSettings = _.merge({}, currentSettings, updatedSettings);
+    const mergedSettings = _.merge({}, currentSettings, updatedSettings, { theme: THEMES.LIGHT });
 
     setCurrentSettings(mergedSettings);
     storeSettings(mergedSettings);

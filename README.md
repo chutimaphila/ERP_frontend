@@ -1,4 +1,4 @@
-# ERP Frontend — SAFE-OP Driver Information
+# NEWERP Frontend
 
 ระบบ Driver Information สำหรับเจ้าหน้าที่ความปลอดภัย (จป.) เชื่อมข้อมูลจาก ERP แบบอ่านอย่างเดียว (Read-only) พัฒนาด้วย React และ Material Kit Pro React
 
@@ -69,6 +69,7 @@ Build output อยู่ใน `build/` ต้องกำหนด HTTPS API o
 ## เอกสารสำหรับนักพัฒนาและ IT
 
 - [คู่มือ Deployment และ IT Handover](docs/it-handover.md)
+- [NEWERP FTPS Deployment](docs/deployment.md)
 - [คู่มือ API Routing](docs/api-routing.md)
 - [คู่มือ Microsoft 365 และ Account Profile](docs/account-profile-api.md)
 
@@ -76,6 +77,6 @@ Build output อยู่ใน `build/` ต้องกำหนด HTTPS API o
 
 ส่งมอบเพื่อให้ IT เตรียม integration ได้ แต่ยังไม่อนุมัติ Production go-live: Backend ใช้ Microsoft ID token challenge/exchange และ session cookie; `STANDALONE_ERP_AUTH_ENABLED=false` และ `ERP_ACCOUNT_ELIGIBILITY_POLICY=deny_all` เป็นค่าเริ่มต้น Production ใช้ registration `TEAMKPNSYSTEM`; Local development ใช้ Development App Registration แยกต่างหาก IT ต้องยืนยัน URL, redirect URI, cookie/CORS/CSRF/session topology และอนุมัตินโยบาย `mapped_user` ก่อนเปิด authentication
 
-Backend เป็นผู้คำนวณ effective permissions; role `Admin`, `AdminIT` และ `Safety` ได้ `driver.read` ส่วน role อื่นถูกปฏิเสธ Frontend route guard เป็นเพียง UX control ไม่ใช่ security boundary Employee File integration ปิดโดยค่าเริ่มต้นและยังรอหลักฐาน/อนุมัติ upstream file access
+Backend เป็นผู้คำนวณ effective permissions; roles แบบ exact/case-sensitive `Account`, `Operation`, `Marketing`, `Maintenance`, `Admin`, `AdminHR`, `Managing Director`, `Safety` และ `AdminIT` ได้ `driver.read` ส่วน role อื่นถูกปฏิเสธ Frontend route guard เป็นเพียง UX control ไม่ใช่ security boundary Employee File integration ปิดโดยค่าเริ่มต้นและยังรอหลักฐาน/อนุมัติ upstream file access
 
 ผล audit วันที่ 2 ธันวาคม 2026: `npm audit` พบ 246 findings (9 low, 129 moderate, 87 high, 21 critical); `npm audit --omit=dev` พบ 239 (9 low, 129 moderate, 80 high, 21 critical) และคืน exit code 1 ตาม findings ห้ามถือว่าการ build ผ่านยืนยันความปลอดภัยของ dependencies ต้องให้ IT/security ตรวจ advisory, dependency path และผลกระทบต่อ shipped bundle ก่อน go-live ไม่มีการรัน `npm audit fix`

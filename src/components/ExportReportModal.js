@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box,
   Button,
   Checkbox,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -17,9 +18,13 @@ import {
   RadioGroup,
   Typography
 } from '@material-ui/core';
+import { Alert } from '@material-ui/lab';
 import { makeStyles } from '@material-ui/core/styles';
 import clsx from 'clsx';
 import { FileText as ExportIcon, Download as DownloadIcon } from 'react-feather';
+import {
+  getPermittedDriverExportColumns
+} from 'src/utils/driverExportPolicy';
 
 const useStyles = makeStyles((theme) => ({
   paper: {
@@ -115,10 +120,37 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'FULL_NAME', label: 'ชื่อ-นามสกุล', defaultChecked: true, group: 'ข้อมูลพนักงาน'
   },
   {
+    key: 'ENGLISH_NAME', label: 'ชื่อ-นามสกุล (อังกฤษ)', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
     key: 'EMPLOYEE_TYPE', label: 'ประเภทพนักงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
   },
   {
     key: 'POSIT', label: 'ตำแหน่ง', defaultChecked: true, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'REGISTOR', label: 'วันที่เริ่มงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'IDENNO', label: 'เลขบัตรประจำตัวประชาชน', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'BDATE', label: 'วันเกิด', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'DRIVER_ADDRESS', label: 'ที่อยู่', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'IDCARD_EXP', label: 'วันหมดอายุบัตรประชาชน', defaultChecked: false, group: 'บัตรประชาชน'
+  },
+  {
+    key: 'BANK_OWNER', label: 'ชื่อบัญชี', defaultChecked: false, group: 'ข้อมูลธนาคาร'
+  },
+  {
+    key: 'BANK_ACCOUNT', label: 'เลขบัญชี', defaultChecked: false, group: 'ข้อมูลธนาคาร'
+  },
+  {
+    key: 'BANK_NAME', label: 'ธนาคาร', defaultChecked: false, group: 'ข้อมูลธนาคาร'
   },
   {
     key: 'DRIVER_LC_NO', label: 'เลขที่ใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
@@ -142,6 +174,12 @@ export const DRIVER_EXPORT_COLUMNS = [
     group: 'ใบขับขี่และสุขภาพ'
   },
   {
+    key: 'DRIVER_LC_ISSUE_LOCA',
+    label: 'นายทะเบียนประจำจังหวัด',
+    defaultChecked: false,
+    group: 'ใบขับขี่และสุขภาพ'
+  },
+  {
     key: 'CUSTOMER_SHORT_NAME', label: 'ชื่อลูกค้า (ย่อ)', defaultChecked: true, group: 'ลูกค้า'
   },
   {
@@ -151,7 +189,7 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'M_CUSTOMER', label: 'รหัสลูกค้า', defaultChecked: true, group: 'ลูกค้า'
   },
   {
-    key: 'VEHICLE_CODES', label: 'รหัสรถ', defaultChecked: false, group: 'ยานพาหนะ'
+    key: 'VEHICLE_CODES', label: 'เบอร์รถ', defaultChecked: false, group: 'ยานพาหนะ'
   },
   {
     key: 'VEHICLE_REGISTRATIONS', label: 'ทะเบียนรถ', defaultChecked: true, group: 'ยานพาหนะ'
@@ -171,57 +209,76 @@ export const DRIVER_EXPORT_COLUMNS = [
 ];
 
 const DRIVER_EXPORT_GROUPS = [
-  'ข้อมูลพนักงาน', 'ใบขับขี่และสุขภาพ', 'ลูกค้า', 'ยานพาหนะ', 'การอัปเดต'
+  'ข้อมูลพนักงาน', 'บัตรประชาชน', 'ข้อมูลธนาคาร', 'ใบขับขี่และสุขภาพ', 'ลูกค้า', 'ยานพาหนะ', 'การอัปเดต'
 ];
 
-function ExportReportModal({
-  open,
-  onClose,
-  selectedCount,
-  filteredCount,
-  onConfirmExport
+export const DRIVER_EXPORT_PROFILE_COLUMNS = [
+  'ENGLISH_NAME', 'IDENNO', 'BDATE', 'DRIVER_ADDRESS', 'IDCARD_EXP',
+  'IDCARD_AVAILABLE', 'BANK_OWNER', 'BANK_ACCOUNT', 'BANK_NAME',
+  'DRIVER_LC_ISSUE_LOCA'
+];
+
+export function ReportColumnDialog({
+  open, onClose, selectedCount, filteredCount, onConfirmExport, permittedColumns,
+  groups, title, subtitle, selectedLabel, unit, filteredScope = 'ALL'
 }) {
   const classes = useStyles();
   const [scope, setScope] = useState('SELECTED');
   const [selectedCols, setSelectedCols] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const permittedColumnKeys = permittedColumns.map((column) => column.key);
 
   useEffect(() => {
     if (open) {
-      setScope(selectedCount > 0 ? 'SELECTED' : 'ALL');
+      setScope(selectedCount > 0 ? 'SELECTED' : filteredScope);
+      setSubmitError('');
       setSelectedCols(
-        DRIVER_EXPORT_COLUMNS.filter((c) => c.defaultChecked).map((c) => c.key)
+        permittedColumns.filter((column) => column.defaultChecked).map((column) => column.key)
       );
     }
-  }, [open, selectedCount]);
+  }, [filteredScope, open, permittedColumns, selectedCount]);
 
   const handleToggleColumn = (key) => {
     setSelectedCols((prev) => (
-      prev.includes(key)
-        ? prev.filter((item) => item !== key)
-        : [...prev, key]
+      !permittedColumnKeys.includes(key)
+        ? prev
+        : prev.includes(key)
+          ? prev.filter((item) => item !== key)
+          : [...prev, key]
     ));
   };
 
   const handleSelectAllCols = () => {
-    if (selectedCols.length === DRIVER_EXPORT_COLUMNS.length) {
+    if (selectedCols.length === permittedColumnKeys.length) {
       setSelectedCols([]);
     } else {
-      setSelectedCols(DRIVER_EXPORT_COLUMNS.map((c) => c.key));
+      setSelectedCols(permittedColumnKeys);
     }
   };
 
-  const handleSubmit = () => {
-    onConfirmExport({
-      scope,
-      columns: selectedCols
-    });
-    onClose();
+  const handleSubmit = async () => {
+    const safeSelectedCols = selectedCols.filter((key) => permittedColumnKeys.includes(key));
+    if (submitting || safeSelectedCols.length === 0) return;
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      await onConfirmExport({
+        scope,
+        columns: safeSelectedCols
+      });
+      onClose();
+    } catch (error) {
+      setSubmitError(error.message || 'ไม่สามารถสร้างรายงานได้ กรุณาลองใหม่');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={submitting ? undefined : onClose}
       maxWidth="sm"
       fullWidth
       PaperProps={{ className: classes.paper }}
@@ -231,10 +288,10 @@ function ExportReportModal({
           <Box className={classes.titleIcon}><ExportIcon /></Box>
           <Box>
             <Typography variant="h6" className={classes.titleText}>
-              ส่งออกรายงานพนักงานขับรถ
+              {title}
             </Typography>
             <Typography variant="body2" className={classes.subtitle}>
-              เลือกรายชื่อและคอลัมน์ที่ต้องการบันทึกเป็นไฟล์ Excel
+              {subtitle}
             </Typography>
           </Box>
         </Box>
@@ -251,13 +308,13 @@ function ExportReportModal({
                 value="SELECTED"
                 disabled={selectedCount === 0}
                 control={<Radio color="primary" />}
-                label={`ส่งออกเฉพาะรายชื่อที่เลือก (${selectedCount} คน)`}
+                label={`${selectedLabel} (${selectedCount} ${unit})`}
               />
               <FormControlLabel
-                className={clsx(classes.scopeOption, scope === 'ALL' && classes.scopeSelected)}
-                value="ALL"
+                className={clsx(classes.scopeOption, scope === filteredScope && classes.scopeSelected)}
+                value={filteredScope}
                 control={<Radio color="primary" />}
-                label={`ส่งออกตามตัวกรองปัจจุบัน (${filteredCount} คน)`}
+                label={`ส่งออกตามตัวกรองปัจจุบัน (${filteredCount} ${unit})`}
               />
             </RadioGroup>
           </FormControl>
@@ -268,7 +325,7 @@ function ExportReportModal({
             <Typography className={classes.stepTitle}>2. คอลัมน์ข้อมูล</Typography>
             <Box display="flex" alignItems="center">
               <Button size="small" color="primary" onClick={handleSelectAllCols}>
-                {selectedCols.length === DRIVER_EXPORT_COLUMNS.length
+                {selectedCols.length === permittedColumnKeys.length
                   ? 'ล้างทั้งหมด'
                   : 'เลือกทุกคอลัมน์'}
               </Button>
@@ -276,17 +333,20 @@ function ExportReportModal({
                 size="small"
                 color="primary"
                 variant="outlined"
-                label={`${selectedCols.length}/${DRIVER_EXPORT_COLUMNS.length}`}
+                label={`${selectedCols.length}/${permittedColumnKeys.length}`}
               />
             </Box>
           </Box>
-          <Grid container spacing={1.5}>
-            {DRIVER_EXPORT_GROUPS.map((group) => (
-              <Grid item xs={12} sm={6} key={group}>
-                <Box className={classes.columnGroup}>
-                  <Typography className={classes.groupTitle}>{group}</Typography>
-                  <FormGroup>
-                    {DRIVER_EXPORT_COLUMNS.filter((col) => col.group === group).map((col) => (
+          <Grid container spacing={0}>
+            {groups.map((group) => {
+              const groupColumns = permittedColumns.filter((column) => column.group === group);
+              if (groupColumns.length === 0) return null;
+              return (
+                <Grid item xs={12} sm={6} key={group}>
+                  <Box className={classes.columnGroup}>
+                    <Typography className={classes.groupTitle}>{group}</Typography>
+                    <FormGroup>
+                    {groupColumns.map((col) => (
                       <FormControlLabel
                         key={col.key}
                         className={clsx(
@@ -303,36 +363,81 @@ function ExportReportModal({
                         label={col.label}
                       />
                     ))}
-                  </FormGroup>
-                </Box>
-              </Grid>
-            ))}
+                    </FormGroup>
+                  </Box>
+                </Grid>
+              );
+            })}
           </Grid>
+          {submitError && (
+            <Box mt={2}>
+              <Alert severity="error">{submitError}</Alert>
+            </Box>
+          )}
         </Box>
       </DialogContent>
       <DialogActions className={classes.actions}>
-        <Button className={classes.cancelButton} onClick={onClose}>ยกเลิก</Button>
+        <Button
+          className={classes.cancelButton}
+          onClick={onClose}
+          disabled={submitting}
+        >
+          ยกเลิก
+        </Button>
         <Button
           className={classes.submitButton}
           variant="contained"
           color="primary"
-          disabled={selectedCols.length === 0}
+          disabled={selectedCols.length === 0 || submitting}
           onClick={handleSubmit}
-          startIcon={<DownloadIcon size={16} />}
+          startIcon={submitting ? <CircularProgress size={16} /> : <DownloadIcon size={16} />}
         >
-          ดาวน์โหลดไฟล์ Excel
+          {submitting ? 'กำลังเตรียมรายงาน...' : 'ดาวน์โหลดไฟล์ Excel'}
         </Button>
       </DialogActions>
     </Dialog>
   );
 }
 
+function ExportReportModal({ canReadSensitive = false, ...props }) {
+  const permittedColumns = useMemo(() => getPermittedDriverExportColumns(
+    DRIVER_EXPORT_COLUMNS, canReadSensitive
+  ), [canReadSensitive]);
+  return (
+    <ReportColumnDialog
+      {...props}
+      permittedColumns={permittedColumns}
+      groups={DRIVER_EXPORT_GROUPS}
+      title="ส่งออกรายงานพนักงานขับรถ"
+      subtitle="ส่งออกรายงานพนักงานขับรถ"
+      selectedLabel="ส่งออกเฉพาะรายชื่อที่เลือก"
+      unit="คน"
+    />
+  );
+}
+
+ReportColumnDialog.propTypes = {
+  open: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  selectedCount: PropTypes.number.isRequired,
+  filteredCount: PropTypes.number.isRequired,
+  onConfirmExport: PropTypes.func.isRequired,
+  permittedColumns: PropTypes.arrayOf(PropTypes.object).isRequired,
+  groups: PropTypes.arrayOf(PropTypes.string).isRequired,
+  title: PropTypes.string.isRequired,
+  subtitle: PropTypes.string.isRequired,
+  selectedLabel: PropTypes.string.isRequired,
+  unit: PropTypes.string.isRequired,
+  filteredScope: PropTypes.string
+};
+
 ExportReportModal.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   selectedCount: PropTypes.number.isRequired,
   filteredCount: PropTypes.number.isRequired,
-  onConfirmExport: PropTypes.func.isRequired
+  onConfirmExport: PropTypes.func.isRequired,
+  canReadSensitive: PropTypes.bool
 };
 
 export default ExportReportModal;

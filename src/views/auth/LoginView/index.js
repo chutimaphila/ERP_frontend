@@ -37,10 +37,7 @@ const useStyles = makeStyles((theme) => ({
     minHeight: '100vh',
     display: 'flex',
     flexDirection: 'column',
-    background:
-      theme.palette.type === 'dark'
-        ? 'radial-gradient(circle at 12% 50%, #1d3045 0, #141625 42%, #10121d 100%)'
-        : 'radial-gradient(circle at 12% 50%, #e8f2f6 0, #f4f6f8 45%, #edf1f5 100%)',
+    background: 'radial-gradient(circle at 12% 50%, #e8f2f6 0, #f4f6f8 45%, #edf1f5 100%)',
     color: theme.palette.text.primary,
     padding: theme.spacing(0, 0, 1)
   },

@@ -1,0 +1,11 @@
+Options -MultiViews
+RewriteEngine On
+RewriteBase /new-erp/
+
+# API requests must stay with the Backend router and never receive the SPA shell.
+RewriteRule ^api(?:/|$) - [L,NC]
+
+# Serve existing files and directories; route only frontend navigation to the SPA.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]

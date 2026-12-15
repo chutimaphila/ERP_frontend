@@ -1,5 +1,9 @@
 import { DRIVER_EXPORT_COLUMNS } from 'src/components/ExportReportModal';
+import { buildDriverAddress, buildEnglishFullName } from 'src/services/driverService';
 import { evaluateLicense } from 'src/utils/expiryDate';
+import { formatDateToAD } from 'src/utils/dateConverter';
+import { sanitizeDriverExportColumnKeys } from 'src/utils/driverExportPolicy';
+import { downloadWorkbook, workbookBlob } from 'src/utils/xlsxExport';
 
 function buildFullName(driver = {}) {
   if (driver.FULL_NAME && String(driver.FULL_NAME).trim()) {
@@ -31,11 +35,26 @@ function getDriverExportValue(driver = {}, key) {
   switch (key) {
     case 'FULL_NAME':
       return buildFullName(driver);
+    case 'ENGLISH_NAME':
+      return buildEnglishFullName(driver);
+    case 'DRIVER_ADDRESS':
+      return buildDriverAddress(driver);
+    case 'IDCARD_AVAILABLE':
+      if (driver.IDCARD_AVAILABLE == null) return '-';
+      return driver.IDCARD_AVAILABLE ? 'มีเอกสาร' : 'ไม่มีเอกสาร';
+    case 'CRIMINALRECORD_AVAILABLE':
+      if (driver.CRIMINALRECORD_AVAILABLE == null) return '-';
+      return driver.CRIMINALRECORD_AVAILABLE ? 'มีเอกสาร' : 'ไม่มีเอกสาร';
     case 'LICENSE_STATUS': {
       const status = evaluateLicense(driver.DRIVER_LC_EXP);
       return status.code === 'VALID' ? 'ปกติ' : status.label;
     }
     default:
+      if ([
+        'REGISTOR', 'BDATE', 'IDCARD_EXP', 'DRIVER_LC_EXP', 'HEALTHCHECKUP_DATE', 'UDATE'
+      ].includes(key)) {
+        return formatDateToAD(driver[key], { preserveTime: key === 'UDATE' });
+      }
       return driver[key] !== undefined && driver[key] !== null && String(driver[key]).trim() !== ''
         ? String(driver[key]).trim()
         : '-';
@@ -56,8 +75,15 @@ function escapeHtml(value) {
     .replace(/\r?\n/g, '<br/>');
 }
 
-export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
-  const activeColumns = DRIVER_EXPORT_COLUMNS.filter((col) => selectedColumnKeys.includes(col.key));
+export function buildDriverExportHtml(
+  drivers = [], selectedColumnKeys = [], canReadSensitive = false
+) {
+  const permittedKeys = sanitizeDriverExportColumnKeys(
+    selectedColumnKeys,
+    DRIVER_EXPORT_COLUMNS,
+    canReadSensitive
+  );
+  const activeColumns = DRIVER_EXPORT_COLUMNS.filter((col) => permittedKeys.includes(col.key));
 
   const headers = ['ลำดับ', ...activeColumns.map((col) => col.label)];
 
@@ -82,7 +108,7 @@ export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
     })
     .join('');
 
-  const excelTemplate = `
+  return `
     <html xmlns:o="urn:schemas-microsoft-com:office:office"
           xmlns:x="urn:schemas-microsoft-com:office:excel"
           xmlns="http://www.w3.org/TR/REC-html40">
@@ -97,23 +123,34 @@ export function exportDriversToExcel(drivers = [], selectedColumnKeys = []) {
       </body>
     </html>
   `;
+}
 
-  // เพิ่ม BOM (\uFEFF) เพื่อให้ Excel อ่านภาษาไทยถูกต้องทันที
-  const blob = new Blob(['\uFEFF', excelTemplate], {
-    type: 'application/vnd.ms-excel;charset=utf-8;'
-  });
+export async function exportDriversToExcel(
+  drivers = [],
+  selectedColumnKeys = [],
+  { canReadSensitive = false } = {}
+) {
+  const permittedKeys = sanitizeDriverExportColumnKeys(
+    selectedColumnKeys, DRIVER_EXPORT_COLUMNS, canReadSensitive
+  );
+  const activeColumns = DRIVER_EXPORT_COLUMNS.filter((column) => (
+    permittedKeys.includes(column.key)
+  ));
+  const rows = [
+    ['ลำดับ', ...activeColumns.map((column) => column.label)],
+    ...drivers.map((driver, index) => [
+      index + 1,
+      ...activeColumns.map((column) => protectSpreadsheetFormula(
+        getDriverExportValue(driver, column.key)
+      ))
+    ])
+  ];
+  const blob = await workbookBlob(rows, 'พนักงานขับรถ');
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  const fileName = `Driver_Registry_${todayStr}.xls`;
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', fileName);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  const fileName = `Driver_Registry_${todayStr}.xlsx`;
+  downloadWorkbook(blob, fileName);
+  return blob;
 }
 
 export default exportDriversToExcel;

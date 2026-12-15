@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import clsx from 'clsx';
 import { useDropzone } from 'react-dropzone';
 import PerfectScrollbar from 'react-perfect-scrollbar';
+import { getPublicAssetPath } from 'src/config';
 import {
   Box,
   Button,
@@ -93,7 +94,7 @@ function FilesDropzone({ className, ...rest }) {
           <img
             alt="Select file"
             className={classes.image}
-            src="/static/images/undraw_add_file2_gvbb.svg"
+            src={getPublicAssetPath('static/images/undraw_add_file2_gvbb.svg')}
           />
         </div>
         <div>

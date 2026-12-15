@@ -5,6 +5,7 @@ import PerfectScrollbar from 'react-perfect-scrollbar';
 import PropTypes from 'prop-types';
 import {
   Box,
+  Collapse,
   Divider,
   Drawer,
   Hidden,
@@ -16,13 +17,18 @@ import {
 } from '@material-ui/core';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import ExpandLessIcon from '@material-ui/icons/ExpandLess';
-import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
-import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
-import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
 import Logo from 'src/components/Logo';
-import useCurrentAppUser from 'src/auth/useCurrentAppUser';
-import { canReadDriverInformation, canReadVehicleInspection } from 'src/utils/permissions';
+import sharedModuleSections from 'src/config/navigation/sharedModules';
+import departmentModuleSections from 'src/config/navigation/departmentModules';
+import useNavigationProfile from 'src/hooks/useNavigationProfile';
+import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
+import resolveVisibleMenus from 'src/utils/resolveVisibleMenus';
+import getSidebarNavigationSections from 'src/utils/getSidebarNavigationSections';
 import NavItem from './NavItem';
+import {
+  DESKTOP_NAV_COLLAPSED_WIDTH,
+  DESKTOP_NAV_EXPANDED_WIDTH
+} from '../layoutConstants';
 
 const useStyles = makeStyles((theme) => ({
   mobileDrawer: {
@@ -44,7 +50,7 @@ const useStyles = makeStyles((theme) => ({
     textTransform: 'uppercase'
   },
   desktopDrawer: {
-    width: 256,
+    width: DESKTOP_NAV_EXPANDED_WIDTH,
     top: 0,
     height: '100%',
     zIndex: 1301,
@@ -57,7 +63,7 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   desktopDrawerCollapsed: {
-    width: 72,
+    width: DESKTOP_NAV_COLLAPSED_WIDTH,
     top: 0,
     height: '100%',
     overflowX: 'hidden',
@@ -72,14 +78,28 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-function NavBar({ openMobile, onMobileClose, collapsed }) {
+function NavBar({
+  openMobile,
+  onMobileClose,
+  collapsed
+}) {
   const classes = useStyles();
   const location = useLocation();
-  const [isSectionExpanded, setSectionExpanded] = React.useState(true);
-  const [isMaintenanceExpanded, setMaintenanceExpanded] = React.useState(true);
-  const currentUser = useCurrentAppUser();
-  const canOpenDriverInformation = canReadDriverInformation(currentUser);
-  const canOpenVehicleInspection = canReadVehicleInspection(currentUser);
+  // Keep the route registry intact; this filters only the visible Sidebar data.
+  const { user, profileReady } = useNavigationProfile();
+  const { effectiveUser, isPreviewActive } = useNavigationPreview();
+  const navigationUser = isPreviewActive ? effectiveUser : user;
+  const allNavigationSections = getSidebarNavigationSections(
+    sharedModuleSections,
+    departmentModuleSections,
+    profileReady && navigationUser?.role === 'AdminIT'
+  );
+  const navigationSections = resolveVisibleMenus(allNavigationSections, navigationUser, {
+    profileLoading: !profileReady
+  });
+  const [expandedSections, setExpandedSections] = React.useState(() => (
+    allNavigationSections.reduce((sections, section) => ({ ...sections, [section.id]: true }), {})
+  ));
 
   useEffect(() => {
     if (openMobile && onMobileClose) onMobileClose();
@@ -87,32 +107,12 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
-  const driverRegistryLink = (
-    <NavItem
-      depth={0}
-      href="/app/safety/drivers"
-      icon={DriveEtaOutlinedIcon}
-      title="ข้อมูลพนักงานขับรถ"
-    />
-  );
-
-  const vehicleInspectionLink = (
-    <NavItem
-      depth={0}
-      href="/app/vehicle-inspection"
-      icon={EventOutlinedIcon}
-      title="รอบการตรวจเช็ค"
-    />
-  );
-
-  const vehicleInspectionHistoryLink = (
-    <NavItem
-      depth={0}
-      href="/app/vehicle-inspection/history"
-      icon={HistoryOutlinedIcon}
-      title="ประวัติการตรวจ"
-    />
-  );
+  const toggleSection = (sectionId) => {
+    setExpandedSections((sections) => ({
+      ...sections,
+      [sectionId]: !sections[sectionId]
+    }));
+  };
 
   const content = (
     <Box height="100%" display="flex" flexDirection="column">
@@ -132,38 +132,43 @@ function NavBar({ openMobile, onMobileClose, collapsed }) {
         </Box>
         {!collapsed && <Divider />}
         <Box p={collapsed ? 1 : 2}>
-          <List disablePadding>
-            {canOpenDriverInformation && !collapsed && (
-              <IconButton
-                className={classes.sectionButton}
-                aria-label="Toggle SAFETY section"
-                onClick={() => setSectionExpanded((expanded) => !expanded)}
-              >
-                <ListSubheader disableGutters disableSticky className={classes.sectionTitle}>
-                  SAFETY
-                </ListSubheader>
-                {isSectionExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-              </IconButton>
-            )}
-            {canOpenDriverInformation && ((!collapsed && isSectionExpanded) || collapsed)
-              ? driverRegistryLink : null}
-            {canOpenVehicleInspection && !collapsed && (
-              <IconButton
-                className={classes.sectionButton}
-                aria-label="Toggle MAINTENANCE section"
-                onClick={() => setMaintenanceExpanded((expanded) => !expanded)}
-              >
-                <ListSubheader disableGutters disableSticky className={classes.sectionTitle}>
-                  MAINTENANCE
-                </ListSubheader>
-                {isMaintenanceExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-              </IconButton>
-            )}
-            {canOpenVehicleInspection && ((!collapsed && isMaintenanceExpanded) || collapsed)
-              ? vehicleInspectionLink : null}
-            {canOpenVehicleInspection && ((!collapsed && isMaintenanceExpanded) || collapsed)
-              ? vehicleInspectionHistoryLink : null}
-          </List>
+          {navigationSections.map((section) => {
+            const isExpanded = Boolean(expandedSections[section.id]);
+            const isVisible = collapsed || isExpanded;
+            const sectionListId = `navigation-${section.id}`;
+
+            return (
+              <Box key={section.id}>
+                {!collapsed && (
+                  <IconButton
+                    className={classes.sectionButton}
+                    aria-controls={sectionListId}
+                    aria-expanded={isExpanded}
+                    aria-label={`Toggle ${section.title} section`}
+                    onClick={() => toggleSection(section.id)}
+                  >
+                    <ListSubheader disableGutters disableSticky className={classes.sectionTitle}>
+                      {section.title}
+                    </ListSubheader>
+                    {isExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+                  </IconButton>
+                )}
+                <Collapse in={isVisible} timeout="auto" unmountOnExit={!collapsed}>
+                  <List disablePadding id={sectionListId}>
+                    {section.items.map((item) => (
+                      <NavItem
+                        key={item.id}
+                        depth={0}
+                        href={item.path}
+                        icon={item.icon}
+                        title={item.title}
+                      />
+                    ))}
+                  </List>
+                </Collapse>
+              </Box>
+            );
+          })}
         </Box>
       </PerfectScrollbar>
     </Box>

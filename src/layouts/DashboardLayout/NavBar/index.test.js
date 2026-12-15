@@ -1,12 +1,19 @@
 /* global afterEach, beforeEach, describe, expect, it, jest */
 import React from 'react';
 import ReactDOM from 'react-dom';
+import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
-import useCurrentAppUser from 'src/auth/useCurrentAppUser';
+import { useLocation } from 'react-router';
+import { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
+import useNavigationProfile from 'src/hooks/useNavigationProfile';
+import {
+  NavigationPreviewProvider,
+  useNavigationPreview
+} from 'src/context/NavigationPreviewContext';
 import NavBar from './index';
 
-jest.mock('src/auth/useCurrentAppUser', () => jest.fn());
 jest.mock('src/components/Logo', () => () => null);
+jest.mock('src/hooks/useNavigationProfile', () => jest.fn());
 jest.mock('./NavItem', () => ({ href, title }) => <a href={href}>{title}</a>);
 jest.mock('react-perfect-scrollbar', () => ({ children }) => <div>{children}</div>);
 jest.mock('@material-ui/core', () => {
@@ -14,6 +21,7 @@ jest.mock('@material-ui/core', () => {
   const passthrough = ({ children }) => mockReact.createElement('div', null, children);
   return {
     Box: passthrough,
+    Collapse: ({ children, in: isOpen }) => (isOpen ? passthrough({ children }) : null),
     Divider: () => null,
     Drawer: passthrough,
     Hidden: passthrough,
@@ -25,10 +33,50 @@ jest.mock('@material-ui/core', () => {
   };
 });
 
-describe('Driver Information navigation permission rendering', () => {
+let pageMountCount = 0;
+
+function PreviewNavigationActions() {
+  const { applyPreview, exitPreview } = useNavigationPreview();
+  return (
+    <>
+      {KNOWN_OFFICE_ROLES.map((role) => (
+        <button
+          key={role}
+          type="button"
+          data-preview-role={role}
+          onClick={() => applyPreview(role, 'Senoir')}
+        >
+          Apply
+          {' '}
+          {role}
+          {' '}
+          preview
+        </button>
+      ))}
+      <button type="button" data-preview-exit onClick={exitPreview}>Exit preview</button>
+      <CurrentRouteProbe />
+    </>
+  );
+}
+
+function CurrentRouteProbe() {
+  const location = useLocation();
+  return <span data-current-route>{location.pathname}</span>;
+}
+
+function PageLifecycleProbe() {
+  React.useEffect(() => { pageMountCount += 1; }, []);
+  return <span data-page-lifecycle="preserved">Current page state</span>;
+}
+
+describe('ERP navigation rendering', () => {
   let container;
 
   beforeEach(() => {
+    useNavigationProfile.mockReturnValue({
+      user: { role: 'AdminHR', posit: 'Manager' },
+      profileReady: true
+    });
     container = document.createElement('div');
     document.body.appendChild(container);
   });
@@ -38,35 +86,199 @@ describe('Driver Information navigation permission rendering', () => {
     container.remove();
   });
 
-  it('renders the Driver Information link only when driver.read is granted by Backend profile', () => {
-    useCurrentAppUser.mockReturnValue({ permissions: ['driver.read'] });
+  it('shows the role-mapped department and approved shared menu entries', () => {
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
-    expect(container.querySelector('a[href="/app/safety/drivers"]')).not.toBeNull();
-
-    useCurrentAppUser.mockReturnValue({ permissions: [] });
-    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
-    expect(container.querySelector('a[href="/app/safety/drivers"]')).toBeNull();
+    const navigationPaths = Array.from(container.querySelectorAll('a'))
+      .map((link) => link.getAttribute('href'))
+      .filter((path) => path.startsWith('/app/'));
+    expect(navigationPaths.filter((path) => path === '/app/master-data/drivers')).toHaveLength(2);
+    expect(new Set(navigationPaths).size).toBe(2);
+    expect(container.textContent).toContain('MASTER DATA');
+    expect(container.textContent).not.toContain('DOCUMENT SERVICES');
+    expect(container.textContent).not.toContain('KPI MANAGEMENT');
+    expect(container.textContent).not.toContain('HR & GA');
+    expect(container.textContent).not.toContain('OPERATION CONTROL');
+    expect(container.textContent).not.toContain('MAINTENANCE');
+    expect(container.textContent).not.toContain('SAFETY');
+    expect(container.textContent).not.toContain('MANAGING DIRECTOR');
+    expect(navigationPaths).not.toContain('/app/hr-ga/fuel');
+    expect(navigationPaths).not.toContain('/app/kpi-management/evaluations');
+    expect(navigationPaths).not.toContain('/app/kpi-management/criteria');
+    expect(navigationPaths).toHaveLength(4);
   });
 
-  it('renders Vehicle Inspection only when vehicle.read is granted by Backend profile', () => {
-    useCurrentAppUser.mockReturnValue({ permissions: ['vehicle.read'] });
-    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
-    expect(container.querySelector('a[href="/app/vehicle-inspection"]')).not.toBeNull();
-    expect(container.querySelector('a[href="/app/vehicle-inspection/history"]')).not.toBeNull();
-    expect(container.textContent).toContain('MAINTENANCE');
-    expect(container.textContent).toContain('ประวัติการตรวจ');
-
-    useCurrentAppUser.mockReturnValue({ permissions: ['driver.read'] });
-    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
-    expect(container.querySelector('a[href="/app/vehicle-inspection"]')).toBeNull();
-    expect(container.querySelector('a[href="/app/vehicle-inspection/history"]')).toBeNull();
-    expect(container.querySelector('a[href="/app/safety/drivers"]')).not.toBeNull();
+  it('hides HR & GA for Admin and AdminHR', () => {
+    ['Admin', 'AdminHR'].forEach((role) => {
+      useNavigationProfile.mockReturnValue({ user: { role }, profileReady: true });
+      ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+      expect(container.textContent).not.toContain('HR & GA');
+      expect(container.querySelectorAll('a[href="/app/hr-ga/fuel"]')).toHaveLength(0);
+      ReactDOM.unmountComponentAtNode(container);
+    });
   });
 
-  it('hides protected navigation while the profile permissions are unresolved', () => {
-    useCurrentAppUser.mockReturnValue(null);
+  it('shows all configured sections and menu entries to AdminIT', () => {
+    useNavigationProfile.mockReturnValue({ user: { role: 'AdminIT' }, profileReady: true });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
-    expect(container.querySelector('a[href="/app/vehicle-inspection"]')).toBeNull();
-    expect(container.querySelector('a[href="/app/safety/drivers"]')).toBeNull();
+    const navigationPaths = Array.from(container.querySelectorAll('a'))
+      .map((link) => link.getAttribute('href'))
+      .filter((path) => path.startsWith('/app/'));
+
+    expect(new Set(navigationPaths)).toHaveProperty('size', 16);
+    expect(navigationPaths).toHaveLength(32);
+    [
+      'MASTER DATA', 'KPI MANAGEMENT', 'HR & GA',
+      'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
+    ].forEach((sectionTitle) => expect(container.textContent).toContain(sectionTitle));
+    expect(navigationPaths).toContain('/app/kpi/evaluation');
+    expect(navigationPaths).toContain('/app/kpi/criteria');
+  });
+
+  it('removes AdminIT-only menu visibility when the profile changes or logs out', () => {
+    useNavigationProfile.mockReturnValue({ user: { role: 'AdminIT' }, profileReady: true });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.querySelectorAll('a[href="/app/kpi/evaluation"]')).toHaveLength(2);
+
+    useNavigationProfile.mockReturnValue({
+      user: { role: 'Admin', posit: 'Staff' },
+      profileReady: true
+    });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.textContent).not.toContain('HR & GA');
+    expect(container.textContent).not.toContain('OPERATION CONTROL');
+    expect(container.querySelectorAll('a[href="/app/kpi/evaluation"]')).toHaveLength(0);
+
+    useNavigationProfile.mockReturnValue({ user: null, profileReady: false });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.textContent).not.toContain('HR & GA');
+    expect(container.textContent).not.toContain('OPERATION CONTROL');
+    expect(container.querySelectorAll('a[href="/app/kpi/evaluation"]')).toHaveLength(0);
+  });
+
+  it('resolves preview navigation through the existing policy and restores AdminIT menus on exit', () => {
+    useNavigationProfile.mockReturnValue({
+      user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
+      profileReady: true
+    });
+    ReactDOM.render(
+      <MemoryRouter>
+        <NavigationPreviewProvider>
+          <PreviewNavigationActions />
+          <NavBar />
+        </NavigationPreviewProvider>
+      </MemoryRouter>,
+      container
+    );
+
+    expect(container.textContent).toContain('MANAGING DIRECTOR');
+    expect(container.querySelector('[data-current-route]').textContent).toBe('/');
+    container.querySelector('[data-preview-role="Operation"]').click();
+    expect(container.textContent).toContain('OPERATION CONTROL');
+    expect(container.textContent).not.toContain('MANAGING DIRECTOR');
+    expect(container.querySelector('[data-current-route]').textContent).toBe('/');
+
+    container.querySelector('[data-preview-exit]').click();
+    expect(container.textContent).toContain('MANAGING DIRECTOR');
+    expect(container.textContent).toContain('OPERATION CONTROL');
+  });
+
+  it('keeps the current page mounted while preview navigation changes', () => {
+    pageMountCount = 0;
+    useNavigationProfile.mockReturnValue({
+      user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
+      profileReady: true
+    });
+    act(() => {
+      ReactDOM.render(
+        <MemoryRouter>
+          <NavigationPreviewProvider>
+            <PreviewNavigationActions />
+            <PageLifecycleProbe />
+            <NavBar />
+          </NavigationPreviewProvider>
+        </MemoryRouter>,
+        container
+      );
+    });
+    expect(pageMountCount).toBe(1);
+
+    act(() => container.querySelector('[data-preview-role="Safety"]').click());
+    expect(pageMountCount).toBe(1);
+    expect(container.querySelector('[data-page-lifecycle="preserved"]')).not.toBeNull();
+  });
+
+  it('matches each supported preview role to its configured menu count', () => {
+    const expectedMenuCounts = {
+      Account: 2,
+      Operation: 4,
+      Marketing: 2,
+      Maintenance: 2,
+      Admin: 2,
+      AdminHR: 2,
+      'Managing Director': 2,
+      Safety: 2,
+      AdminIT: 16
+    };
+    useNavigationProfile.mockReturnValue({
+      user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
+      profileReady: true
+    });
+    ReactDOM.render(
+      <MemoryRouter>
+        <NavigationPreviewProvider>
+          <PreviewNavigationActions />
+          <NavBar />
+        </NavigationPreviewProvider>
+      </MemoryRouter>,
+      container
+    );
+
+    Object.keys(expectedMenuCounts).forEach((role) => {
+      container.querySelector(`[data-preview-role="${role}"]`).click();
+      const paths = Array.from(container.querySelectorAll('a'))
+        .map((link) => link.getAttribute('href'))
+        .filter((path) => path.startsWith('/app/'));
+      expect(new Set(paths).size).toBe(expectedMenuCounts[role]);
+      expect(container.querySelector('[data-current-route]').textContent).toBe('/');
+    });
+  });
+
+  it('hides department sections while profile is loading or role is unknown', () => {
+    useNavigationProfile.mockReturnValue({
+      user: { role: 'AdminHR' },
+      profileReady: false
+    });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.textContent).not.toContain('HR & GA');
+
+    useNavigationProfile.mockReturnValue({ user: { role: 'unmapped' }, profileReady: true });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(container.textContent).not.toContain('HR & GA');
+    expect(container.textContent).not.toContain('DOCUMENT SERVICES');
+  });
+
+  it('collapses a section without hiding links in other sections', () => {
+    useNavigationProfile.mockReturnValue({ user: { role: 'Operation' }, profileReady: true });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    const masterSectionToggle = Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('MASTER DATA'));
+
+    masterSectionToggle.click();
+
+    expect(container.querySelectorAll('a[href="/app/master-data/employees"]')).toHaveLength(0);
+    expect(container.querySelectorAll('a[href="/app/document-services/center"]')).toHaveLength(0);
+    expect(container.querySelectorAll('a[href="/app/operation-control/booking"]')).toHaveLength(2);
+  });
+
+  it('collapses a department section without hiding shared navigation links', () => {
+    useNavigationProfile.mockReturnValue({ user: { role: 'Operation' }, profileReady: true });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    const operationSectionToggle = Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('OPERATION CONTROL'));
+
+    operationSectionToggle.click();
+
+    expect(container.querySelectorAll('a[href="/app/operation-control/booking"]')).toHaveLength(0);
+    expect(container.querySelectorAll('a[href="/app/master-data/drivers"]')).toHaveLength(2);
   });
 });

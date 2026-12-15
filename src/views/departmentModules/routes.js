@@ -1,0 +1,22 @@
+import React, { lazy } from 'react';
+import { departmentModuleItems } from 'src/config/navigation/departmentModules';
+
+const ModulePlaceholderPage = lazy(() => import('src/views/sharedModules/ModulePlaceholderPage'));
+
+// Modules that already have a real page; every other entry stays a placeholder.
+const modulePages = {
+  booking: lazy(() => import('src/views/departmentModules/BookingView')),
+  'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView'))
+};
+
+const departmentModuleRoutes = departmentModuleItems.map((module) => {
+  const ModulePage = modulePages[module.id] || ModulePlaceholderPage;
+  return {
+    exact: true,
+    path: module.path,
+    component: (props) => <ModulePage {...props} module={module} />,
+    moduleId: module.id
+  };
+});
+
+export default departmentModuleRoutes;
