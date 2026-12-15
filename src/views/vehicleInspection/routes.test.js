@@ -17,13 +17,14 @@ describe('Vehicle Inspection routes', () => {
   it('uses the persisted workflow as the home and keeps dev-only previews separate', () => {
     const routes = loadRoutesForEnvironment('development');
 
-    expect(routes).toHaveLength(10);
+    expect(routes).toHaveLength(11);
     expect(routes[0].path).toBe('/app/vehicle-inspection');
     expect(routes[0].exact).toBe(true);
     expect(routes[0].guard).toBeDefined();
     expect(routes[0].component).toBeDefined();
     expect(routes.map((route) => route.path)).toEqual([
       '/app/vehicle-inspection',
+      '/app/vehicle-inspection/rounds/:roundId/plan',
       '/app/vehicle-inspection/history',
       '/app/vehicle-inspection/history/cycles/:cycleId/factories/:factoryId',
       '/app/vehicle-inspection/history/:inspectionId/edit',
@@ -34,7 +35,7 @@ describe('Vehicle Inspection routes', () => {
       '/app/vehicle-inspection/preview',
       '/app/vehicle-inspection/workflow-preview'
     ]);
-    routes.slice(0, 7).forEach((route) => {
+    routes.slice(0, 8).forEach((route) => {
       expect(route.exact).toBe(true);
       expect(route.guard).toBeDefined();
       expect(route.component).toBeDefined();
@@ -46,10 +47,11 @@ describe('Vehicle Inspection routes', () => {
     'registers the official and history routes, but no synthetic preview routes for NODE_ENV=%s',
     (environment) => {
       const routes = loadRoutesForEnvironment(environment);
-      expect(routes).toHaveLength(7);
+      expect(routes).toHaveLength(8);
       expect(routes[0].path).toBe('/app/vehicle-inspection');
       expect(routes.map((route) => route.path)).toEqual([
         '/app/vehicle-inspection',
+        '/app/vehicle-inspection/rounds/:roundId/plan',
         '/app/vehicle-inspection/history',
         '/app/vehicle-inspection/history/cycles/:cycleId/factories/:factoryId',
         '/app/vehicle-inspection/history/:inspectionId/edit',

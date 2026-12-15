@@ -67,6 +67,21 @@ export const updateInspection = (body, csrfToken) => post('/api/vehicle-inspecti
 
 export const deleteInspection = (id, csrfToken) => post('/api/vehicle-inspection/inspections/delete', { id }, csrfToken);
 
+/** Appointments, X/Y progress per planned factory and the "outside plan" group of a round. */
+export const getPlan = (roundId) => get('/api/vehicle-inspection/plan', { roundId });
+
+export const createAppointment = (body, csrfToken) => post(
+  '/api/vehicle-inspection/plan/appointments/create', body, csrfToken
+);
+
+export const updateAppointment = (body, csrfToken) => post(
+  '/api/vehicle-inspection/plan/appointments/update', body, csrfToken
+);
+
+export const deleteAppointment = (id, csrfToken) => post(
+  '/api/vehicle-inspection/plan/appointments/delete', { id }, csrfToken
+);
+
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

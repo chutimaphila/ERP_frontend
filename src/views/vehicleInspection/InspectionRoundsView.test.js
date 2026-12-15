@@ -13,6 +13,7 @@ jest.mock('src/services/vehicleInspectionRecordService', () => ({
   listRounds: jest.fn()
 }));
 jest.mock('./useInspectionSession', () => jest.fn());
+jest.mock('react-router-dom', () => ({ useHistory: () => ({ push: jest.fn() }) }));
 
 // Same shape as GET /api/vehicle-inspection/rounds: this year round 1 open, round 2 closed,
 // last year round 4 closed with a vehicle still pending correction.

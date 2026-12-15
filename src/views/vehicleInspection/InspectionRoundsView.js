@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
+import { useHistory } from 'react-router-dom';
 import {
   Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider,
@@ -138,6 +139,7 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function InspectionRoundsView({ onSelectRound }) {
+  const history = useHistory();
   const classes = useStyles();
   const currentYear = getInspectionYear();
   const { csrfToken, canWrite } = useInspectionSession();
@@ -406,6 +408,16 @@ function InspectionRoundsView({ onSelectRound }) {
                           aria-label={`เข้าสู่รอบการตรวจ ${round.title}`}
                         >
                           เข้าสู่รอบการตรวจ&nbsp; →
+                        </Button>
+                        <Button
+                          className={classes.filterActions}
+                          color="primary"
+                          variant="outlined"
+                          fullWidth
+                          onClick={() => history.push(`/app/vehicle-inspection/rounds/${round.id}/plan`)}
+                          aria-label={`แผนตรวจ ${round.title}`}
+                        >
+                          แผนตรวจและความคืบหน้า
                         </Button>
                         {canWrite && round.roundStatus === 'open' && (
                           <Button
