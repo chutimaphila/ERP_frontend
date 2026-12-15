@@ -6,14 +6,16 @@ export const STATUS_LABELS = {
   confirmed: 'ยืนยันแล้ว',
   missed: 'ไม่ได้สแกน',
   pending: 'รอสแกน',
-  unlocked: 'ปลดล็อกแล้ว · รอคนขับสแกน'
+  unlocked: 'ปลดล็อกแล้ว · รอคนขับสแกน',
+  cut: 'ตัดเที่ยว · ไม่นับ'
 };
 
 export const STATUS_COLORS = {
   confirmed: { color: '#15803d', background: '#ecfdf5' },
   missed: { color: '#b91c1c', background: '#fef2f2' },
   pending: { color: '#475569', background: '#f1f5f9' },
-  unlocked: { color: '#5b21b6', background: '#ede9fe' }
+  unlocked: { color: '#5b21b6', background: '#ede9fe' },
+  cut: { color: '#92400e', background: '#fef3c7' }
 };
 
 const ERROR_MESSAGES = {
@@ -23,6 +25,9 @@ const ERROR_MESSAGES = {
   TRIP_STILL_OPEN: 'รอบนี้ยังอยู่ในเวลาสแกน คนขับสแกนเองได้',
   TRIP_REMOVED_FROM_PLAN: 'รอบนี้ถูกถอดออกจากแผนแล้ว',
   TRIP_NO_DRIVER: 'ไม่พบคนขับที่ถือรถคันนี้ในเวลารอบ',
+  TRIP_NOT_YET: 'ยังไม่ถึงเวลาของรอบนี้ (ยืนยันแทนได้ตั้งแต่ 30 นาทีก่อนเวลาออก)',
+  TRIP_CUT: 'รอบนี้ถูกตัดเที่ยวแล้ว',
+  TRIP_OUTSIDE_BILLING_CYCLE: 'วันนี้อยู่ในรอบบิลที่ปิดไปแล้ว แก้ไขไม่ได้',
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์ใช้งานเมนูนี้',
   AUTHENTICATION_REQUIRED: 'กรุณาเข้าสู่ระบบใหม่',
   TRIP_ACCESS_UNAVAILABLE: 'เมนูนี้ยังไม่เปิดใช้งาน',
@@ -68,7 +73,7 @@ export function bangkokToday(now = new Date()) {
 /** Count per status for the summary line. */
 export function summarize(trips) {
   const counts = {
-    total: 0, confirmed: 0, missed: 0, pending: 0, unlocked: 0
+    total: 0, confirmed: 0, missed: 0, pending: 0, unlocked: 0, cut: 0
   };
   (Array.isArray(trips) ? trips : []).forEach((trip) => {
     if (trip.removedFromPlan) return;

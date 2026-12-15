@@ -5,7 +5,7 @@ import { act, Simulate } from 'react-dom/test-utils';
 import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import {
-  fetchTripCompanies, fetchTrips, unlockTrip
+  confirmTripForDriver, cutTrip, fetchTripCompanies, fetchTrips, unlockTrip
 } from 'src/services/tripService';
 import TripManagementView from './index';
 
@@ -28,6 +28,8 @@ jest.mock('src/services/tripService', () => ({
   fetchTripCompanies: jest.fn(),
   fetchTrips: jest.fn(),
   unlockTrip: jest.fn(),
+  confirmTripForDriver: jest.fn(),
+  cutTrip: jest.fn(),
   tripErrorCode: (error) => (error && error.code) || null
 }));
 
@@ -54,7 +56,11 @@ const missed = {
   confirmedAtThai: null,
   confirmedBy: null,
   unlock: null,
-  canUnlock: true
+  opConfirm: null,
+  cut: null,
+  canUnlock: true,
+  canConfirm: true,
+  canCut: true
 };
 const confirmed = {
   ...missed,
@@ -66,7 +72,9 @@ const confirmed = {
   confirmedAtThai: '08:55',
   confirmedBy: { name: 'Driver B', employeeCode: 'KPN002' },
   driver: { name: 'Driver B', employeeCode: 'KPN002' },
-  canUnlock: false
+  canUnlock: false,
+  canConfirm: false,
+  canCut: true
 };
 
 const flush = async () => {
@@ -87,6 +95,8 @@ describe('TripManagementView', () => {
       company: 'SOLSTICE', date: '2026-12-10', today: '2026-12-11', trips: [missed, confirmed]
     });
     unlockTrip.mockResolvedValue({ duplicate: false, until: '2026-12-12T02:00:00Z', driver: missed.driver });
+    confirmTripForDriver.mockResolvedValue({ opConfirm: { at: '2026-12-11T03:00:00Z', by: 'OP', reason: 'มือถือพัง' }, driver: missed.driver });
+    cutTrip.mockResolvedValue({ cut: { at: '2026-12-11T03:00:00Z', by: 'OP', reason: 'วิ่งซ้ำ' } });
   });
 
   afterEach(() => {
@@ -168,6 +178,61 @@ describe('TripManagementView', () => {
     await act(async () => { Simulate.click(buttonsNamed('ปลดล็อก').pop()); });
     await flush();
     expect(document.body.textContent).toContain('ปลดล็อกได้ย้อนหลังไม่เกิน 7 วัน');
+  });
+
+  it('hides confirm and cut without their permissions', async () => {
+    await render(['trip.read', 'trip.unlock']);
+    expect(buttonsNamed('ยืนยันแทน')).toHaveLength(0);
+    expect(buttonsNamed('ตัดเที่ยว')).toHaveLength(0);
+  });
+
+  it('confirms a round for the driver only with a reason (2026-12-14)', async () => {
+    await render(['trip.read', 'trip.confirm']);
+    const buttons = buttonsNamed('ยืนยันแทน');
+    expect(buttons).toHaveLength(1); // the missed round only, not the confirmed one
+    await act(async () => { Simulate.click(buttons[0]); });
+    expect(document.body.textContent).toContain('เที่ยวนี้จะนับให้คนขับคนนี้');
+    const submit = buttonsNamed('ยืนยันแทน').pop();
+    expect(submit.disabled).toBe(true); // no reason yet
+
+    const input = document.querySelector('[role="dialog"] textarea');
+    await act(async () => { Simulate.change(input, { target: { value: 'มือถือพัง' } }); });
+    await act(async () => { Simulate.click(buttonsNamed('ยืนยันแทน').pop()); });
+    await flush();
+
+    expect(confirmTripForDriver).toHaveBeenCalledWith({
+      company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: 'มือถือพัง'
+    }, 'b'.repeat(64));
+    expect(fetchTrips).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('นับเที่ยวให้ Driver A (SUB001)');
+  });
+
+  it('cuts a round after the warning and shows a cut round', async () => {
+    await render(['trip.read', 'trip.cut']);
+    expect(buttonsNamed('ตัดเที่ยว')).toHaveLength(2);
+    await act(async () => { Simulate.click(buttonsNamed('ตัดเที่ยว')[0]); });
+    expect(document.body.textContent).toContain('ตัดแล้วยกเลิกไม่ได้');
+    const input = document.querySelector('[role="dialog"] textarea');
+    await act(async () => { Simulate.change(input, { target: { value: 'วิ่งซ้ำ' } }); });
+    await act(async () => { Simulate.click(buttonsNamed('ตัดเที่ยว').pop()); });
+    await flush();
+    expect(cutTrip).toHaveBeenCalledWith(expect.objectContaining({ busNo: 'S01', roundTime: '08:00', reason: 'วิ่งซ้ำ' }), 'b'.repeat(64));
+    expect(container.textContent).toContain('ตัดเที่ยว รอบ 08:00 ขาเข้า รถ S01 แล้ว');
+
+    fetchTrips.mockResolvedValue({
+      company: 'SOLSTICE',
+      date: '2026-12-10',
+      today: '2026-12-11',
+      trips: [{
+        ...confirmed, status: 'cut', canCut: false, cut: { at: '2026-12-11T03:00:00Z', by: 'OP Nat', reason: 'วิ่งซ้ำ' }
+      }]
+    });
+    ReactDOM.unmountComponentAtNode(container);
+    await render(['trip.read', 'trip.cut']);
+    expect(container.textContent).toContain('ตัดเที่ยว · ไม่นับ');
+    expect(container.textContent).toContain('ตัดโดย OP Nat');
+    expect(container.textContent).toContain('เหตุผล: วิ่งซ้ำ');
+    expect(buttonsNamed('ตัดเที่ยว')).toHaveLength(0);
   });
 
   it('shows the service error', async () => {
