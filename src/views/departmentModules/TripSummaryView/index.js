@@ -53,8 +53,8 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: theme.spacing(2),
-    padding: theme.spacing(2),
+    gap: theme.spacing(3),
+    padding: theme.spacing(2.5, 3),
     marginTop: theme.spacing(2)
   },
   factory: { minWidth: 220 },
