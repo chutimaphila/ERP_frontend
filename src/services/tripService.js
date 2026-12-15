@@ -58,6 +58,10 @@ export function normalizeTrip(row) {
     confirmedAtThai: text(source.confirmedAtThai),
     confirmedBy: person(source.confirmedBy),
     location: location === null ? null : {
+      phone: location.phone
+        && Number.isFinite(location.phone.lat) && Math.abs(location.phone.lat) <= 90
+        && Number.isFinite(location.phone.lng) && Math.abs(location.phone.lng) <= 180
+        ? { lat: location.phone.lat, lng: location.phone.lng } : null,
       status: text(location.status),
       distanceM: Number.isInteger(location.distanceM) ? location.distanceM : null
     },

@@ -57,7 +57,9 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-function ModulePageHeader({ sectionTitle, title, icon: Icon }) {
+function ModulePageHeader({
+  sectionTitle, title, icon: Icon, action
+}) {
   const classes = useStyles();
 
   return (
@@ -71,6 +73,7 @@ function ModulePageHeader({ sectionTitle, title, icon: Icon }) {
           {title}
         </Typography>
       </Box>
+      {action && <Box ml="auto" pl={2} flex="0 0 auto">{action}</Box>}
     </Box>
   );
 }
@@ -78,7 +81,10 @@ function ModulePageHeader({ sectionTitle, title, icon: Icon }) {
 ModulePageHeader.propTypes = {
   icon: PropTypes.elementType.isRequired,
   sectionTitle: PropTypes.string.isRequired,
-  title: PropTypes.string.isRequired
+  title: PropTypes.string.isRequired,
+  action: PropTypes.node
 };
+
+ModulePageHeader.defaultProps = { action: null };
 
 export default ModulePageHeader;

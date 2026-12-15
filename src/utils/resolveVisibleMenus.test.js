@@ -27,6 +27,15 @@ describe('resolveVisibleMenus', () => {
     });
   });
 
+  it('shows only the OP access item to a Managing Director who holds op_access.manage', () => {
+    const withPermission = resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions: ['op_access.manage'] });
+    const section = withPermission.find(({ id }) => id === 'managing-director');
+    expect(section.items.map(({ id }) => id)).toEqual(['op-access']);
+
+    const without = resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions: [] });
+    expect(without.find(({ id }) => id === 'managing-director')).toBeUndefined();
+  });
+
   it('shows only the driver and vehicle entries to office roles', () => {
     const visible = resolveVisibleMenus(allSections, { role: 'AdminHR', posit: 'Manager' });
     const shared = visible.filter(({ id }) => menuVisibilityPolicy.sharedSections[id]);
@@ -37,7 +46,7 @@ describe('resolveVisibleMenus', () => {
 
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
-      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read'] });
+      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read', 'op_access.manage'] });
       expect(visible).toEqual(allSections);
     });
   });

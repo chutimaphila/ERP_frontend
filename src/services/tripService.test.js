@@ -50,7 +50,7 @@ describe('tripService', () => {
     const trip = normalizeTrip(row);
     expect(trip.lineUserId).toBeUndefined();
     expect(trip.driver).toEqual({ name: 'Driver A', employeeCode: 'SUB001' });
-    expect(trip.location).toEqual({ status: 'away', distanceM: 1500 });
+    expect(trip.location).toEqual({ status: 'away', distanceM: 1500, phone: { lat: 1, lng: 2 } });
     expect(trip.canUnlock).toBe(true);
     expect(normalizeTrip({ status: 'hacked', canUnlock: 'yes' })).toMatchObject({
       status: 'pending', canUnlock: false, direction: 'in', driver: null

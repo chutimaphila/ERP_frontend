@@ -388,6 +388,7 @@ function TripManagementView({ module }) {
                         <TableCell align="right">ผู้โดยสาร</TableCell>
                         <TableCell>สถานะ</TableCell>
                         <TableCell>วันเวลาที่สแกน</TableCell>
+                        <TableCell>ตำแหน่ง ณ ที่สแกน</TableCell>
                         <TableCell>จัดการ</TableCell>
                       </TableRow>
                     </TableHead>
@@ -439,6 +440,17 @@ function TripManagementView({ module }) {
                                 {`${trip.confirmedBy.name || '-'} (${trip.confirmedBy.employeeCode || '-'})`}
                               </div>
                             )}
+                          </TableCell>
+                          <TableCell>
+                            {trip.location && trip.location.phone ? (
+                              <a
+                                href={`https://www.google.com/maps/search/?api=1&query=${trip.location.phone.lat},${trip.location.phone.lng}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                ดูตำแหน่ง ณ ที่สแกน
+                              </a>
+                            ) : '-'}
                           </TableCell>
                           <TableCell className={classes.nowrap}>
                             {(trip.canUnlock && canUnlock) || (trip.canConfirm && canConfirm)
