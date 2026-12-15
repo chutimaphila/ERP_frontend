@@ -29,3 +29,5 @@ export const canReadDriverBankInformation = (user) => (
 
 export const canReadTrips = (user) => hasPermission(user && user.permissions, 'trip.read');
 export const canUnlockTrips = (user) => hasPermission(user && user.permissions, 'trip.unlock');
+export const canConfirmTrips = (user) => hasPermission(user && user.permissions, 'trip.confirm');
+export const canCutTrips = (user) => hasPermission(user && user.permissions, 'trip.cut');

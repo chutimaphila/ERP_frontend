@@ -1,7 +1,8 @@
 /* global beforeEach, describe, expect, it, jest */
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 import {
-  fetchTripCompanies, fetchTrips, normalizeTrip, tripErrorCode, unlockTrip
+  confirmTripForDriver, cutTrip, fetchTripCompanies, fetchTrips, normalizeTrip, tripErrorCode,
+  unlockTrip
 } from './tripService';
 
 jest.mock('src/utils/safetyApiClient', () => {
@@ -54,6 +55,52 @@ describe('tripService', () => {
     expect(normalizeTrip({ status: 'hacked', canUnlock: 'yes' })).toMatchObject({
       status: 'pending', canUnlock: false, direction: 'in', driver: null
     });
+  });
+
+  it('keeps OP confirmations and cuts (2026-12-14)', () => {
+    const by = {
+      at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง', extra: 'x'
+    };
+    const trip = normalizeTrip({
+      ...row, status: 'cut', cut: by, opConfirm: by, canConfirm: true, canCut: 'yes'
+    });
+    expect(trip.status).toBe('cut');
+    expect(trip.cut).toEqual({ at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' });
+    expect(trip.opConfirm).toEqual(trip.cut);
+    expect(trip.canConfirm).toBe(true);
+    expect(trip.canCut).toBe(false);
+    expect(normalizeTrip(row)).toMatchObject({
+      cut: null, opConfirm: null, canConfirm: false, canCut: false
+    });
+  });
+
+  it('confirms for the driver and cuts with the CSRF header, never sending who did it', async () => {
+    const round = {
+      company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: '  มือถือพัง  '
+    };
+    mockClient.post.mockResolvedValueOnce(ok({
+      opConfirm: { at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' }, driver: null
+    }));
+    await expect(confirmTripForDriver(round, CSRF)).resolves.toEqual({
+      opConfirm: { at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' }, driver: null
+    });
+    mockClient.post.mockResolvedValueOnce(ok({ cut: { at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' } }));
+    await expect(cutTrip(round, CSRF)).resolves.toEqual({ cut: { at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' } });
+
+    expect(mockClient.post.mock.calls.map((call) => call[0])).toEqual(['/api/trip/confirm', '/api/trip/cut']);
+    mockClient.post.mock.calls.forEach(([, body, config]) => {
+      expect(body).toEqual({ ...round, reason: 'มือถือพัง' });
+      expect(body.by).toBeUndefined();
+      expect(config.headers['X-CSRF-Token']).toBe(CSRF);
+    });
+  });
+
+  it('refuses to confirm or cut without a reason or a valid CSRF token', async () => {
+    await expect(confirmTripForDriver({ reason: '   ' }, CSRF)).rejects.toThrow('required');
+    await expect(cutTrip({ reason: '' }, CSRF)).rejects.toThrow('required');
+    await expect(cutTrip({ reason: 'ก'.repeat(256) }, CSRF)).rejects.toThrow('too long');
+    await expect(cutTrip({ reason: 'x' }, 'short')).rejects.toThrow();
+    expect(mockClient.post).not.toHaveBeenCalled();
   });
 
   it('reads the factory list and drops invalid names', async () => {

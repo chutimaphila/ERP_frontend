@@ -10,7 +10,7 @@ const client = createSafetyApiClient({ withCredentials: true });
 const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const COMPANY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._&()-]{0,99}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const STATUSES = ['confirmed', 'missed', 'pending', 'unlocked'];
+const STATUSES = ['confirmed', 'missed', 'pending', 'unlocked', 'cut'];
 
 function readEnvelope(response) {
   const envelope = response && response.data;
@@ -26,6 +26,12 @@ const text = (value) => (typeof value === 'string' && value !== '' ? value : nul
 function person(value) {
   if (!value || typeof value !== 'object') return null;
   return { name: text(value.name), employeeCode: text(value.employeeCode) };
+}
+
+/** { at, by, reason } of an OP confirmation or cut (2026-12-14), or null. */
+function opAction(value) {
+  if (!value || typeof value !== 'object') return null;
+  return { at: text(value.at), by: text(value.by), reason: text(value.reason) };
 }
 
 /** One row of GET /api/trip/read, keeping only the fields the page shows. */
@@ -62,7 +68,11 @@ export function normalizeTrip(row) {
       reason: text(unlock.reason),
       active: unlock.active === true
     },
-    canUnlock: source.canUnlock === true
+    opConfirm: opAction(source.opConfirm),
+    cut: opAction(source.cut),
+    canUnlock: source.canUnlock === true,
+    canConfirm: source.canConfirm === true,
+    canCut: source.canCut === true
   };
 }
 
@@ -132,6 +142,52 @@ export async function unlockTrip({
     until: text(data.until),
     driver: person(data.driver)
   };
+}
+
+/** POST a confirm / cut with the CSRF header; the reason is required (2026-12-14). */
+async function postAction(path, {
+  company, date, busNo, roundTime, direction, reason
+}, csrfToken) {
+  if (typeof csrfToken !== 'string' || !CSRF_TOKEN_PATTERN.test(csrfToken)) {
+    throw new Error('A verified account session is required for this action.');
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+  if (cleanReason === '') {
+    throw new Error('Reason is required.');
+  }
+  if (cleanReason.length > 255) {
+    throw new Error('Reason is too long.');
+  }
+  const response = await client.post(path, {
+    company,
+    date,
+    busNo,
+    roundTime,
+    direction,
+    reason: cleanReason
+  }, {
+    withCredentials: true,
+    headers: {
+      'Content-Type': 'application/json',
+      [AUTH_CSRF_HEADER]: csrfToken
+    }
+  });
+  return readEnvelope(response);
+}
+
+/**
+ * OP confirms a round for the driver (e.g. the phone broke). KPN DRIVER counts it for whoever held
+ * the vehicle at the round's time. Who confirmed is taken by the Backend from the session.
+ */
+export async function confirmTripForDriver(round, csrfToken) {
+  const data = await postAction('/api/trip/confirm', round, csrfToken);
+  return { opConfirm: opAction(data.opConfirm), driver: person(data.driver) };
+}
+
+/** OP cuts a round: it ran, but is not counted. It can't be undone. */
+export async function cutTrip(round, csrfToken) {
+  const data = await postAction('/api/trip/cut', round, csrfToken);
+  return { cut: opAction(data.cut) };
 }
 
 /** The Backend error code of a failed call, or null (network error, invalid answer). */
