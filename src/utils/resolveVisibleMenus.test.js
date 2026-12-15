@@ -40,7 +40,7 @@ describe('resolveVisibleMenus', () => {
     const items = (permissions) => resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions })
       .find(({ id }) => id === 'operation-control').items.map(({ id }) => id);
     expect(items([])).toEqual(['booking']);
-    expect(items(['trip.read'])).toEqual(['booking', 'trip-management']);
+    expect(items(['trip.read'])).toEqual(['booking', 'trip-management', 'trip-summary']);
   });
 
   it('shows only the driver and vehicle entries to office roles', () => {
