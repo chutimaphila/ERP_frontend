@@ -19,17 +19,24 @@ const render = async () => {
     ReactDOM.render(<BookingView module={{ icon: DirectionsBusIcon, sectionTitle: 'OPERATION CONTROL' }} />, container);
   });
 };
-it('lists real factories and enables only the two booking destinations', async () => {
+it('enables booking links for package D factories only', async () => {
   fetchVehicleCustomers.mockResolvedValue([
     { CODE: '1', SHORT_NAME: 'Solstice', FULL_NAME: 'Company One' },
     { CODE: '2', SHORT_NAME: 'DAIKYO', FULL_NAME: 'Company Two' },
-    { CODE: '3', SHORT_NAME: 'OTHER', FULL_NAME: 'Company Three' }
+    { CODE: '3', SHORT_NAME: 'OTHER', FULL_NAME: 'Company Three' },
+    { CODE: '4', SHORT_NAME: 'AGC', FULL_NAME: 'Company Four' },
+    { CODE: '5', SHORT_NAME: 'Michelin-LA', FULL_NAME: 'Company Five' },
+    { CODE: '6', SHORT_NAME: 'POSCO', FULL_NAME: 'Company Six' },
+    { CODE: '7', SHORT_NAME: 'LCB,LCMT', FULL_NAME: 'Company Seven' }
   ]);
   await render();
   expect(container.textContent).toContain('Company Three');
-  expect(container.textContent).toContain('3 โรงงาน');
+  expect(container.textContent).toContain('7 โรงงาน');
   expect(container.querySelector('a[href="https://dev.khungpattana.com/solstice/"]')).not.toBeNull();
   expect(container.querySelector('a[href="https://dev.khungpattana.com/daikyo/"]')).not.toBeNull();
+  ['agc', 'micheline-laemchabang', 'posco-rayong', 'posco-wellgrow', 'lcmt'].forEach((path) => {
+    expect(container.querySelector(`a[href="https://dev.khungpattana.com/${path}/"]`)).not.toBeNull();
+  });
   expect(Array.from(container.querySelectorAll('button')).some((button) => (
     button.textContent.includes('เข้าสู่การจอง') && button.disabled
   ))).toBe(true);

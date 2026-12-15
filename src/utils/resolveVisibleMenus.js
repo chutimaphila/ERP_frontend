@@ -1,5 +1,5 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
-import { canReadTrips } from './permissions';
+import { canManageOpAccess, canReadTrips } from './permissions';
 
 function hasValidRole(role) {
   return typeof role === 'string' && role.length > 0 && role.trim() === role;
@@ -32,10 +32,15 @@ export default function resolveVisibleMenus(
   user,
   { profileLoading = false } = {}
 ) {
-  const tripAccess = !profileLoading && canReadTrips(user);
+  // Items shown by permission alone, even when the user's role has no menu section.
+  const permissionGated = {
+    'trip-management': !profileLoading && canReadTrips(user),
+    'op-access': !profileLoading && canManageOpAccess(user)
+  };
+  const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);
   const sourceSections = sections.map((section) => ({
     ...section,
-    items: section.items.filter((item) => item.id !== 'trip-management' || tripAccess)
+    items: section.items.filter((item) => !isGated(item) || permissionGated[item.id])
   }));
   const role = !profileLoading && user && hasValidRole(user.role) ? user.role : null;
   const position = !profileLoading && user && typeof user.posit === 'string' ? user.posit : null;
@@ -57,9 +62,9 @@ export default function resolveVisibleMenus(
       if (items.length) visibleSection = { ...section, items };
     }
 
-    const tripItem = section.items.find((item) => item.id === 'trip-management');
-    if (tripItem && tripAccess && !visibleSection) {
-      visibleSection = { ...section, items: [tripItem] };
+    const gatedItems = section.items.filter(isGated);
+    if (gatedItems.length && !visibleSection) {
+      visibleSection = { ...section, items: gatedItems };
     }
     if (visibleSection) visibleSections.push(visibleSection);
     return visibleSections;

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box, Button, Card, CardContent, CircularProgress, Container, Grid,
+  Box, Button, Card, CardContent, Chip, CircularProgress, Container, Grid,
   InputAdornment, MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
@@ -10,18 +10,25 @@ import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import { fetchVehicleCustomers } from 'src/services/vehicleService';
+import getBookingLinks from 'src/config/bookingLinks';
 
-const bookingLinks = {
-  SOLSTICE: 'https://dev.khungpattana.com/solstice/',
-  DAIKYO: 'https://dev.khungpattana.com/daikyo/'
-};
 const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', padding: theme.spacing(3), backgroundColor: theme.palette.background.dark },
   filters: { padding: theme.spacing(2), margin: theme.spacing(3, 0) },
-  card: { height: '100%' },
+  card: {
+    height: '100%',
+    transition: 'box-shadow .2s, transform .2s',
+    '&:hover': { boxShadow: theme.shadows[6], transform: 'translateY(-2px)' }
+  },
   content: { height: '100%', display: 'flex', flexDirection: 'column' },
-  fullName: { flexGrow: 1, margin: theme.spacing(1, 0, 3) },
-  action: { alignSelf: 'flex-end' }
+  head: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap'
+  },
+  fullName: { flexGrow: 1, margin: theme.spacing(1, 0, 3), wordBreak: 'break-word' },
+  actions: {
+    display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: theme.spacing(1)
+  },
+  filterButtons: { display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1) }
 }));
 
 function BookingView({ module }) {
@@ -86,7 +93,7 @@ function BookingView({ module }) {
                 ))}
               </TextField>
             </Grid>
-            <Grid item xs={12} md={3}>
+            <Grid item xs={12} md={3} className={classes.filterButtons}>
               <Button variant="outlined" onClick={reset} disabled={loading}>
                 ดูทั้งหมด (
                 {customers.length}
@@ -107,25 +114,36 @@ function BookingView({ module }) {
         {!loading && !error && (
           <Grid container spacing={3}>
             {shown.map((row) => {
-              const link = bookingLinks[(row.SHORT_NAME || '').trim().toUpperCase()];
+              const links = getBookingLinks(row.SHORT_NAME);
               return (
-                <Grid item xs={12} sm={6} md={4} key={row.CODE}>
+                <Grid item xs={12} sm={6} md={4} lg={3} key={row.CODE}>
                   <Card className={classes.card}>
                     <CardContent className={classes.content}>
-                      <Typography variant="h4">{row.SHORT_NAME || row.CODE}</Typography>
+                      <Box className={classes.head}>
+                        <Typography variant="h4">{row.SHORT_NAME || row.CODE}</Typography>
+                        <Chip
+                          size="small"
+                          color={links.length ? 'primary' : 'default'}
+                          label={links.length ? 'พร้อมจอง' : 'ยังไม่เปิดใช้งาน'}
+                        />
+                      </Box>
                       <Typography className={classes.fullName}>{row.FULL_NAME || '-'}</Typography>
-                      <Button
-                        className={classes.action}
-                        variant="contained"
-                        color="primary"
-                        href={link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        disabled={!link}
-                        endIcon={<ArrowForwardIcon />}
-                      >
-                        เข้าสู่การจอง
-                      </Button>
+                      <Box className={classes.actions}>
+                        {(links.length ? links : [{ label: null, url: undefined }]).map((link) => (
+                          <Button
+                            key={link.url || 'none'}
+                            variant="contained"
+                            color="primary"
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            disabled={!link.url}
+                            endIcon={<ArrowForwardIcon />}
+                          >
+                            {link.label ? `เข้าสู่การจอง (${link.label})` : 'เข้าสู่การจอง'}
+                          </Button>
+                        ))}
+                      </Box>
                     </CardContent>
                   </Card>
                 </Grid>
