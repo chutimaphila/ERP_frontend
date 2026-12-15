@@ -5,6 +5,7 @@ const ModulePlaceholderPage = lazy(() => import('src/views/sharedModules/ModuleP
 
 // Modules that already have a real page; every other entry stays a placeholder.
 const modulePages = {
+  booking: lazy(() => import('src/views/departmentModules/BookingView')),
   'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView'))
 };
 

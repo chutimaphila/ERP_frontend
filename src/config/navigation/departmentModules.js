@@ -26,7 +26,7 @@ const departmentModuleSections = [
     items: [
       {
         id: 'booking',
-        title: 'Booking',
+        title: 'ระบบจองรถ',
         path: '/app/operation-control/booking',
         icon: BookOutlinedIcon
       },

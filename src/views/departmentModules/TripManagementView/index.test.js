@@ -124,7 +124,7 @@ describe('TripManagementView', () => {
     expect(rows[0].textContent).toContain('Driver B (KPN002)');
     expect(container.textContent).toContain('สายวิ่ง');
     expect(container.textContent).not.toContain('คนขับ (ตอนเวลารอบ)');
-    expect(container.textContent).not.toContain('ตำแหน่ง'); // the scan location is not shown (2026-12-14)
+    expect(container.textContent).toContain('ตำแหน่ง ณ ที่สแกน'); // the scan location is not shown (2026-12-14)
     expect(rows[1].textContent).toContain('ไม่ได้สแกน');
   });
 

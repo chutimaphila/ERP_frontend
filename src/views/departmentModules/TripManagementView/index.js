@@ -144,6 +144,8 @@ function TripManagementView({ module }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [target, setTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteReason, setDeleteReason] = useState('');
   const [reason, setReason] = useState('');
   const [unlocking, setUnlocking] = useState(false);
   const [unlockError, setUnlockError] = useState('');
@@ -354,6 +356,7 @@ function TripManagementView({ module }) {
                         <TableCell align="right">ผู้โดยสาร</TableCell>
                         <TableCell>สถานะ</TableCell>
                         <TableCell>วันเวลาที่สแกน</TableCell>
+                        <TableCell>ตำแหน่ง ณ ที่สแกน</TableCell>
                         <TableCell>จัดการ</TableCell>
                       </TableRow>
                     </TableHead>
@@ -393,12 +396,41 @@ function TripManagementView({ module }) {
                               </div>
                             )}
                           </TableCell>
+                          <TableCell>
+                            {trip.location && trip.location.phone ? (
+                              <a
+                                href={`https://www.google.com/maps/search/?api=1&query=${trip.location.phone.lat},${trip.location.phone.lng}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                ดูตำแหน่ง ณ ที่สแกน
+                              </a>
+                            ) : '-'}
+                          </TableCell>
                           <TableCell className={classes.nowrap}>
                             {trip.canUnlock && canUnlock ? (
                               <Button size="small" variant="contained" color="primary" onClick={() => openUnlock(trip)}>
                                 ปลดล็อก
                               </Button>
                             ) : '-'}
+                            {' '}
+                            <Box mt={1}>
+                              <Button size="small" variant="outlined" color="primary" disabled>
+                                ยืนยันเที่ยววิ่ง
+                              </Button>
+                              <Button
+                                size="small"
+                                onClick={() => {
+                                  setDeleteTarget(trip);
+                                  setDeleteReason('');
+                                }}
+                              >
+                                ลบเที่ยววิ่ง
+                              </Button>
+                              <Typography variant="caption" display="block">
+                                *ยังไม่สามารถใช้งานได้จริงในระบบ
+                              </Typography>
+                            </Box>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -410,6 +442,24 @@ function TripManagementView({ module }) {
           </>
         )}
 
+        <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)} fullWidth maxWidth="sm">
+          <DialogTitle>ลบเที่ยววิ่ง</DialogTitle>
+          <DialogContent>
+            <TextField
+              label="เหตุผล"
+              variant="outlined"
+              fullWidth
+              multiline
+              value={deleteReason}
+              onChange={(event) => setDeleteReason(event.target.value)}
+            />
+            <Typography variant="caption">*ยังไม่สามารถใช้งานได้จริงในระบบ</Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setDeleteTarget(null)}>ยกเลิก</Button>
+            <Button color="primary" onClick={() => setDeleteTarget(null)}>ยืนยัน</Button>
+          </DialogActions>
+        </Dialog>
         <Dialog open={target !== null} onClose={closeUnlock} maxWidth="sm" fullWidth>
           <DialogTitle>ปลดล็อกให้คนขับสแกนยืนยันใหม่</DialogTitle>
           {target && (
