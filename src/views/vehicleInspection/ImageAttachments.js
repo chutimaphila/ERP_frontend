@@ -7,6 +7,7 @@ import CameraAltIcon from '@material-ui/icons/CameraAlt';
 import PhotoLibraryIcon from '@material-ui/icons/PhotoLibrary';
 import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
 import { Alert } from '@material-ui/lab';
+import { fetchInspectionImage } from 'src/services/vehicleInspectionRecordService';
 
 let nextControlId = 1;
 
@@ -70,15 +71,33 @@ function ImageThumbnail({
   attachment, onPreview, readOnly, onRemove, classes
 }) {
   const [objectUrl, setObjectUrl] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
-    if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || !attachment.blob) {
-      return undefined;
+    if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return undefined;
+    let active = true;
+    let url = '';
+    const show = (blob) => {
+      if (!active) return;
+      url = URL.createObjectURL(blob);
+      setObjectUrl(url);
+    };
+    if (attachment.blob) {
+      show(attachment.blob);
+    } else if (attachment.serverId) {
+      // saved image: fetched with the session cookie
+      fetchInspectionImage(attachment.serverId)
+        .then(show)
+        .catch(() => active && setLoadFailed(true));
     }
-    const url = URL.createObjectURL(attachment.blob);
-    setObjectUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [attachment.blob]);
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [attachment.blob, attachment.serverId]);
 
+  if (loadFailed) {
+    return <Typography variant="caption" color="error">โหลดรูปไม่สำเร็จ</Typography>;
+  }
   if (!objectUrl) return null;
   return (
     <Box className={classes.imageItem}>
@@ -112,7 +131,8 @@ function ImageThumbnail({
 ImageThumbnail.propTypes = {
   attachment: PropTypes.shape({
     id: PropTypes.string.isRequired,
-    blob: PropTypes.object.isRequired,
+    blob: PropTypes.object,
+    serverId: PropTypes.number,
     fileName: PropTypes.string,
     size: PropTypes.number.isRequired
   }).isRequired,
@@ -199,7 +219,8 @@ ImageAttachments.propTypes = {
     id: PropTypes.string.isRequired,
     fileName: PropTypes.string,
     size: PropTypes.number.isRequired,
-    blob: PropTypes.object.isRequired
+    blob: PropTypes.object,
+    serverId: PropTypes.number
   })),
   onAddFiles: PropTypes.func,
   onRemove: PropTypes.func,

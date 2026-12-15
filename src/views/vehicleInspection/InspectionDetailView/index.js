@@ -25,6 +25,7 @@ import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { deleteInspection } from 'src/services/vehicleInspectionRecordService';
+import ImageAttachments from '../ImageAttachments';
 import { INSPECTION_CHECKLIST_ITEMS } from '../inspectionChecklist';
 import RegistrationPlate from '../InspectionHistoryView/RegistrationPlate';
 import { loadInspectionDetail } from '../inspectionHistoryService';
@@ -49,9 +50,6 @@ const useStyles = makeStyles((theme) => ({
   value: { overflowWrap: 'anywhere' },
   statusPass: { color: theme.palette.success.dark, fontWeight: 600 },
   statusFail: { color: theme.palette.error.main, fontWeight: 600 },
-  image: {
-    display: 'block', maxWidth: '100%', maxHeight: 240, objectFit: 'contain'
-  },
   addition: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }
 }));
 
@@ -252,6 +250,9 @@ function InspectionDetailView() {
                             <TableCell>
                               {result && typeof result === 'object'
                                 ? result.description || result.remark || '—' : '—'}
+                              {result && result.attachments && result.attachments.length > 0 && (
+                                <ImageAttachments attachments={result.attachments} readOnly />
+                              )}
                             </TableCell>
                           </TableRow>
                         );
@@ -268,29 +269,20 @@ function InspectionDetailView() {
                   <>
                     <Typography variant="subtitle1">Addition</Typography>
                     {record.additions.map((item, index) => (
-                      <Typography className={classes.addition} key={item.id || index}>
-                        {[item.name, item.description].filter(Boolean).join(' — ') || '—'}
-                      </Typography>
+                      <Box key={item.id || index}>
+                        <Typography className={classes.addition}>
+                          {[item.name, item.description].filter(Boolean).join(' — ') || '—'}
+                        </Typography>
+                        {item.attachments && item.attachments.length > 0 && (
+                          <ImageAttachments attachments={item.attachments} readOnly />
+                        )}
+                      </Box>
                     ))}
                   </>
                 )}
               </CardContent>
             </Card>
 
-            {Array.isArray(record.attachments) && record.attachments.length > 0 && (
-              <Card className={classes.card}>
-                <CardContent>
-                  <Typography className={classes.title} variant="h5">ภาพแนบข้อบกพร่อง</Typography>
-                  <Grid container spacing={2}>
-                    {record.attachments.map((attachment, index) => (
-                      <Grid item xs={12} sm={6} md={4} key={attachment.id || index}>
-                        <img className={classes.image} src={attachment.url} alt={attachment.name || `ภาพแนบ ${index + 1}`} />
-                      </Grid>
-                    ))}
-                  </Grid>
-                </CardContent>
-              </Card>
-            )}
           </>
         )}
       </Box>

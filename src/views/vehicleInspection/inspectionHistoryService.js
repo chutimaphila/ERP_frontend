@@ -5,6 +5,16 @@ import { THAI_MONTH_NAMES } from './vehicleInspectionDateUtils';
 
 const NO_FACTORY = 'NO_FACTORY';
 
+/** A saved image as an ImageAttachments entry (no blob: the thumbnail fetches it). */
+export function toSavedAttachment(image) {
+  return {
+    id: `saved-image-${image.id}`, serverId: image.id, fileName: `รูป ${image.id}.jpg`, size: image.size
+  };
+}
+
+const imagesOf = (entry, key, value) => (entry.images || [])
+  .filter((image) => image[key] === value).map(toSavedAttachment);
+
 /** One API entry (GET inspections / inspection) in the record shape the history views use. */
 export function toHistoryRecord(round, entry) {
   return {
@@ -38,9 +48,12 @@ export function toHistoryRecord(round, entry) {
       itemId: item.itemNo,
       result: item.result,
       problemType: item.problemType || '',
-      description: [item.problemType, item.description].filter(Boolean).join(': ')
+      description: [item.problemType, item.description].filter(Boolean).join(': '),
+      attachments: imagesOf(entry, 'itemNo', item.itemNo)
     })),
-    additions: entry.additions || [],
+    additions: (entry.additions || []).map((addition) => ({
+      ...addition, attachments: imagesOf(entry, 'additionId', addition.id)
+    })),
     correctionIds: entry.correctionIds || []
   };
 }
@@ -92,7 +105,8 @@ export function toWorkflowDraft(entry) {
       ...results[item.itemNo],
       result: item.result,
       problemType: item.problemType || '',
-      description: item.description || ''
+      description: item.description || '',
+      attachments: imagesOf(entry, 'itemNo', item.itemNo)
     };
   });
   return {
@@ -107,7 +121,7 @@ export function toWorkflowDraft(entry) {
       serverId: addition.id,
       name: addition.name,
       description: addition.description,
-      attachments: []
+      attachments: imagesOf(entry, 'additionId', addition.id)
     })),
     reinspectionDate: entry.reinspectionDate || '',
     remarks: entry.remarks || '',

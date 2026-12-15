@@ -36,7 +36,15 @@ const entry = () => ({
       itemNo: index + 1, result: 'PASS', problemType: null, description: null
     })),
   additions: [{ id: 21, name: 'Seat', description: 'Torn' }],
-  correctionIds: [11]
+  correctionIds: [11],
+  images: [
+    {
+      id: 31, itemNo: 5, additionId: null, size: 2048
+    },
+    {
+      id: 32, itemNo: null, additionId: 21, size: 1024
+    }
+  ]
 });
 
 describe('inspection history mapping', () => {
@@ -60,6 +68,11 @@ describe('inspection history mapping', () => {
       ...entry(), customerCode: null, customerShortName: null, customerFactory: null
     };
     expect(toHistoryRecord(round, unlinked)).toMatchObject({ factoryId: 'NO_FACTORY', factoryName: 'ไม่ระบุโรงงาน' });
+    // saved images sit under their item / Addition
+    expect(record.checklistResults[4].attachments)
+      .toEqual([expect.objectContaining({ serverId: 31, size: 2048 })]);
+    expect(record.checklistResults[0].attachments).toEqual([]);
+    expect(record.additions[0].attachments).toEqual([expect.objectContaining({ serverId: 32 })]);
   });
 
   it('round-trips a saved entry through the edit form back to the same API body', () => {
@@ -78,5 +91,8 @@ describe('inspection history mapping', () => {
     expect(body.items[0]).toEqual({ itemNo: 1, result: 'PASS' });
     // the saved Addition keeps its server id, so the backend updates it instead of replacing it
     expect(body.additions).toEqual([{ id: 21, name: 'Seat', description: 'Torn' }]);
+    const draft = toWorkflowDraft(entry());
+    expect(draft.results[5].attachments.map((image) => image.serverId)).toEqual([31]);
+    expect(draft.additions[0].attachments.map((image) => image.serverId)).toEqual([32]);
   });
 });

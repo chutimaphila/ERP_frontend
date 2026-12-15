@@ -67,6 +67,38 @@ export const updateInspection = (body, csrfToken) => post('/api/vehicle-inspecti
 
 export const deleteInspection = (id, csrfToken) => post('/api/vehicle-inspection/inspections/delete', { id }, csrfToken);
 
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+    reader.onerror = () => reject(reader.error || new Error('Could not read the image.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** One compressed JPEG per request, for a FAIL item (itemNo) or an Addition (additionId). */
+export async function uploadInspectionImage({
+  inspectionId, itemNo = null, additionId = null, blob
+}, csrfToken) {
+  return post('/api/vehicle-inspection/images/upload', {
+    inspectionId, itemNo, additionId, image: await blobToBase64(blob)
+  }, csrfToken);
+}
+
+export const deleteInspectionImage = (id, csrfToken) => post(
+  '/api/vehicle-inspection/images/delete', { id }, csrfToken
+);
+
+/** The image bytes, fetched with credentials (the endpoint checks the session). */
+export async function fetchInspectionImage(id) {
+  try {
+    const response = await client.get('/api/vehicle-inspection/image', { params: { id }, responseType: 'blob' });
+    return response.data;
+  } catch (error) {
+    throw error && error.response ? toServiceError(error) : error;
+  }
+}
+
 /**
  * Workflow state (results keyed by item id, additions, startDate, ...) to the API body.
  * The server derives the status and records the logged-in user, so neither is sent.

@@ -20,6 +20,7 @@ import InspectionChecklistStep from './InspectionChecklistStep';
 import InspectionSummaryStep from './InspectionSummaryStep';
 import { createEmptyChecklistResults } from './inspectionChecklist';
 import { compressInspectionImage, getImageErrorMessage } from './imageCompression';
+import syncInspectionImages from './inspectionImageSync';
 import {
   calculateInspectionStatus, requiresReinspection, validateFinalSubmission
 } from './inspectionValidation';
@@ -450,7 +451,18 @@ function InspectionWorkflowView({
           vehicleId: state.vehicle.vehicleId,
           parentId: parentInspectionId
         }, csrfToken);
+      const { failed } = await syncInspectionImages({
+        inspectionId: saved.id,
+        results: state.results,
+        additions: state.additions,
+        additionIds: saved.additionIds || [],
+        originalImageIds: ((editInspection && editInspection.images) || []).map((image) => image.id)
+      }, csrfToken);
+      if (!mounted.current) return;
       setSubmission({ id: saved.id, status: saved.status });
+      if (failed > 0) {
+        setDraftMessage(`บันทึกผลตรวจแล้ว แต่รูป ${failed} รูปบันทึกไม่สำเร็จ เพิ่มรูปได้จากหน้าแก้ไขผลตรวจ`);
+      }
       if (state.draftId) removeMockInspectionDraft(state.draftId);
       setDraftId('');
       refreshDrafts();
