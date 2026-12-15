@@ -10,7 +10,7 @@ import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import { fetchBookingCustomers } from 'src/services/vehicleService';
-import getBookingLinks from 'src/config/bookingLinks';
+import getBookingLinks, { hasNoBookingSystem } from 'src/config/bookingLinks';
 
 const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', padding: theme.spacing(3), backgroundColor: theme.palette.background.dark },
@@ -128,6 +128,12 @@ function BookingView({ module }) {
                         />
                       </Box>
                       <Typography className={classes.fullName}>{row.FULL_NAME || '-'}</Typography>
+                      {hasNoBookingSystem(row.SHORT_NAME) && (
+                        <Typography variant="caption" color="textSecondary">(ยังไม่มีระบบการจอง)</Typography>
+                      )}
+                      {links.some((link) => link.legacy) && (
+                        <Typography variant="caption" color="textSecondary">(ระบบจองรุ่นเก่า)</Typography>
+                      )}
                       <Box className={classes.actions}>
                         {(links.length ? links : [{ label: null, url: undefined }]).map((link) => (
                           <Button

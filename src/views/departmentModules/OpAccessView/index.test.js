@@ -80,7 +80,7 @@ describe('OpAccessView', () => {
   it('lists Operation users and factories with the saved selection', async () => {
     await render();
     expect(container.textContent).toContain('User One');
-    expect(container.textContent).toContain('one@example.test | Staff');
+    expect(container.textContent).toContain('Staff');
     expect(container.textContent).toContain('ALPHA');
     expect(container.textContent).toContain('เลือกแล้ว 1 จาก 2 โรงงาน');
     expect(button('บันทึก').disabled).toBe(true);

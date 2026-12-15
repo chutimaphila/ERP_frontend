@@ -3,8 +3,9 @@ import React, {
 } from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box, Button, Card, Checkbox, Chip, CircularProgress, Container, Grid, InputAdornment, List,
-  ListItem, ListItemText, MenuItem, TextField, Typography, makeStyles
+  Box, Button, Card, Checkbox, Chip, CircularProgress, Container, Grid,
+  InputAdornment, List,
+  ListItem, MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import SearchIcon from '@material-ui/icons/Search';
@@ -22,11 +23,24 @@ const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', padding: theme.spacing(3), backgroundColor: theme.palette.background.dark },
   panel: { padding: theme.spacing(2), height: '100%' },
   userList: { maxHeight: 560, overflowY: 'auto', marginTop: theme.spacing(1) },
+  userHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
+  userItem: {
+    borderRadius: 8,
+    marginBottom: theme.spacing(0.5),
+    border: '1px solid #D9E4EB',
+    '&.Mui-selected': { backgroundColor: '#E7F3F7', borderColor: theme.palette.primary.main }
+  },
+  userName: { fontWeight: 500, wordBreak: 'break-word' },
+  userEmail: { color: theme.palette.text.secondary, wordBreak: 'break-word', display: 'block' },
   chips: {
     display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1), margin: theme.spacing(1.5, 0)
   },
   toolbar: {
-    display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1), margin: theme.spacing(2, 0)
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    margin: theme.spacing(2, -1),
+    '& > *': { margin: theme.spacing(1) }
   },
   grow: { flexGrow: 1, minWidth: 200 },
   factory: {
@@ -183,7 +197,10 @@ function OpAccessView({ module }) {
       <Grid container spacing={3}>
         <Grid item xs={12} md={4} lg={3}>
           <Card className={classes.panel}>
-            <Typography variant="h5">{`รายชื่อเจ้าหน้าที่ Operation (${data.users.length} คน)`}</Typography>
+            <Box className={classes.userHead}>
+              <Typography variant="h5">รายชื่อเจ้าหน้าที่ Operation</Typography>
+              <Chip size="small" color="primary" label={`${data.users.length} คน`} />
+            </Box>
             <Box mt={2}>
               <TextField
                 fullWidth
@@ -214,14 +231,26 @@ function OpAccessView({ module }) {
                 <ListItem
                   key={row.id}
                   button
+                  className={classes.userItem}
                   selected={row.id === selectedId}
                   onClick={() => { setSelectedId(row.id); setResult(null); }}
                 >
-                  <ListItemText
-                    primary={row.fullname || `ผู้ใช้ #${row.id}`}
-                    secondary={`${row.email || '-'} | ${row.posit || '-'}`}
-                  />
-                  <Chip size="small" label={countLabel(row.id)} />
+                  <Box width="100%" minWidth={0}>
+                    <Typography variant="subtitle2" className={classes.userName}>
+                      {row.fullname || `ผู้ใช้ #${row.id}`}
+                    </Typography>
+                    <Typography variant="caption" className={classes.userEmail}>
+                      {row.posit || '-'}
+                    </Typography>
+                    <Box mt={0.5}>
+                      <Chip
+                        size="small"
+                        variant={(draft[row.id] || new Set()).size ? 'default' : 'outlined'}
+                        color={(draft[row.id] || new Set()).size ? 'primary' : 'default'}
+                        label={countLabel(row.id)}
+                      />
+                    </Box>
+                  </Box>
                 </ListItem>
               ))}
             </List>
@@ -233,7 +262,7 @@ function OpAccessView({ module }) {
             {selected && (
               <>
                 <Typography className={classes.muted}>
-                  {`ตั้งค่าสำหรับ: ${selected.fullname || selected.id} (${selected.email || '-'})`}
+                  {`ตั้งค่าสำหรับ: ${selected.fullname || selected.id} (${selected.posit || '-'})`}
                 </Typography>
                 <Box className={classes.toolbar}>
                   <TextField
@@ -308,7 +337,7 @@ function OpAccessView({ module }) {
           <ModulePageHeader
             icon={module.icon}
             sectionTitle={module.sectionTitle}
-            title="จัดการสิทธิ์การมองเห็นโรงงาน (OP Management)"
+            title="จัดการสิทธิ์การมองเห็นของ OP"
             action={canManage && (
               <Button
                 variant="contained"
