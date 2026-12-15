@@ -215,7 +215,7 @@ describe('ERP navigation rendering', () => {
       Maintenance: 2,
       Admin: 2,
       AdminHR: 2,
-      'Managing Director': 2,
+      'Managing Director': 3,
       Safety: 2,
       AdminIT: 16
     };

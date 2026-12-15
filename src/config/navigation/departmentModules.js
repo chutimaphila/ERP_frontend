@@ -1,7 +1,9 @@
+import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
 import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
 import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
+import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutlined';
 import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
@@ -41,6 +43,12 @@ const departmentModuleSections = [
         title: 'จัดการพนักงานขับรถ',
         path: '/app/operation-control/driver-status',
         icon: PersonOutlineOutlinedIcon
+      },
+      {
+        id: 'trip-summary',
+        title: 'สรุปเที่ยววิ่ง',
+        path: '/app/operation-control/summary',
+        icon: AssessmentOutlinedIcon
       }
     ]
   },
@@ -83,6 +91,12 @@ const departmentModuleSections = [
         title: 'User Management',
         path: '/app/managing-director/users',
         icon: PeopleOutlineOutlinedIcon
+      },
+      {
+        id: 'op-access',
+        title: 'จัดการสิทธิ์ผู้ใช้งาน OP',
+        path: '/app/managing-director/op-access',
+        icon: LockOutlinedIcon
       }
     ]
   }

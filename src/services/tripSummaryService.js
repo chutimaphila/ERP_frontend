@@ -1,0 +1,98 @@
+import createSafetyApiClient from 'src/utils/safetyApiClient';
+
+/**
+ * "สรุปเที่ยววิ่ง" (OPERATION CONTROL): the Backend forwards this call to KPN DRIVER
+ * with its own server-side token. The browser never sees that token, phones, LINE ids
+ * or GPS points.
+ */
+const client = createSafetyApiClient({ withCredentials: true });
+const COMPANY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._&()-]{0,99}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const STATUSES = ['confirmed', 'missed', 'pending', 'unlocked', 'cut'];
+
+const text = (value) => (typeof value === 'string' && value !== '' ? value : null);
+
+function person(value) {
+  if (!value || typeof value !== 'object') return null;
+  const name = text(value.name);
+  const employeeCode = text(value.employeeCode);
+  return name === null && employeeCode === null ? null : { name, employeeCode };
+}
+
+function action(value) {
+  if (!value || typeof value !== 'object') return null;
+  return { by: text(value.by), reason: text(value.reason) };
+}
+
+/**
+ * One round of GET /api/trip/summary, keeping only the fields the tables use.
+ * null = an unusable row.
+ */
+export function normalizeSummaryTrip(row) {
+  const source = row && typeof row === 'object' ? row : {};
+  const date = text(source.date);
+  const busNo = text(source.busNo);
+  const roundTime = text(source.roundTime);
+  if (!date || !DATE_PATTERN.test(date) || !busNo || !roundTime
+    || (source.direction !== 'in' && source.direction !== 'out')
+    || !STATUSES.includes(source.status)) {
+    return null;
+  }
+  return {
+    date,
+    busNo,
+    roundTime,
+    direction: source.direction,
+    route: text(source.route),
+    status: source.status,
+    driver: person(source.driver),
+    confirmedBy: person(source.confirmedBy),
+    confirmedAtThai: text(source.confirmedAtThai),
+    opConfirm: action(source.opConfirm),
+    cut: action(source.cut)
+  };
+}
+
+function normalizeVehicle(row) {
+  const busNo = row && typeof row === 'object' ? text(row.busNo) : null;
+  if (!busNo) return null;
+  return {
+    busNo,
+    plate: text(row.plate),
+    plateProvince: text(row.plateProvince),
+    driver: person(row.driver)
+  };
+}
+
+/**
+ * A factory's rounds over a period (at most 31 days) + every vehicle of the factory
+ * (vehicles null = the list is unavailable right now).
+ */
+export async function fetchTripSummary({ company, from, to }) {
+  if (typeof company !== 'string' || !COMPANY_PATTERN.test(company)) {
+    throw new Error('Please choose a factory.');
+  }
+  const isDate = (value) => typeof value === 'string' && DATE_PATTERN.test(value);
+  if (!isDate(from) || !isDate(to)) {
+    throw new Error('Please choose a period.');
+  }
+  const response = await client.get('/api/trip/summary', {
+    withCredentials: true,
+    params: { company, from, to }
+  });
+  const envelope = response && response.data;
+  const data = envelope && envelope.status === 'success' ? envelope.data : null;
+  if (!data || typeof data !== 'object' || !Array.isArray(data.trips)) {
+    throw new Error('Trip summary returned an invalid response.');
+  }
+  return {
+    company: data.company,
+    from: data.from,
+    to: data.to,
+    today: typeof data.today === 'string' && DATE_PATTERN.test(data.today) ? data.today : null,
+    vehicles: Array.isArray(data.vehicles)
+      ? data.vehicles.map(normalizeVehicle).filter(Boolean)
+      : null,
+    trips: data.trips.map(normalizeSummaryTrip).filter(Boolean)
+  };
+}

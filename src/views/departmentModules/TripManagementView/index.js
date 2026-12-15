@@ -34,9 +34,11 @@ import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { localMsalAuthEnabled, productionErpAuthEnabled } from 'src/auth/developmentAuth';
 import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
-import { canReadTrips, canUnlockTrips } from 'src/utils/permissions';
 import {
-  fetchTripCompanies, fetchTrips, tripErrorCode, unlockTrip
+  canConfirmTrips, canCutTrips, canReadTrips, canUnlockTrips
+} from 'src/utils/permissions';
+import {
+  confirmTripForDriver, cutTrip, fetchTripCompanies, fetchTrips, tripErrorCode, unlockTrip
 } from 'src/services/tripService';
 import {
   STATUS_COLORS, STATUS_LABELS, bangkokToday, directionLabel, errorMessage, filterTrips,
@@ -54,8 +56,9 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: theme.spacing(2),
-    padding: theme.spacing(2),
+    padding: theme.spacing(2.5, 3),
+    // margins instead of flex `gap`, which did not render here
+    '& > *': { margin: theme.spacing(0, 3, 1, 0) },
     marginTop: theme.spacing(2)
   },
   factory: { minWidth: 220 },
@@ -63,8 +66,9 @@ const useStyles = makeStyles((theme) => ({
   summary: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: theme.spacing(1),
-    marginTop: theme.spacing(2)
+    marginTop: theme.spacing(2),
+    // margins instead of flex `gap`, which did not render here
+    '& > *': { margin: theme.spacing(0, 1, 1, 0) }
   },
   chip: {
     border: '1px solid #D9E4EB',
@@ -91,6 +95,12 @@ const useStyles = makeStyles((theme) => ({
   },
   muted: { color: theme.palette.text.secondary, fontSize: 13 },
   removed: { opacity: 0.55 },
+  actions: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(0.5),
+    alignItems: 'flex-start'
+  },
   empty: { padding: theme.spacing(4), textAlign: 'center' }
 }));
 
@@ -129,6 +139,9 @@ function TripManagementView({ module }) {
   const csrfToken = useCsrfToken();
   const canRead = profileReady && canReadTrips(user);
   const canUnlock = profileReady && canUnlockTrips(user) && csrfToken !== null;
+  // OP ยืนยันแทนคนขับ / ตัดเที่ยว (2026-12-14)
+  const canConfirm = profileReady && canConfirmTrips(user) && csrfToken !== null;
+  const canCut = profileReady && canCutTrips(user) && csrfToken !== null;
 
   const [companies, setCompanies] = useState([]);
   const [company, setCompany] = useState('');
@@ -144,8 +157,7 @@ function TripManagementView({ module }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [target, setTarget] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleteReason, setDeleteReason] = useState('');
+  const [mode, setMode] = useState('unlock'); // unlock · confirm · cut
   const [reason, setReason] = useState('');
   const [unlocking, setUnlocking] = useState(false);
   const [unlockError, setUnlockError] = useState('');
@@ -189,33 +201,53 @@ function TripManagementView({ module }) {
   const counts = useMemo(() => summarize(trips), [trips]);
   const shown = useMemo(() => filterTrips(sortTrips(trips), statusFilter), [trips, statusFilter]);
 
-  const openUnlock = (trip) => {
+  const openAction = (trip, nextMode) => {
+    setMode(nextMode);
     setTarget(trip);
     setReason('');
     setUnlockError('');
   };
+  const reasonRequired = mode !== 'unlock';
 
   const closeUnlock = () => {
     if (!unlocking) setTarget(null);
   };
 
-  const confirmUnlock = async () => {
-    if (!target || !canRead || !canUnlock) return;
+  const submitAction = async () => {
+    const allowed = { unlock: canUnlock, confirm: canConfirm, cut: canCut }[mode];
+    if (!target || !canRead || !allowed) return;
+    if (reasonRequired && reason.trim() === '') {
+      setUnlockError('กรุณาใส่เหตุผล');
+      return;
+    }
     setUnlocking(true);
     setUnlockError('');
+    const round = {
+      company,
+      date: target.date,
+      busNo: target.busNo,
+      roundTime: target.roundTime,
+      direction: target.direction,
+      reason
+    };
+    const name = `รอบ ${target.roundTime} ${directionLabel(target.direction)} รถ ${target.busNo}`;
     try {
-      const result = await unlockTrip({
-        company,
-        date: target.date,
-        busNo: target.busNo,
-        roundTime: target.roundTime,
-        direction: target.direction,
-        reason
-      }, csrfToken);
+      let message;
+      if (mode === 'confirm') {
+        const result = await confirmTripForDriver(round, csrfToken);
+        message = `ยืนยันแทนคนขับ ${name} แล้ว · นับเที่ยวให้ `
+          + `${result.driver ? `${result.driver.name || '-'} (${result.driver.employeeCode || '-'})` : 'รถคันนี้ (ยังไม่มีคนขับผูกรถตอนเวลารอบ)'}`;
+      } else if (mode === 'cut') {
+        await cutTrip(round, csrfToken);
+        message = `ตัดเที่ยว ${name} แล้ว · ไม่นับเที่ยวนี้`;
+      } else {
+        const result = await unlockTrip(round, csrfToken);
+        message = `ปลดล็อก${name} แล้ว`
+          + ` คนขับสแกนบัตรยืนยันได้ถึง ${thaiDateTime(result.until)} น.`;
+      }
       if (!isMountedRef.current) return;
       setTarget(null);
-      setNotice(`ปลดล็อกรอบ ${target.roundTime} ${directionLabel(target.direction)} รถ ${target.busNo} แล้ว`
-        + ` คนขับสแกนบัตรยืนยันได้ถึง ${thaiDateTime(result.until)} น.`);
+      setNotice(message);
       loadTrips();
     } catch (err) {
       if (isMountedRef.current) setUnlockError(errorMessage(tripErrorCode(err), err.message));
@@ -315,6 +347,7 @@ function TripManagementView({ module }) {
               <Typography className={classes.muted}>
                 ปลดล็อกได้ทุกรอบที่ “ไม่ได้สแกน” ย้อนหลังกี่วันก็ได้
                 {' · คนขับต้องสแกนบัตรตัวเองภายใน 24 ชั่วโมง'}
+                {' · ยืนยันแทน / ตัดเที่ยว ได้เฉพาะวันในรอบบิลปัจจุบัน'}
               </Typography>
             </Card>
 
@@ -331,6 +364,7 @@ function TripManagementView({ module }) {
               {filterChip('missed', STATUS_LABELS.missed, counts.missed)}
               {filterChip('unlocked', 'ปลดล็อกแล้ว', counts.unlocked)}
               {filterChip('pending', STATUS_LABELS.pending, counts.pending)}
+              {filterChip('cut', 'ตัดเที่ยว', counts.cut)}
             </div>
 
             <Card className={classes.tableCard}>
@@ -386,10 +420,23 @@ function TripManagementView({ module }) {
                                 {trip.unlock.reason && <div>{`เหตุผล: ${trip.unlock.reason}`}</div>}
                               </div>
                             )}
+                            {trip.cut && (
+                              <div className={classes.muted}>
+                                {`ตัดโดย ${trip.cut.by || '-'} · ${thaiDateTime(trip.cut.at)}`}
+                                {trip.cut.reason && <div>{`เหตุผล: ${trip.cut.reason}`}</div>}
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell className={classes.nowrap}>
                             {/* วันและเวลาที่คนขับสแกนบัตรยืนยัน + คนที่สแกน (2026-12-14) */}
                             {trip.confirmedAt ? `${thaiDateTime(trip.confirmedAt)} น.` : '-'}
+                            {/* OP ยืนยันแทนคนขับ (2026-12-14) */}
+                            {trip.opConfirm && (
+                              <div className={classes.muted}>
+                                {`OP ยืนยันแทนโดย ${trip.opConfirm.by || '-'}`}
+                                {trip.opConfirm.reason && <div>{`เหตุผล: ${trip.opConfirm.reason}`}</div>}
+                              </div>
+                            )}
                             {trip.confirmedBy && (
                               <div className={classes.muted}>
                                 {`${trip.confirmedBy.name || '-'} (${trip.confirmedBy.employeeCode || '-'})`}
@@ -408,29 +455,26 @@ function TripManagementView({ module }) {
                             ) : '-'}
                           </TableCell>
                           <TableCell className={classes.nowrap}>
-                            {trip.canUnlock && canUnlock ? (
-                              <Button size="small" variant="contained" color="primary" onClick={() => openUnlock(trip)}>
-                                ปลดล็อก
-                              </Button>
-                            ) : '-'}
-                            {' '}
-                            <Box mt={1}>
-                              <Button size="small" variant="outlined" color="primary" disabled>
-                                ยืนยันเที่ยววิ่ง
-                              </Button>
-                              <Button
-                                size="small"
-                                onClick={() => {
-                                  setDeleteTarget(trip);
-                                  setDeleteReason('');
-                                }}
-                              >
-                                ลบเที่ยววิ่ง
-                              </Button>
-                              <Typography variant="caption" display="block">
-                                *ยังไม่สามารถใช้งานได้จริงในระบบ
-                              </Typography>
-                            </Box>
+                            {(trip.canUnlock && canUnlock) || (trip.canConfirm && canConfirm)
+                              || (trip.canCut && canCut) ? (
+                                <div className={classes.actions}>
+                                  {trip.canUnlock && canUnlock && (
+                                  <Button size="small" variant="contained" color="primary" onClick={() => openAction(trip, 'unlock')}>
+                                    ปลดล็อก
+                                  </Button>
+                                  )}
+                                  {trip.canConfirm && canConfirm && (
+                                  <Button size="small" variant="outlined" color="primary" onClick={() => openAction(trip, 'confirm')}>
+                                    ยืนยันแทน
+                                  </Button>
+                                  )}
+                                  {trip.canCut && canCut && (
+                                  <Button size="small" variant="outlined" onClick={() => openAction(trip, 'cut')}>
+                                    ตัดเที่ยว
+                                  </Button>
+                                  )}
+                                </div>
+                              ) : '-'}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -442,26 +486,10 @@ function TripManagementView({ module }) {
           </>
         )}
 
-        <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)} fullWidth maxWidth="sm">
-          <DialogTitle>ลบเที่ยววิ่ง</DialogTitle>
-          <DialogContent>
-            <TextField
-              label="เหตุผล"
-              variant="outlined"
-              fullWidth
-              multiline
-              value={deleteReason}
-              onChange={(event) => setDeleteReason(event.target.value)}
-            />
-            <Typography variant="caption">*ยังไม่สามารถใช้งานได้จริงในระบบ</Typography>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDeleteTarget(null)}>ยกเลิก</Button>
-            <Button color="primary" onClick={() => setDeleteTarget(null)}>ยืนยัน</Button>
-          </DialogActions>
-        </Dialog>
         <Dialog open={target !== null} onClose={closeUnlock} maxWidth="sm" fullWidth>
-          <DialogTitle>ปลดล็อกให้คนขับสแกนยืนยันใหม่</DialogTitle>
+          <DialogTitle>
+            {{ unlock: 'ปลดล็อกให้คนขับสแกนยืนยันใหม่', confirm: 'ยืนยันเที่ยวแทนคนขับ', cut: 'ตัดเที่ยว (ไม่นับเที่ยวนี้)' }[mode]}
+          </DialogTitle>
           {target && (
             <DialogContent>
               <Typography gutterBottom>
@@ -470,13 +498,29 @@ function TripManagementView({ module }) {
               <Typography gutterBottom>
                 {`คนขับ: ${target.driver ? `${target.driver.name || '-'} (${target.driver.employeeCode || '-'})` : 'ยังไม่มีคนขับผูกรถตอนเวลารอบ'}`}
               </Typography>
-              <Typography className={classes.muted} gutterBottom>
-                {target.driver
-                  ? 'OP ไม่ได้ยืนยันแทน: ระบบจะเปิดรอบนี้ให้คนขับคนนี้ (เข้าแอปจากเครื่องไหนก็ได้) สแกนบัตรพนักงานของตัวเองได้อีกครั้งภายใน 24 ชั่วโมง'
-                  : 'OP ไม่ได้ยืนยันแทน: คนขับที่ผูกรถคันนี้อยู่ จะเห็นรอบนี้และสแกนบัตรพนักงานของตัวเองยืนยันได้ภายใน 24 ชั่วโมง'}
-              </Typography>
+              {mode === 'unlock' && (
+                <Typography className={classes.muted} gutterBottom>
+                  {target.driver
+                    ? 'OP ไม่ได้ยืนยันแทน: ระบบจะเปิดรอบนี้ให้คนขับคนนี้ (เข้าแอปจากเครื่องไหนก็ได้) สแกนบัตรพนักงานของตัวเองได้อีกครั้งภายใน 24 ชั่วโมง'
+                    : 'OP ไม่ได้ยืนยันแทน: คนขับที่ผูกรถคันนี้อยู่ จะเห็นรอบนี้และสแกนบัตรพนักงานของตัวเองยืนยันได้ภายใน 24 ชั่วโมง'}
+                </Typography>
+              )}
+              {mode === 'confirm' && (
+                <Typography className={classes.muted} gutterBottom>
+                  {target.driver
+                    ? 'ใช้เมื่อคนขับสแกนไม่ได้ เช่น มือถือพัง · เที่ยวนี้จะนับให้คนขับคนนี้ คนขับเห็นในใบงานว่า “OP ยืนยันแทน”'
+                    : 'ยังไม่มีคนขับผูกรถตอนเวลารอบ · เที่ยวนี้จะนับตามรถ ไม่เข้ายอดของคนขับคนไหน'}
+                </Typography>
+              )}
+              {mode === 'cut' && (
+                <Alert severity="warning">
+                  รถวิ่งจริง แต่ไม่นับเที่ยวนี้ในรอบบิล · ตัดแล้วยกเลิกไม่ได้
+                  {' · คนขับจะเห็นป้าย “OP ตัดเที่ยวนี้” พร้อมเหตุผล'}
+                </Alert>
+              )}
               <TextField
-                label="เหตุผล (ไม่บังคับ)"
+                label={reasonRequired ? 'เหตุผล (บังคับ)' : 'เหตุผล (ไม่บังคับ)'}
+                required={reasonRequired}
                 variant="outlined"
                 fullWidth
                 multiline
@@ -491,8 +535,13 @@ function TripManagementView({ module }) {
           )}
           <DialogActions>
             <Button onClick={closeUnlock} disabled={unlocking}>ยกเลิก</Button>
-            <Button onClick={confirmUnlock} color="primary" variant="contained" disabled={unlocking}>
-              {unlocking ? 'กำลังปลดล็อก…' : 'ปลดล็อก'}
+            <Button
+              onClick={submitAction}
+              color="primary"
+              variant="contained"
+              disabled={unlocking || (reasonRequired && reason.trim() === '')}
+            >
+              {unlocking ? 'กำลังบันทึก…' : { unlock: 'ปลดล็อก', confirm: 'ยืนยันแทน', cut: 'ตัดเที่ยว' }[mode]}
             </Button>
           </DialogActions>
         </Dialog>

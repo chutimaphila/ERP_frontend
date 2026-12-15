@@ -16,7 +16,7 @@ describe('resolveVisibleMenus', () => {
       Maintenance: [],
       Admin: [],
       AdminHR: [],
-      'Managing Director': [],
+      'Managing Director': ['operation-control'],
       Safety: []
     };
 
@@ -25,6 +25,22 @@ describe('resolveVisibleMenus', () => {
       expect(visible.filter(({ id }) => departmentSections.includes(id)).map(({ id }) => id))
         .toEqual(expectedSections[role]);
     });
+  });
+
+  it('shows only the OP access item to a Managing Director who holds op_access.manage', () => {
+    const withPermission = resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions: ['op_access.manage'] });
+    const section = withPermission.find(({ id }) => id === 'managing-director');
+    expect(section.items.map(({ id }) => id)).toEqual(['op-access']);
+
+    const without = resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions: [] });
+    expect(without.find(({ id }) => id === 'managing-director')).toBeUndefined();
+  });
+
+  it('shows the booking item, not the whole OPERATION CONTROL section, to a Managing Director', () => {
+    const items = (permissions) => resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions })
+      .find(({ id }) => id === 'operation-control').items.map(({ id }) => id);
+    expect(items([])).toEqual(['booking']);
+    expect(items(['trip.read'])).toEqual(['booking', 'trip-management', 'trip-summary']);
   });
 
   it('shows only the driver and vehicle entries to office roles', () => {
@@ -37,7 +53,7 @@ describe('resolveVisibleMenus', () => {
 
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
-      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read'] });
+      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read', 'op_access.manage'] });
       expect(visible).toEqual(allSections);
     });
   });
@@ -138,9 +154,12 @@ describe('resolveVisibleMenus', () => {
 });
 
 it('gates trip navigation by permission independently of role', () => {
-  const tripVisible = (user) => resolveVisibleMenus(allSections, user)
-    .some((section) => section.items.some((item) => item.id === 'trip-management'));
+  const tripVisible = (user, id = 'trip-management') => resolveVisibleMenus(allSections, user)
+    .some((section) => section.items.some((item) => item.id === id));
   expect(tripVisible({ role: 'Account', permissions: ['trip.read'] })).toBe(true);
   expect(tripVisible({ role: 'AdminIT', permissions: [] })).toBe(false);
   expect(tripVisible({ role: 'Operation', permissions: [] })).toBe(false);
+  expect(tripVisible({ role: 'Account', permissions: ['trip.read'] }, 'trip-summary')).toBe(true);
+  expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'trip-summary')).toBe(true);
+  expect(tripVisible({ role: 'Operation', permissions: [] }, 'trip-summary')).toBe(false);
 });

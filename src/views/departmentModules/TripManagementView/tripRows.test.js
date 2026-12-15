@@ -19,6 +19,7 @@ describe('tripRows', () => {
     expect(directionLabel('in')).toBe('ขาเข้า');
     expect(directionLabel('out')).toBe('ขาออก');
     expect(errorMessage('TRIP_TOO_OLD')).toBe('ปลดล็อกได้ย้อนหลังไม่เกิน 7 วัน');
+    expect(errorMessage('TRIP_OUTSIDE_BILLING_CYCLE')).toBe('วันนี้อยู่ในรอบบิลที่ปิดไปแล้ว แก้ไขไม่ได้');
     expect(errorMessage('UNKNOWN', 'fallback')).toBe('fallback');
     expect(errorMessage(null)).toBe('เกิดข้อผิดพลาด ลองใหม่อีกครั้ง');
   });
@@ -40,9 +41,10 @@ describe('tripRows', () => {
       trip({ status: 'missed' }),
       trip({ status: 'unlocked' }),
       trip({ status: 'pending' }),
+      trip({ status: 'cut' }),
       trip({ status: 'missed', removedFromPlan: true })
     ])).toEqual({
-      total: 5, confirmed: 1, missed: 2, pending: 1, unlocked: 1
+      total: 6, confirmed: 1, missed: 2, pending: 1, unlocked: 1, cut: 1
     });
     expect(summarize(null).total).toBe(0);
   });

@@ -173,6 +173,12 @@ export async function fetchVehicleCustomers() {
   return readEnvelope(response, Array.isArray).data;
 }
 
+/** Factories the booking page may show: Operation users get only the ones assigned to them. */
+export async function fetchBookingCustomers() {
+  const response = await client.get('/api/booking/customers');
+  return readEnvelope(response, Array.isArray).data;
+}
+
 export async function updateVehicle({ id, fields, csrfToken }) {
   const numericId = Number(id);
   if (!Number.isSafeInteger(numericId) || numericId < 1) {
