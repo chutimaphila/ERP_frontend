@@ -16,7 +16,7 @@ describe('resolveVisibleMenus', () => {
       Maintenance: [],
       Admin: [],
       AdminHR: [],
-      'Managing Director': [],
+      'Managing Director': ['operation-control'],
       Safety: []
     };
 
@@ -34,6 +34,13 @@ describe('resolveVisibleMenus', () => {
 
     const without = resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions: [] });
     expect(without.find(({ id }) => id === 'managing-director')).toBeUndefined();
+  });
+
+  it('shows the booking item, not the whole OPERATION CONTROL section, to a Managing Director', () => {
+    const items = (permissions) => resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions })
+      .find(({ id }) => id === 'operation-control').items.map(({ id }) => id);
+    expect(items([])).toEqual(['booking']);
+    expect(items(['trip.read'])).toEqual(['booking', 'trip-management']);
   });
 
   it('shows only the driver and vehicle entries to office roles', () => {

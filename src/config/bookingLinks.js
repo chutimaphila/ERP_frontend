@@ -17,7 +17,9 @@ const LEGACY = {
   DANIELI: 'danieli/',
   CHANGAN: 'changan/',
   FCNC: 'fcnc/',
-  HDMC: 'hdmc/'
+  HDMC: 'hdmc/',
+  UNIVANCE: 'univance/',
+  EOLT: 'essilor/'
 };
 // Factories that are listed but have no booking system at all.
 const NO_BOOKING_SYSTEM = new Set(['HANON']);

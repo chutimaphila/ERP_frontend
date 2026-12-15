@@ -62,7 +62,9 @@ export default function resolveVisibleMenus(
       if (items.length) visibleSection = { ...section, items };
     }
 
-    const gatedItems = section.items.filter(isGated);
+    const roleItems = (role && (menuVisibilityPolicy.departmentItemsByRole || {})[role]) || {};
+    const extraIds = roleItems[section.id] || [];
+    const gatedItems = section.items.filter((item) => isGated(item) || extraIds.includes(item.id));
     if (gatedItems.length && !visibleSection) {
       visibleSection = { ...section, items: gatedItems };
     }

@@ -15,7 +15,9 @@ const menuVisibilityPolicy = {
   sharedSections: {
     'master-data': { allowedRoles: KNOWN_OFFICE_ROLES, allowedMenuIds: ['driver-information', 'vehicle-information'] }
   },
-  departmentSectionsByRole: { Operation: ['operation-control'] }
+  departmentSectionsByRole: { Operation: ['operation-control'] },
+  // Single items of a department section a role sees without the whole section.
+  departmentItemsByRole: { 'Managing Director': { 'operation-control': ['booking'] } }
 };
 
 export default menuVisibilityPolicy;
