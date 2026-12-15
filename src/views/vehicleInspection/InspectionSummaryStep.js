@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box, Button, Card, CardContent, FormControl, FormControlLabel, Grid, Radio, RadioGroup,
+  Box, Button, Card, CardContent, Grid,
   TextField, Typography, makeStyles
 } from '@material-ui/core';
 import Alert from '@material-ui/lab/Alert';
@@ -10,7 +10,7 @@ import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
 import ImageAttachments from './ImageAttachments';
 import { INSPECTION_CHECKLIST_ITEMS } from './inspectionChecklist';
 import {
-  calculateInspectionStatus, getChecklistProgress, MANUAL_INSPECTORS,
+  calculateInspectionStatus, getChecklistProgress,
   requiresReinspection, validateFinalSubmission, validateReinspectionDate
 } from './inspectionValidation';
 import { formatThaiInspectionDate } from './vehicleInspectionDateUtils';
@@ -33,8 +33,6 @@ const useStyles = makeStyles((theme) => ({
   danger: { backgroundColor: 'rgba(239, 68, 68, 0.16)', color: '#b91c1c' },
   warning: { backgroundColor: 'rgba(251, 146, 60, 0.2)', color: '#c2410c' },
   issue: { padding: theme.spacing(1.5, 0), minWidth: 0 },
-  inspectorGroup: { display: 'flex', flexDirection: 'column' },
-  inspectorOption: { minHeight: 44, margin: 0 },
   field: { marginTop: theme.spacing(1.5) },
   actions: {
     display: 'flex', justifyContent: 'space-between', gap: theme.spacing(1), flexWrap: 'wrap', marginTop: theme.spacing(2)
@@ -63,19 +61,6 @@ function getStatusLabel(status) {
   return 'รอข้อมูลให้ครบ';
 }
 
-function getInspectorRadioValue(inspector) {
-  if (inspector.type === 'named') return inspector.name;
-  if (inspector.type === 'other') return 'OTHER';
-  return '';
-}
-
-function getInspectorFromSelection(value, inspector) {
-  if (value === 'OTHER') {
-    return { type: 'other', name: inspector.type === 'other' ? inspector.name : '' };
-  }
-  return { type: 'named', name: value };
-}
-
 function getReinspectionHelperText(dateError, showErrors, reinspectionDate, startDate) {
   if (dateError) return dateError;
   if (showErrors && !reinspectionDate) return 'กรุณาระบุวันที่ตรวจซ้ำ';
@@ -85,8 +70,8 @@ function getReinspectionHelperText(dateError, showErrors, reinspectionDate, star
 
 function InspectionSummaryStep({
   round, vehicle, inspectionFormType, mileage, startDate, results, additions,
-  inspector, reinspectionDate, remarks, processingCount, submission,
-  showValidationErrors, submitting, onBack, onInspectorChange, onReinspectionDateChange,
+  reinspectionDate, remarks, processingCount, submission,
+  showValidationErrors, submitting, onBack, onReinspectionDateChange,
   onRemarksChange, onSaveDraft, onSubmit, onInspectNext, onBackToRounds
 }) {
   const classes = useStyles();
@@ -100,7 +85,6 @@ function InspectionSummaryStep({
     startDate,
     results,
     additions,
-    inspector,
     reinspectionDate,
     processingCount
   };
@@ -241,34 +225,9 @@ function InspectionSummaryStep({
       <Card className={classes.card}>
         <CardContent>
           <Typography variant="h6">ผู้ตรวจ</Typography>
-          <FormControl component="fieldset" fullWidth>
-            <RadioGroup
-              className={classes.inspectorGroup}
-              value={getInspectorRadioValue(inspector)}
-              onChange={(event) => onInspectorChange(
-                getInspectorFromSelection(event.target.value, inspector)
-              )}
-              aria-label="ผู้ตรวจ"
-            >
-              {MANUAL_INSPECTORS.map((name) => (
-                <FormControlLabel className={classes.inspectorOption} key={name} value={name} control={<Radio color="primary" />} label={name} />
-              ))}
-              <FormControlLabel className={classes.inspectorOption} value="OTHER" control={<Radio color="primary" />} label="อื่น ๆ (ระบุชื่อ)" />
-            </RadioGroup>
-          </FormControl>
-          {inspector.type === 'other' && (
-            <TextField
-              className={classes.field}
-              fullWidth
-              variant="outlined"
-              label="ชื่อ-นามสกุลผู้ตรวจ"
-              value={inspector.name}
-              onChange={(event) => onInspectorChange({ type: 'other', name: event.target.value })}
-              error={showValidationErrors && !inspector.name.trim()}
-              helperText={showValidationErrors && !inspector.name.trim() ? 'กรุณาระบุชื่อ-นามสกุลผู้ตรวจ' : ''}
-            />
-          )}
-          {showValidationErrors && !inspector.type && <Typography color="error" role="alert">กรุณาเลือกผู้ตรวจ</Typography>}
+          <Typography variant="body2" color="textSecondary">
+            ระบบบันทึกชื่อผู้ใช้ที่เข้าสู่ระบบเป็นผู้ตรวจโดยอัตโนมัติ
+          </Typography>
         </CardContent>
       </Card>
 
@@ -344,7 +303,6 @@ InspectionSummaryStep.propTypes = {
   startDate: PropTypes.string.isRequired,
   results: PropTypes.object.isRequired,
   additions: PropTypes.array.isRequired,
-  inspector: PropTypes.shape({ type: PropTypes.string, name: PropTypes.string }).isRequired,
   reinspectionDate: PropTypes.string.isRequired,
   remarks: PropTypes.string.isRequired,
   processingCount: PropTypes.number.isRequired,
@@ -352,7 +310,6 @@ InspectionSummaryStep.propTypes = {
   showValidationErrors: PropTypes.bool.isRequired,
   submitting: PropTypes.bool.isRequired,
   onBack: PropTypes.func.isRequired,
-  onInspectorChange: PropTypes.func.isRequired,
   onReinspectionDateChange: PropTypes.func.isRequired,
   onRemarksChange: PropTypes.func.isRequired,
   onSaveDraft: PropTypes.func.isRequired,

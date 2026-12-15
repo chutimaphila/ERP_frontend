@@ -1,13 +1,13 @@
+import { closeRound, createRound, listRounds } from 'src/services/vehicleInspectionRecordService';
 import {
-  getCurrentBuddhistYear,
   getCurrentBangkokMonth,
+  getCurrentBangkokYear,
   THAI_MONTH_NAMES
 } from './vehicleInspectionDateUtils';
 
-const mockRounds = [];
-
-export function getBuddhistYear(date = new Date()) {
-  return getCurrentBuddhistYear(date);
+// Rounds use Gregorian years across the ERP (docs/vehicle-inspection-scope.md).
+export function getInspectionYear(date = new Date()) {
+  return getCurrentBangkokYear(date);
 }
 
 export function getInspectionMonth(date = new Date()) {
@@ -19,37 +19,26 @@ export function createRoundTitle(year, roundNumber, month = getInspectionMonth()
   return `รอบการตรวจรถครั้งที่ ${roundNumber} เดือน${THAI_MONTH_NAMES[month - 1]} ${year}`;
 }
 
-function ensureInitialRounds() {
-  if (mockRounds.length) return;
-  const year = getBuddhistYear();
-  const month = getInspectionMonth();
-  [1, 2].forEach((roundNumber) => {
-    mockRounds.push({
-      id: `preview-${year}-${roundNumber}`,
-      year,
-      roundNumber,
-      month,
-      title: createRoundTitle(year, roundNumber, month),
-      remarks: '',
-      status: roundNumber === 1 ? 'open' : 'closed'
-    });
-  });
-  mockRounds.push({
-    id: `preview-${year - 1}-4`,
-    year: year - 1,
-    roundNumber: 4,
-    month,
-    title: createRoundTitle(year - 1, 4, month),
-    remarks: '',
-    status: 'pending_correction'
-  });
+/**
+ * Display status: open rounds are "open"; a closed round with vehicles whose latest entry
+ * still needs correction is "pending_correction", otherwise "closed".
+ */
+export function toDisplayRound(round) {
+  let status = 'closed';
+  if (round.status === 'open') status = 'open';
+  else if (round.pendingCorrectionVehicles > 0) status = 'pending_correction';
+  return {
+    ...round,
+    roundStatus: round.status,
+    status,
+    title: createRoundTitle(round.year, round.roundNumber, round.month),
+    remarks: round.remarks || ''
+  };
 }
 
-export async function listInspectionRounds(year) {
-  ensureInitialRounds();
-  return mockRounds
-    .filter((round) => year === undefined || year === null || round.year === year)
-    .map((round) => ({ ...round }))
+export async function listInspectionRounds() {
+  const rounds = await listRounds();
+  return (Array.isArray(rounds) ? rounds : []).map(toDisplayRound)
     .sort((first, second) => first.year - second.year
       || first.roundNumber - second.roundNumber
       || first.month - second.month);
@@ -65,38 +54,13 @@ export function filterInspectionRounds(rounds, {
     && (roundNumber === null || round.roundNumber === roundNumber));
 }
 
-export async function createInspectionRound({
-  year,
-  roundNumber,
-  month = getInspectionMonth(),
-  remarks = ''
-}) {
-  ensureInitialRounds();
-  if (!Number.isInteger(year) || year < 1 || ![1, 2, 3, 4].includes(roundNumber)
-    || !Number.isInteger(month) || month < 1 || month > 12) {
-    const error = new Error('Invalid mock inspection round.');
-    error.code = 'INVALID_ROUND';
+export async function createInspectionRound(fields, csrfToken) {
+  try {
+    return await createRound({ ...fields, remarks: typeof fields.remarks === 'string' ? fields.remarks.trim() : '' }, csrfToken);
+  } catch (error) {
+    if (error.code === 'CONFLICT') error.code = 'DUPLICATE_ROUND';
     throw error;
   }
-  if (mockRounds.some((round) => round.year === year && round.roundNumber === roundNumber)) {
-    const error = new Error('This mock inspection round already exists.');
-    error.code = 'DUPLICATE_ROUND';
-    throw error;
-  }
-
-  const round = {
-    id: `preview-${year}-${roundNumber}`,
-    year,
-    roundNumber,
-    month,
-    title: createRoundTitle(year, roundNumber, month),
-    remarks: typeof remarks === 'string' ? remarks.trim() : '',
-    status: 'open'
-  };
-  mockRounds.push(round);
-  return { ...round };
 }
 
-export function resetMockInspectionRoundsForTests() {
-  mockRounds.length = 0;
-}
+export const closeInspectionRound = (id, csrfToken) => closeRound(id, csrfToken);

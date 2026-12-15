@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useHistory } from 'react-router-dom';
 import {
@@ -27,7 +27,7 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { groupInspectionHistory, getHistoryFilterOptions } from '../inspectionHistoryUtils';
 import { buildDocumentManagementUrl } from '../documentManagementUtils';
-import { getInspectionHistoryFixtures } from '../inspectionHistoryFixtures';
+import { loadInspectionHistory } from '../inspectionHistoryService';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -75,7 +75,6 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const initialFilters = { year: 'ALL', round: 'ALL', factory: 'ALL' };
-const isDevelopment = process.env.NODE_ENV === 'development';
 
 function applyHistoryFilters(yearGroups, filters) {
   return yearGroups
@@ -96,10 +95,7 @@ function applyHistoryFilters(yearGroups, filters) {
     .filter((group) => group.cycles.length > 0);
 }
 
-function InspectionHistoryView({
-  records = isDevelopment ? getInspectionHistoryFixtures() : [],
-  loadState = isDevelopment ? 'ready' : 'unavailable'
-}) {
+export function InspectionHistoryContent({ records = [], loadState = 'unavailable' }) {
   const classes = useStyles();
   const history = useHistory();
   const [filters, setFilters] = useState(initialFilters);
@@ -127,12 +123,6 @@ function InspectionHistoryView({
           icon={<HistoryOutlinedIcon />}
         />
 
-        {isDevelopment && loadState === 'ready' && (
-          <Alert className={classes.note} severity="warning">
-            Development preview: ข้อมูลประวัติด้านล่างเป็นข้อมูลสังเคราะห์สำหรับทดสอบเท่านั้น
-            ไม่ใช่ประวัติจริงและไม่ได้บันทึกลง Backend
-          </Alert>
-        )}
 
         <Box className={classes.filters}>
           <TextField
@@ -403,9 +393,22 @@ function InspectionHistoryView({
   );
 }
 
-InspectionHistoryView.propTypes = {
+InspectionHistoryContent.propTypes = {
   records: PropTypes.arrayOf(PropTypes.object),
   loadState: PropTypes.oneOf(['loading', 'error', 'unavailable', 'empty', 'ready'])
 };
+
+/** Loads every entry the user may see (Operation: own factories only, filtered by the backend). */
+function InspectionHistoryView() {
+  const [state, setState] = useState({ records: [], loadState: 'loading' });
+  useEffect(() => {
+    let active = true;
+    loadInspectionHistory()
+      .then((records) => { if (active) setState({ records, loadState: records.length ? 'ready' : 'empty' }); })
+      .catch(() => { if (active) setState({ records: [], loadState: 'error' }); });
+    return () => { active = false; };
+  }, []);
+  return <InspectionHistoryContent records={state.records} loadState={state.loadState} />;
+}
 
 export default InspectionHistoryView;

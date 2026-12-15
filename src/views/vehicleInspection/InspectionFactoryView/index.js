@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useHistory, useLocation, useParams } from 'react-router-dom';
 import {
@@ -23,7 +23,14 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import RegistrationPlate from '../InspectionHistoryView/RegistrationPlate';
 import { buildDocumentManagementUrl } from '../documentManagementUtils';
-import { findInspectionHistoryFactoryFixture } from '../inspectionHistoryFixtures';
+import { loadInspectionHistory } from '../inspectionHistoryService';
+import { formatThaiInspectionDate } from '../vehicleInspectionDateUtils';
+
+const dateText = (value) => (value ? formatThaiInspectionDate(value) : '—');
+const resultText = (record) => {
+  const label = { PASSED: 'ผ่าน', FAILED: 'รอแก้ไข' }[record.result] || record.result || '—';
+  return record.isCorrection ? `${label} (รายการแก้ไข)` : label;
+};
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -46,15 +53,17 @@ const useStyles = makeStyles((theme) => ({
   label: { color: theme.palette.text.secondary }
 }));
 
-function InspectionFactoryView({ records = [], loadState = 'unavailable' }) {
+export function InspectionFactoryContent({ records = [], loadState = 'unavailable' }) {
   const classes = useStyles();
   const history = useHistory();
   const location = useLocation();
   const { cycleId, factoryId } = useParams();
   const context = location.state || {};
   const { cycle: contextCycle, factory: contextFactory } = context;
-  const fallbackRecords = process.env.NODE_ENV === 'development'
-    ? findInspectionHistoryFactoryFixture(cycleId, factoryId) : [];
+  // records come from the history page (router state) or, on a direct visit, from the loader below
+  const fallbackRecords = records.filter((record) => (
+    String(record.cycleId) === String(cycleId) && String(record.factoryId) === String(factoryId)
+  ));
   const fixtureRecord = fallbackRecords[0];
   const cycle = contextCycle || (fixtureRecord ? {
     id: fixtureRecord.cycleId,
@@ -69,7 +78,7 @@ function InspectionFactoryView({ records = [], loadState = 'unavailable' }) {
     name: fixtureRecord.factoryName,
     records: fallbackRecords
   } : {});
-  const visibleRecords = records.length > 0 ? records : factory.records || fallbackRecords;
+  const visibleRecords = fallbackRecords.length > 0 ? fallbackRecords : factory.records || [];
   const visibleLoadState = loadState === 'unavailable' && visibleRecords.length > 0
     ? 'ready' : loadState;
   const factoryName = factory.name || '';
@@ -163,9 +172,9 @@ function InspectionFactoryView({ records = [], loadState = 'unavailable' }) {
                             province={record.province}
                           />
                         </TableCell>
-                        <TableCell>{record.inspectionDate || '—'}</TableCell>
-                        <TableCell>{record.result || '—'}</TableCell>
-                        <TableCell>{record.reinspectionDate || '—'}</TableCell>
+                        <TableCell>{dateText(record.inspectionDate)}</TableCell>
+                        <TableCell>{resultText(record)}</TableCell>
+                        <TableCell>{dateText(record.reinspectionDate)}</TableCell>
                         <TableCell>
                           <Button
                             size="small"
@@ -200,11 +209,11 @@ function InspectionFactoryView({ records = [], loadState = 'unavailable' }) {
                         </Box>
                         <Box className={classes.data}>
                           <Typography className={classes.label}>วันที่ตรวจ</Typography>
-                          <Typography>{record.inspectionDate || '—'}</Typography>
+                          <Typography>{dateText(record.inspectionDate)}</Typography>
                         </Box>
                         <Box className={classes.data}>
                           <Typography className={classes.label}>ผลตรวจ</Typography>
-                          <Typography>{record.result || '—'}</Typography>
+                          <Typography>{resultText(record)}</Typography>
                         </Box>
                         <Button
                           fullWidth
@@ -230,9 +239,25 @@ function InspectionFactoryView({ records = [], loadState = 'unavailable' }) {
   );
 }
 
-InspectionFactoryView.propTypes = {
+InspectionFactoryContent.propTypes = {
   records: PropTypes.arrayOf(PropTypes.object),
   loadState: PropTypes.oneOf(['loading', 'error', 'unavailable', 'empty', 'ready'])
 };
+
+/** Uses the records passed from the history page; loads them on a direct visit or refresh. */
+function InspectionFactoryView() {
+  const location = useLocation();
+  const passed = location.state && location.state.factory && location.state.factory.records;
+  const [state, setState] = useState({ records: [], loadState: passed ? 'unavailable' : 'loading' });
+  useEffect(() => {
+    if (passed) return undefined;
+    let active = true;
+    loadInspectionHistory()
+      .then((records) => { if (active) setState({ records, loadState: 'ready' }); })
+      .catch(() => { if (active) setState({ records: [], loadState: 'error' }); });
+    return () => { active = false; };
+  }, [passed]);
+  return <InspectionFactoryContent records={state.records} loadState={state.loadState} />;
+}
 
 export default InspectionFactoryView;

@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useHistory, useLocation, useParams } from 'react-router-dom';
+import { useHistory, useParams } from 'react-router-dom';
 import {
   Box,
   Button,
   Card,
   CardContent,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Grid,
   Table,
   TableBody,
@@ -20,9 +24,12 @@ import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
+import { deleteInspection } from 'src/services/vehicleInspectionRecordService';
 import { INSPECTION_CHECKLIST_ITEMS } from '../inspectionChecklist';
 import RegistrationPlate from '../InspectionHistoryView/RegistrationPlate';
-import { findInspectionHistoryFixture } from '../inspectionHistoryFixtures';
+import { loadInspectionDetail } from '../inspectionHistoryService';
+import { formatThaiInspectionDate, formatThaiInspectionDateTime } from '../vehicleInspectionDateUtils';
+import useInspectionSession from '../useInspectionSession';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -86,12 +93,35 @@ function getOverallStatusClass(result, classes) {
 function InspectionDetailView() {
   const classes = useStyles();
   const history = useHistory();
-  const location = useLocation();
   const { inspectionId } = useParams();
-  let record = location.state && location.state.record;
-  if (!record && process.env.NODE_ENV === 'development') {
-    record = findInspectionHistoryFixture(inspectionId);
-  }
+  const { csrfToken, canWrite } = useInspectionSession();
+  const [loadState, setLoadState] = useState('loading');
+  const [record, setRecord] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoadState('loading');
+    loadInspectionDetail(Number(inspectionId))
+      .then((detail) => { if (active) { setRecord(detail.record); setLoadState('ready'); } })
+      .catch((error) => { if (active) setLoadState(error.code === 'NOT_FOUND' ? 'missing' : 'error'); });
+    return () => { active = false; };
+  }, [inspectionId]);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteInspection(record.inspectionId, csrfToken);
+      history.push('/app/vehicle-inspection/history');
+    } catch (error) {
+      setDeleteError('ลบผลตรวจไม่สำเร็จ กรุณาลองใหม่');
+      setDeleting(false);
+    }
+  };
+  const correctionCount = record && !record.isCorrection ? record.correctionIds.length : 0;
 
   const openDocuments = () => history.push('/app/vehicle-inspection/documents', {
     documentContext: { scope: 'individual', inspectionId, record }
@@ -105,7 +135,7 @@ function InspectionDetailView() {
           eyebrow="VEHICLE INSPECTION / INSPECTION DETAIL"
           title="รายละเอียดผลตรวจ"
           description={record
-            ? `${record.factoryName || 'โรงงาน'} · ปี ${record.year || '—'} รอบที่ ${record.roundNumber || '—'}`
+            ? `${record.isCorrection ? 'รายการแก้ไข · ' : ''}${record.factoryName || 'โรงงาน'} · ปี ${record.year || '—'} รอบที่ ${record.roundNumber || '—'}`
             : `Inspection ID: ${inspectionId}`}
           icon={<EventOutlinedIcon />}
           actions={(
@@ -118,6 +148,30 @@ function InspectionDetailView() {
               >
                 กลับรายการ
               </Button>
+              {record && canWrite && record.result !== 'PASSED' && (
+                <Button
+                  className={classes.action}
+                  color="primary"
+                  variant="contained"
+                  onClick={() => history.push(`/app/vehicle-inspection/history/${record.inspectionId}/correction`)}
+                >
+                  บันทึกรายการแก้ไข
+                </Button>
+              )}
+              {record && canWrite && (
+                <Button
+                  className={classes.action}
+                  variant="outlined"
+                  onClick={() => history.push(`/app/vehicle-inspection/history/${record.inspectionId}/edit`)}
+                >
+                  แก้ไข
+                </Button>
+              )}
+              {record && canWrite && (
+                <Button className={classes.action} variant="outlined" onClick={() => setConfirmDelete(true)}>
+                  ลบ
+                </Button>
+              )}
               {record && (
                 <Button className={classes.action} color="primary" variant="contained" onClick={openDocuments}>
                   ส่งออกเอกสาร
@@ -127,18 +181,10 @@ function InspectionDetailView() {
           )}
         />
 
-        {process.env.NODE_ENV === 'development' && record && record.isSynthetic && (
-          <Alert severity="warning" className={classes.header}>
-            Development preview: รายละเอียดนี้เป็นข้อมูลสังเคราะห์ ไม่ใช่ผลตรวจจริง
-          </Alert>
-        )}
-
-        {!record && (
-          <Alert severity="info">
-            ยังไม่มี API สำหรับโหลดประวัติผลตรวจ รายละเอียดนี้เป็นแบบอ่านอย่างเดียว
-            และจะแสดงเมื่อมีข้อมูลจริง
-          </Alert>
-        )}
+        {loadState === 'loading' && <Typography color="textSecondary">กำลังโหลดผลตรวจ...</Typography>}
+        {loadState === 'missing' && <Alert severity="info">ไม่พบผลตรวจนี้ อาจถูกลบไปแล้ว</Alert>}
+        {loadState === 'error' && <Alert severity="error">โหลดผลตรวจไม่สำเร็จ กรุณารีเฟรชหน้าอีกครั้ง</Alert>}
+        {deleteError && <Alert severity="error" className={classes.header}>{deleteError}</Alert>}
 
         {record && (
           <>
@@ -151,7 +197,7 @@ function InspectionDetailView() {
                       value={record.cycleTitle || `ปี ${record.year || '—'} รอบที่ ${record.roundNumber || '—'}`}
                     />
                   </Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="วันที่ตรวจ" value={record.inspectionDate} /></Grid>
+                  <Grid item xs={12} sm={6} md={4}><DataItem label="วันที่ตรวจ" value={formatThaiInspectionDate(record.inspectionDate)} /></Grid>
                   <Grid item xs={12} sm={6} md={4}><DataItem label="พนักงานขับรถ" value={record.driverName} /></Grid>
                   <Grid item xs={12} sm={6} md={4}><DataItem label="โรงงาน" value={record.factoryName} /></Grid>
                   <Grid item xs={12} sm={6} md={4}>
@@ -166,7 +212,12 @@ function InspectionDetailView() {
                   <Grid item xs={12} sm={6} md={4}><DataItem label="ประเภทรถ" value={record.vehicleType} /></Grid>
                   <Grid item xs={12} sm={6} md={4}><DataItem label="เลขไมล์" value={record.mileage} /></Grid>
                   <Grid item xs={12} sm={6} md={4}><DataItem label="ผู้ตรวจ" value={record.inspectorName} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="กำหนดตรวจใหม่" value={record.reinspectionDate} /></Grid>
+                  <Grid item xs={12} sm={6} md={4}><DataItem label="กำหนดตรวจใหม่" value={record.reinspectionDate ? formatThaiInspectionDate(record.reinspectionDate) : ''} /></Grid>
+                  {record.updatedAt && (
+                    <Grid item xs={12} sm={6} md={4}>
+                      <DataItem label="แก้ไขล่าสุด" value={`${formatThaiInspectionDateTime(`${record.updatedAt.replace(' ', 'T')}+07:00`)} โดย ${record.updatedBy || '—'}`} />
+                    </Grid>
+                  )}
                   <Grid item xs={12} sm={6} md={4}>
                     <Typography className={classes.label}>ผลตรวจรวม</Typography>
                     <Typography className={getOverallStatusClass(record.result, classes)}>
@@ -243,6 +294,23 @@ function InspectionDetailView() {
           </>
         )}
       </Box>
+      <Dialog open={confirmDelete} onClose={() => !deleting && setConfirmDelete(false)} fullWidth maxWidth="xs">
+        <DialogTitle>ลบผลตรวจ</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {record ? `ลบผลตรวจรถทะเบียน ${record.registrationPlate}` : ''}
+          </Typography>
+          <Typography variant="body2" color="textSecondary">
+            {correctionCount > 0
+              ? `การลบจะลบรายการแก้ไขที่ผูกอยู่ ${correctionCount} รายการและรูปทั้งหมดด้วย ลบแล้วกู้คืนไม่ได้`
+              : 'ลบแล้วกู้คืนไม่ได้'}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>ยกเลิก</Button>
+          <Button color="secondary" variant="contained" onClick={handleDelete} disabled={deleting}>ยืนยัน</Button>
+        </DialogActions>
+      </Dialog>
     </Page>
   );
 }

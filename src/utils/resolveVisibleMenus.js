@@ -1,5 +1,5 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
-import { canManageOpAccess, canReadTrips } from './permissions';
+import { canManageOpAccess, canReadTrips, canReadVehicleInspection } from './permissions';
 
 function hasValidRole(role) {
   return typeof role === 'string' && role.length > 0 && role.trim() === role;
@@ -36,7 +36,8 @@ export default function resolveVisibleMenus(
   const permissionGated = {
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
-    'op-access': !profileLoading && canManageOpAccess(user)
+    'op-access': !profileLoading && canManageOpAccess(user),
+    'vehicle-inspection': !profileLoading && canReadVehicleInspection(user)
   };
   const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);
   const sourceSections = sections.map((section) => ({

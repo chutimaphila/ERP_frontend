@@ -1,6 +1,5 @@
 import { INSPECTION_CHECKLIST_GROUPS, INSPECTION_CHECKLIST_ITEMS } from './inspectionChecklist';
 
-export const MANUAL_INSPECTORS = ['เจษฎา ราษสุวรรณ์', 'กนกวรรณ ตาปนานนท์'];
 
 const inspectionFormTypes = ['BUS', 'VAN', 'MINIBUS'];
 const resultValues = ['PASS', 'FAIL'];
@@ -125,15 +124,6 @@ export function validateFinalSubmission(data = {}) {
   additions.forEach((addition, index) => {
     if (!isValidAddition(addition)) errors.push(`กรุณากรอกรายการและรายละเอียด Addition ข้อ ${index + 1}`);
   });
-
-  const inspectorType = data.inspector && data.inspector.type;
-  if (inspectorType !== 'named' && inspectorType !== 'other') errors.push('กรุณาเลือกผู้ตรวจ');
-  if (inspectorType === 'named' && !MANUAL_INSPECTORS.includes(data.inspector.name)) {
-    errors.push('กรุณาเลือกชื่อผู้ตรวจจากรายการ');
-  }
-  if (inspectorType === 'other' && !isMeaningfulText(data.inspector.name)) {
-    errors.push('กรุณาระบุชื่อ-นามสกุลผู้ตรวจ');
-  }
 
   const processingCount = Number(data.processingCount) || 0;
   if (processingCount > 0) errors.push('กรุณารอให้ระบบประมวลผลรูปภาพเสร็จก่อน');

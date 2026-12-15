@@ -2,8 +2,34 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
+import { closeRound, listRounds } from 'src/services/vehicleInspectionRecordService';
 import InspectionRoundsView from './InspectionRoundsView';
-import { resetMockInspectionRoundsForTests } from './inspectionRoundService';
+import { getInspectionYear } from './inspectionRoundService';
+import useInspectionSession from './useInspectionSession';
+
+jest.mock('src/services/vehicleInspectionRecordService', () => ({
+  closeRound: jest.fn(),
+  createRound: jest.fn(),
+  listRounds: jest.fn()
+}));
+jest.mock('./useInspectionSession', () => jest.fn());
+
+// Same shape as GET /api/vehicle-inspection/rounds: this year round 1 open, round 2 closed,
+// last year round 4 closed with a vehicle still pending correction.
+const backendRounds = () => {
+  const year = getInspectionYear();
+  const round = (id, roundYear, roundNumber, status, pending) => ({
+    id,
+    year: roundYear,
+    roundNumber,
+    month: 12,
+    remarks: null,
+    status,
+    inspectedVehicles: 1,
+    pendingCorrectionVehicles: pending
+  });
+  return [round(1, year, 1, 'open', 0), round(2, year, 2, 'closed', 0), round(3, year - 1, 4, 'closed', 1)];
+};
 
 jest.mock('src/components/Page', () => {
   const ReactForPage = jest.requireActual('react');
@@ -90,7 +116,9 @@ describe('InspectionRoundsView', () => {
   let container;
   const onSelectRound = jest.fn();
 
-  async function renderView() {
+  async function renderView({ canWrite = true } = {}) {
+    listRounds.mockResolvedValue(backendRounds());
+    useInspectionSession.mockReturnValue({ csrfToken: 'a'.repeat(64), canWrite });
     container = document.createElement('div');
     await act(async () => {
       ReactDOM.render(<InspectionRoundsView onSelectRound={onSelectRound} />, container);
@@ -100,7 +128,6 @@ describe('InspectionRoundsView', () => {
 
   afterEach(() => {
     if (container) ReactDOM.unmountComponentAtNode(container);
-    resetMockInspectionRoundsForTests();
     jest.clearAllMocks();
   });
 
@@ -117,7 +144,7 @@ describe('InspectionRoundsView', () => {
     expect(container.querySelectorAll('select')).toHaveLength(3);
   });
 
-  it('filters displayed rounds by round and status and supports all Buddhist Era years', async () => {
+  it('filters displayed rounds by round and status and supports all years', async () => {
     await renderView();
     const selects = container.querySelectorAll('select');
     act(() => Simulate.change(selects[1], { target: { value: '1' } }));
@@ -185,5 +212,33 @@ describe('InspectionRoundsView', () => {
     await renderView();
     expect(container.textContent).toContain('รอบการตรวจรถครั้งที่ 1 เดือนธันวาคม');
     expect(container.querySelector('.roundMeta')).toBeNull();
+  });
+
+  it('hides create and close actions from read-only users', async () => {
+    await renderView({ canWrite: false });
+    expect(container.textContent).not.toContain('สร้างรอบการตรวจ');
+    expect(Array.from(container.querySelectorAll('button')).some((button) => button.textContent === 'ปิดรอบการตรวจ')).toBe(false);
+  });
+
+  it('closes an open round after confirmation and reloads the list', async () => {
+    await renderView();
+    closeRound.mockResolvedValue(null);
+    const closeButton = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'ปิดรอบการตรวจ');
+    act(() => Simulate.click(closeButton));
+    const confirm = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'ยืนยัน');
+    await act(async () => { Simulate.click(confirm); await Promise.resolve(); });
+    expect(closeRound).toHaveBeenCalledWith(1, 'a'.repeat(64));
+    expect(listRounds).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows an error when rounds cannot be loaded', async () => {
+    container = document.createElement('div');
+    listRounds.mockRejectedValue(new Error('down'));
+    useInspectionSession.mockReturnValue({ csrfToken: null, canWrite: false });
+    await act(async () => {
+      ReactDOM.render(<InspectionRoundsView onSelectRound={onSelectRound} />, container);
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain('โหลดรอบการตรวจไม่สำเร็จ');
   });
 });

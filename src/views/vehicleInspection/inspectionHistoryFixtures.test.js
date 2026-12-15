@@ -23,7 +23,7 @@ describe('inspection history development fixtures', () => {
     try {
       expect(findInspectionHistoryFixture('sample-inspection-001').isSynthetic).toBe(true);
       expect(findInspectionHistoryFactoryFixture(
-        `preview-${fixtures[0].year}-1`,
+        `preview-${findInspectionHistoryFixture('sample-inspection-001').year}-1`,
         'sample-factory-east'
       )).toHaveLength(2);
     } finally {

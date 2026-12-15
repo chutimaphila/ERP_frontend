@@ -106,7 +106,7 @@ describe('VehicleInformationStep', () => {
     renderStep();
     ['ข้อมูลยานพาหนะ', 'ทะเบียนรถ', 'SYN-100', 'ชื่อพนักงานขับรถ', 'Synthetic Driver',
       'ประเภทรถ', 'BUS', 'บริษัท', 'SYN', 'Synthetic Factory Ltd.', 'ประเภทใบขับขี่',
-      'Type 2', 'วันที่เริ่มตรวจ', '3 ธันวาคม 2569', 'ข้อมูลการตรวจ'].forEach((text) => {
+      'Type 2', 'วันที่เริ่มตรวจ', '3 ธันวาคม 2026', 'ข้อมูลการตรวจ'].forEach((text) => {
       expect(container.textContent).toContain(text);
     });
     expect(container.textContent).not.toContain('00:00');

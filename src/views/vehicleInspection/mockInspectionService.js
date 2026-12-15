@@ -1,3 +1,5 @@
+// shortcut: drafts live in memory only (lost on refresh; image Blobs do not serialize).
+// Persist them if field use needs it.
 const drafts = [];
 const submissions = [];
 const submissionKeys = new Set();

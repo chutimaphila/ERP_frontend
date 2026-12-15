@@ -19,7 +19,8 @@ describe('server supplied ERP permissions', () => {
   });
 
   it('requires the Backend supplied vehicle.read permission independently of driver.read', () => {
-    expect(canReadVehicleInspection({ permissions: ['vehicle.read'] })).toBe(true);
+    expect(canReadVehicleInspection({ permissions: ['vehicle_inspection.read'] })).toBe(true);
+    expect(canReadVehicleInspection({ permissions: ['vehicle.read'] })).toBe(false);
     expect(canReadVehicleInspection({ permissions: ['driver.read'] })).toBe(false);
     expect(canReadVehicleInspection({ role: 'Maintenance', permissions: [] })).toBe(false);
     expect(canReadVehicleInspection(null)).toBe(false);

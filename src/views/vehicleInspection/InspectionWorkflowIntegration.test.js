@@ -3,14 +3,18 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { getVehicleByPlate } from 'src/services/vehicleInspectionService';
+import { createInspection } from 'src/services/vehicleInspectionRecordService';
 import InspectionWorkflowView from './InspectionWorkflowView';
-import {
-  clearMockInspectionDataForTests, listMockInspectionSubmissions
-} from './mockInspectionService';
+import { clearMockInspectionDataForTests } from './mockInspectionService';
 
 jest.mock('src/services/vehicleInspectionService', () => ({
   getVehicleByPlate: jest.fn()
 }));
+jest.mock('src/services/vehicleInspectionRecordService', () => ({
+  ...jest.requireActual('src/services/vehicleInspectionRecordService'),
+  createInspection: jest.fn()
+}));
+jest.mock('./useInspectionSession', () => () => ({ csrfToken: 'a'.repeat(64), canWrite: true }));
 jest.mock('src/components/Page', () => {
   const ReactForPage = jest.requireActual('react');
   return ({ children, title, ...props }) => ReactForPage.createElement('main', {
@@ -105,14 +109,11 @@ jest.mock('./InspectionChecklistStep', () => {
 jest.mock('./InspectionSummaryStep', () => {
   const ReactForSummary = jest.requireActual('react');
   return ({
-    onBack, onSaveDraft, onSubmit, onInspectorChange
+    onBack, onSaveDraft, onSubmit
   }) => ReactForSummary.createElement(
     'section', { 'data-testid': 'inspection-summary-step' },
     ReactForSummary.createElement('button', { type: 'button', onClick: onBack }, 'Back to checklist'),
     ReactForSummary.createElement('button', { type: 'button', onClick: onSaveDraft }, 'Save summary draft'),
-    ReactForSummary.createElement('button', {
-      type: 'button', onClick: () => onInspectorChange({ type: 'named', name: 'เจษฎา ราษสุวรรณ์' })
-    }, 'Select synthetic inspector'),
     ReactForSummary.createElement('button', { type: 'button', onClick: onSubmit }, 'Submit summary')
   );
 });
@@ -169,8 +170,8 @@ describe('Inspection workflow UI', () => {
   let container;
   let onBackToRounds;
   const selectedRound = {
-    id: 'preview-round-2569-1',
-    year: 2569,
+    id: 1,
+    year: 2026,
     roundNumber: 1,
     title: 'Synthetic inspection round',
     remarks: ''
@@ -238,7 +239,6 @@ describe('Inspection workflow UI', () => {
     act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'Continue checklist')));
     expect(container.querySelector('[data-testid="inspection-summary-step"]')).not.toBeNull();
-    expect(container.textContent).toContain('Preview only');
   });
 
   it('retains form values when navigating backward and asks before discarding them', async () => {
@@ -292,7 +292,7 @@ describe('Inspection workflow UI', () => {
         .find((button) => button.textContent === 'Save checklist draft'));
       await Promise.resolve();
     });
-    expect(container.textContent).toContain('แบบร่างเก็บไว้ในหน่วยความจำ');
+    expect(container.textContent).toContain('บันทึกแบบร่างไว้ชั่วคราวแล้ว');
 
     act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'Back to vehicle')));
@@ -308,7 +308,7 @@ describe('Inspection workflow UI', () => {
       .getAttribute('data-answered')).toBe('1');
   });
 
-  it('validates and stores a completed mock submission with its derived status', async () => {
+  it('submits a completed inspection to the backend with the round, vehicle and 32 results', async () => {
     onBackToRounds = jest.fn();
     getVehicleByPlate.mockResolvedValue(vehicle);
     renderWorkflow();
@@ -325,15 +325,20 @@ describe('Inspection workflow UI', () => {
       .find((button) => button.textContent === 'Set all passed')));
     act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'Continue checklist')));
-    act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent === 'Select synthetic inspector')));
+    createInspection.mockResolvedValue({ id: 77, status: 'PASSED' });
     await act(async () => {
       Simulate.click(Array.from(container.querySelectorAll('button'))
         .find((button) => button.textContent === 'Submit summary'));
       await Promise.resolve();
     });
-    expect(listMockInspectionSubmissions(selectedRound.id)).toHaveLength(1);
-    expect(listMockInspectionSubmissions(selectedRound.id)[0].status).toBe('PASSED');
-    expect(container.textContent).toContain('Preview only');
+    expect(createInspection).toHaveBeenCalledTimes(1);
+    const [body, csrfToken] = createInspection.mock.calls[0];
+    expect(csrfToken).toBe('a'.repeat(64));
+    expect(body).toMatchObject({
+      roundId: selectedRound.id, vehicleId: vehicle.vehicleId, parentId: null, formType: 'BUS', reinspectionDate: null
+    });
+    expect(body.items).toHaveLength(32);
+    expect(body.items.every((item) => item.result === 'PASS')).toBe(true);
+    expect(body).not.toHaveProperty('status');
   });
 });

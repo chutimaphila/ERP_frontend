@@ -22,9 +22,10 @@ import SectionHeader from 'src/components/SectionHeader';
 import Label from 'src/components/Label';
 import { getSoftStyleByAlertLevel } from 'src/utils/expiryDate';
 import {
-  createInspectionRound, createRoundTitle, filterInspectionRounds, getBuddhistYear,
-  getInspectionMonth, listInspectionRounds
+  closeInspectionRound, createInspectionRound, createRoundTitle, filterInspectionRounds,
+  getInspectionMonth, getInspectionYear, listInspectionRounds
 } from './inspectionRoundService';
+import useInspectionSession from './useInspectionSession';
 import { THAI_MONTH_NAMES } from './vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -138,8 +139,13 @@ const useStyles = makeStyles((theme) => ({
 
 function InspectionRoundsView({ onSelectRound }) {
   const classes = useStyles();
-  const currentYear = getBuddhistYear();
+  const currentYear = getInspectionYear();
+  const { csrfToken, canWrite } = useInspectionSession();
   const [rounds, setRounds] = useState([]);
+  const [loadState, setLoadState] = useState('loading');
+  const [actionError, setActionError] = useState('');
+  const [closingRound, setClosingRound] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [yearFilter, setYearFilter] = useState(String(currentYear));
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [roundFilter, setRoundFilter] = useState('ALL');
@@ -153,7 +159,9 @@ function InspectionRoundsView({ onSelectRound }) {
   const refreshRounds = async () => setRounds(await listInspectionRounds());
   useEffect(() => {
     let active = true;
-    listInspectionRounds().then((items) => { if (active) setRounds(items); });
+    listInspectionRounds()
+      .then((items) => { if (active) { setRounds(items); setLoadState('ready'); } })
+      .catch(() => { if (active) setLoadState('error'); });
     return () => { active = false; };
   }, []);
 
@@ -182,10 +190,11 @@ function InspectionRoundsView({ onSelectRound }) {
   const handleCreate = async (event) => {
     event.preventDefault();
     setFormError('');
+    setBusy(true);
     try {
       await createInspectionRound({
         year: Number(creationYear), roundNumber: Number(roundNumber), month: Number(month), remarks
-      });
+      }, csrfToken);
       await refreshRounds();
       setYearFilter(creationYear);
       setDialogOpen(false);
@@ -193,7 +202,23 @@ function InspectionRoundsView({ onSelectRound }) {
     } catch (error) {
       setFormError(error.code === 'DUPLICATE_ROUND'
         ? 'มีรอบตรวจหมายเลขนี้ในปีที่เลือกแล้ว กรุณาเลือกหมายเลขรอบหรือปีอื่น'
-        : 'กรุณาตรวจสอบหมายเลขรอบ เดือน และปี พ.ศ.');
+        : 'บันทึกรอบการตรวจไม่สำเร็จ กรุณาตรวจสอบหมายเลขรอบ เดือน และปี ค.ศ. แล้วลองใหม่');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClose = async () => {
+    setBusy(true);
+    setActionError('');
+    try {
+      await closeInspectionRound(closingRound.id, csrfToken);
+      await refreshRounds();
+      setClosingRound(null);
+    } catch (error) {
+      setActionError('ปิดรอบการตรวจไม่สำเร็จ กรุณาลองใหม่');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -227,7 +252,7 @@ function InspectionRoundsView({ onSelectRound }) {
           title="รอบการตรวจ"
           description="จัดการรอบการตรวจเช็คสภาพยานพาหนะประจำปี"
           icon={<EventOutlinedIcon />}
-          actions={(
+          actions={canWrite && (
             <Button
               className={classes.createButton}
               color="primary"
@@ -242,13 +267,13 @@ function InspectionRoundsView({ onSelectRound }) {
         <Box className={classes.toolbar} mb={2}>
           <TextField
             select
-            label="ปี พ.ศ."
+            label="ปี ค.ศ."
             variant="outlined"
             size="small"
             className={`${classes.filter} ${classes.firstFilter}`}
             value={yearFilter}
             onChange={(event) => setYearFilter(event.target.value)}
-            inputProps={{ 'aria-label': 'กรองตามปี พ.ศ.' }}
+            inputProps={{ 'aria-label': 'กรองตามปี ค.ศ.' }}
           >
             <MenuItem value="ALL">ทุกปี</MenuItem>
             {years.map((year) => <MenuItem value={String(year)} key={year}>{year}</MenuItem>)}
@@ -314,12 +339,14 @@ function InspectionRoundsView({ onSelectRound }) {
           </Box>
         </Box>
 
-        <Alert className={classes.previewAlert} severity="warning">
-          <strong>Development preview:</strong>
-          {' '}
-          รายการรอบตรวจเป็นข้อมูลจำลองในหน่วยความจำ ไม่ได้บันทึกลงฐานข้อมูล
-        </Alert>
-        {yearGroups.length === 0 ? (
+        {actionError && <Alert className={classes.previewAlert} severity="error">{actionError}</Alert>}
+        {loadState === 'loading' && (
+          <Card><CardContent><Typography color="textSecondary">กำลังโหลดรอบการตรวจ...</Typography></CardContent></Card>
+        )}
+        {loadState === 'error' && (
+          <Alert severity="error">โหลดรอบการตรวจไม่สำเร็จ กรุณารีเฟรชหน้าอีกครั้ง</Alert>
+        )}
+        {loadState === 'ready' && (yearGroups.length === 0 ? (
           <Card><CardContent><Typography color="textSecondary">ไม่พบรอบการตรวจตามตัวกรองที่เลือก</Typography></CardContent></Card>
         ) : yearGroups.map((group) => (
           <Box key={group.year}>
@@ -380,6 +407,18 @@ function InspectionRoundsView({ onSelectRound }) {
                         >
                           เข้าสู่รอบการตรวจ&nbsp; →
                         </Button>
+                        {canWrite && round.roundStatus === 'open' && (
+                          <Button
+                            className={classes.filterActions}
+                            color="secondary"
+                            variant="outlined"
+                            fullWidth
+                            onClick={() => { setActionError(''); setClosingRound(round); }}
+                            aria-label={`ปิดรอบการตรวจ ${round.title}`}
+                          >
+                            ปิดรอบการตรวจ
+                          </Button>
+                        )}
                       </CardContent>
                     </Card>
                   </Grid>
@@ -387,8 +426,33 @@ function InspectionRoundsView({ onSelectRound }) {
               })}
             </Grid>
           </Box>
-        ))}
+        )))}
       </Box>
+      <Dialog open={Boolean(closingRound)} onClose={() => setClosingRound(null)} fullWidth maxWidth="xs">
+        <DialogTitle>ปิดรอบการตรวจ</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {closingRound && closingRound.title}
+          </Typography>
+          <Typography variant="body2" color="textSecondary">
+            เมื่อปิดรอบแล้วจะบันทึกผลตรวจรถคันใหม่ไม่ได้ แต่ยังบันทึกรายการแก้ไขของรถที่รอแก้ไขได้
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button className={classes.action} onClick={() => setClosingRound(null)} disabled={busy}>
+            ยกเลิก
+          </Button>
+          <Button
+            className={classes.action}
+            color="primary"
+            variant="contained"
+            onClick={handleClose}
+            disabled={busy}
+          >
+            ยืนยัน
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
         <form onSubmit={handleCreate}>
           <DialogTitle>สร้างรอบการตรวจ</DialogTitle>
@@ -410,7 +474,7 @@ function InspectionRoundsView({ onSelectRound }) {
                 </TextField>
               </Grid>
               <Grid item xs={12} sm={6}>
-                <TextField select fullWidth margin="normal" label="ปี พ.ศ." value={creationYear} onChange={(event) => setCreationYear(event.target.value)}>
+                <TextField select fullWidth margin="normal" label="ปี ค.ศ." value={creationYear} onChange={(event) => setCreationYear(event.target.value)}>
                   {years.map((year) => <MenuItem value={String(year)} key={year}>{year}</MenuItem>)}
                 </TextField>
               </Grid>
@@ -427,7 +491,7 @@ function InspectionRoundsView({ onSelectRound }) {
           </DialogContent>
           <DialogActions>
             <Button className={classes.action} onClick={() => setDialogOpen(false)}>ยกเลิก</Button>
-            <Button className={classes.action} type="submit" color="primary" variant="contained" disabled={!creationYear || !month || !roundNumber}>สร้างรอบการตรวจ</Button>
+            <Button className={classes.action} type="submit" color="primary" variant="contained" disabled={busy || !creationYear || !month || !roundNumber}>สร้างรอบการตรวจ</Button>
           </DialogActions>
         </form>
       </Dialog>

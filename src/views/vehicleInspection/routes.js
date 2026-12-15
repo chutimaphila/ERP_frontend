@@ -1,10 +1,10 @@
-import { lazy } from 'react';
+import React, { lazy } from 'react';
 import VehiclePermissionGuard from 'src/components/VehiclePermissionGuard';
 
 const isDevelopment = process.env.NODE_ENV === 'development';
-const VehicleInspectionHome = isDevelopment
-  ? lazy(() => import('./FactoryInspectionWorkflowPreviewView'))
-  : lazy(() => import('./FactoryInspectionView'));
+const InspectionEntryEditView = lazy(() => import('./InspectionEntryEditView'));
+// Rounds and inspection workflow, persisted through the backend in every environment.
+const VehicleInspectionHome = lazy(() => import('./FactoryInspectionWorkflowPreviewView'));
 
 const vehicleInspectionRoutes = [
   {
@@ -24,6 +24,18 @@ const vehicleInspectionRoutes = [
     guard: VehiclePermissionGuard,
     path: '/app/vehicle-inspection/history/cycles/:cycleId/factories/:factoryId',
     component: lazy(() => import('./InspectionFactoryView'))
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/history/:inspectionId/edit',
+    component: (props) => <InspectionEntryEditView {...props} mode="edit" />
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/history/:inspectionId/correction',
+    component: (props) => <InspectionEntryEditView {...props} mode="correction" />
   },
   {
     exact: true,

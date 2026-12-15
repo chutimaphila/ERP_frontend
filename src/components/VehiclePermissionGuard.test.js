@@ -32,7 +32,7 @@ describe('VehiclePermissionGuard', () => {
   beforeEach(() => {
     container = document.createElement('div');
     document.body.appendChild(container);
-    useCurrentAppUser.mockReturnValue({ permissions: ['vehicle.read'] });
+    useCurrentAppUser.mockReturnValue({ permissions: ['vehicle_inspection.read'] });
     useLocalAccountProfile.mockReturnValue({ status: 'ready' });
     useStandaloneErpAuth.mockReturnValue({ status: 'authenticated' });
   });
@@ -50,7 +50,7 @@ describe('VehiclePermissionGuard', () => {
     );
   };
 
-  it('renders the protected lookup only when the trusted profile grants vehicle.read', () => {
+  it('renders the protected lookup only when the trusted profile grants vehicle_inspection.read', () => {
     renderGuard();
     expect(container.textContent).toContain('Protected vehicle lookup');
 
@@ -80,7 +80,7 @@ describe('VehiclePermissionGuard', () => {
     });
   });
 
-  it('does not retain access after logout or account switching removes vehicle.read', () => {
+  it('does not retain access after logout or account switching removes vehicle_inspection.read', () => {
     renderGuard();
     expect(container.textContent).toContain('Protected vehicle lookup');
 

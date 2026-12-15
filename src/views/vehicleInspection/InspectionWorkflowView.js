@@ -12,6 +12,7 @@ import VerifiedUserOutlinedIcon from '@material-ui/icons/VerifiedUserOutlined';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { getVehicleByPlate } from 'src/services/vehicleInspectionService';
+import { createInspection, toInspectionBody, updateInspection } from 'src/services/vehicleInspectionRecordService';
 import VehicleInformationStep, { mapVehicleTypeToFormType } from './VehicleInformationStep';
 import VehicleSearchStep from './VehicleSearchStep';
 import InspectionTimeline from './InspectionTimeline';
@@ -23,9 +24,10 @@ import {
   calculateInspectionStatus, requiresReinspection, validateFinalSubmission
 } from './inspectionValidation';
 import {
-  listMockInspectionDrafts, removeMockInspectionDraft, saveMockInspectionDraft,
-  submitMockInspection
+  listMockInspectionDrafts, removeMockInspectionDraft, saveMockInspectionDraft
 } from './mockInspectionService';
+import { toWorkflowDraft } from './inspectionHistoryService';
+import useInspectionSession from './useInspectionSession';
 import { formatThaiInspectionDateTime, getBangkokDateString } from './vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -81,8 +83,11 @@ function createAttachmentId() {
   return `attachment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function InspectionWorkflowView({ initialRound, onBackToRounds }) {
+function InspectionWorkflowView({
+  initialRound, onBackToRounds, parentInspectionId, editInspection, initialVehicle
+}) {
   const classes = useStyles();
+  const { csrfToken } = useInspectionSession();
   const selectionSequence = useRef(0);
   const mounted = useRef(true);
   const attachmentGeneration = useRef(0);
@@ -101,7 +106,6 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
   const [discardAction, setDiscardAction] = useState(null);
   const [results, setResults] = useState(createEmptyChecklistResults);
   const [additions, setAdditions] = useState([]);
-  const [inspector, setInspector] = useState({ type: '', name: '' });
   const [reinspectionDate, setReinspectionDate] = useState('');
   const [remarks, setRemarks] = useState('');
   const [showValidationErrors, setShowValidationErrors] = useState(false);
@@ -124,7 +128,6 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     inspectionFormType,
     results,
     additions,
-    inspector,
     reinspectionDate,
     remarks,
     draftId,
@@ -151,7 +154,6 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     setFormTypeTouched(false);
     setResults(createEmptyChecklistResults());
     setAdditions([]);
-    setInspector({ type: '', name: '' });
     setReinspectionDate('');
     setRemarks('');
     setShowValidationErrors(false);
@@ -346,7 +348,6 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     currentStep: step,
     results: state.results,
     additions: state.additions,
-    inspector: state.inspector,
     reinspectionDate: requiresReinspection(state.results, state.additions)
       ? state.reinspectionDate : '',
     remarks: state.remarks
@@ -361,7 +362,7 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
       const saved = saveMockInspectionDraft(createWorkflowSnapshot(step, state), state.draftId);
       setDraftId(saved.id);
       refreshDrafts();
-      setDraftMessage('แบบร่างเก็บไว้ในหน่วยความจำของหน้า Preview แล้ว');
+      setDraftMessage('บันทึกแบบร่างไว้ชั่วคราวแล้ว (หายเมื่อรีเฟรชหน้า)');
     } catch (error) {
       setDraftMessage('บันทึกแบบร่างไม่สำเร็จ กรุณาลองใหม่');
     }
@@ -382,7 +383,6 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     setStartTime(new Date(`${draft.startDate}T12:00:00+07:00`));
     setResults(draft.results);
     setAdditions(draft.additions || []);
-    setInspector(draft.inspector || { type: '', name: '' });
     setReinspectionDate(draft.reinspectionDate || '');
     setRemarks(draft.remarks || '');
     setDraftId(draft.id);
@@ -391,6 +391,20 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     setSubmission(null);
     setActiveStep(draft.currentStep === 3 ? 3 : 2);
   };
+
+  // Edit a saved entry, or start a correction entry on the vehicle of the first inspection.
+  useEffect(() => {
+    if (editInspection) {
+      handleResumeDraft(toWorkflowDraft(editInspection));
+    } else if (initialVehicle) {
+      setVehicle(initialVehicle);
+      setInspectionFormType(mapVehicleTypeToFormType(initialVehicle.vehicleType));
+      setStartTime(new Date());
+      setActiveStep(1);
+    }
+    // run once on mount: later prop changes must not wipe what the user typed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleDeleteDraft = (draft) => {
     removeMockInspectionDraft(draft.id);
@@ -425,19 +439,27 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
     }
     setSubmitting(true);
     try {
-      const status = calculateInspectionStatus(submissionData);
-      const saved = submitMockInspection({
-        ...submissionData,
-        reinspectionDate: requiresReinspection(state.results, state.additions)
-          ? state.reinspectionDate : null,
-        status
-      }, state.draftId, `submission-${state.round.id}-${state.vehicle.vehicleId}-${Date.now()}`);
-      setSubmission(saved);
+      // The server derives the stored status; this one only feeds the summary before saving.
+      calculateInspectionStatus(submissionData);
+      const body = toInspectionBody(submissionData);
+      const saved = editInspection
+        ? await updateInspection({ ...body, id: editInspection.id }, csrfToken)
+        : await createInspection({
+          ...body,
+          roundId: state.round.id,
+          vehicleId: state.vehicle.vehicleId,
+          parentId: parentInspectionId
+        }, csrfToken);
+      setSubmission({ id: saved.id, status: saved.status });
+      if (state.draftId) removeMockInspectionDraft(state.draftId);
       setDraftId('');
       refreshDrafts();
     } catch (error) {
-      setDraftMessage(error.code === 'DUPLICATE_SUBMISSION'
-        ? 'รายการนี้ถูกบันทึกแล้ว' : 'บันทึกผลตรวจจำลองไม่สำเร็จ กรุณาลองใหม่');
+      let message = 'บันทึกผลตรวจไม่สำเร็จ กรุณาลองใหม่';
+      if (error.code === 'CONFLICT') message = 'บันทึกไม่ได้: รถคันนี้ถูกตรวจในรอบนี้แล้ว หรือรอบการตรวจปิดแล้ว';
+      if (error.code === 'SESSION_REQUIRED' || error.status === 401) message = 'กรุณาเข้าสู่ระบบใหม่ก่อนบันทึกผลตรวจ';
+      if (error.status === 403) message = 'บัญชีนี้ไม่มีสิทธิ์บันทึกผลตรวจ';
+      setDraftMessage(message);
       submitLock.current = false;
     } finally {
       if (mounted.current) setSubmitting(false);
@@ -465,7 +487,9 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
             title={round.title}
             description={(
               <>
-                Development preview: ข้อมูลแบบร่างและผลตรวจจำลองอยู่ในหน่วยความจำเท่านั้น
+                {parentInspectionId ? 'บันทึกรายการแก้ไข · ' : ''}
+                {editInspection ? 'แก้ไขผลตรวจที่บันทึกแล้ว · ' : ''}
+                แบบร่างเก็บไว้ชั่วคราวในหน้านี้ (หายเมื่อรีเฟรชหรือปิดหน้า) จนกว่าจะกดบันทึกผลตรวจ
                 {round.remarks && (
                   <>
                     {' · หมายเหตุ: '}
@@ -590,7 +614,6 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
             startDate={startDate}
             results={results}
             additions={additions}
-            inspector={inspector}
             reinspectionDate={reinspectionDate}
             remarks={remarks}
             processingCount={processingCount}
@@ -598,7 +621,6 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
             showValidationErrors={showValidationErrors}
             submitting={submitting}
             onBack={goBack}
-            onInspectorChange={setInspector}
             onReinspectionDateChange={setReinspectionDate}
             onRemarksChange={setRemarks}
             onSaveDraft={() => handleSaveDraft(3)}
@@ -612,9 +634,6 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
             {draftMessage}
           </Alert>
         )}
-        <Alert className={classes.notice} severity="warning">
-          Preview only: ไม่มีการส่งข้อมูลตรวจไปยัง Backend และไม่มีการบันทึกถาวร
-        </Alert>
       </Box>
       <Dialog open={Boolean(discardAction)} onClose={() => setDiscardAction(null)}>
         <DialogTitle>ยืนยันการละทิ้งข้อมูลตรวจ</DialogTitle>
@@ -634,13 +653,23 @@ function InspectionWorkflowView({ initialRound, onBackToRounds }) {
 
 InspectionWorkflowView.propTypes = {
   initialRound: PropTypes.shape({
-    id: PropTypes.string.isRequired,
+    id: PropTypes.number.isRequired,
     year: PropTypes.number.isRequired,
     roundNumber: PropTypes.number.isRequired,
     title: PropTypes.string.isRequired,
     remarks: PropTypes.string
   }).isRequired,
-  onBackToRounds: PropTypes.func.isRequired
+  onBackToRounds: PropTypes.func.isRequired,
+  // set for a correction entry: the round's first inspection of the same vehicle
+  parentInspectionId: PropTypes.number,
+  // API entry (GET /api/vehicle-inspection/inspection) to edit in place
+  editInspection: PropTypes.object,
+  // vehicle to start a correction entry with, skipping the search step
+  initialVehicle: PropTypes.object
+};
+
+InspectionWorkflowView.defaultProps = {
+  parentInspectionId: null, editInspection: null, initialVehicle: null
 };
 
 export default InspectionWorkflowView;

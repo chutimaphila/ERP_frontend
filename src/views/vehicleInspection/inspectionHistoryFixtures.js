@@ -1,5 +1,5 @@
 import { INSPECTION_CHECKLIST_ITEMS } from './inspectionChecklist';
-import { getBuddhistYear, getInspectionMonth } from './inspectionRoundService';
+import { getInspectionMonth, getInspectionYear } from './inspectionRoundService';
 import { THAI_MONTH_NAMES } from './vehicleInspectionDateUtils';
 import { groupInspectionHistory } from './inspectionHistoryUtils';
 
@@ -59,7 +59,7 @@ function createRecord({
 }
 
 export function createInspectionHistoryFixtures(
-  year = getBuddhistYear(),
+  year = getInspectionYear(),
   month = getInspectionMonth()
 ) {
   const previousYear = year - 1;

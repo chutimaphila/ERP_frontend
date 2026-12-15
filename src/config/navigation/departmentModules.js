@@ -59,7 +59,7 @@ const departmentModuleSections = [
       {
         id: 'vehicle-inspection',
         title: 'ระบบตรวจสอบยานพาหนะ',
-        path: '/app/maintenance/vehicle-inspection',
+        path: '/app/vehicle-inspection',
         icon: BuildOutlinedIcon
       }
     ]

@@ -1,98 +1,86 @@
-/* global afterEach, beforeEach, describe, expect, it */
+/* global beforeEach, describe, expect, it, jest */
 import {
+  closeRound, createRound, listRounds
+} from 'src/services/vehicleInspectionRecordService';
+import {
+  closeInspectionRound,
   createInspectionRound,
   createRoundTitle,
   filterInspectionRounds,
-  getBuddhistYear,
+  getInspectionYear,
   listInspectionRounds,
-  resetMockInspectionRoundsForTests
+  toDisplayRound
 } from './inspectionRoundService';
 
-describe('mock inspection round service', () => {
-  beforeEach(() => resetMockInspectionRoundsForTests());
-  afterEach(() => resetMockInspectionRoundsForTests());
+jest.mock('src/services/vehicleInspectionRecordService', () => ({
+  closeRound: jest.fn(),
+  createRound: jest.fn(),
+  listRounds: jest.fn()
+}));
 
-  it('defaults the year to Buddhist Era and includes structured month values', async () => {
-    const currentYear = getBuddhistYear();
-    const rounds = await listInspectionRounds(currentYear);
-    expect(rounds.map((round) => round.roundNumber)).toEqual([1, 2]);
-    expect(rounds.every((round) => (
-      round.year === currentYear && round.month >= 1 && round.month <= 12
-    ))).toBe(true);
-    expect(rounds.map((round) => round.status)).toEqual(['open', 'closed']);
+const apiRound = (overrides = {}) => ({
+  id: 1,
+  year: 2026,
+  roundNumber: 4,
+  month: 12,
+  remarks: null,
+  status: 'open',
+  inspectedVehicles: 3,
+  pendingCorrectionVehicles: 0,
+  ...overrides
+});
+
+describe('inspection round service', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('uses Gregorian years in the Bangkok timezone', () => {
+    expect(getInspectionYear(new Date('2026-12-31T17:30:00.000Z'))).toBe(2027);
+    expect(createRoundTitle(2026, 4, 12)).toBe('รอบการตรวจรถครั้งที่ 4 เดือนธันวาคม 2026');
   });
 
-  it.each([1, 2, 3, 4])('accepts round number %s and creates a structured title', async (roundNumber) => {
-    const year = getBuddhistYear() + 1;
-    const round = await createInspectionRound({
-      year, roundNumber, month: 3, remarks: ' synthetic note '
+  it('derives the display status from the round and its pending corrections', () => {
+    expect(toDisplayRound(apiRound()).status).toBe('open');
+    expect(toDisplayRound(apiRound({ status: 'open', pendingCorrectionVehicles: 2 })).status).toBe('open');
+    expect(toDisplayRound(apiRound({ status: 'closed', pendingCorrectionVehicles: 2 })).status)
+      .toBe('pending_correction');
+    expect(toDisplayRound(apiRound({ status: 'closed' }))).toMatchObject({
+      status: 'closed', roundStatus: 'closed', remarks: '', title: 'รอบการตรวจรถครั้งที่ 4 เดือนธันวาคม 2026'
     });
-    expect(round).toMatchObject({
-      year, roundNumber, month: 3, remarks: 'synthetic note', status: 'open'
-    });
-    expect(round.title).toBe(createRoundTitle(year, roundNumber, 3));
   });
 
-  it('rejects invalid round numbers and months', async () => {
-    const year = getBuddhistYear() + 1;
-    await expect(createInspectionRound({ year, roundNumber: 5, month: 3 }))
-      .rejects.toMatchObject({ code: 'INVALID_ROUND' });
-    await expect(createInspectionRound({ year, roundNumber: 4, month: 13 }))
-      .rejects.toMatchObject({ code: 'INVALID_ROUND' });
+  it('lists rounds from the backend in year and round order', async () => {
+    listRounds.mockResolvedValue([
+      apiRound({ id: 2, roundNumber: 2 }), apiRound({ id: 1, roundNumber: 1 })
+    ]);
+    expect((await listInspectionRounds()).map((round) => round.id)).toEqual([1, 2]);
   });
 
-  it('prevents duplicate year and round combinations regardless of selected month', async () => {
-    const year = getBuddhistYear();
-    await expect(createInspectionRound({ year, roundNumber: 1, month: 12 })).rejects.toMatchObject({ code: 'DUPLICATE_ROUND' });
+  it('filters by year, status and round number', () => {
+    const rounds = [toDisplayRound(apiRound()), toDisplayRound(apiRound({ id: 2, year: 2025, status: 'closed' }))];
+    expect(filterInspectionRounds(rounds, { year: 2025 }).map((round) => round.id)).toEqual([2]);
+    expect(filterInspectionRounds(rounds, { status: 'open' }).map((round) => round.id)).toEqual([1]);
+    expect(filterInspectionRounds(rounds, { roundNumber: 1 })).toEqual([]);
   });
 
-  it('allows the same round number in another year and multiple open rounds', async () => {
-    const year = getBuddhistYear();
-    await createInspectionRound({ year: year + 1, roundNumber: 1, month: 6 });
-    await createInspectionRound({ year, roundNumber: 3, month: 9 });
-    await createInspectionRound({ year, roundNumber: 4, month: 12 });
-    const rounds = await listInspectionRounds();
-    expect(rounds.filter((round) => round.status === 'open')).toHaveLength(4);
+  it('creates a round with trimmed remarks and maps a 409 to DUPLICATE_ROUND', async () => {
+    createRound.mockResolvedValueOnce({ id: 9 });
+    await createInspectionRound({
+      year: 2026, roundNumber: 1, month: 3, remarks: ' note '
+    }, 'csrf');
+    expect(createRound).toHaveBeenCalledWith({
+      year: 2026, roundNumber: 1, month: 3, remarks: 'note'
+    }, 'csrf');
+
+    const conflict = new Error('exists');
+    conflict.code = 'CONFLICT';
+    createRound.mockRejectedValueOnce(conflict);
+    await expect(createInspectionRound({ year: 2026, roundNumber: 1, month: 3 }, 'csrf'))
+      .rejects.toMatchObject({ code: 'DUPLICATE_ROUND' });
   });
 
-  it('filters all years and specific Buddhist Era business years directly', async () => {
-    const year = getBuddhistYear();
-    await createInspectionRound({ year: year - 1, roundNumber: 3, month: 2 });
-    await expect(listInspectionRounds(year - 1)).resolves.toHaveLength(2);
-    await expect(listInspectionRounds()).resolves.toHaveLength(4);
-  });
-
-  it('combines year and status filtering and leaves all-years unfiltered', async () => {
-    const rounds = await listInspectionRounds();
-    const currentYear = getBuddhistYear();
-    expect(filterInspectionRounds(rounds, { year: currentYear })).toHaveLength(2);
-    expect(filterInspectionRounds(rounds, {
-      year: currentYear,
-      status: 'open'
-    })).toHaveLength(1);
-    expect(filterInspectionRounds(rounds, {
-      roundNumber: 2
-    })).toHaveLength(1);
-    expect(filterInspectionRounds(rounds, {
-      year: currentYear,
-      roundNumber: 2,
-      status: 'closed'
-    })).toHaveLength(1);
-    expect(filterInspectionRounds(rounds, {
-      year: currentYear + 100,
-      status: 'open'
-    })).toHaveLength(0);
-  });
-
-  it('filters the supported statuses', async () => {
-    const rounds = await listInspectionRounds();
-    expect(filterInspectionRounds(rounds, { status: 'open' })).toHaveLength(1);
-    expect(filterInspectionRounds(rounds, { status: 'closed' })).toHaveLength(1);
-    expect(filterInspectionRounds(rounds, { status: 'pending_correction' })).toHaveLength(1);
-  });
-
-  it('generates a new title from changed structured month, round and year values', () => {
-    expect(createRoundTitle(2569, 1, 3)).toContain('ครั้งที่ 1 เดือนมีนาคม 2569');
-    expect(createRoundTitle(2570, 4, 12)).toContain('ครั้งที่ 4 เดือนธันวาคม 2570');
+  it('closes a round through the backend', async () => {
+    closeRound.mockResolvedValue(null);
+    await closeInspectionRound(5, 'csrf');
+    expect(closeRound).toHaveBeenCalledWith(5, 'csrf');
   });
 });

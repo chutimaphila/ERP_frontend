@@ -1,13 +1,6 @@
 const BANGKOK_TIME_ZONE = 'Asia/Bangkok';
-const THAI_LOCALE = 'th-TH-u-ca-buddhist-nu-latn';
-
-export function gregorianToBuddhistYear(year) {
-  return Number.isInteger(year) ? year + 543 : null;
-}
-
-export function buddhistToGregorianYear(year) {
-  return Number.isInteger(year) ? year - 543 : null;
-}
+// Gregorian years across the ERP (docs/vehicle-inspection-scope.md).
+const THAI_LOCALE = 'th-TH-u-ca-gregory-nu-latn';
 
 function getBangkokDateParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -21,8 +14,8 @@ function getBangkokDateParts(date = new Date()) {
     : { ...result, [part.type]: Number(part.value) }), {});
 }
 
-export function getCurrentBuddhistYear(date = new Date()) {
-  return gregorianToBuddhistYear(getBangkokDateParts(date).year);
+export function getCurrentBangkokYear(date = new Date()) {
+  return getBangkokDateParts(date).year;
 }
 
 export function getCurrentBangkokMonth(date = new Date()) {
@@ -32,6 +25,17 @@ export function getCurrentBangkokMonth(date = new Date()) {
 export function getBangkokDateString(date = new Date()) {
   const parts = getBangkokDateParts(date);
   return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+}
+
+// th-TH prints the era ("ค.ศ.") for Gregorian dates; the ERP shows plain Gregorian years.
+function formatWithoutEra(options, date) {
+  return new Intl.DateTimeFormat(THAI_LOCALE, { timeZone: BANGKOK_TIME_ZONE, ...options })
+    .formatToParts(date)
+    .filter((part) => part.type !== 'era')
+    .map((part) => part.value)
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function parseDateOnly(value) {
@@ -56,37 +60,15 @@ export function formatThaiInspectionDate(value) {
   if (value === null || value === undefined || value === '') return '-';
   const date = parseDateOnly(value);
   if (!date) return '-';
-  return new Intl.DateTimeFormat(THAI_LOCALE, {
-    timeZone: BANGKOK_TIME_ZONE,
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  }).format(date);
+  return formatWithoutEra({ day: 'numeric', month: 'long', year: 'numeric' }, date);
 }
 
 export function formatThaiInspectionDateTime(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
-  return new Intl.DateTimeFormat(THAI_LOCALE, {
-    timeZone: BANGKOK_TIME_ZONE,
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  }).format(date);
-}
-
-export function formatThaiInspectionMonthYear(year, month) {
-  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return '';
-  const gregorianYear = buddhistToGregorianYear(year);
-  const date = new Date(Date.UTC(gregorianYear, month - 1, 15, 12));
-  const formatted = new Intl.DateTimeFormat(THAI_LOCALE, {
-    timeZone: BANGKOK_TIME_ZONE,
-    month: 'long',
-    year: 'numeric'
-  }).format(date);
-  return formatted;
+  return formatWithoutEra({
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  }, date);
 }
 
 export const THAI_MONTH_NAMES = Array.from({ length: 12 }, (_, index) => (

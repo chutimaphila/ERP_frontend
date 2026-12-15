@@ -5,7 +5,6 @@ import {
   getChecklistGroupProgress,
   getChecklistProgress,
   isValidDateOnly,
-  MANUAL_INSPECTORS,
   requiresReinspection,
   validateChecklistProgress,
   validateFinalSubmission,
@@ -13,7 +12,7 @@ import {
 } from './inspectionValidation';
 
 const createCompleteData = (overrides = {}) => ({
-  round: { id: 'round-synthetic', year: 2569, roundNumber: 1 },
+  round: { id: 1, year: 2026, roundNumber: 1 },
   vehicle: { vehicleId: 'vehicle-synthetic', registrationPlate: 'SYN-001' },
   mileage: '0',
   inspectionFormType: 'BUS',
@@ -23,7 +22,6 @@ const createCompleteData = (overrides = {}) => ({
     [id]: { ...result[id], result: 'PASS' }
   }), createEmptyChecklistResults()),
   additions: [],
-  inspector: { type: 'named', name: MANUAL_INSPECTORS[0] },
   reinspectionDate: '',
   processingCount: 0,
   ...overrides
@@ -111,11 +109,8 @@ describe('inspection workflow validation', () => {
       .toBe(false);
   });
 
-  it('requires an inspector and custom name without trusting account identity', () => {
-    const base = createCompleteData();
-    expect(validateFinalSubmission({ ...base, inspector: null }).errors).toContain('กรุณาเลือกผู้ตรวจ');
-    expect(validateFinalSubmission({ ...base, inspector: { type: 'other', name: '  ' } }).errors)
-      .toContain('กรุณาระบุชื่อ-นามสกุลผู้ตรวจ');
+  it('does not ask for an inspector: the backend records the logged-in user', () => {
+    expect(validateFinalSubmission({ ...createCompleteData(), inspector: null }).valid).toBe(true);
   });
 
   it('validates final fixed results and displays separate Addition status rules', () => {

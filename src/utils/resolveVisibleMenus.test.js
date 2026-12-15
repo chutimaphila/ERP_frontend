@@ -53,7 +53,7 @@ describe('resolveVisibleMenus', () => {
 
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
-      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read', 'op_access.manage'] });
+      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read', 'op_access.manage', 'vehicle_inspection.read'] });
       expect(visible).toEqual(allSections);
     });
   });
@@ -162,4 +162,11 @@ it('gates trip navigation by permission independently of role', () => {
   expect(tripVisible({ role: 'Account', permissions: ['trip.read'] }, 'trip-summary')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'trip-summary')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: [] }, 'trip-summary')).toBe(false);
+});
+
+it('gates vehicle inspection navigation by vehicle_inspection.read, not vehicle.read', () => {
+  const visible = (permissions) => resolveVisibleMenus(allSections, { role: 'Operation', permissions })
+    .some((section) => section.items.some((item) => item.id === 'vehicle-inspection'));
+  expect(visible(['vehicle_inspection.read'])).toBe(true);
+  expect(visible(['vehicle.read'])).toBe(false);
 });
