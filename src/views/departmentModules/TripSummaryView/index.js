@@ -53,8 +53,9 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: theme.spacing(3),
     padding: theme.spacing(2.5, 3),
+    // margins instead of flex `gap`, which did not render here
+    '& > *': { margin: theme.spacing(0, 3, 1, 0) },
     marginTop: theme.spacing(2)
   },
   factory: { minWidth: 220 },
@@ -66,8 +67,9 @@ const useStyles = makeStyles((theme) => ({
   sheetFacts: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: theme.spacing(3),
-    marginTop: theme.spacing(1)
+    marginTop: theme.spacing(1),
+    // margins instead of flex `gap`, which did not render here
+    '& > *': { marginRight: theme.spacing(3) }
   },
   table: {
     '& th, & td': {
