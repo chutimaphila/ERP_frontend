@@ -147,9 +147,12 @@ describe('resolveVisibleMenus', () => {
 });
 
 it('gates trip navigation by permission independently of role', () => {
-  const tripVisible = (user) => resolveVisibleMenus(allSections, user)
-    .some((section) => section.items.some((item) => item.id === 'trip-management'));
+  const tripVisible = (user, id = 'trip-management') => resolveVisibleMenus(allSections, user)
+    .some((section) => section.items.some((item) => item.id === id));
   expect(tripVisible({ role: 'Account', permissions: ['trip.read'] })).toBe(true);
   expect(tripVisible({ role: 'AdminIT', permissions: [] })).toBe(false);
   expect(tripVisible({ role: 'Operation', permissions: [] })).toBe(false);
+  expect(tripVisible({ role: 'Account', permissions: ['trip.read'] }, 'trip-summary')).toBe(true);
+  expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'trip-summary')).toBe(true);
+  expect(tripVisible({ role: 'Operation', permissions: [] }, 'trip-summary')).toBe(false);
 });

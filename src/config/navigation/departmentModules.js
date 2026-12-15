@@ -1,3 +1,4 @@
+import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
 import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
@@ -42,6 +43,12 @@ const departmentModuleSections = [
         title: 'จัดการพนักงานขับรถ',
         path: '/app/operation-control/driver-status',
         icon: PersonOutlineOutlinedIcon
+      },
+      {
+        id: 'trip-summary',
+        title: 'สรุปเที่ยววิ่ง',
+        path: '/app/operation-control/summary',
+        icon: AssessmentOutlinedIcon
       }
     ]
   },

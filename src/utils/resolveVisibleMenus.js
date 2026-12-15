@@ -35,6 +35,7 @@ export default function resolveVisibleMenus(
   // Items shown by permission alone, even when the user's role has no menu section.
   const permissionGated = {
     'trip-management': !profileLoading && canReadTrips(user),
+    'trip-summary': !profileLoading && canReadTrips(user),
     'op-access': !profileLoading && canManageOpAccess(user)
   };
   const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);

@@ -7,7 +7,8 @@ const ModulePlaceholderPage = lazy(() => import('src/views/sharedModules/ModuleP
 const modulePages = {
   booking: lazy(() => import('src/views/departmentModules/BookingView')),
   'op-access': lazy(() => import('src/views/departmentModules/OpAccessView')),
-  'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView'))
+  'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView')),
+  'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView'))
 };
 
 const departmentModuleRoutes = departmentModuleItems.map((module) => {
