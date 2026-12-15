@@ -9,7 +9,7 @@ import SearchIcon from '@material-ui/icons/Search';
 import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
-import { fetchVehicleCustomers } from 'src/services/vehicleService';
+import { fetchBookingCustomers } from 'src/services/vehicleService';
 import getBookingLinks from 'src/config/bookingLinks';
 
 const useStyles = makeStyles((theme) => ({
@@ -43,7 +43,7 @@ function BookingView({ module }) {
     let active = true;
     setLoading(true);
     setError(false);
-    fetchVehicleCustomers().then((rows) => {
+    fetchBookingCustomers().then((rows) => {
       if (active) {
         setCustomers(rows.slice().sort((a, b) => (
           (a.SHORT_NAME || '').localeCompare(b.SHORT_NAME || '', 'th')

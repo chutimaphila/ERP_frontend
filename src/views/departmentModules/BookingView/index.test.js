@@ -3,10 +3,10 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import DirectionsBusIcon from '@material-ui/icons/DirectionsBus';
-import { fetchVehicleCustomers } from 'src/services/vehicleService';
+import { fetchBookingCustomers } from 'src/services/vehicleService';
 import BookingView from './index';
 
-jest.mock('src/services/vehicleService', () => ({ fetchVehicleCustomers: jest.fn() }));
+jest.mock('src/services/vehicleService', () => ({ fetchBookingCustomers: jest.fn() }));
 jest.mock('src/components/Page', () => {
   const ReactForPage = jest.requireActual('react');
   return ({ children }) => ReactForPage.createElement('div', null, children);
@@ -20,7 +20,7 @@ const render = async () => {
   });
 };
 it('enables booking links for package D factories only', async () => {
-  fetchVehicleCustomers.mockResolvedValue([
+  fetchBookingCustomers.mockResolvedValue([
     { CODE: '1', SHORT_NAME: 'Solstice', FULL_NAME: 'Company One' },
     { CODE: '2', SHORT_NAME: 'DAIKYO', FULL_NAME: 'Company Two' },
     { CODE: '3', SHORT_NAME: 'OTHER', FULL_NAME: 'Company Three' },
@@ -42,12 +42,12 @@ it('enables booking links for package D factories only', async () => {
   ))).toBe(true);
 });
 it('handles an empty factory list', async () => {
-  fetchVehicleCustomers.mockResolvedValue([]);
+  fetchBookingCustomers.mockResolvedValue([]);
   await render();
   expect(container.textContent).toContain('ไม่พบข้อมูลโรงงาน');
 });
 it('handles a failed factory request', async () => {
-  fetchVehicleCustomers.mockRejectedValue(new Error('unavailable'));
+  fetchBookingCustomers.mockRejectedValue(new Error('unavailable'));
   await render();
   expect(container.textContent).toContain('ไม่สามารถโหลดข้อมูลโรงงานได้');
 });
