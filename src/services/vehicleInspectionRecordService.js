@@ -82,6 +82,13 @@ export const deleteAppointment = (id, csrfToken) => post(
   '/api/vehicle-inspection/plan/appointments/delete', { id }, csrfToken
 );
 
+/** Open-round appointments of the caller's factories, plus pendingCount for the menu badge. */
+export const getNotices = () => get('/api/vehicle-inspection/notices');
+
+export const acknowledgeNotice = (appointmentId, csrfToken) => post(
+  '/api/vehicle-inspection/notices/acknowledge', { appointmentId }, csrfToken
+);
+
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

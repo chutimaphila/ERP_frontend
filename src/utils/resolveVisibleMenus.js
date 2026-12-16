@@ -1,5 +1,7 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
-import { canManageOpAccess, canReadTrips, canReadVehicleInspection } from './permissions';
+import {
+  canAcknowledgeVehicleInspection, canManageOpAccess, canReadTrips, canReadVehicleInspection
+} from './permissions';
 
 function hasValidRole(role) {
   return typeof role === 'string' && role.length > 0 && role.trim() === role;
@@ -37,7 +39,8 @@ export default function resolveVisibleMenus(
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
     'op-access': !profileLoading && canManageOpAccess(user),
-    'vehicle-inspection': !profileLoading && canReadVehicleInspection(user)
+    'vehicle-inspection': !profileLoading && canReadVehicleInspection(user),
+    'vehicle-inspection-plan-notice': !profileLoading && canAcknowledgeVehicleInspection(user)
   };
   const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);
   const sourceSections = sections.map((section) => ({
@@ -47,7 +50,9 @@ export default function resolveVisibleMenus(
   const role = !profileLoading && user && hasValidRole(user.role) ? user.role : null;
   const position = !profileLoading && user && typeof user.posit === 'string' ? user.posit : null;
   if (role && menuVisibilityPolicy.systemAdministratorRoles.includes(role)) {
-    return sourceSections.map((section) => ({ ...section, items: section.items.slice() }));
+    return sourceSections
+      .filter((section) => section.items.length > 0)
+      .map((section) => ({ ...section, items: section.items.slice() }));
   }
 
   const departmentSectionIds = role

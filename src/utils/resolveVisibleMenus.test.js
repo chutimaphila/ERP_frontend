@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import sharedModuleSections from 'src/config/navigation/sharedModules';
 import departmentModuleSections from 'src/config/navigation/departmentModules';
+import notificationModuleSections from 'src/config/navigation/notificationModules';
 import menuVisibilityPolicy, { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
 import resolveVisibleMenus from './resolveVisibleMenus';
 
@@ -58,6 +59,14 @@ describe('resolveVisibleMenus', () => {
     });
   });
 
+  it('shows the notifications item only with the acknowledge permission', () => {
+    const sections = notificationModuleSections.concat(allSections);
+    const ids = (user) => resolveVisibleMenus(sections, user).map(({ id }) => id);
+    expect(ids({ role: 'Operation', permissions: ['vehicle_inspection.acknowledge'] })).toContain('notifications');
+    expect(ids({ role: 'Operation', permissions: [] })).not.toContain('notifications');
+    expect(ids({ role: 'AdminIT', permissions: ['vehicle_inspection.read'] })).not.toContain('notifications');
+  });
+
   it('automatically exposes future sections and items to AdminIT from navigation configuration', () => {
     const sections = allSections.concat({
       id: 'future-module',
@@ -72,7 +81,10 @@ describe('resolveVisibleMenus', () => {
 
     const visible = resolveVisibleMenus(sections, { role: 'AdminIT', posit: 'Staff' });
 
-    expect(visible).toHaveLength(9);
+    // 9 sections minus MAINTENANCE: its only item is permission-gated and this profile
+    // has no permissions, so the section would render as an empty header
+    expect(visible).toHaveLength(8);
+    expect(visible.map(({ id }) => id)).not.toContain('maintenance');
     expect(visible[0].items[visible[0].items.length - 1].id).toBe('future-master-item');
     expect(visible[visible.length - 1].items[0].id).toBe('future-item');
     expect(JSON.stringify(sections)).toBe(original);

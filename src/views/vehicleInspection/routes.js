@@ -22,6 +22,12 @@ const vehicleInspectionRoutes = [
   {
     exact: true,
     guard: VehiclePermissionGuard,
+    path: '/app/notifications/vehicle-inspection-plan',
+    component: lazy(() => import('./PlanNoticeView'))
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
     path: '/app/vehicle-inspection/history',
     component: lazy(() => import('./InspectionHistoryView'))
   },
