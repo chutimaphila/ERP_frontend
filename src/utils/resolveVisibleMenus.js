@@ -45,7 +45,9 @@ export default function resolveVisibleMenus(
     'vehicle-inspection-corrections': !profileLoading && canReadVehicleInspection(user),
     'vehicle-inspection-registrations': !profileLoading
       && (canWriteVehicleInspection(user) || canReceiveVehicleRegistration(user)),
-    'vehicle-inspection-plan-notice': !profileLoading && canAcknowledgeVehicleInspection(user)
+    'vehicle-inspection-plan-notice': !profileLoading && canAcknowledgeVehicleInspection(user),
+    'vehicle-registration-notice': !profileLoading && canReceiveVehicleRegistration(user),
+    'notification-center': !profileLoading && Boolean(user)
   };
   const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);
   const sourceSections = sections.map((section) => ({

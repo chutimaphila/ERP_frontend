@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
 import { Chip } from '@material-ui/core';
-import { getNotices } from 'src/services/vehicleInspectionRecordService';
+import { getNotices, listRegistrations } from 'src/services/vehicleInspectionRecordService';
 
+// Dispatched after an acknowledge/receive so every notification badge reloads its count.
 export const PLAN_NOTICE_CHANGED_EVENT = 'vehicle-inspection-plan-notice-changed';
 
-/** Menu badge: appointments of the user's factories that nobody has acknowledged yet. */
-export default function PlanNoticeBadge({ className }) {
+/** Menu badge with a count loaded on every page change and after a notice action. */
+export function NoticeCountBadge({ className, load, describe }) {
   const { pathname } = useLocation();
   const [count, setCount] = useState(0);
   const [refresh, setRefresh] = useState(0);
@@ -21,23 +22,54 @@ export default function PlanNoticeBadge({ className }) {
   useEffect(() => {
     let active = true;
     // a failed count only hides the badge; the page itself reports errors
-    getNotices()
-      .then((data) => active && setCount(data.pendingCount))
+    load()
+      .then((value) => active && setCount(value))
       .catch(() => active && setCount(0));
     return () => { active = false; };
-  }, [pathname, refresh]);
+  }, [load, pathname, refresh]);
 
   if (!count) return null;
   return (
-    <Chip
+    <Chip className={className} size="small" color="secondary" label={count} aria-label={describe(count)} />
+  );
+}
+
+NoticeCountBadge.propTypes = {
+  className: PropTypes.string,
+  load: PropTypes.func.isRequired,
+  describe: PropTypes.func.isRequired
+};
+NoticeCountBadge.defaultProps = { className: undefined };
+
+export const loadPlanNoticeCount = () => getNotices().then((data) => data.pendingCount);
+export const loadRegistrationNoticeCount = () => (
+  listRegistrations(true).then((rows) => rows.length)
+);
+
+/** Appointments of the user's factories that nobody has acknowledged yet. */
+export default function PlanNoticeBadge({ className }) {
+  return (
+    <NoticeCountBadge
       className={className}
-      size="small"
-      color="secondary"
-      label={count}
-      aria-label={`แผนตรวจรถที่ยังไม่รับทราบ ${count} นัด`}
+      load={loadPlanNoticeCount}
+      describe={(count) => `แผนตรวจรถที่ยังไม่รับทราบ ${count} นัด`}
     />
   );
 }
 
 PlanNoticeBadge.propTypes = { className: PropTypes.string };
 PlanNoticeBadge.defaultProps = { className: undefined };
+
+/** Accepted subcontract vehicles that AdminHR has not entered yet. */
+export function RegistrationNoticeBadge({ className }) {
+  return (
+    <NoticeCountBadge
+      className={className}
+      load={loadRegistrationNoticeCount}
+      describe={(count) => `รถร่วมใหม่รอ HR บันทึก ${count} คัน`}
+    />
+  );
+}
+
+RegistrationNoticeBadge.propTypes = { className: PropTypes.string };
+RegistrationNoticeBadge.defaultProps = { className: undefined };

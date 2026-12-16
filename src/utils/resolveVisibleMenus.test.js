@@ -60,12 +60,18 @@ describe('resolveVisibleMenus', () => {
     });
   });
 
-  it('shows the notifications item only with the acknowledge permission', () => {
+  it('shows the notification center to every role, and each inbox only with its permission', () => {
     const sections = notificationModuleSections.concat(allSections);
-    const ids = (user) => resolveVisibleMenus(sections, user).map(({ id }) => id);
-    expect(ids({ role: 'Operation', permissions: ['vehicle_inspection.acknowledge'] })).toContain('notifications');
-    expect(ids({ role: 'Operation', permissions: [] })).not.toContain('notifications');
-    expect(ids({ role: 'AdminIT', permissions: ['vehicle_inspection.read'] })).not.toContain('notifications');
+    const items = (user) => {
+      const center = resolveVisibleMenus(sections, user).find(({ id }) => id === 'notifications');
+      return center ? center.items.map(({ id }) => id) : [];
+    };
+    expect(items({ role: 'Account', permissions: [] })).toEqual(['notification-center']);
+    expect(items({ role: 'Operation', permissions: ['vehicle_inspection.acknowledge'] }))
+      .toEqual(['notification-center', 'vehicle-inspection-plan-notice']);
+    expect(items({ role: 'AdminHR', permissions: ['vehicle_inspection.registration_receive'] }))
+      .toEqual(['notification-center', 'vehicle-registration-notice']);
+    expect(items(null)).toEqual([]);
   });
 
   it('automatically exposes future sections and items to AdminIT from navigation configuration', () => {

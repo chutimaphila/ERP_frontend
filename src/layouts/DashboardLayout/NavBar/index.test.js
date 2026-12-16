@@ -92,7 +92,8 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
     expect(navigationPaths.filter((path) => path === '/app/master-data/drivers')).toHaveLength(2);
-    expect(new Set(navigationPaths).size).toBe(2);
+    // + the notification center overview, open to every signed-in role
+    expect(new Set(navigationPaths).size).toBe(3);
     expect(container.textContent).toContain('MASTER DATA');
     expect(container.textContent).not.toContain('DOCUMENT SERVICES');
     expect(container.textContent).not.toContain('KPI MANAGEMENT');
@@ -104,7 +105,7 @@ describe('ERP navigation rendering', () => {
     expect(navigationPaths).not.toContain('/app/hr-ga/fuel');
     expect(navigationPaths).not.toContain('/app/kpi-management/evaluations');
     expect(navigationPaths).not.toContain('/app/kpi-management/criteria');
-    expect(navigationPaths).toHaveLength(4);
+    expect(navigationPaths).toHaveLength(6);
   });
 
   it('hides HR & GA for Admin and AdminHR', () => {
@@ -127,8 +128,8 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
 
-    expect(new Set(navigationPaths)).toHaveProperty('size', 18);
-    expect(navigationPaths).toHaveLength(36);
+    expect(new Set(navigationPaths)).toHaveProperty('size', 19);
+    expect(navigationPaths).toHaveLength(38);
     [
       'MASTER DATA', 'KPI MANAGEMENT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
@@ -212,16 +213,16 @@ describe('ERP navigation rendering', () => {
 
   it('matches each supported preview role to its configured menu count', () => {
     const expectedMenuCounts = {
-      Account: 2,
-      Operation: 4,
-      Marketing: 2,
-      Maintenance: 2,
-      Admin: 2,
-      AdminHR: 2,
-      'Managing Director': 3,
-      Safety: 2,
+      Account: 3,
+      Operation: 5,
+      Marketing: 3,
+      Maintenance: 3,
+      Admin: 3,
+      AdminHR: 3,
+      'Managing Director': 4,
+      Safety: 3,
       // a role preview carries no permissions, so permission-gated items (vehicle inspection) stay hidden
-      AdminIT: 15
+      AdminIT: 16
     };
     useNavigationProfile.mockReturnValue({
       user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },

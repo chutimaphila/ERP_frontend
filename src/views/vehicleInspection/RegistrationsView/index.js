@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useHistory } from 'react-router-dom';
 import {
   Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, MenuItem, TextField,
@@ -31,33 +32,38 @@ export function registrationStage(registration) {
   return registration.hrReceivedAt ? 'HR บันทึกเข้าระบบแล้ว' : 'รับเข้าทำงาน · รอ HR บันทึก';
 }
 
-/** "ลงทะเบียนรถร่วมใหม่": waiting list of subcontract vehicles checked before they are taken on. */
-function RegistrationsView() {
+/**
+ * "ลงทะเบียนรถร่วมใหม่": waiting list of subcontract vehicles checked before they are taken on.
+ * waitingForHr: the notification-center inbox of accepted vehicles AdminHR has not entered yet.
+ */
+function RegistrationsView({ waitingForHr }) {
   const classes = useStyles();
   const history = useHistory();
   const { canWrite } = useInspectionSession();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
-  const [decision, setDecision] = useState('pending');
+  const [decision, setDecision] = useState(waitingForHr ? '' : 'pending');
 
   useEffect(() => {
-    listRegistrations()
+    listRegistrations(waitingForHr)
       .then(setRows)
       .catch(() => { setRows([]); setError('โหลดรายการลงทะเบียนไม่สำเร็จ กรุณาลองใหม่'); });
-  }, []);
+  }, [waitingForHr]);
 
   const visible = (rows || []).filter((row) => !decision || row.decision === decision);
 
   return (
-    <Page className={classes.root} title="ลงทะเบียนรถร่วมใหม่">
+    <Page className={classes.root} title={waitingForHr ? 'รถร่วมใหม่รอบันทึก' : 'ลงทะเบียนรถร่วมใหม่'}>
       <Box px={{ xs: 1, sm: 3 }}>
         <SectionHeader
           className={classes.header}
-          eyebrow="VEHICLE INSPECTION / NEW SUBCONTRACT"
-          title="ลงทะเบียนรถร่วมใหม่"
-          description="ตรวจรถร่วมก่อนรับเข้าทำงาน เมื่อรับแล้วส่งให้ AdminHR บันทึกเข้าระบบ"
+          eyebrow={waitingForHr ? 'NOTIFICATIONS / NEW SUBCONTRACT' : 'VEHICLE INSPECTION / NEW SUBCONTRACT'}
+          title={waitingForHr ? 'รถร่วมใหม่รอบันทึก' : 'ลงทะเบียนรถร่วมใหม่'}
+          description={waitingForHr
+            ? 'รถร่วมที่ Maintenance รับเข้าทำงานแล้ว กรอกเข้าระบบข้อมูลรถ แล้วกดยืนยันในรายการ'
+            : 'ตรวจรถร่วมก่อนรับเข้าทำงาน เมื่อรับแล้วส่งให้ AdminHR บันทึกเข้าระบบ'}
           icon={<LocalShippingOutlinedIcon />}
-          actions={canWrite && (
+          actions={canWrite && !waitingForHr && (
             <Button
               color="primary"
               variant="contained"
@@ -68,6 +74,7 @@ function RegistrationsView() {
             </Button>
           )}
         />
+        {!waitingForHr && (
         <TextField
           className={classes.filter}
           select
@@ -80,6 +87,7 @@ function RegistrationsView() {
             <MenuItem key={value} value={value}>{label}</MenuItem>
           ))}
         </TextField>
+        )}
         {error && <Box mb={2}><Alert severity="error" role="alert">{error}</Alert></Box>}
         {!rows && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลด" /></Box>}
         {rows && visible.length === 0 && !error && <Typography color="textSecondary">ไม่มีรายการ</Typography>}
@@ -112,5 +120,10 @@ function RegistrationsView() {
     </Page>
   );
 }
+
+RegistrationsView.propTypes = { waitingForHr: PropTypes.bool };
+RegistrationsView.defaultProps = { waitingForHr: false };
+
+export const HrRegistrationInboxView = () => <RegistrationsView waitingForHr />;
 
 export default RegistrationsView;

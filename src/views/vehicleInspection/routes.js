@@ -44,6 +44,18 @@ const vehicleInspectionRoutes = [
     component: lazy(() => import('./InspectionCorrectionsView'))
   },
   {
+    // open to every signed-in role (the /app AuthGuard); it lists only the user's own inboxes
+    exact: true,
+    path: '/app/notifications',
+    component: lazy(() => import('./NotificationCenterView'))
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/notifications/vehicle-registrations',
+    component: lazy(() => import('./RegistrationsView').then((m) => ({ default: m.HrRegistrationInboxView })))
+  },
+  {
     exact: true,
     guard: VehiclePermissionGuard,
     path: '/app/notifications/vehicle-inspection-plan',
