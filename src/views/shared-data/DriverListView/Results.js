@@ -20,12 +20,24 @@ import {
   Typography,
   makeStyles
 } from '@material-ui/core';
+import CreditCardOutlinedIcon from '@material-ui/icons/CreditCardOutlined';
+import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
+import GavelOutlinedIcon from '@material-ui/icons/GavelOutlined';
+import LocalHospitalOutlinedIcon from '@material-ui/icons/LocalHospitalOutlined';
 import { Download as DownloadIcon, Eye as EyeIcon } from 'react-feather';
 import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { buildFullName } from '../../../services/driverService';
 import FilterBar from './FilterBar';
 import { DRIVER_DOCUMENT_COLUMNS } from './driverRegistryUtils';
+
+const DOCUMENT_ICONS = {
+  history: <DownloadIcon size={18} />,
+  idcard: <CreditCardOutlinedIcon fontSize="small" />,
+  drivinglicense: <DriveEtaOutlinedIcon fontSize="small" />,
+  health: <LocalHospitalOutlinedIcon fontSize="small" />,
+  criminalrecord: <GavelOutlinedIcon fontSize="small" />
+};
 
 const vehicleKeys = new WeakMap();
 let nextVehicleKey = 0;
@@ -203,7 +215,7 @@ function Results({
     const unavailable = !isHistory && !String(driver[column.field] || '').trim();
     let title = isHistory ? `ออก${column.title}` : `ดู${column.title}`;
     if (unavailable) title = `ไม่มี${column.title}ในระบบ`;
-    let icon = isHistory ? <DownloadIcon size={18} /> : <EyeIcon size={18} />;
+    let icon = DOCUMENT_ICONS[column.type];
     if (documentLoading === `${driver.CODE}:${column.type}`) icon = <CircularProgress size={18} />;
     return (
       <Tooltip title={title} key={column.type}>
