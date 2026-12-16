@@ -107,6 +107,25 @@ describe('normalizeDriver approved contract', () => {
     expect(result.UNKNOWN).toBeUndefined();
   });
 
+  it('keeps document file references only when the registry asks for them', () => {
+    const input = {
+      ...fixture,
+      IDCARD_NAME: 'synthetic-id.pdf',
+      DRIVINGLICENSE_NAME: 'synthetic-license.pdf',
+      HEALTHCHECKUP_NAME: 'synthetic-health.pdf',
+      CRIMINALRECORD_NAME: 'synthetic-criminal.pdf',
+      IDENNO: '1234567890123'
+    };
+    expect(normalizeDriver(input).IDCARD_NAME).toBeUndefined();
+    expect(normalizeDriver(input, { includeDocumentReferences: true })).toMatchObject({
+      IDCARD_NAME: 'synthetic-id.pdf',
+      DRIVINGLICENSE_NAME: 'synthetic-license.pdf',
+      HEALTHCHECKUP_NAME: 'synthetic-health.pdf',
+      CRIMINALRECORD_NAME: 'synthetic-criminal.pdf'
+    });
+    expect(normalizeDriver(input, { includeDocumentReferences: true }).IDENNO).toBeUndefined();
+  });
+
   it('preserves null and missing optional values as null', () => {
     const withNull = normalizeDriver({ ...fixture, UDATE: null, FNAME: null });
     const missing = { ...fixture };

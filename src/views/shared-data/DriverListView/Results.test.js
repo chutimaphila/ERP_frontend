@@ -23,7 +23,7 @@ jest.mock('src/utils/expiryDate', () => ({
   evaluateLicense: () => ({ code: 'VALID' }),
   ExpiryBadge: () => 'Valid'
 }));
-jest.mock('react-feather', () => ({ Eye: () => null }));
+jest.mock('react-feather', () => ({ Download: () => null, Eye: () => null }));
 jest.mock('@material-ui/core', () => {
   const ReactForMaterial = jest.requireActual('react');
   const element = (tag, attributes = {}) => ({
@@ -48,6 +48,7 @@ jest.mock('@material-ui/core', () => {
     Box: element('div'),
     Card: element('section'),
     Checkbox,
+    CircularProgress: () => null,
     Divider: () => ReactForMaterial.createElement('hr'),
     Hidden: ({ children }) => ReactForMaterial.createElement('div', null, children),
     IconButton,
@@ -220,6 +221,62 @@ describe('Driver Registry responsive results', () => {
     });
 
     expect(container.querySelector('tbody td').getAttribute('colspan')).toBe('10');
+  });
+
+  it('hides document columns without driver.sensitive.read', () => {
+    container = document.createElement('div');
+    act(() => {
+      ReactDOM.render(<Results {...props} />, container);
+    });
+
+    const headers = Array.from(container.querySelectorAll('thead tr td'))
+      .map((cell) => cell.textContent.trim());
+    expect(headers).not.toContain('เอกสารพนักงาน');
+    expect(container.querySelector('button[aria-label^="ดูบัตรประชาชน"]')).toBeNull();
+  });
+
+  it('shows document icons with sensitive access and disables missing documents', () => {
+    const onOpenDocument = jest.fn();
+    const onOpenHistory = jest.fn();
+    const documentDriver = { ...driver, IDCARD_NAME: 'id.pdf', HEALTHCHECKUP_NAME: '' };
+    container = document.createElement('div');
+    act(() => {
+      ReactDOM.render(
+        <Results
+          {...props}
+          drivers={[documentDriver]}
+          filteredDrivers={[documentDriver]}
+          canReadSensitive
+          documentLoading=""
+          onOpenDocument={onOpenDocument}
+          onOpenHistory={onOpenHistory}
+        />,
+        container
+      );
+    });
+
+    const headers = Array.from(container.querySelectorAll('thead tr td'))
+      .map((cell) => cell.textContent.trim());
+    expect(headers.slice(-6)).toEqual([
+      'เอกสารพนักงาน', 'เอกสารบัตรปชช.', 'เอกสารใบขับขี่', 'เอกสารใบตรวจสุขภาพ',
+      'เอกสารประวัติอาชญากรรม', 'จัดการ'
+    ]);
+    const table = container.querySelector('.desktop-table');
+    act(() => Simulate.click(table.querySelector('button[aria-label="ดูบัตรประชาชน 000123"]')));
+    act(() => Simulate.click(
+      table.querySelector('button[aria-label="ออกเอกสารประวัติผู้ประจำรถ 000123"]')
+    ));
+    expect(onOpenDocument).toHaveBeenCalledWith(documentDriver, 'idcard');
+    expect(onOpenHistory).toHaveBeenCalledWith(documentDriver);
+    expect(table.querySelector('button[aria-label="ไม่มีใบตรวจสุขภาพในระบบ 000123"]').disabled)
+      .toBe(true);
+    const mobileLabels = Array.from(container.querySelectorAll('.mobile-driver-card .mobile-detail-label'))
+      .map((label) => label.textContent);
+    expect(mobileLabels).toEqual(expect.arrayContaining([
+      'เอกสารพนักงาน', 'เอกสารบัตรปชช.', 'เอกสารใบขับขี่', 'เอกสารใบตรวจสุขภาพ', 'เอกสารประวัติอาชญากรรม'
+    ]));
+    expect(container.querySelector('.mobile-driver-card button[aria-label="ดูบัตรประชาชน 000123"]'))
+      .toBeTruthy();
   });
 
   it('preserves employee selection behavior in the mobile card', () => {

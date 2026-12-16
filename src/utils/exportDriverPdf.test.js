@@ -98,7 +98,8 @@ describe('driver history document preview', () => {
     expect(html).toContain('box-shadow:0 2px 12px rgba(16,24,40,.16)');
     expect(html).toContain('overflow:auto');
     expect(html).toContain('transform:scale(1)');
-    expect(html).toContain('width:210mm; min-height:297mm; margin:0; transform:none');
+    expect(html).toContain('width:210mm; min-height:270mm; margin:0; transform:none');
+    expect(html).toContain('.document-footer, .report-brand { break-inside:avoid;');
     expect(html).toContain('@media print');
     expect(html).toContain('font-size:10pt; font-weight:400; line-height:1.62');
     expect(html).toContain('.field-value { flex:1 1 0; min-width:0;');
