@@ -172,7 +172,7 @@ function Header({
                 MASTER DATA / DRIVER INFORMATION
               </Typography>
               <Typography className={classes.title} variant="h3" color="textPrimary">
-                ทะเบียนข้อมูลพนักงานขับรถ
+                ข้อมูลพนักงานขับรถ
               </Typography>
             </Box>
           </Box>

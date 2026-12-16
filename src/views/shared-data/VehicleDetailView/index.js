@@ -312,7 +312,7 @@ function VehicleDetailView() {
             startIcon={<BackIcon size={16} />}
             onClick={goBack}
           >
-            หน้าทะเบียนข้อมูลยานพาหนะ
+            หน้าข้อมูลยานพาหนะ
           </Button>
           <ChevronRightIcon fontSize="small" color="disabled" />
           <Typography className={classes.breadcrumbCurrent} variant="body2">รายละเอียดยานพาหนะ</Typography>

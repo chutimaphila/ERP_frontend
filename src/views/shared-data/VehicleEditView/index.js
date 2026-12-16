@@ -410,7 +410,7 @@ export function VehicleForm({ creating = false }) {
             startIcon={<BackIcon size={16} />}
             onClick={backToDetail}
           >
-            หน้าทะเบียนข้อมูลยานพาหนะ
+            หน้าข้อมูลยานพาหนะ
           </Button>
           <ChevronRightIcon fontSize="small" color="disabled" />
           <Typography className={classes.breadcrumbCurrent} variant="body2">{creating ? 'ลงทะเบียน' : 'แก้ไขข้อมูล'}</Typography>

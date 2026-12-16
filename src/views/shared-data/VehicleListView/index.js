@@ -267,7 +267,7 @@ function VehicleListView() {
   };
 
   return (
-    <Page className={classes.root} title="ทะเบียนข้อมูลยานพาหนะ">
+    <Page className={classes.root} title="ข้อมูลยานพาหนะ">
       <Container maxWidth={false}>
         <VehicleHeader
           onRefresh={refresh}
