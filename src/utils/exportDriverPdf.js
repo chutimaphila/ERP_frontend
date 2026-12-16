@@ -215,8 +215,10 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
       @media print {
         html,body { width:auto; margin:0; padding:0; background:#fff; }
         .preview-page-wrap { position:static; width:auto; min-height:0; margin:0; }
-        .document-page { position:static; width:210mm; min-height:297mm; margin:0; transform:none;
-          outline:0; box-shadow:none; }
+        /* iPad Safari adds its own print margins, so a full 297mm sheet spills onto page 2. */
+        .document-page { position:static; width:210mm; min-height:270mm; margin:0; transform:none;
+          outline:0; box-shadow:none; break-after:avoid; page-break-after:avoid; }
+        .document-footer, .report-brand { break-inside:avoid; page-break-inside:avoid; }
         img, .date-value, .resignation-value, .field-value, .signature-slot, .signature-name-line { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       }
     </style></head><body>${preview ? '<div class="preview-page-wrap">' : ''}
