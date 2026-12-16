@@ -1,0 +1,72 @@
+/**
+ * The table on screen of "สรุปเที่ยววิ่ง" as a plain sheet for the PDF / Excel export
+ * (2026-12-16; the user: export only the table being looked at). Same rows, columns and totals as
+ * the screen; 0 shows as "-".
+ */
+
+const count = (value) => (value ? String(value) : '-');
+const totalCell = (value) => ({ text: String(value || 0), total: true });
+const dayHead = (day) => ({ text: String(day.day).padStart(2, '0'), sub: day.weekday });
+
+/**
+ * level: 'factory' | 'vehicle' | 'round'
+ * table: the matching table of summaryTables (factoryTable / vehicleTable / roundTable)
+ */
+export default function summarySheet({
+  level, table, company, title, periodText, facts, logoUrl, fileName
+}) {
+  let head;
+  let rows;
+  if (level === 'factory') {
+    head = [
+      { text: 'สาย' },
+      ...table.buses.map((bus) => ({
+        text: bus.busNo,
+        sub: bus.drivers.length
+          ? `${bus.drivers[0].name || bus.drivers[0].employeeCode || ''}${bus.drivers.length > 1 ? ` +${bus.drivers.length - 1}` : ''}`
+          : ''
+      })),
+      { text: 'รวมเที่ยว' }
+    ];
+    rows = table.routes.map((route) => [
+      { text: route, first: true },
+      ...table.buses.map((bus) => ({ text: count(table.cell(route, bus.busNo)) })),
+      totalCell(table.rowTotal(route))
+    ]);
+    rows.push([
+      { text: 'รวม', first: true, total: true },
+      ...table.buses.map((bus) => totalCell(table.columnTotal(bus.busNo))),
+      totalCell(table.total)
+    ]);
+  } else {
+    const rowKeys = level === 'vehicle'
+      ? table.routes.map((route) => ({ key: route, label: route }))
+      : table.rounds.map((round) => ({ key: round.key, label: round.label }));
+    head = [
+      { text: level === 'vehicle' ? 'รายการ' : 'รอบเวลา' },
+      ...table.days.map(dayHead),
+      { text: level === 'vehicle' ? 'รวมวิ่ง' : 'รวม' }
+    ];
+    rows = rowKeys.map((row) => [
+      { text: row.label, first: true },
+      ...table.days.map((day) => ({ text: count(table.cell(row.key, day.date)) })),
+      totalCell(table.rowTotal(row.key))
+    ]);
+    rows.push([
+      { text: 'รวม', first: true, total: true },
+      ...table.days.map((day) => totalCell(table.dayTotal(day.date))),
+      totalCell(table.total)
+    ]);
+  }
+  return {
+    fileName,
+    company,
+    logoUrl,
+    title,
+    dateText: periodText,
+    facts: facts || [],
+    legend: [],
+    head,
+    rows
+  };
+}

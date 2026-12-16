@@ -34,7 +34,15 @@ const row = {
   confirmedAt: null,
   confirmedAtThai: null,
   confirmedBy: null,
-  location: { status: 'away', distanceM: 1500, phone: { lat: 1, lng: 2 } },
+  location: {
+    status: 'away',
+    distanceM: 1500,
+    nearMeters: 300,
+    phone: { lat: 1, lng: 2, accuracyM: 12 },
+    vehicle: {
+      lat: 1.01, lng: 2.01, at: '2026-12-10T11:58:00Z', speed: 3
+    }
+  },
   unlock: null,
   canUnlock: true,
   lineUserId: 'Uxxxx'
@@ -50,7 +58,16 @@ describe('tripService', () => {
     const trip = normalizeTrip(row);
     expect(trip.lineUserId).toBeUndefined();
     expect(trip.driver).toEqual({ name: 'Driver A', employeeCode: 'SUB001' });
-    expect(trip.location).toEqual({ status: 'away', distanceM: 1500, phone: { lat: 1, lng: 2 } });
+    // the two points of the scan for the map (2026-12-16); unknown fields dropped
+    expect(trip.location).toEqual({
+      status: 'away',
+      distanceM: 1500,
+      nearMeters: 300,
+      phone: { lat: 1, lng: 2, accuracyM: 12 },
+      vehicle: { lat: 1.01, lng: 2.01, at: '2026-12-10T11:58:00Z' }
+    });
+    expect(normalizeTrip({ ...row, location: { phone: { lat: 'x', lng: 2 }, vehicle: { lat: 95, lng: 2 } } }).location)
+      .toMatchObject({ phone: null, vehicle: null });
     expect(trip.canUnlock).toBe(true);
     expect(normalizeTrip({ status: 'hacked', canUnlock: 'yes' })).toMatchObject({
       status: 'pending', canUnlock: false, direction: 'in', driver: null
@@ -72,6 +89,13 @@ describe('tripService', () => {
     expect(normalizeTrip(row)).toMatchObject({
       cut: null, opConfirm: null, canConfirm: false, canCut: false
     });
+  });
+
+  it('keeps only the known scan warnings (2026-12-15)', () => {
+    expect(normalizeTrip({ ...row, flags: ['shared_code', 'made_up', 1, 'away'] }).flags)
+      .toEqual(['away', 'shared_code']);
+    expect(normalizeTrip({ ...row, flags: 'away' }).flags).toEqual([]);
+    expect(normalizeTrip(row).flags).toEqual([]);
   });
 
   it('confirms for the driver and cuts with the CSRF header, never sending who did it', async () => {

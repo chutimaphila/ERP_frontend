@@ -18,6 +18,21 @@ export const STATUS_COLORS = {
   cut: { color: '#92400e', background: '#fef3c7' }
 };
 
+/** Scan warnings (warn only: the trip still counts; OP checks it) */
+export function flagLabel(flag, trip) {
+  if (flag === 'away') {
+    const meters = trip && trip.location ? trip.location.distanceM : null;
+    return meters === null ? 'สแกนห่างจากรถเกิน 300 ม.' : `สแกนห่างจากรถ ${meters.toLocaleString('th-TH')} ม.`;
+  }
+  if (flag === 'no_phone_location') {
+    return 'ไม่มีตำแหน่งมือถือตอนสแกน';
+  }
+  if (flag === 'shared_code') {
+    return 'รหัสนี้ใช้บน LINE หลายเครื่องใน 7 วัน';
+  }
+  return '';
+}
+
 const ERROR_MESSAGES = {
   TRIP_NOT_FOUND: 'ไม่พบรอบนี้ในแผน',
   TRIP_TOO_OLD: 'ปลดล็อกได้ย้อนหลังไม่เกิน 7 วัน',
