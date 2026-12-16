@@ -182,12 +182,17 @@ function VehicleResults({
   const canViewDocuments = profileReady && Boolean(actualUser)
     && hasPermission(actualUser.permissions, 'vehicle.document.read');
   const documentColumns = canViewDocuments ? VEHICLE_DOCUMENT_COLUMNS : [];
+  // Document columns get pixel widths so the table scrolls sideways instead of squeezing.
   const columnWidths = canViewDocuments
-    ? [['select', 3], ['company', 11], ['plate', 13], ['owner', 12], ['driver', 9], ['tax', 7],
-      ['act', 7], ['insurance', 7], ['updated', 6],
-      ...VEHICLE_DOCUMENT_COLUMNS.map(({ type }) => [`document-${type}`, 5]), ['actions', 5]]
-    : [['select', 4], ['company', 13], ['plate', 15], ['owner', 16], ['driver', 12], ['tax', 9],
-      ['act', 9], ['insurance', 9], ['updated', 7], ['actions', 6]];
+    ? [['select', '60px'], ['company', '200px'], ['plate', '230px'], ['owner', '240px'],
+      ['driver', '180px'], ['tax', '140px'], ['act', '140px'], ['insurance', '140px'],
+      ['updated', '110px'], ...VEHICLE_DOCUMENT_COLUMNS.map(({ type }) => [`document-${type}`, '100px']),
+      ['actions', '96px']]
+    : [['select', '4%'], ['company', '13%'], ['plate', '15%'], ['owner', '16%'], ['driver', '12%'],
+      ['tax', '9%'], ['act', '9%'], ['insurance', '9%'], ['updated', '7%'], ['actions', '6%']];
+  const tableMinWidth = canViewDocuments
+    ? columnWidths.reduce((sum, [, width]) => sum + parseInt(width, 10), 0)
+    : undefined;
   const pageIds = vehicles.map((vehicle) => vehicle.ID);
   const selectedPageCount = pageIds.filter((id) => selectedIds.includes(id)).length;
   const selectAll = pageIds.length > 0 && selectedPageCount === pageIds.length;
@@ -247,10 +252,10 @@ function VehicleResults({
 
       <Hidden smDown>
         <Box className={classes.tableWrapper}>
-          <Table className={classes.table}>
+          <Table className={classes.table} style={{ minWidth: tableMinWidth }}>
             <colgroup>
               {columnWidths.map(([name, width]) => (
-                <col key={name} style={{ width: `${width}%` }} />
+                <col key={name} style={{ width }} />
               ))}
             </colgroup>
             <TableHead>

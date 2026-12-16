@@ -218,6 +218,8 @@ describe('Vehicle Information results', () => {
     });
     const headers = Array.from(container.querySelectorAll('thead tr:first-child td')).map((cell) => cell.textContent.trim());
     expect(headers).toHaveLength(14);
+    // Columns keep a readable width; the wrapper scrolls sideways instead.
+    expect(container.querySelector('table').style.minWidth).toBe('1936px');
     expect(headers.slice(9, 13)).toEqual(['เอกสารทะเบียนรถ', 'เอกสารประกันภัย', 'เอกสารพ.ร.บ.', 'เอกสารภาษี']);
     // Table cells and mobile card rows each render one button per document.
     expect(container.querySelectorAll('[aria-label="ดูเอกสารทะเบียนรถ VH-04"]')).toHaveLength(2);
