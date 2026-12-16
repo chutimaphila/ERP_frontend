@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import {
-  exportVehicles, fetchVehicleFilters, fetchVehicles, VEHICLE_EXPORT_COLUMNS
+  exportVehicles, fetchVehicleDocument, fetchVehicleFilters, fetchVehicles, VEHICLE_EXPORT_COLUMNS
 } from 'src/services/vehicleService';
 import { downloadWorkbook, parseCsv, workbookBlob } from 'src/utils/xlsxExport';
 import VehicleListView from './index';
@@ -22,6 +22,7 @@ jest.mock('src/services/vehicleService', () => ({
     'CUSTOMER_SHORT_NAME', 'UDATE'
   ],
   exportVehicles: jest.fn(),
+  fetchVehicleDocument: jest.fn(),
   fetchVehicleFilters: jest.fn(),
   fetchVehicles: jest.fn(),
   fetchVehicleDetail: jest.fn(),
@@ -56,7 +57,7 @@ jest.mock('./Header', () => ({
 jest.mock('./Results', () => ({
   vehicles, selectedIds, page, onToggleOne, onPageChange, onFilterChange,
   onClearFilters, onKeywordChange, keyword, selectedCount, profileReady,
-  onViewVehicle, onEditVehicle
+  onViewVehicle, onEditVehicle, onOpenDocument
 }) => {
   const ReactForResults = jest.requireActual('react');
   return ReactForResults.createElement('section', null,
@@ -87,7 +88,13 @@ jest.mock('./Results', () => ({
       key: `edit-${vehicle.ID}`,
       'data-testid': `edit-${vehicle.ID}`,
       onClick: () => onEditVehicle(vehicle)
-    }, 'edit')));
+    }, 'edit')),
+    vehicles.map((vehicle) => ReactForResults.createElement('button', {
+      type: 'button',
+      key: `document-${vehicle.ID}`,
+      'data-testid': `document-${vehicle.ID}`,
+      onClick: () => onOpenDocument(vehicle, 'insurance')
+    }, 'document')));
 });
 
 jest.mock('./ExportDialog', () => ({ open, onExport, isExporting }) => {
@@ -308,5 +315,59 @@ describe('Vehicle Information page orchestration', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(container.querySelector('[data-testid="vehicle-3"]')).toBeTruthy();
+  });
+
+  describe('document tabs', () => {
+    const allowDocuments = () => {
+      global.mockVehicleProfile = {
+        actualUser: { role: 'Account', permissions: ['vehicle.read', 'vehicle.document.read'] },
+        profileReady: true
+      };
+    };
+    const fakeTab = () => ({ closed: false, close: jest.fn(), location: { href: '' } });
+
+    it('opens the vehicle document in a new tab', async () => {
+      allowDocuments();
+      const tab = fakeTab();
+      jest.spyOn(window, 'open').mockReturnValue(tab);
+      fetchVehicleDocument.mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }));
+      URL.createObjectURL = jest.fn(() => 'blob:vehicle-document');
+      await renderPage();
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="document-1"]')); });
+      expect(window.open).toHaveBeenCalledWith('', '_blank');
+      expect(fetchVehicleDocument).toHaveBeenCalledWith(1, 'insurance');
+      expect(tab.opener).toBeNull();
+      expect(tab.location.href).toBe('blob:vehicle-document');
+      act(() => { ReactDOM.unmountComponentAtNode(container); });
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:vehicle-document');
+    });
+
+    it('closes the tab and explains when the file cannot be loaded', async () => {
+      allowDocuments();
+      const tab = fakeTab();
+      jest.spyOn(window, 'open').mockReturnValue(tab);
+      fetchVehicleDocument.mockRejectedValue({ response: { status: 404 } });
+      await renderPage();
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="document-1"]')); });
+      expect(tab.close).toHaveBeenCalled();
+      expect(container.textContent).toContain('ไม่พบไฟล์เอกสารในระบบ');
+    });
+
+    it('reports a blocked popup without requesting the file', async () => {
+      allowDocuments();
+      jest.spyOn(window, 'open').mockReturnValue(null);
+      await renderPage();
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="document-1"]')); });
+      expect(fetchVehicleDocument).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('เบราว์เซอร์บล็อกการเปิดแท็บใหม่');
+    });
+
+    it('does nothing without vehicle.document.read', async () => {
+      jest.spyOn(window, 'open');
+      await renderPage();
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="document-1"]')); });
+      expect(window.open).not.toHaveBeenCalled();
+      expect(fetchVehicleDocument).not.toHaveBeenCalled();
+    });
   });
 });
