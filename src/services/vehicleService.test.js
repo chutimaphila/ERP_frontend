@@ -118,7 +118,10 @@ describe('Vehicle Information API client', () => {
       OWNER_NAME: null,
       DRIVER_NAME: null,
       UDATE: null,
-      TAX_EXP_DATE: '2027-01-01'
+      TAX_EXP_DATE: '2027-01-01',
+      DOCUMENTS: {
+        registration: true, insurance: false, act: false, tax: false
+      }
     });
   });
 

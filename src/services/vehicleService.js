@@ -46,6 +46,7 @@ export function normalizeVehicle(row = {}) {
   if (!Number.isSafeInteger(id) || id < 1) {
     throw new Error('Vehicle Information service returned an invalid record.');
   }
+  const documents = row.DOCUMENTS && typeof row.DOCUMENTS === 'object' ? row.DOCUMENTS : {};
   return {
     ID: id,
     VH_CODE: nullableString(row.VH_CODE),
@@ -59,7 +60,13 @@ export function normalizeVehicle(row = {}) {
     OWNER_NAME: nullableString(row.OWNER_NAME),
     DRIVER_NAME: nullableString(row.DRIVER_NAME),
     UDATE: nullableString(row.UDATE),
-    TAX_EXP_DATE: nullableString(row.TAX_EXP_DATE)
+    TAX_EXP_DATE: nullableString(row.TAX_EXP_DATE),
+    DOCUMENTS: {
+      registration: documents.registration === true,
+      insurance: documents.insurance === true,
+      act: documents.act === true,
+      tax: documents.tax === true
+    }
   };
 }
 

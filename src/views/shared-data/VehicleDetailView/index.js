@@ -2,14 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useHistory, useParams } from 'react-router-dom';
 import {
-  Box, Button, Card, CardContent, CardHeader, Chip, CircularProgress,
+  Box, Button, Card, CardContent, CardHeader, CircularProgress,
   Container, Divider, Grid, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import {
   ArrowLeft as BackIcon,
-  Edit2 as EditIcon,
-  Eye as ViewIcon
+  Edit2 as EditIcon
 } from 'react-feather';
 import VerifiedUserOutlinedIcon from '@material-ui/icons/VerifiedUserOutlined';
 import SecurityOutlinedIcon from '@material-ui/icons/SecurityOutlined';
@@ -21,21 +20,12 @@ import VehicleIcon from '@material-ui/icons/AirportShuttleOutlined';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import InfoField from 'src/components/InfoField';
 import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
-import DocumentPreview from 'src/components/DocumentPreview';
 import Page from 'src/components/Page';
-import { SAFETY_API_CONFIGURATION_ERROR } from 'src/config';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
-import { fetchVehicleDetail, fetchVehicleDocument } from 'src/services/vehicleService';
+import { fetchVehicleDetail } from 'src/services/vehicleService';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
 
-const DOCUMENT_LABELS = {
-  registration: ['ทะเบียนรถ', 'เอกสารรายการจดทะเบียน'],
-  insurance: ['ใบกรมธรรม์ประกันภัย', 'เอกสารประกันภัย'],
-  act: ['ใบกรมธรรม์ พ.ร.บ.', 'เอกสารประ พ.ร.บ.'],
-  tax: ['ใบชำระภาษี', 'เอกสารการชำระภาษี'],
-  checkup: ['เอกสารตรวจสภาพรถ']
-};
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -97,14 +87,6 @@ const useStyles = makeStyles((theme) => ({
       borderLeft: 0, borderTop: `1px solid ${theme.palette.divider}`, padding: theme.spacing(2, 0, 0)
     }
   },
-  fileRow: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: theme.spacing(1.5),
-    [theme.breakpoints.down('xs')]: { width: '100%' }
-  },
   fileIcon: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -152,9 +134,6 @@ const useStyles = makeStyles((theme) => ({
     minWidth: 0,
     [theme.breakpoints.down('xs')]: { width: '100%' }
   },
-  documentButton: {
-    [theme.breakpoints.down('xs')]: { width: '100%' }
-  },
   docIcon: { color: theme.palette.primary.main, flex: '0 0 auto' },
   docHint: { color: theme.palette.text.secondary, marginTop: theme.spacing(0.5) },
   ownerAddress: { whiteSpace: 'pre-line', overflowWrap: 'anywhere' },
@@ -162,73 +141,18 @@ const useStyles = makeStyles((theme) => ({
   contentGrid: { marginTop: theme.spacing(2) }
 }));
 
-function DocumentStatus({ type, available, vehicleId }) {
+// Document viewers live in the vehicle list; this row only records that a checkup file exists.
+function CheckupDocumentStatus() {
   const classes = useStyles();
-  const [open, setOpen] = useState(false);
-  const [viewer, setViewer] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!open || !available || !vehicleId) return undefined;
-    let active = true;
-    let url;
-    fetchVehicleDocument(vehicleId, type).then((blob) => {
-      if (!active) return;
-      url = URL.createObjectURL(blob);
-      setViewer({ url, mimeType: blob.type, title: DOCUMENT_LABELS[type][0] });
-    }).catch(() => {
-      if (active) {
-        setError('เปิดเอกสารไม่สำเร็จ กรุณาลองใหม่');
-        setOpen(false);
-      }
-    });
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [available, open, vehicleId, type]);
   return (
     <Box className={classes.docRow}>
       <Box className={classes.docLabel}>
         <Box className={classes.fileIcon}><DescriptionOutlinedIcon /></Box>
-        <Box>
-          <Typography variant="body1">{DOCUMENT_LABELS[type][0]}</Typography>
-          {DOCUMENT_LABELS[type][1] && <Typography color="textSecondary" variant="body2">{DOCUMENT_LABELS[type][1]}</Typography>}
-        </Box>
-      </Box>
-      <Box className={classes.fileRow}>
-        {!available && (
-          <Chip size="small" label="ไม่มีข้อมูลเอกสาร" variant="outlined" />
-        )}
-        {available && vehicleId && (
-          <Button
-            className={classes.documentButton}
-            onClick={() => { setViewer(null); setError(''); setOpen(true); }}
-            disabled={open || Boolean(SAFETY_API_CONFIGURATION_ERROR)}
-            variant="outlined"
-            size="small"
-            color="primary"
-            startIcon={<ViewIcon size={16} />}
-            aria-label={`ดูเอกสาร ${DOCUMENT_LABELS[type][0]}`}
-          >
-            {open && !viewer ? 'กำลังโหลด…' : 'ดูเอกสาร'}
-          </Button>
-        )}
-        {error && <Alert severity="error">{error}</Alert>}
-        {available && vehicleId && open && viewer && (
-          <DocumentPreview viewer={viewer} onClose={() => { setOpen(false); setViewer(null); }} />
-        )}
+        <Typography variant="body1">เอกสารตรวจสภาพรถ</Typography>
       </Box>
     </Box>
   );
 }
-
-DocumentStatus.propTypes = {
-  type: PropTypes.oneOf(Object.keys(DOCUMENT_LABELS)).isRequired,
-  available: PropTypes.bool,
-  vehicleId: PropTypes.number
-};
-
-DocumentStatus.defaultProps = { available: false };
 
 export function formatVehicleAddress(vehicle = {}) {
   const parts = [
@@ -265,8 +189,6 @@ function VehicleDetailView() {
   const { actualUser, profileReady } = useNavigationPreview();
   const canRead = profileReady && hasPermission(actualUser && actualUser.permissions, 'vehicle.read');
   const canEdit = canRead && hasPermission(actualUser.permissions, 'vehicle.update');
-  const canViewDocuments = canRead
-    && hasPermission(actualUser.permissions, 'vehicle.document.read');
   const [vehicle, setVehicle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -373,7 +295,6 @@ function VehicleDetailView() {
                         <HeaderDatum label="วันที่จดทะเบียน">{formatDate(vehicle.VH_REGIS_DATE)}</HeaderDatum>
                       </Grid>
                     </Grid>
-                    <DocumentStatus key={`${id}-${canViewDocuments}`} type="registration" available={documents.registration} vehicleId={canViewDocuments ? vehicle.ID : null} />
                   </Box>
                 </Box>
               </CardContent>
@@ -393,7 +314,6 @@ function VehicleDetailView() {
                       <InfoField label="เลขที่กรมธรรม์" value={vehicle.INRC_POLICY_NO} />
                       <InfoField label="วันสิ้นสุดความคุ้มครอง" value={<ExpiryBadge status={evaluateExpiryDate(vehicle.INRC_EXP_DATE)} />} />
                     </Grid>
-                    <DocumentStatus key={`${id}-${canViewDocuments}`} type="insurance" available={documents.insurance} vehicleId={canViewDocuments ? vehicle.ID : null} />
                   </CardContent>
                 </Card>
               </Grid>
@@ -410,7 +330,6 @@ function VehicleDetailView() {
                       <InfoField label="เลขที่กรมธรรม์" value={vehicle.ACT_POLICY_NO} />
                       <InfoField label="วันสิ้นสุดความคุ้มครอง" value={<ExpiryBadge status={evaluateExpiryDate(vehicle.ACT_EXP_DATE)} />} />
                     </Grid>
-                    <DocumentStatus key={`${id}-${canViewDocuments}`} type="act" available={documents.act} vehicleId={canViewDocuments ? vehicle.ID : null} />
                   </CardContent>
                 </Card>
               </Grid>
@@ -428,7 +347,6 @@ function VehicleDetailView() {
                       <InfoField label="วันที่ยื่นชำระภาษี" value={formatDate(vehicle.TAX_PAY_DATE)} />
                       <InfoField label="เลขที่อ้างอิง" value={vehicle.TAX_REF_NO} />
                     </Grid>
-                    <DocumentStatus key={`${id}-${canViewDocuments}`} type="tax" available={documents.tax} vehicleId={canViewDocuments ? vehicle.ID : null} />
                   </CardContent>
                 </Card>
               </Grid>
@@ -465,7 +383,7 @@ function VehicleDetailView() {
                         ยังไม่มีข้อมูล
                       </Typography>
                     )}
-                    {documents.checkup && <DocumentStatus key={`${id}-${canViewDocuments}`} type="checkup" available />}
+                    {documents.checkup && <CheckupDocumentStatus />}
                   </CardContent>
                 </Card>
               </Grid>

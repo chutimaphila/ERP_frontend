@@ -1,19 +1,12 @@
 /* global afterEach, describe, expect, it, jest */
 import React from 'react';
 import ReactDOM from 'react-dom';
-import { act, Simulate } from 'react-dom/test-utils';
+import { act } from 'react-dom/test-utils';
 import { MemoryRouter, Route } from 'react-router-dom';
-import { fetchVehicleDetail, fetchVehicleDocument } from 'src/services/vehicleService';
+import { fetchVehicleDetail } from 'src/services/vehicleService';
 import VehicleDetailView, { formatVehicleAddress } from './index';
 
-jest.mock('src/components/DocumentPreview', () => ({ viewer, onClose }) => (
-  jest.requireActual('react').createElement('button', { onClick: onClose, 'data-testid': 'preview' }, viewer.url)
-));
-jest.mock('src/config', () => ({
-  SAFETY_API_BASE_URL: 'https://api.example.test/new-erp',
-  SAFETY_API_CONFIGURATION_ERROR: ''
-}));
-jest.mock('src/services/vehicleService', () => ({ fetchVehicleDetail: jest.fn(), fetchVehicleDocument: jest.fn() }));
+jest.mock('src/services/vehicleService', () => ({ fetchVehicleDetail: jest.fn() }));
 jest.mock('src/context/NavigationPreviewContext', () => ({
   useNavigationPreview: () => global.mockVehicleDetailProfile
 }));
@@ -124,7 +117,7 @@ describe('VehicleDetailView', () => {
       'ภาษีรถประจำปี', 'การตรวจสภาพรถกลางปี',
       'ข้อมูลเจ้าของรถ', 'Example Insurer', 'ACT-17', 'TAX-REF-17',
       'Synthetic Driver', 'Synthetic Owner', '000-000-0000',
-      'ไม่มีข้อมูลเอกสาร', 'ยังไม่มีข้อมูล'
+      'ยังไม่มีข้อมูล'
     ].forEach((text) => expect(container.textContent).toContain(text));
     expect(container.textContent).not.toContain('บันทึกเอกสารแล้ว');
     const headings = Array.from(container.querySelectorAll('header'), (header) => header.textContent);
@@ -143,30 +136,18 @@ describe('VehicleDetailView', () => {
     expect(container.querySelector('[aria-label="Edit vehicle"]')).toBeTruthy();
   });
 
-  it.each(['registration', 'insurance', 'act', 'tax'])('opens only the recorded %s document for this vehicle', async (type) => {
+  it('no longer shows document viewers; they moved to the vehicle list', async () => {
     await renderDetail({
       actualUser: { role: 'Account', permissions: ['vehicle.read', 'vehicle.document.read'] },
       profileReady: true
-    }, { ...vehicle, DOCUMENTS: { [type]: true, checkup: true } });
-    const button = container.querySelector('[aria-label^="ดูเอกสาร"]');
-    expect(button).toBeTruthy();
-    const blob = new Blob(['fixture'], { type: 'application/pdf' });
-    fetchVehicleDocument.mockResolvedValue(blob);
-    URL.createObjectURL = jest.fn(() => 'blob:fixture');
-    URL.revokeObjectURL = jest.fn();
-    await act(async () => { Simulate.click(button); });
-    expect(fetchVehicleDocument).toHaveBeenCalledWith(17, type);
-    expect(container.querySelector('[data-testid="preview"]').textContent).toBe('blob:fixture');
-    act(() => Simulate.click(container.querySelector('[data-testid="preview"]')));
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fixture');
-  });
-
-  it('hides document links from other vehicle readers', async () => {
-    await renderDetail({
-      actualUser: { role: 'Operation', permissions: ['vehicle.read'] },
-      profileReady: true
-    }, { ...vehicle, DOCUMENTS: { registration: true, insurance: true, act: true, tax: true } });
+    }, {
+      ...vehicle,
+      DOCUMENTS: {
+        registration: true, insurance: true, act: true, tax: true, checkup: true
+      }
+    });
     expect(container.querySelectorAll('[aria-label^="ดูเอกสาร"]')).toHaveLength(0);
+    expect(container.textContent).toContain('เอกสารตรวจสภาพรถ');
   });
 
   it('does not request details without vehicle.read', async () => {

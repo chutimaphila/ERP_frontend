@@ -1,14 +1,22 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box, Card, Checkbox, Hidden, IconButton, Table, TableBody, TableCell,
+  Box, Card, Checkbox, CircularProgress, Hidden, IconButton, Table, TableBody, TableCell,
   TableHead, TablePagination, TableRow, Tooltip, Typography, makeStyles
 } from '@material-ui/core';
 import { Edit2 as EditIcon, Eye as EyeIcon } from 'react-feather';
+import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
 import FilterBar from './FilterBar';
+
+export const VEHICLE_DOCUMENT_COLUMNS = [
+  { type: 'registration', label: 'ทะเบียนรถ', title: 'เอกสารทะเบียนรถ' },
+  { type: 'insurance', label: 'ประกันภัย', title: 'เอกสารประกันภัย' },
+  { type: 'act', label: 'พ.ร.บ.', title: 'เอกสาร พ.ร.บ.' },
+  { type: 'tax', label: 'ภาษี', title: 'เอกสารภาษี' }
+];
 
 const useStyles = makeStyles((theme) => ({
   root: { overflow: 'hidden', borderRadius: 16 },
@@ -70,7 +78,8 @@ const useStyles = makeStyles((theme) => ({
   },
   mobileLabel: { color: theme.palette.text.secondary, flex: '0 0 42%', paddingRight: theme.spacing(1) },
   mobileValue: { textAlign: 'right', overflowWrap: 'anywhere' },
-  actions: { whiteSpace: 'nowrap' }
+  actions: { whiteSpace: 'nowrap' },
+  documentHeaderLine: { display: 'block', whiteSpace: 'nowrap' }
 }));
 
 const formatDate = (value, preserveTime = false) => formatDateToAD(value, { preserveTime });
@@ -166,9 +175,19 @@ function VehicleResults({
   total, onPageChange, onRowsPerPageChange, filters, keyword, customers, gpsOptions,
   vehicleTypes, taxStatusOptions,
   selectedCount, onKeywordChange, onFilterChange, onClearFilters,
-  isLoading, actualUser, profileReady, onViewVehicle, onEditVehicle
+  isLoading, actualUser, profileReady, onViewVehicle, onEditVehicle,
+  documentLoading, onOpenDocument
 }) {
   const classes = useStyles();
+  const canViewDocuments = profileReady && Boolean(actualUser)
+    && hasPermission(actualUser.permissions, 'vehicle.document.read');
+  const documentColumns = canViewDocuments ? VEHICLE_DOCUMENT_COLUMNS : [];
+  const columnWidths = canViewDocuments
+    ? [['select', 3], ['company', 11], ['plate', 13], ['owner', 12], ['driver', 9], ['tax', 7],
+      ['act', 7], ['insurance', 7], ['updated', 6],
+      ...VEHICLE_DOCUMENT_COLUMNS.map(({ type }) => [`document-${type}`, 5]), ['actions', 5]]
+    : [['select', 4], ['company', 13], ['plate', 15], ['owner', 16], ['driver', 12], ['tax', 9],
+      ['act', 9], ['insurance', 9], ['updated', 7], ['actions', 6]];
   const pageIds = vehicles.map((vehicle) => vehicle.ID);
   const selectedPageCount = pageIds.filter((id) => selectedIds.includes(id)).length;
   const selectAll = pageIds.length > 0 && selectedPageCount === pageIds.length;
@@ -176,6 +195,28 @@ function VehicleResults({
   let emptyMessage = 'ไม่พบข้อมูลในหน้านี้';
   if (isLoading) emptyMessage = 'กำลังโหลดข้อมูลยานพาหนะ…';
   else if (total === 0) emptyMessage = 'ไม่พบข้อมูลยานพาหนะตามเงื่อนไขที่เลือก';
+
+  const renderDocumentButton = (vehicle, column) => {
+    const available = Boolean(vehicle.DOCUMENTS && vehicle.DOCUMENTS[column.type]);
+    const title = available ? `ดู${column.title}` : `ไม่มี${column.title}ในระบบ`;
+    return (
+      <Tooltip title={title} key={column.type}>
+        <span>
+          <IconButton
+            size="small"
+            color="primary"
+            aria-label={`${title} ${vehicle.VH_CODE || vehicle.ID}`}
+            disabled={!available || Boolean(documentLoading)}
+            onClick={() => onOpenDocument(vehicle, column.type)}
+          >
+            {documentLoading === `${vehicle.ID}:${column.type}`
+              ? <CircularProgress size={18} />
+              : <DescriptionOutlinedIcon fontSize="small" />}
+          </IconButton>
+        </span>
+      </Tooltip>
+    );
+  };
 
   const renderActions = (vehicle) => (
     <VehicleActions
@@ -208,11 +249,7 @@ function VehicleResults({
         <Box className={classes.tableWrapper}>
           <Table className={classes.table}>
             <colgroup>
-              {[
-                ['select', 4], ['company', 13], ['plate', 15], ['owner', 16],
-                ['driver', 12], ['tax', 9], ['act', 9], ['insurance', 9],
-                ['updated', 7], ['actions', 6]
-              ].map(([name, width]) => (
+              {columnWidths.map(([name, width]) => (
                 <col key={name} style={{ width: `${width}%` }} />
               ))}
             </colgroup>
@@ -251,12 +288,18 @@ function VehicleResults({
                   ประกัน
                 </TableCell>
                 <TableCell className={classes.updatedCell}>อัปเดตล่าสุด</TableCell>
+                {documentColumns.map((column) => (
+                  <TableCell key={column.type} align="center">
+                    <span className={classes.documentHeaderLine}>เอกสาร</span>
+                    <span className={classes.documentHeaderLine}>{column.label}</span>
+                  </TableCell>
+                ))}
                 <TableCell align="right">จัดการ</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {vehicles.length === 0 ? (
-                <TableRow><TableCell colSpan={10} align="center"><Box py={4}>{emptyMessage}</Box></TableCell></TableRow>
+                <TableRow><TableCell colSpan={columnWidths.length} align="center"><Box py={4}>{emptyMessage}</Box></TableCell></TableRow>
               ) : vehicles.map((vehicle) => (
                 <TableRow hover key={vehicle.ID}>
                   <TableCell padding="checkbox">
@@ -299,6 +342,11 @@ function VehicleResults({
                   <TableCell className={classes.updatedCell}>
                     <UpdatedAt value={vehicle.UDATE} />
                   </TableCell>
+                  {documentColumns.map((column) => (
+                    <TableCell key={column.type} align="center">
+                      {renderDocumentButton(vehicle, column)}
+                    </TableCell>
+                  ))}
                   <TableCell align="right" className={classes.actions}>{renderActions(vehicle)}</TableCell>
                 </TableRow>
               ))}
@@ -384,6 +432,12 @@ function VehicleResults({
                   {formatDate(vehicle.UDATE, true)}
                 </Typography>
               </Box>
+              {documentColumns.map((column) => (
+                <Box className={classes.mobileRow} key={column.type}>
+                  <Typography className={classes.mobileLabel}>{column.title}</Typography>
+                  {renderDocumentButton(vehicle, column)}
+                </Box>
+              ))}
             </Card>
           ))}
         </Box>
@@ -430,7 +484,9 @@ VehicleResults.propTypes = {
   }),
   profileReady: PropTypes.bool.isRequired,
   onViewVehicle: PropTypes.func,
-  onEditVehicle: PropTypes.func
+  onEditVehicle: PropTypes.func,
+  documentLoading: PropTypes.string,
+  onOpenDocument: PropTypes.func
 };
 
 VehicleResults.defaultProps = {
@@ -439,7 +495,9 @@ VehicleResults.defaultProps = {
   vehicleTypes: [],
   taxStatusOptions: [],
   onViewVehicle: () => {},
-  onEditVehicle: () => {}
+  onEditVehicle: () => {},
+  documentLoading: '',
+  onOpenDocument: () => {}
 };
 
 export default VehicleResults;
