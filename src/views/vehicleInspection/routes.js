@@ -3,8 +3,8 @@ import VehiclePermissionGuard from 'src/components/VehiclePermissionGuard';
 
 const isDevelopment = process.env.NODE_ENV === 'development';
 const InspectionEntryEditView = lazy(() => import('./InspectionEntryEditView'));
-// Rounds and inspection workflow, persisted through the backend in every environment.
-const VehicleInspectionHome = lazy(() => import('./FactoryInspectionWorkflowPreviewView'));
+// Plans (mobile-first day list) are the home; the workflow starts from a plan day or history.
+const VehicleInspectionHome = lazy(() => import('./InspectionPlansView'));
 
 const vehicleInspectionRoutes = [
   {
@@ -16,8 +16,20 @@ const vehicleInspectionRoutes = [
   {
     exact: true,
     guard: VehiclePermissionGuard,
-    path: '/app/vehicle-inspection/rounds/:roundId/plan',
+    path: '/app/vehicle-inspection/plans/:planId',
     component: lazy(() => import('./InspectionPlanView'))
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/rounds/:roundId/inspect',
+    component: lazy(() => import('./InspectionStartView'))
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/corrections',
+    component: lazy(() => import('./InspectionCorrectionsView'))
   },
   {
     exact: true,
@@ -29,7 +41,7 @@ const vehicleInspectionRoutes = [
     exact: true,
     guard: VehiclePermissionGuard,
     path: '/app/vehicle-inspection/history',
-    component: lazy(() => import('./InspectionHistoryView'))
+    component: lazy(() => import('./InspectionRecordsView'))
   },
   {
     exact: true,

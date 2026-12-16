@@ -11,8 +11,8 @@ const modulePages = {
   'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView'))
 };
 
-// Vehicle Inspection has its own routes (src/views/vehicleInspection/routes.js) at the same path.
-const departmentModuleRoutes = departmentModuleItems.filter((module) => module.id !== 'vehicle-inspection').map((module) => {
+// Vehicle Inspection items have their own routes (src/views/vehicleInspection/routes.js).
+const departmentModuleRoutes = departmentModuleItems.filter((module) => !module.id.startsWith('vehicle-inspection')).map((module) => {
   const ModulePage = modulePages[module.id] || ModulePlaceholderPage;
   return {
     exact: true,

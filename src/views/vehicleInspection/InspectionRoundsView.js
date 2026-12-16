@@ -414,10 +414,10 @@ function InspectionRoundsView({ onSelectRound }) {
                           color="primary"
                           variant="outlined"
                           fullWidth
-                          onClick={() => history.push(`/app/vehicle-inspection/rounds/${round.id}/plan`)}
+                          onClick={() => history.push('/app/vehicle-inspection')}
                           aria-label={`แผนตรวจ ${round.title}`}
                         >
-                          แผนตรวจและความคืบหน้า
+                          แพลนการตรวจ
                         </Button>
                         {canWrite && round.roundStatus === 'open' && (
                           <Button

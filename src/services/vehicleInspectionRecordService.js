@@ -67,8 +67,27 @@ export const updateInspection = (body, csrfToken) => post('/api/vehicle-inspecti
 
 export const deleteInspection = (id, csrfToken) => post('/api/vehicle-inspection/inspections/delete', { id }, csrfToken);
 
-/** Appointments, X/Y progress per planned factory and the "outside plan" group of a round. */
-export const getPlan = (roundId) => get('/api/vehicle-inspection/plan', { roundId });
+/**
+ * Filtered entries: { roundId } or { dateFrom, dateTo }, optional customerCode, status,
+ * firstOnly, findings
+ * (failed items, additions, latest correction). Booleans are sent as '1'.
+ */
+export const searchInspections = ({ firstOnly, findings, ...filters }) => get('/api/vehicle-inspection/inspections', {
+  ...filters, ...(firstOnly ? { firstOnly: '1' } : {}), ...(findings ? { findings: '1' } : {})
+});
+
+export const listPlans = () => get('/api/vehicle-inspection/plans');
+
+/** { year, roundNo, month, vehicleGroup: subcontract|company, title }; round reused/created. */
+export const createPlan = (body, csrfToken) => post('/api/vehicle-inspection/plans/create', body, csrfToken);
+
+export const deletePlan = (id, csrfToken) => post('/api/vehicle-inspection/plans/delete', { id }, csrfToken);
+
+/** { customerCode: [OP full name] } for the plan form. */
+export const getFactoryOperators = () => get('/api/vehicle-inspection/plan/factory-operators');
+
+/** Plan header, appointments (with OPs), X/Y progress per factory and the "outside plan" group. */
+export const getPlan = (planId) => get('/api/vehicle-inspection/plan', { planId });
 
 export const createAppointment = (body, csrfToken) => post(
   '/api/vehicle-inspection/plan/appointments/create', body, csrfToken

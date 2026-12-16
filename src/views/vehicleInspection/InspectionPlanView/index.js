@@ -8,80 +8,76 @@ import { Alert, Autocomplete } from '@material-ui/lab';
 import AddIcon from '@material-ui/icons/Add';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
+import PlayArrowIcon from '@material-ui/icons/PlayArrow';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { fetchVehicleCustomers } from 'src/services/vehicleService';
 import {
-  createAppointment, deleteAppointment, getPlan, updateAppointment
+  closeRound, createAppointment, deleteAppointment, deletePlan, getFactoryOperators, getPlan,
+  updateAppointment
 } from 'src/services/vehicleInspectionRecordService';
-import { listInspectionRounds } from '../inspectionRoundService';
-import { formatThaiInspectionDate, formatThaiInspectionDateTime } from '../vehicleInspectionDateUtils';
+import {
+  formatThaiInspectionDate, formatThaiInspectionDateTime, getBangkokDateString
+} from '../vehicleInspectionDateUtils';
+import {
+  PLAN_LOCATIONS, VEHICLE_GROUP_LABELS, factoryName, planRoundLabel, sortAppointmentsForDayList,
+  toCustomerOption
+} from '../planUtils';
 import useInspectionSession from '../useInspectionSession';
-
-export const PLAN_LOCATIONS = ['K-PATT', 'Office ระยอง'];
 
 const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
-  header: { marginBottom: theme.spacing(3) },
-  card: { marginBottom: theme.spacing(3) },
-  title: { marginBottom: theme.spacing(2) },
+  header: { marginBottom: theme.spacing(2) },
+  card: { marginBottom: theme.spacing(2) },
+  today: { borderLeft: `6px solid ${theme.palette.primary.main}` },
+  past: { opacity: 0.75 },
+  title: { marginBottom: theme.spacing(1) },
   action: { marginLeft: theme.spacing(1), marginBottom: theme.spacing(1) },
-  appointment: {
-    padding: theme.spacing(2, 0),
-    borderBottom: `1px solid ${theme.palette.divider}`,
-    '&:last-child': { borderBottom: 0 }
-  },
   chip: { marginRight: theme.spacing(1), marginBottom: theme.spacing(1) },
+  factory: { padding: theme.spacing(1, 0), borderTop: `1px solid ${theme.palette.divider}` },
+  startButton: { marginTop: theme.spacing(1), minHeight: 48 },
   field: { marginBottom: theme.spacing(2) }
 }));
-
-const factoryName = (factory) => factory.shortName || factory.fullName || factory.code || 'ไม่ระบุโรงงาน';
-
-function ackLabel(factory) {
-  return factory.acknowledgedBy
-    ? `${factoryName(factory)} · รับทราบแล้ว (${factory.acknowledgedBy})`
-    : `${factoryName(factory)} · ยังไม่รับทราบ`;
-}
 
 const emptyForm = {
   id: null, date: '', location: '', customers: []
 };
 
+const CONFIRM_TITLES = { appointment: 'ลบวันตรวจ', plan: 'ลบแพลน', round: 'ปิดรอบการตรวจ' };
+
 function InspectionPlanView() {
   const classes = useStyles();
   const history = useHistory();
-  const { roundId } = useParams();
+  const { planId } = useParams();
   const { csrfToken, canWrite } = useInspectionSession();
-  const [round, setRound] = useState(null);
   const [plan, setPlan] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [customers, setCustomers] = useState([]);
+  const [operators, setOperators] = useState({});
   const [form, setForm] = useState(null);
-  const [deleting, setDeleting] = useState(null);
+  const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const today = getBangkokDateString();
 
   const load = useCallback(async () => {
     setLoadError('');
     try {
-      const [rounds, loaded] = await Promise.all([
-        listInspectionRounds(), getPlan(Number(roundId))
-      ]);
-      setRound(rounds.find((item) => item.id === Number(roundId)) || null);
-      setPlan(loaded);
+      setPlan(await getPlan(Number(planId)));
     } catch (error) {
-      setLoadError(error.status === 404 ? 'ไม่พบรอบการตรวจนี้' : 'โหลดแผนตรวจไม่สำเร็จ กรุณาลองใหม่');
+      setLoadError(error.status === 404 ? 'ไม่พบแพลนนี้' : 'โหลดแพลนไม่สำเร็จ กรุณาลองใหม่');
     }
-  }, [roundId]);
+  }, [planId]);
 
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     if (!canWrite) return;
-    fetchVehicleCustomers()
-      .then((rows) => setCustomers(rows.map((row) => ({
-        code: row.CODE, shortName: row.SHORT_NAME, fullName: row.FULL_NAME
-      }))))
+    Promise.all([fetchVehicleCustomers(), getFactoryOperators()])
+      .then(([rows, ops]) => {
+        setCustomers(rows.map(toCustomerOption));
+        setOperators(ops || {});
+      })
       .catch(() => setActionError('โหลดรายชื่อโรงงานไม่สำเร็จ'));
   }, [canWrite]);
 
@@ -103,13 +99,14 @@ function InspectionPlanView() {
     try {
       await action();
       after();
-      await load();
     } catch (error) {
-      setActionError(error.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์แก้ไขแผนตรวจ' : 'บันทึกไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่');
+      setActionError(error.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์แก้ไขแพลน' : 'บันทึกไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่');
     } finally {
       setBusy(false);
     }
   };
+
+  const reload = () => { setForm(null); setConfirm(null); load(); };
 
   const saveForm = (event) => {
     event.preventDefault();
@@ -120,53 +117,86 @@ function InspectionPlanView() {
     };
     run(() => (form.id
       ? updateAppointment({ ...body, id: form.id }, csrfToken)
-      : createAppointment({ ...body, roundId: Number(roundId) }, csrfToken)), () => setForm(null));
+      : createAppointment({ ...body, planId: Number(planId) }, csrfToken)), reload);
+  };
+
+  const confirmActions = {
+    appointment: () => run(() => deleteAppointment(confirm.target.id, csrfToken), reload),
+    plan: () => run(() => deletePlan(Number(planId), csrfToken), () => history.push('/app/vehicle-inspection')),
+    round: () => run(() => closeRound(plan.roundId, csrfToken), reload)
   };
 
   const formValid = form && form.date && form.location.trim() && form.customers.length > 0;
+  const progressByCode = plan
+    ? Object.fromEntries(plan.progress.map((row) => [row.code, row])) : {};
+  const roundOpen = Boolean(plan) && plan.roundStatus === 'open';
+  const startInspection = () => history.push(`/app/vehicle-inspection/rounds/${plan.roundId}/inspect`);
 
   return (
-    <Page className={classes.root} title="แผนตรวจรถ">
-      <Box px={{ xs: 2, sm: 3 }}>
+    <Page className={classes.root} title={plan ? plan.title : 'แพลนการตรวจ'}>
+      <Box px={{ xs: 1, sm: 3 }}>
         <SectionHeader
           className={classes.header}
           eyebrow="VEHICLE INSPECTION / PLAN"
-          title="แผนตรวจรถ"
-          description={round ? round.title : `รอบการตรวจ ${roundId}`}
+          title={plan ? plan.title : 'แพลนการตรวจ'}
+          description={plan ? `${planRoundLabel(plan)} · ${VEHICLE_GROUP_LABELS[plan.vehicleGroup] || ''}` : ''}
           icon={<EventOutlinedIcon />}
           actions={(
             <Box>
               <Button className={classes.action} variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => history.push('/app/vehicle-inspection')}>
-                กลับรอบการตรวจ
+                แพลนทั้งหมด
               </Button>
               {canWrite && plan && (
                 <Button className={classes.action} color="primary" variant="contained" startIcon={<AddIcon />} onClick={() => openForm(null)}>
-                  เพิ่มนัดตรวจ
+                  เพิ่มวันตรวจ
                 </Button>
               )}
             </Box>
           )}
         />
         {loadError && <Alert severity="error" role="alert">{loadError}</Alert>}
-        {actionError && !form && !deleting && <Alert className={classes.card} severity="error" role="alert">{actionError}</Alert>}
-        {!plan && !loadError && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลดแผนตรวจ" /></Box>}
+        {actionError && !form && !confirm && <Alert className={classes.card} severity="error" role="alert">{actionError}</Alert>}
+        {!plan && !loadError && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลดแพลน" /></Box>}
         {plan && (
           <>
-            <Card className={classes.card}>
-              <CardContent>
-                <Typography className={classes.title} variant="h5">นัดตรวจ</Typography>
-                {plan.appointments.length === 0 && (
-                  <Typography color="textSecondary">ยังไม่มีนัดตรวจในรอบนี้</Typography>
-                )}
-                {plan.appointments.map((appointment) => (
-                  <Box className={classes.appointment} key={appointment.id}>
+            <Box mb={2} display="flex" flexWrap="wrap" alignItems="center">
+              <Chip
+                className={classes.chip}
+                label={roundOpen ? 'รอบนี้เปิดอยู่' : 'รอบนี้ปิดแล้ว (บันทึกได้เฉพาะรายการแก้ไข)'}
+                color={roundOpen ? 'primary' : 'default'}
+              />
+              {canWrite && roundOpen && (
+                <Button className={classes.chip} size="small" variant="outlined" onClick={() => setConfirm({ kind: 'round' })}>ปิดรอบ</Button>
+              )}
+              {canWrite && (
+                <Button className={classes.chip} size="small" variant="outlined" onClick={() => setConfirm({ kind: 'plan' })}>ลบแพลน</Button>
+              )}
+            </Box>
+
+            {plan.appointments.length === 0 && (
+              <Card className={classes.card}>
+                <CardContent>
+                  <Typography color="textSecondary">ยังไม่มีวันตรวจในแพลนนี้</Typography>
+                </CardContent>
+              </Card>
+            )}
+            {sortAppointmentsForDayList(plan.appointments, today).map((appointment) => {
+              const isToday = appointment.date === today;
+              const isPast = appointment.date < today;
+              return (
+                <Card
+                  key={appointment.id}
+                  className={`${classes.card} ${isToday ? classes.today : ''} ${isPast ? classes.past : ''}`}
+                  data-testid={`appointment-${appointment.id}`}
+                >
+                  <CardContent>
                     <Box display="flex" flexWrap="wrap" alignItems="center" justifyContent="space-between">
                       <Box>
-                        <Typography variant="h6">
+                        <Typography className={classes.title} variant="h5">
                           {formatThaiInspectionDate(appointment.date)}
-                          {' · '}
-                          {appointment.location}
+                          {isToday && <Chip className={classes.action} size="small" color="primary" label="วันนี้" />}
                         </Typography>
+                        <Typography variant="body1">{`สถานที่: ${appointment.location}`}</Typography>
                         {appointment.planChanged && (
                           <Typography variant="body2" color="error">
                             แผนมีการแก้ไข
@@ -178,25 +208,57 @@ function InspectionPlanView() {
                       {canWrite && (
                         <Box>
                           <Button className={classes.action} variant="outlined" size="small" onClick={() => openForm(appointment)}>แก้ไข</Button>
-                          <Button className={classes.action} variant="outlined" size="small" onClick={() => { setActionError(''); setDeleting(appointment); }}>ลบ</Button>
+                          <Button
+                            className={classes.action}
+                            variant="outlined"
+                            size="small"
+                            onClick={() => { setActionError(''); setConfirm({ kind: 'appointment', target: appointment }); }}
+                          >
+                            ลบ
+                          </Button>
                         </Box>
                       )}
                     </Box>
                     <Box mt={1}>
-                      {appointment.factories.map((factory) => (
-                        <Chip
-                          className={classes.chip}
-                          key={factory.code}
-                          label={ackLabel(factory)}
-                          color={factory.acknowledgedBy ? 'primary' : 'default'}
-                          variant={factory.acknowledgedBy ? 'default' : 'outlined'}
-                        />
-                      ))}
+                      {appointment.factories.map((factory) => {
+                        const progress = progressByCode[factory.code];
+                        return (
+                          <Box className={classes.factory} key={factory.code}>
+                            <Box display="flex" justifyContent="space-between" flexWrap="wrap">
+                              <Typography variant="subtitle1"><strong>{factoryName(factory)}</strong></Typography>
+                              {progress && (
+                                <Typography variant="subtitle1">
+                                  {`ตรวจแล้ว ${progress.inspectedVehicles}/${progress.expectedVehicles} คัน`}
+                                </Typography>
+                              )}
+                            </Box>
+                            <Typography variant="body2" color="textSecondary">
+                              {`OP: ${(factory.operators || []).join(', ') || 'ยังไม่มี OP ที่รับผิดชอบ'}`}
+                            </Typography>
+                            <Typography variant="body2" color={factory.acknowledgedBy ? 'primary' : 'error'}>
+                              {factory.acknowledgedBy ? `รับทราบแล้ว (${factory.acknowledgedBy})` : 'ยังไม่รับทราบ'}
+                            </Typography>
+                          </Box>
+                        );
+                      })}
                     </Box>
-                  </Box>
-                ))}
-              </CardContent>
-            </Card>
+                    {canWrite && roundOpen && !isPast && (
+                      <Button
+                        className={classes.startButton}
+                        color="primary"
+                        variant="contained"
+                        size="large"
+                        fullWidth
+                        startIcon={<PlayArrowIcon />}
+                        onClick={startInspection}
+                      >
+                        เริ่มตรวจเช็ค
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
 
             <Card className={classes.card}>
               <CardContent>
@@ -213,7 +275,7 @@ function InspectionPlanView() {
                     <TableBody>
                       {plan.progress.length === 0 && plan.outsidePlan.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={3}>ยังไม่มีโรงงานในแผนหรือผลตรวจ</TableCell>
+                          <TableCell colSpan={3}>ยังไม่มีโรงงานในแพลนหรือผลตรวจ</TableCell>
                         </TableRow>
                       )}
                       {plan.progress.map((row) => (
@@ -234,7 +296,8 @@ function InspectionPlanView() {
                   </Table>
                 </Box>
                 <Typography variant="caption" color="textSecondary">
-                  นับรถทุกคันในข้อมูลรถของโรงงานนั้น และนับผลล่าสุดของรถแต่ละคัน (รวมรายการแก้ไข)
+                  นับผลตรวจทั้งรอบ (รวมแพลนอื่นในรอบเดียวกัน) จากรถทุกคันของโรงงาน
+                  โดยใช้ผลล่าสุดของรถแต่ละคัน
                 </Typography>
               </CardContent>
             </Card>
@@ -245,7 +308,7 @@ function InspectionPlanView() {
       <Dialog open={Boolean(form)} onClose={() => !busy && setForm(null)} fullWidth maxWidth="sm">
         {form && (
           <form onSubmit={saveForm}>
-            <DialogTitle>{form.id ? 'แก้ไขนัดตรวจ' : 'เพิ่มนัดตรวจ'}</DialogTitle>
+            <DialogTitle>{form.id ? 'แก้ไขวันตรวจ' : 'เพิ่มวันตรวจ'}</DialogTitle>
             <DialogContent>
               {form.id && (
                 <Alert className={classes.field} severity="warning">
@@ -273,6 +336,7 @@ function InspectionPlanView() {
                 renderInput={(params) => <TextField {...params} label="สถานที่ตรวจ" required />}
               />
               <Autocomplete
+                className={classes.field}
                 multiple
                 options={customers}
                 value={form.customers}
@@ -283,6 +347,16 @@ function InspectionPlanView() {
                 }))}
                 renderInput={(params) => <TextField {...params} label="โรงงาน" placeholder="เลือกโรงงาน" />}
               />
+              {form.customers.length > 0 && (
+                <Box mb={2} data-testid="plan-form-operators">
+                  <Typography variant="subtitle2">OP ที่รับผิดชอบ (ดึงจากการกำหนดสิทธิ์ OP)</Typography>
+                  {form.customers.map((customer) => (
+                    <Typography key={customer.code} variant="body2" color="textSecondary">
+                      {`${factoryName(customer)}: ${(operators[customer.code] || []).join(', ') || 'ยังไม่มี OP'}`}
+                    </Typography>
+                  ))}
+                </Box>
+              )}
               {actionError && <Alert severity="error" role="alert">{actionError}</Alert>}
             </DialogContent>
             <DialogActions>
@@ -293,27 +367,25 @@ function InspectionPlanView() {
         )}
       </Dialog>
 
-      <Dialog open={Boolean(deleting)} onClose={() => !busy && setDeleting(null)} fullWidth maxWidth="xs">
-        <DialogTitle>ลบนัดตรวจ</DialogTitle>
-        <DialogContent>
-          <Typography>
-            {deleting && `ลบนัดตรวจวันที่ ${formatThaiInspectionDate(deleting.date)} ที่ ${deleting.location}? การรับทราบของ OP ในนัดนี้จะถูกลบด้วย`}
-          </Typography>
-          {actionError && <Alert severity="error" role="alert">{actionError}</Alert>}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleting(null)} disabled={busy}>ยกเลิก</Button>
-          <Button
-            color="secondary"
-            variant="contained"
-            disabled={busy}
-            onClick={() => run(
-              () => deleteAppointment(deleting.id, csrfToken), () => setDeleting(null)
-            )}
-          >
-            ยืนยันลบ
-          </Button>
-        </DialogActions>
+      <Dialog open={Boolean(confirm)} onClose={() => !busy && setConfirm(null)} fullWidth maxWidth="xs">
+        {confirm && (
+          <>
+            <DialogTitle>{CONFIRM_TITLES[confirm.kind]}</DialogTitle>
+            <DialogContent>
+              <Typography>
+                {confirm.kind === 'appointment'
+                  && `ลบวันตรวจ ${formatThaiInspectionDate(confirm.target.date)} ที่ ${confirm.target.location}? การรับทราบของ OP ในวันนี้จะถูกลบด้วย`}
+                {confirm.kind === 'plan' && 'ลบแพลนนี้และวันตรวจทั้งหมดในแพลน? ผลตรวจที่บันทึกแล้วยังอยู่ในรอบ'}
+                {confirm.kind === 'round' && 'ปิดรอบนี้? หลังปิดจะบันทึกผลตรวจใหม่ไม่ได้ บันทึกได้เฉพาะรายการแก้ไข'}
+              </Typography>
+              {actionError && <Alert severity="error" role="alert">{actionError}</Alert>}
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setConfirm(null)} disabled={busy}>ยกเลิก</Button>
+              <Button color="secondary" variant="contained" disabled={busy} onClick={confirmActions[confirm.kind]}>ยืนยัน</Button>
+            </DialogActions>
+          </>
+        )}
       </Dialog>
     </Page>
   );

@@ -40,6 +40,8 @@ export default function resolveVisibleMenus(
     'trip-summary': !profileLoading && canReadTrips(user),
     'op-access': !profileLoading && canManageOpAccess(user),
     'vehicle-inspection': !profileLoading && canReadVehicleInspection(user),
+    'vehicle-inspection-history': !profileLoading && canReadVehicleInspection(user),
+    'vehicle-inspection-corrections': !profileLoading && canReadVehicleInspection(user),
     'vehicle-inspection-plan-notice': !profileLoading && canAcknowledgeVehicleInspection(user)
   };
   const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);

@@ -10,7 +10,7 @@ describe('Department Modules placeholder routes', () => {
 
     expect(departmentModuleRoutes).toHaveLength(9);
     expect(routePaths).toEqual(departmentModuleItems
-      .filter(({ id }) => id !== 'vehicle-inspection').map(({ path }) => path));
+      .filter(({ id }) => !id.startsWith('vehicle-inspection')).map(({ path }) => path));
     expect(new Set(routePaths).size).toBe(9);
     expect(new Set(allPaths).size).toBe(allPaths.length);
     expect(departmentModuleRoutes.every(({ exact, moduleId, component }) => (
