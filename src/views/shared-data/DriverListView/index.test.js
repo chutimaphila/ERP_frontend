@@ -97,19 +97,23 @@ jest.mock('./Results', () => {
   const PropTypesForResults = jest.requireActual('prop-types');
   const ResultsMock = ({
     drivers, filteredDrivers, filters, selectedIds, onChangeFilter, onSelectOne, onOpenDocument,
-    sortDirection, onToggleVehicleSort, onResetFilters
+    sortKey, sortDirection, onSort, onResetFilters
   }) => ReactForResults.createElement(
     'section',
     null,
     ReactForResults.createElement('span', { 'data-testid': 'drivers' },
       drivers.map((driver) => driver.EMPLOYEE_CODE).join(',')),
     ReactForResults.createElement('span', { 'data-testid': 'query' }, filters.query),
+    ReactForResults.createElement('span', { 'data-testid': 'sort-key' }, String(sortKey)),
     ReactForResults.createElement('span', { 'data-testid': 'sort-direction' }, String(sortDirection)),
     ReactForResults.createElement('span', { 'data-testid': 'filtered' },
       (filteredDrivers || []).map((driver) => driver.EMPLOYEE_CODE).join(',')),
     ReactForResults.createElement('button', {
-      type: 'button', 'data-testid': 'toggle-sort', onClick: onToggleVehicleSort
+      type: 'button', 'data-testid': 'toggle-sort', onClick: () => onSort('vehicle')
     }, 'toggle-sort'),
+    ReactForResults.createElement('button', {
+      type: 'button', 'data-testid': 'sort-employee', onClick: () => onSort('employee')
+    }, 'sort-employee'),
     ReactForResults.createElement('button', {
       type: 'button', 'data-testid': 'reset', onClick: onResetFilters
     }, 'reset'),
@@ -138,8 +142,9 @@ jest.mock('./Results', () => {
     onSelectOne: PropTypesForResults.func.isRequired,
     onOpenDocument: PropTypesForResults.func,
     filteredDrivers: PropTypesForResults.array,
+    sortKey: PropTypesForResults.string,
     sortDirection: PropTypesForResults.string,
-    onToggleVehicleSort: PropTypesForResults.func,
+    onSort: PropTypesForResults.func,
     onResetFilters: PropTypesForResults.func
   };
   return ResultsMock;
@@ -358,9 +363,35 @@ describe('Driver Registry refresh behavior', () => {
     act(() => Simulate.click(container.querySelector('[data-testid="toggle-sort"]')));
     expect(filtered()).toBe('000002,000001');
 
+    act(() => Simulate.click(container.querySelector('[data-testid="sort-employee"]')));
+    expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('employee');
+    expect(filtered()).toBe('000001,000002');
+    act(() => Simulate.click(container.querySelector('[data-testid="sort-employee"]')));
+    expect(filtered()).toBe('000002,000001');
+
     act(() => Simulate.click(container.querySelector('[data-testid="reset"]')));
+    expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('vehicle');
     expect(container.querySelector('[data-testid="sort-direction"]').textContent).toBe('asc');
     expect(filtered()).toBe('000001,000002');
+  });
+
+  it('defaults to employee code order for driver.sensitive.read holders', async () => {
+    mockPermissions = ['driver.read', 'driver.sensitive.read'];
+    fetchDriversApi.mockResolvedValueOnce({
+      drivers: [driver('000002', '70-2'), driver('000001', '70-1')].map((item, index) => ({
+        ...item, vehicles: [{ VH_CODE: index === 0 ? 'VH001' : 'VH009', VH_REGIS_PLATE: 'x' }]
+      })),
+      pagination: { total: 2 }
+    });
+    await act(async () => {
+      ReactDOM.render(<MemoryRouter><DriverListView /></MemoryRouter>, container);
+      await Promise.resolve();
+    });
+    expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('employee');
+    expect(container.querySelector('[data-testid="filtered"]').textContent).toBe('000001,000002');
+    act(() => Simulate.click(container.querySelector('[data-testid="toggle-sort"]')));
+    expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('vehicle');
+    expect(container.querySelector('[data-testid="filtered"]').textContent).toBe('000002,000001');
   });
 
   it('does not expose export controls without driver.export permission', async () => {

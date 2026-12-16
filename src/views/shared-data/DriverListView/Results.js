@@ -177,9 +177,10 @@ function Results({
   onSelectOne,
   onSelectAll,
   onResetFilters,
+  sortKey,
   sortDirection,
-  canSortByVehicle,
-  onToggleVehicleSort,
+  canSort,
+  onSort,
   canReadSensitive,
   documentLoading,
   onOpenDocument,
@@ -269,9 +270,10 @@ function Results({
         filteredCount={filteredDrivers.length}
         onChangeFilter={onChangeFilter}
         onResetFilters={onResetFilters}
+        sortKey={sortKey}
         sortDirection={sortDirection}
-        canSortByVehicle={canSortByVehicle}
-        onToggleVehicleSort={onToggleVehicleSort}
+        canSort={canSort}
+        onSort={onSort}
       />
 
       <Divider />
@@ -573,9 +575,10 @@ Results.propTypes = {
   onSelectOne: PropTypes.func.isRequired,
   onSelectAll: PropTypes.func.isRequired,
   onResetFilters: PropTypes.func.isRequired,
-  sortDirection: PropTypes.oneOf([null, 'asc', 'desc']),
-  canSortByVehicle: PropTypes.bool,
-  onToggleVehicleSort: PropTypes.func,
+  sortKey: PropTypes.oneOf(['employee', 'vehicle']),
+  sortDirection: PropTypes.oneOf(['asc', 'desc']),
+  canSort: PropTypes.bool,
+  onSort: PropTypes.func,
   canReadSensitive: PropTypes.bool,
   documentLoading: PropTypes.string,
   onOpenDocument: PropTypes.func,

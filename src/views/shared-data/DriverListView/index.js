@@ -35,8 +35,15 @@ import {
   buildCustomerOptions,
   isCompleteDriverDataset,
   matchesDriverKeyword,
+  sortDriversByEmployeeCode,
   sortDriversByVehicleNumber
 } from './driverRegistryUtils';
+
+function sortDriverList(list, key, direction) {
+  return key === 'employee'
+    ? sortDriversByEmployeeCode(list, direction)
+    : sortDriversByVehicleNumber(list, direction);
+}
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -82,8 +89,14 @@ function DriverListView() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [isSyncing, setIsSyncing] = useState(false);
   const [datasetComplete, setDatasetComplete] = useState(false);
-  // Vehicle-number ascending is the default view; reset returns to it.
-  const [vehicleSortDirection, setVehicleSortDirection] = useState('asc');
+  // null means the default view: employee code for driver.sensitive.read holders
+  // (Admin, AdminHR, AdminIT), vehicle number for everyone else. Reset returns to it.
+  const [sortChoice, setSortChoice] = useState(null);
+  const sortKey = sortChoice ? sortChoice.key : (canReadSensitive && 'employee') || 'vehicle';
+  const sortDirection = sortChoice ? sortChoice.direction : 'asc';
+  const handleSort = (key) => setSortChoice(sortKey === key
+    ? { key, direction: sortDirection === 'asc' ? 'desc' : 'asc' }
+    : { key, direction: 'asc' });
   const [errorMessage, setErrorMessage] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const syncInProgressRef = useRef(false);
@@ -241,7 +254,7 @@ function DriverListView() {
 
   const handleResetFilters = () => {
     setFilters(INITIAL_FILTERS);
-    setVehicleSortDirection('asc');
+    setSortChoice(null);
   };
 
   const customers = useMemo(() => buildCustomerOptions(drivers), [drivers]);
@@ -263,10 +276,8 @@ function DriverListView() {
 
       return matchesQuery && matchesFactory && matchesPosit && matchesLicense;
     });
-    return vehicleSortDirection
-      ? sortDriversByVehicleNumber(filtered, vehicleSortDirection)
-      : filtered;
-  }, [drivers, filters, vehicleSortDirection]);
+    return sortDriverList(filtered, sortKey, sortDirection);
+  }, [drivers, filters, sortKey, sortDirection]);
 
   const handleSelectOne = (empCode) => {
     setSelectedIds((prev) => (prev.includes(empCode)
@@ -300,8 +311,7 @@ function DriverListView() {
 
     if (scope === 'SELECTED') {
       const selected = drivers.filter((d) => selectedIds.includes(d.EMPLOYEE_CODE));
-      targetDrivers = vehicleSortDirection
-        ? sortDriversByVehicleNumber(selected, vehicleSortDirection) : selected;
+      targetDrivers = sortDriverList(selected, sortKey, sortDirection);
     } else if (scope === 'ALL') {
       targetDrivers = filteredDrivers;
     }
@@ -419,11 +429,10 @@ function DriverListView() {
               filters={filters}
               onChangeFilter={handleChangeFilter}
               onResetFilters={handleResetFilters}
-              sortDirection={vehicleSortDirection}
-              canSortByVehicle={datasetComplete}
-              onToggleVehicleSort={() => setVehicleSortDirection((previous) => (
-                previous === 'asc' ? 'desc' : 'asc'
-              ))}
+              sortKey={sortKey}
+              sortDirection={sortDirection}
+              canSort={datasetComplete}
+              onSort={handleSort}
               selectedIds={selectedIds}
               onSelectOne={handleSelectOne}
               onSelectAll={setSelectedIds}

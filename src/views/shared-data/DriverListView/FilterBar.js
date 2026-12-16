@@ -147,7 +147,8 @@ const useStyles = makeStyles((theme) => ({
     alignItems: 'center',
     justifyContent: 'flex-end',
     flexWrap: 'wrap',
-    gap: theme.spacing(1),
+    // Child margins instead of flex gap, which does not render for some users.
+    '& > * + *': { marginLeft: theme.spacing(1) },
     marginLeft: 'auto',
 
     [theme.breakpoints.down('sm')]: {
@@ -162,8 +163,12 @@ const useStyles = makeStyles((theme) => ({
   },
 
   sortBtn: {
-    flexShrink: 0,
-    margin: 0
+    flexShrink: 0
+  },
+
+  sortBtnActive: {
+    backgroundColor: '#E3F2FD',
+    '&:hover': { backgroundColor: '#BBDEFB' }
   }
 }));
 
@@ -175,9 +180,10 @@ function FilterBar({
   filteredCount,
   onChangeFilter,
   onResetFilters,
+  sortKey,
   sortDirection,
-  canSortByVehicle,
-  onToggleVehicleSort,
+  canSort,
+  onSort,
   ...rest
 }) {
   const classes = useStyles();
@@ -358,31 +364,34 @@ function FilterBar({
             ล้างตัวกรอง
           </Button>
 
-          <Button
-            size="small"
-            color="default"
-            variant="outlined"
-            className={classes.sortBtn}
-            startIcon={
-              sortDirection === 'desc'
-                ? <DescendingIcon size={15} />
-                : <AscendingIcon size={15} />
-            }
-            onClick={onToggleVehicleSort}
-            disabled={!canSortByVehicle}
-            aria-label={
-              sortDirection === 'asc'
-                ? 'Sort by vehicle number descending'
-                : 'Sort by vehicle number ascending'
-            }
-            title={
-              canSortByVehicle
-                ? `Sort by vehicle number ${sortDirection === 'asc' ? 'descending' : 'ascending'}`
-                : 'Sorting requires the complete Driver Information dataset'
-            }
-          >
-            เรียงเบอร์รถ
-          </Button>
+          {[
+            ['employee', 'เรียงข้อมูลตามรหัสพนักงาน', 'employee code'],
+            ['vehicle', 'เรียงข้อมูลตามเบอร์รถ', 'vehicle number']
+          ].map(([key, label, name]) => {
+            const active = sortKey === key;
+            const next = active && sortDirection === 'asc' ? 'descending' : 'ascending';
+            return (
+              <Button
+                key={key}
+                size="small"
+                color={active ? 'primary' : 'default'}
+                variant="outlined"
+                className={clsx(classes.sortBtn, active && classes.sortBtnActive)}
+                startIcon={active && sortDirection === 'desc'
+                  ? <DescendingIcon size={15} />
+                  : <AscendingIcon size={15} />}
+                onClick={() => onSort(key)}
+                disabled={!canSort}
+                aria-pressed={active}
+                aria-label={`Sort by ${name} ${next}`}
+                title={canSort
+                  ? `Sort by ${name} ${next}`
+                  : 'Sorting requires the complete Driver Information dataset'}
+              >
+                {label}
+              </Button>
+            );
+          })}
         </Box>
       </Box>
     </Box>
@@ -407,15 +416,17 @@ FilterBar.propTypes = {
   filteredCount: PropTypes.number.isRequired,
   onChangeFilter: PropTypes.func.isRequired,
   onResetFilters: PropTypes.func.isRequired,
-  sortDirection: PropTypes.oneOf([null, 'asc', 'desc']),
-  canSortByVehicle: PropTypes.bool,
-  onToggleVehicleSort: PropTypes.func
+  sortKey: PropTypes.oneOf(['employee', 'vehicle']),
+  sortDirection: PropTypes.oneOf(['asc', 'desc']),
+  canSort: PropTypes.bool,
+  onSort: PropTypes.func
 };
 
 FilterBar.defaultProps = {
-  sortDirection: null,
-  canSortByVehicle: false,
-  onToggleVehicleSort: () => {}
+  sortKey: 'vehicle',
+  sortDirection: 'asc',
+  canSort: false,
+  onSort: () => {}
 };
 
 export default FilterBar;

@@ -5,6 +5,7 @@ import {
   getDriverVehicleSortKey,
   isCompleteDriverDataset,
   matchesDriverKeyword,
+  sortDriversByEmployeeCode,
   sortDriversByVehicleNumber
 } from './driverRegistryUtils';
 
@@ -89,5 +90,13 @@ describe('Driver Registry customer and search helpers', () => {
     expect(sortDriversByVehicleNumber(drivers, 'desc').map(({ EMPLOYEE_CODE }) => EMPLOYEE_CODE))
       .toEqual(['D3', 'D2', 'D1']);
     expect(sortDriversByVehicleNumber(drivers, null)).toEqual(drivers);
+  });
+
+  it('sorts by employee code in natural order', () => {
+    const drivers = [{ EMPLOYEE_CODE: 'KPN010' }, { EMPLOYEE_CODE: 'KPN002' }, { EMPLOYEE_CODE: '' }];
+    expect(sortDriversByEmployeeCode(drivers, 'asc').map(({ EMPLOYEE_CODE }) => EMPLOYEE_CODE))
+      .toEqual(['', 'KPN002', 'KPN010']);
+    expect(sortDriversByEmployeeCode(drivers, 'desc').map(({ EMPLOYEE_CODE }) => EMPLOYEE_CODE))
+      .toEqual(['KPN010', 'KPN002', '']);
   });
 });
