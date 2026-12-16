@@ -13,7 +13,7 @@
   "remoteBaselineManifestSha256": "50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f",
   "previousProductionManifest": "deployment-logs/manifest-20261216T074246Z.json",
   "previousProductionManifestSha256": "db2793db3de2e8d645a81c35bc1ca324dce3c8e01be078284c3cf5bd38dc6696",
-  "releaseCandidateArtifactCount": 83,
+  "releaseCandidateArtifactCount": 84,
   "nodeInstallationCandidates": [
     "%NVM_HOME%\\v16.20.2",
     "%LOCALAPPDATA%\\Author Software\\nvm\\installs\\v16.20.2"

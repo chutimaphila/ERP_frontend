@@ -31,8 +31,8 @@ function Assert-DeploymentConfig {
         $Config.previousProductionManifestSha256 -cne 'db2793db3de2e8d645a81c35bc1ca324dce3c8e01be078284c3cf5bd38dc6696') {
         throw 'Previous approved Production manifest configuration was changed.'
     }
-    if ([int]$Config.releaseCandidateArtifactCount -ne 83) {
-        throw 'Release candidate artifact count must match the explicitly reviewed 83-artifact candidate.'
+    if ([int]$Config.releaseCandidateArtifactCount -ne 84) {
+        throw 'Release candidate artifact count must match the explicitly reviewed 84-artifact candidate.'
     }
     $required = @{
         PUBLIC_URL = '/new-erp'
