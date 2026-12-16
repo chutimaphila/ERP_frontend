@@ -32,6 +32,8 @@ jest.mock('react-feather', () => ({
   Eye: () => jest.requireActual('react').createElement('i', { 'data-testid': 'view-icon' })
 }));
 
+jest.mock('@material-ui/icons/DescriptionOutlined', () => () => jest.requireActual('react').createElement('i', { 'data-testid': 'document-icon' }));
+
 jest.mock('@material-ui/core', () => {
   const ReactForMaterial = jest.requireActual('react');
   const wrapper = (tag) => ({
@@ -55,6 +57,7 @@ jest.mock('@material-ui/core', () => {
     Box: wrapper('div'),
     Card: wrapper('section'),
     Checkbox,
+    CircularProgress: () => ReactForMaterial.createElement('i', { 'data-testid': 'document-loading' }),
     Hidden,
     IconButton,
     Table: wrapper('table'),
@@ -188,6 +191,61 @@ describe('Vehicle Information results', () => {
       container = null;
     });
   });
+  it('shows the four document columns only with vehicle.document.read', () => {
+    container = document.createElement('div');
+    act(() => { ReactDOM.render(<VehicleResults {...props} />, container); });
+    expect(container.textContent).not.toContain('เอกสารประกันภัย');
+    expect(container.querySelectorAll('[aria-label^="ดูเอกสาร"]')).toHaveLength(0);
+    ReactDOM.unmountComponentAtNode(container);
+
+    const onOpenDocument = jest.fn();
+    const withDocuments = {
+      ...vehicle,
+      DOCUMENTS: {
+        registration: true, insurance: false, act: true, tax: true
+      }
+    };
+    act(() => {
+      ReactDOM.render(
+        <VehicleResults
+          {...props}
+          vehicles={[withDocuments]}
+          actualUser={{ role: 'Account', permissions: ['vehicle.read', 'vehicle.document.read'] }}
+          onOpenDocument={onOpenDocument}
+        />,
+        container
+      );
+    });
+    const headers = Array.from(container.querySelectorAll('thead tr:first-child td')).map((cell) => cell.textContent.trim());
+    expect(headers).toHaveLength(14);
+    // Columns keep a readable width; the wrapper scrolls sideways instead.
+    expect(container.querySelector('table').style.minWidth).toBe('1936px');
+    expect(headers.slice(9, 13)).toEqual(['เอกสารทะเบียนรถ', 'เอกสารประกันภัย', 'เอกสารพ.ร.บ.', 'เอกสารภาษี']);
+    // Table cells and mobile card rows each render one button per document.
+    expect(container.querySelectorAll('[aria-label="ดูเอกสารทะเบียนรถ VH-04"]')).toHaveLength(2);
+    const missing = container.querySelector('[aria-label="ไม่มีเอกสารประกันภัยในระบบ VH-04"]');
+    expect(missing.disabled).toBe(true);
+    act(() => Simulate.click(container.querySelector('[aria-label="ดูเอกสารภาษี VH-04"]')));
+    expect(onOpenDocument).toHaveBeenCalledWith(withDocuments, 'tax');
+  });
+
+  it('shows a spinner on the loading document and blocks other document clicks', () => {
+    container = document.createElement('div');
+    act(() => {
+      ReactDOM.render(
+        <VehicleResults
+          {...props}
+          vehicles={[{ ...vehicle, DOCUMENTS: { registration: true, act: true } }]}
+          actualUser={{ role: 'Account', permissions: ['vehicle.read', 'vehicle.document.read'] }}
+          documentLoading="4:registration"
+        />,
+        container
+      );
+    });
+    expect(container.querySelectorAll('[data-testid="document-loading"]')).toHaveLength(2);
+    expect(container.querySelector('[aria-label="ดูเอกสาร พ.ร.บ. VH-04"]').disabled).toBe(true);
+  });
+
   it('does not show role actions until the actual profile is ready', () => {
     container = document.createElement('div');
     act(() => { ReactDOM.render(<VehicleResults {...props} actualUser={{ role: 'Admin', permissions: ['vehicle.read', 'vehicle.update'] }} profileReady={false} />, container); });

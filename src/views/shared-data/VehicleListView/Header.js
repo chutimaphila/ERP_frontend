@@ -129,7 +129,7 @@ function VehicleHeader({
                 MASTER DATA / VEHICLES INFORMATION
               </Typography>
               <Typography className={classes.title} variant="h3" color="textPrimary">
-                ทะเบียนข้อมูลยานพาหนะ
+                ข้อมูลยานพาหนะ
               </Typography>
             </Box>
           </Box>

@@ -10,7 +10,7 @@ import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import { hasPermission } from 'src/utils/permissions';
 import {
-  VEHICLE_EXPORT_COLUMNS, exportVehicles, fetchVehicleFilters, fetchVehicles
+  VEHICLE_EXPORT_COLUMNS, exportVehicles, fetchVehicleDocument, fetchVehicleFilters, fetchVehicles
 } from 'src/services/vehicleService';
 import { evaluateExpiryDate } from 'src/utils/expiryDate';
 import {
@@ -22,7 +22,7 @@ import VehicleExportDialog from './ExportDialog';
 
 const VEHICLE_EXPORT_PERMISSION = 'vehicle.export';
 const INITIAL_LOCAL_FILTERS = {
-  vehicleType: '', actStatus: 'ALL', insuranceStatus: 'ALL', sort: ''
+  vehicleType: '', actStatus: 'ALL', insuranceStatus: 'ALL', sort: 'asc'
 };
 const codeOrder = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
 const INITIAL_FILTERS = { customer: 'ALL', gps: 'ALL', taxStatus: 'ALL' };
@@ -63,6 +63,13 @@ async function downloadXlsx(response, sortDirection, includeVehicleCode) {
   }
   const workbook = await workbookBlob(rows, 'ยานพาหนะ');
   downloadWorkbook(workbook, safeFilename(response.headers && response.headers['content-disposition']));
+}
+
+function documentErrorMessage(requestError) {
+  const status = requestError && requestError.response && requestError.response.status;
+  if (status === 401 || status === 403) return 'ไม่มีสิทธิ์ดูเอกสารยานพาหนะ';
+  if (status === 404) return 'ไม่พบไฟล์เอกสารในระบบ';
+  return 'เปิดเอกสารไม่สำเร็จ กรุณาลองใหม่';
 }
 
 function VehicleListView() {
@@ -119,6 +126,47 @@ function VehicleListView() {
   const [reloadKey, setReloadKey] = useState(0);
   const showRefreshSuccess = useRef(false);
   const hasLoadedVehicles = useRef(false);
+  const [documentLoading, setDocumentLoading] = useState('');
+  const [documentError, setDocumentError] = useState('');
+  const documentRequestRef = useRef(false);
+  const documentUrlsRef = useRef([]);
+  const mountedRef = useRef(true);
+
+  useEffect(() => () => {
+    mountedRef.current = false;
+    documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
+  const handleOpenDocument = async (vehicle, type) => {
+    if (documentRequestRef.current
+      || !hasPermission(actualUser && actualUser.permissions, 'vehicle.document.read')) return;
+    // Open the tab inside the click; Safari blocks window.open after an await.
+    const tab = window.open('', '_blank');
+    if (!tab) {
+      setDocumentError('เบราว์เซอร์บล็อกการเปิดแท็บใหม่ กรุณาอนุญาตป๊อปอัปแล้วลองอีกครั้ง');
+      return;
+    }
+    tab.opener = null;
+    documentRequestRef.current = true;
+    setDocumentError('');
+    setDocumentLoading(`${vehicle.ID}:${type}`);
+    try {
+      const blob = await fetchVehicleDocument(vehicle.ID, type);
+      if (!mountedRef.current || tab.closed) {
+        if (!tab.closed) tab.close();
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      documentUrlsRef.current.push(url);
+      tab.location.href = url;
+    } catch (requestError) {
+      if (!tab.closed) tab.close();
+      if (mountedRef.current) setDocumentError(documentErrorMessage(requestError));
+    } finally {
+      documentRequestRef.current = false;
+      if (mountedRef.current) setDocumentLoading('');
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -267,7 +315,7 @@ function VehicleListView() {
   };
 
   return (
-    <Page className={classes.root} title="ทะเบียนข้อมูลยานพาหนะ">
+    <Page className={classes.root} title="ข้อมูลยานพาหนะ">
       <Container maxWidth={false}>
         <VehicleHeader
           onRefresh={refresh}
@@ -280,6 +328,11 @@ function VehicleListView() {
         />
         {error && <Box className={classes.alert}><Alert severity="error">{error}</Alert></Box>}
         {filterError && <Box className={classes.alert}><Alert severity="warning">{filterError}</Alert></Box>}
+        {documentError && (
+          <Box className={classes.alert}>
+            <Alert severity="warning" onClose={() => setDocumentError('')}>{documentError}</Alert>
+          </Box>
+        )}
         <Box mt={3}>
           <VehicleResults
             vehicles={vehicles}
@@ -309,6 +362,8 @@ function VehicleListView() {
             profileReady={profileReady}
             onViewVehicle={(vehicle) => history.push(`/app/master-data/vehicles/${vehicle.ID}`)}
             onEditVehicle={(vehicle) => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`)}
+            documentLoading={documentLoading}
+            onOpenDocument={handleOpenDocument}
           />
         </Box>
         <VehicleExportDialog

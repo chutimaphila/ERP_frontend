@@ -3,14 +3,16 @@ import { AUTH_CSRF_HEADER } from 'src/config';
 
 /**
  * "จัดการเที่ยววิ่ง" (OPERATION CONTROL): the Backend forwards these calls to KPN DRIVER
- * with its own server-side token. The browser never sees that token, phones, LINE ids
- * or GPS points.
+ * with its own server-side token. The browser never sees that token, phones or LINE ids;
+ * of GPS only the two points of a scan (the phone and the vehicle at that moment, 2026-12-16).
  */
 const client = createSafetyApiClient({ withCredentials: true });
 const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const COMPANY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._&()-]{0,99}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = ['confirmed', 'missed', 'pending', 'unlocked', 'cut'];
+// scan warnings from KPN DRIVER (2026-12-15): warn only, the trip still counts
+const FLAGS = ['away', 'no_phone_location', 'shared_code'];
 
 function readEnvelope(response) {
   const envelope = response && response.data;
@@ -22,6 +24,31 @@ function readEnvelope(response) {
 }
 
 const text = (value) => (typeof value === 'string' && value !== '' ? value : null);
+
+/** { lat, lng } when both are real coordinates, else null. */
+function point(value) {
+  if (!value || typeof value !== 'object') return null;
+  const { lat, lng } = value;
+  return Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180
+    ? { lat, lng } : null;
+}
+
+/** Where a round was scanned: the phone, and the vehicle's GPS at that moment (2026-12-16). */
+function scanLocation(location) {
+  if (!location || typeof location !== 'object') return null;
+  const phone = point(location.phone);
+  const vehicle = point(location.vehicle);
+  return {
+    phone: phone && {
+      ...phone,
+      accuracyM: Number.isInteger(location.phone.accuracyM) ? location.phone.accuracyM : null
+    },
+    vehicle: vehicle && { ...vehicle, at: text(location.vehicle.at) },
+    status: text(location.status),
+    distanceM: Number.isInteger(location.distanceM) ? location.distanceM : null,
+    nearMeters: Number.isInteger(location.nearMeters) ? location.nearMeters : null
+  };
+}
 
 function person(value) {
   if (!value || typeof value !== 'object') return null;
@@ -37,7 +64,6 @@ function opAction(value) {
 /** One row of GET /api/trip/read, keeping only the fields the page shows. */
 export function normalizeTrip(row) {
   const source = row && typeof row === 'object' ? row : {};
-  const location = source.location && typeof source.location === 'object' ? source.location : null;
   const unlock = source.unlock && typeof source.unlock === 'object' ? source.unlock : null;
   return {
     date: text(source.date),
@@ -57,14 +83,7 @@ export function normalizeTrip(row) {
     confirmedAt: text(source.confirmedAt),
     confirmedAtThai: text(source.confirmedAtThai),
     confirmedBy: person(source.confirmedBy),
-    location: location === null ? null : {
-      phone: location.phone
-        && Number.isFinite(location.phone.lat) && Math.abs(location.phone.lat) <= 90
-        && Number.isFinite(location.phone.lng) && Math.abs(location.phone.lng) <= 180
-        ? { lat: location.phone.lat, lng: location.phone.lng } : null,
-      status: text(location.status),
-      distanceM: Number.isInteger(location.distanceM) ? location.distanceM : null
-    },
+    location: scanLocation(source.location),
     unlock: unlock === null ? null : {
       at: text(unlock.at),
       by: text(unlock.by),
@@ -72,6 +91,7 @@ export function normalizeTrip(row) {
       reason: text(unlock.reason),
       active: unlock.active === true
     },
+    flags: Array.isArray(source.flags) ? FLAGS.filter((flag) => source.flags.includes(flag)) : [],
     opConfirm: opAction(source.opConfirm),
     cut: opAction(source.cut),
     canUnlock: source.canUnlock === true,

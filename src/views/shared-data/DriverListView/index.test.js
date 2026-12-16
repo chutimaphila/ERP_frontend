@@ -3,7 +3,10 @@ import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import { fetchDrivers as fetchDriversApi } from 'src/services/driverService';
+import {
+  fetchDrivers as fetchDriversApi,
+  getDriverEmployeeDocument
+} from 'src/services/driverService';
 import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
 import DriverListView from './index';
 
@@ -15,7 +18,11 @@ const mockGetCurrentProfile = () => ({ permissions: mockPermissions });
 const mockGetProfileRevision = () => mockProfileRevision;
 
 jest.mock('src/services/driverService', () => ({
-  fetchDrivers: jest.fn()
+  fetchDrivers: jest.fn(),
+  getDriverByCode: jest.fn(),
+  getDriverEmployeeDocument: jest.fn(),
+  getDriverHealthCheckDocument: jest.fn(),
+  getDriverProfileImage: jest.fn()
 }));
 jest.mock('src/auth/useDriverPermissionFreshness', () => () => ({
   user: mockProfileReady ? { permissions: mockPermissions } : null,
@@ -89,13 +96,27 @@ jest.mock('./Results', () => {
   const ReactForResults = jest.requireActual('react');
   const PropTypesForResults = jest.requireActual('prop-types');
   const ResultsMock = ({
-    drivers, filters, selectedIds, onChangeFilter, onSelectOne
+    drivers, filteredDrivers, filters, selectedIds, onChangeFilter, onSelectOne, onOpenDocument,
+    sortKey, sortDirection, onSort, onResetFilters
   }) => ReactForResults.createElement(
     'section',
     null,
     ReactForResults.createElement('span', { 'data-testid': 'drivers' },
       drivers.map((driver) => driver.EMPLOYEE_CODE).join(',')),
     ReactForResults.createElement('span', { 'data-testid': 'query' }, filters.query),
+    ReactForResults.createElement('span', { 'data-testid': 'sort-key' }, String(sortKey)),
+    ReactForResults.createElement('span', { 'data-testid': 'sort-direction' }, String(sortDirection)),
+    ReactForResults.createElement('span', { 'data-testid': 'filtered' },
+      (filteredDrivers || []).map((driver) => driver.EMPLOYEE_CODE).join(',')),
+    ReactForResults.createElement('button', {
+      type: 'button', 'data-testid': 'toggle-sort', onClick: () => onSort('vehicle')
+    }, 'toggle-sort'),
+    ReactForResults.createElement('button', {
+      type: 'button', 'data-testid': 'sort-employee', onClick: () => onSort('employee')
+    }, 'sort-employee'),
+    ReactForResults.createElement('button', {
+      type: 'button', 'data-testid': 'reset', onClick: onResetFilters
+    }, 'reset'),
     ReactForResults.createElement('span', { 'data-testid': 'selected' }, selectedIds.join(',')),
     ReactForResults.createElement('button', {
       type: 'button',
@@ -106,17 +127,29 @@ jest.mock('./Results', () => {
       type: 'button',
       'data-testid': 'select-first',
       onClick: () => onSelectOne(drivers[0].EMPLOYEE_CODE)
-    }, 'select-first')
+    }, 'select-first'),
+    drivers[0] && ReactForResults.createElement('button', {
+      type: 'button',
+      'data-testid': 'open-idcard',
+      onClick: () => onOpenDocument(drivers[0], 'idcard')
+    }, 'open-idcard')
   );
   ResultsMock.propTypes = {
     drivers: PropTypesForResults.array.isRequired,
     filters: PropTypesForResults.object.isRequired,
     selectedIds: PropTypesForResults.array.isRequired,
     onChangeFilter: PropTypesForResults.func.isRequired,
-    onSelectOne: PropTypesForResults.func.isRequired
+    onSelectOne: PropTypesForResults.func.isRequired,
+    onOpenDocument: PropTypesForResults.func,
+    filteredDrivers: PropTypesForResults.array,
+    sortKey: PropTypesForResults.string,
+    sortDirection: PropTypesForResults.string,
+    onSort: PropTypesForResults.func,
+    onResetFilters: PropTypesForResults.func
   };
   return ResultsMock;
 });
+jest.mock('../DriverDetailView/DriverHistoryDocumentDialog', () => () => null);
 jest.mock('@material-ui/core', () => {
   const ReactForMaterial = jest.requireActual('react');
   return {
@@ -198,7 +231,9 @@ describe('Driver Registry refresh behavior', () => {
     });
 
     expect(fetchDriversApi).toHaveBeenCalledTimes(2);
-    expect(fetchDriversApi).toHaveBeenLastCalledWith({ keyword: '', page: 1, limit: 1000 });
+    expect(fetchDriversApi).toHaveBeenLastCalledWith({
+      keyword: '', page: 1, limit: 1000, includeDocumentReferences: true
+    });
     expect(container.querySelector('[data-testid="drivers"]').textContent).toBe('000123');
     expect(container.querySelector('[data-testid="query"]').textContent).toBe('VH001');
     expect(container.querySelector('[data-testid="selected"]').textContent).toBe('000123');
@@ -231,6 +266,132 @@ describe('Driver Registry refresh behavior', () => {
 
     expect(container.querySelector('[data-testid="drivers"]').textContent).toBe('000456');
     expect(container.querySelector('[data-testid="selected"]').textContent).toBe('');
+  });
+
+  describe('document tabs', () => {
+    let tab;
+    const originalOpen = window.open;
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+
+    beforeEach(async () => {
+      mockPermissions = ['driver.read', 'driver.sensitive.read'];
+      tab = {
+        opener: 'parent', closed: false, location: { href: '' }, close: jest.fn()
+      };
+      window.open = jest.fn(() => tab);
+      URL.createObjectURL = jest.fn(() => 'blob:synthetic');
+      URL.revokeObjectURL = jest.fn();
+      getDriverEmployeeDocument.mockReset();
+      getDriverEmployeeDocument.mockResolvedValue(new Blob(['x'], { type: 'application/pdf' }));
+      fetchDriversApi.mockResolvedValueOnce({
+        drivers: [{ ...driver('000123'), IDCARD_NAME: 'synthetic-id.pdf' }],
+        pagination: { total: 1 }
+      });
+      await act(async () => {
+        ReactDOM.render(<MemoryRouter><DriverListView /></MemoryRouter>, container);
+        await Promise.resolve();
+      });
+    });
+
+    afterEach(() => {
+      ReactDOM.unmountComponentAtNode(container);
+      window.open = originalOpen;
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    });
+
+    const clickOpen = () => act(async () => {
+      Simulate.click(container.querySelector('[data-testid="open-idcard"]'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    it('opens the document in a new tab after a fresh sensitive check', async () => {
+      expect(fetchDriversApi).toHaveBeenCalledWith({
+        keyword: '', page: 1, limit: 1000, includeDocumentReferences: true
+      });
+      await clickOpen();
+      expect(window.open).toHaveBeenCalledWith('', '_blank');
+      expect(tab.opener).toBeNull();
+      expect(getDriverEmployeeDocument).toHaveBeenCalledWith('synthetic-id.pdf', 'idcard');
+      expect(tab.location.href).toBe('blob:synthetic');
+      expect(tab.close).not.toHaveBeenCalled();
+
+      ReactDOM.unmountComponentAtNode(container);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic');
+    });
+
+    it('closes the tab without loading when sensitive access was revoked', async () => {
+      mockRefreshPermissions.mockImplementationOnce(async () => ({ permissions: ['driver.read'] }));
+      await clickOpen();
+      expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
+      expect(tab.close).toHaveBeenCalled();
+      expect(tab.location.href).toBe('');
+      expect(container.textContent).toContain('ไม่มีสิทธิ์เข้าถึงเอกสารนี้');
+    });
+
+    it('closes the tab and shows an error when the document request fails', async () => {
+      getDriverEmployeeDocument.mockRejectedValueOnce({ status: 404 });
+      await clickOpen();
+      expect(tab.close).toHaveBeenCalled();
+      expect(container.textContent).toContain('ไม่พบหรือไม่สามารถเรียกเอกสารได้');
+    });
+
+    it('explains when the browser blocks the new tab', async () => {
+      window.open = jest.fn(() => null);
+      await clickOpen();
+      expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('เบราว์เซอร์บล็อกการเปิดแท็บใหม่');
+    });
+  });
+
+  it('sorts by vehicle number ascending by default and resets back to it', async () => {
+    fetchDriversApi.mockResolvedValueOnce({
+      drivers: [driver('000002', '70-2'), driver('000001', '70-1')].map((item, index) => ({
+        ...item, vehicles: [{ VH_CODE: index === 0 ? 'VH010' : 'VH002', VH_REGIS_PLATE: 'x' }]
+      })),
+      pagination: { total: 2 }
+    });
+    await act(async () => {
+      ReactDOM.render(<MemoryRouter><DriverListView /></MemoryRouter>, container);
+      await Promise.resolve();
+    });
+    const filtered = () => container.querySelector('[data-testid="filtered"]').textContent;
+    expect(container.querySelector('[data-testid="sort-direction"]').textContent).toBe('asc');
+    expect(filtered()).toBe('000001,000002');
+
+    act(() => Simulate.click(container.querySelector('[data-testid="toggle-sort"]')));
+    expect(filtered()).toBe('000002,000001');
+
+    act(() => Simulate.click(container.querySelector('[data-testid="sort-employee"]')));
+    expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('employee');
+    expect(filtered()).toBe('000001,000002');
+    act(() => Simulate.click(container.querySelector('[data-testid="sort-employee"]')));
+    expect(filtered()).toBe('000002,000001');
+
+    act(() => Simulate.click(container.querySelector('[data-testid="reset"]')));
+    expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('vehicle');
+    expect(container.querySelector('[data-testid="sort-direction"]').textContent).toBe('asc');
+    expect(filtered()).toBe('000001,000002');
+  });
+
+  it('defaults to employee code order for driver.sensitive.read holders', async () => {
+    mockPermissions = ['driver.read', 'driver.sensitive.read'];
+    fetchDriversApi.mockResolvedValueOnce({
+      drivers: [driver('000002', '70-2'), driver('000001', '70-1')].map((item, index) => ({
+        ...item, vehicles: [{ VH_CODE: index === 0 ? 'VH001' : 'VH009', VH_REGIS_PLATE: 'x' }]
+      })),
+      pagination: { total: 2 }
+    });
+    await act(async () => {
+      ReactDOM.render(<MemoryRouter><DriverListView /></MemoryRouter>, container);
+      await Promise.resolve();
+    });
+    expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('employee');
+    expect(container.querySelector('[data-testid="filtered"]').textContent).toBe('000001,000002');
+    act(() => Simulate.click(container.querySelector('[data-testid="toggle-sort"]')));
+    expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('vehicle');
+    expect(container.querySelector('[data-testid="filtered"]').textContent).toBe('000002,000001');
   });
 
   it('does not expose export controls without driver.export permission', async () => {

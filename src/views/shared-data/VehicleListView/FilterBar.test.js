@@ -114,8 +114,8 @@ describe('Vehicle Information filter controls', () => {
     expect(filterGroup.querySelector('input[aria-label="ค้นหายานพาหนะ"]')).toBeNull();
     expect(summary.textContent).toContain('แสดง');
     expect(summary.textContent).toContain('เลือกแล้ว');
-    expect(summary.querySelector('[aria-label="เรียงตามเบอร์รถ"]')).toBeTruthy();
-    expect(summary.textContent).toContain('เรียงตามเบอร์รถ');
+    expect(summary.querySelector('[aria-label="เรียงข้อมูลตามเบอร์รถ"]')).toBeTruthy();
+    expect(summary.textContent).toContain('เรียงข้อมูลตามเบอร์รถ');
     expect(summaryActions.querySelectorAll('button')).toHaveLength(2);
   });
 
@@ -130,10 +130,24 @@ describe('Vehicle Information filter controls', () => {
     const clear = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'ล้างตัวกรอง');
     act(() => Simulate.click(clear));
     expect(props.onClear).toHaveBeenCalledTimes(1);
-    const sort = container.querySelector('button[aria-label="เรียงตามเบอร์รถ"]');
+    const sort = container.querySelector('button[aria-label="เรียงข้อมูลตามเบอร์รถ"]');
     expect(sort.disabled).toBe(false);
     act(() => Simulate.click(sort));
     expect(props.onFilterChange).toHaveBeenCalledWith('sort', 'asc');
+  });
+
+  it('treats the default ascending sort as no active filter but a descending sort as one', () => {
+    const clearButton = () => Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'ล้างตัวกรอง');
+    container = document.createElement('div');
+    act(() => {
+      ReactDOM.render(<FilterBar {...props} filters={{ ...props.filters, sort: 'asc' }} />, container);
+    });
+    expect(clearButton().disabled).toBe(true);
+    act(() => {
+      ReactDOM.render(<FilterBar {...props} filters={{ ...props.filters, sort: 'desc' }} />, container);
+    });
+    expect(clearButton().disabled).toBe(false);
   });
 
   it('changes the tax expiry filter using an API-provided status option', () => {

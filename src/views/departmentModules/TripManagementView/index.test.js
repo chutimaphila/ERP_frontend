@@ -7,6 +7,7 @@ import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import {
   confirmTripForDriver, cutTrip, fetchTripCompanies, fetchTrips, unlockTrip
 } from 'src/services/tripService';
+import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
 import TripManagementView from './index';
 
 jest.mock('src/components/Page', () => {
@@ -14,7 +15,13 @@ jest.mock('src/components/Page', () => {
   // eslint-disable-next-line react/prop-types
   return ({ children }) => ReactForPage.createElement('div', null, children);
 });
+jest.mock('./ScanMap', () => {
+  const ReactForMap = jest.requireActual('react');
+  return () => ReactForMap.createElement('div', { 'data-testid': 'scan-map' });
+});
 jest.mock('src/hooks/useNavigationProfile', () => jest.fn());
+// the page opens on Bangkok's today: fixed for the tests
+jest.mock('./tripRows', () => ({ ...jest.requireActual('./tripRows'), bangkokToday: () => '2026-12-10' }));
 jest.mock('src/auth/developmentAuth', () => ({
   productionErpAuthEnabled: true, localMsalAuthEnabled: false, developmentAuthEnabled: false
 }));
@@ -31,6 +38,10 @@ jest.mock('src/services/tripService', () => ({
   confirmTripForDriver: jest.fn(),
   cutTrip: jest.fn(),
   tripErrorCode: (error) => (error && error.code) || null
+}));
+jest.mock('src/utils/tripSheetExport', () => ({
+  printSheet: jest.fn(),
+  downloadSheetExcel: jest.fn()
 }));
 
 const moduleInfo = {
@@ -55,6 +66,8 @@ const missed = {
   status: 'missed',
   confirmedAtThai: null,
   confirmedBy: null,
+  location: null,
+  flags: [],
   unlock: null,
   opConfirm: null,
   cut: null,
@@ -67,11 +80,20 @@ const confirmed = {
   busNo: 'S01',
   roundTime: '08:00',
   direction: 'in',
+  route: 'Route 2',
   status: 'confirmed',
   confirmedAt: '2026-12-10T01:55:00Z',
   confirmedAtThai: '08:55',
   confirmedBy: { name: 'Driver B', employeeCode: 'KPN002' },
   driver: { name: 'Driver B', employeeCode: 'KPN002' },
+  location: {
+    status: 'away',
+    distanceM: 1500,
+    nearMeters: 300,
+    phone: { lat: 13.1, lng: 100.9, accuracyM: 15 },
+    vehicle: { lat: 13.11, lng: 100.91, at: '2026-12-10T01:54:00Z' }
+  },
+  flags: ['away', 'shared_code'],
   canUnlock: false,
   canConfirm: false,
   canCut: true
@@ -91,12 +113,13 @@ describe('TripManagementView', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     fetchTripCompanies.mockResolvedValue(['SOLSTICE']);
-    fetchTrips.mockResolvedValue({
-      company: 'SOLSTICE', date: '2026-12-10', today: '2026-12-11', trips: [missed, confirmed]
-    });
+    fetchTrips.mockImplementation(async ({ company, date }) => ({
+      company, date, today: '2026-12-11', trips: [missed, confirmed]
+    }));
     unlockTrip.mockResolvedValue({ duplicate: false, until: '2026-12-12T02:00:00Z', driver: missed.driver });
     confirmTripForDriver.mockResolvedValue({ opConfirm: { at: '2026-12-11T03:00:00Z', by: 'OP', reason: 'มือถือพัง' }, driver: missed.driver });
     cutTrip.mockResolvedValue({ cut: { at: '2026-12-11T03:00:00Z', by: 'OP', reason: 'วิ่งซ้ำ' } });
+    downloadSheetExcel.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -115,6 +138,13 @@ describe('TripManagementView', () => {
 
   const buttonsNamed = (name) => Array.from(document.querySelectorAll('button'))
     .filter((button) => button.textContent.trim() === name);
+  const panelButton = (text) => Array.from(document.querySelectorAll('.MuiDrawer-paper button'))
+    .find((button) => button.textContent.includes(text));
+  const cellOf = (state) => container.querySelector(`td[data-state="${state}"]`);
+  const openCell = async (state) => {
+    await act(async () => { Simulate.click(cellOf(state)); });
+  };
+  const panelText = () => (document.querySelector('.MuiDrawer-paper') || { textContent: '' }).textContent;
 
   it('shows a warning and calls nothing without trip.read', async () => {
     await render(['driver.read']);
@@ -123,35 +153,55 @@ describe('TripManagementView', () => {
     expect(fetchTrips).not.toHaveBeenCalled();
   });
 
-  it('lists the rounds of the first factory in time order', async () => {
+  it('shows the day as a grid: rounds × vehicles under the sheet header', async () => {
     await render(['trip.read']);
     expect(fetchTrips).toHaveBeenCalledWith(expect.objectContaining({ company: 'SOLSTICE' }));
+    expect(container.textContent).toContain('เอกสารการรับ - ส่งพนักงานสำหรับพนักงานขับรถ');
+    expect(container.textContent).toContain('วันพฤหัสบดี ที่ 10 ธันวาคม 2569');
+    expect(container.querySelector('img[alt="SOLSTICE"]')).not.toBeNull();
+
     const rows = container.querySelectorAll('tbody tr');
-    expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('08:00');
-    expect(rows[0].textContent).toContain('ยืนยันแล้ว');
-    expect(rows[0].textContent).toContain('10 ธ.ค. 08:55 น.');
-    expect(rows[0].textContent).toContain('Driver B (KPN002)');
-    expect(container.textContent).toContain('สายวิ่ง');
-    expect(container.textContent).not.toContain('คนขับ (ตอนเวลารอบ)');
-    expect(container.textContent).toContain('ตำแหน่ง ณ ที่สแกน'); // the scan location is not shown (2026-12-14)
-    expect(rows[1].textContent).toContain('ไม่ได้สแกน');
+    expect(rows).toHaveLength(3); // เข้า 08:00, ออก 17:00, totals
+    expect(rows[0].textContent).toContain('เข้า 08:00');
+    expect(rows[1].textContent).toContain('ออก 17:00');
+    const heads = container.querySelectorAll('thead th');
+    expect(heads[1].textContent).toBe('S01Driver B');
+    expect(heads[2].textContent).toBe('S05Driver A');
+
+    const scanned = cellOf('scanned');
+    expect(scanned.textContent).toContain('Route 2');
+    expect(scanned.textContent).toContain('✓ 08:55');
+    expect(scanned.textContent).toContain('⚠'); // scan warnings marked in the cell
+    expect(scanned.style.background).toBeTruthy();
+    expect(cellOf('missed').textContent).toContain('✕ ไม่ได้สแกน');
+    expect(rows[2].textContent).toContain('1/2');
+    expect(container.textContent).toContain('ยืนยันแล้ว 1 / 2 เที่ยว');
   });
 
-  it('hides the unlock button without trip.unlock', async () => {
+  it('opens a scanned round with its warnings and the map of the scan', async () => {
     await render(['trip.read']);
-    expect(buttonsNamed('ปลดล็อก')).toHaveLength(0);
+    await openCell('scanned');
+    const text = panelText();
+    expect(text).toContain('S01 · Route 2');
+    expect(text).toContain('Driver B · KPN002');
+    expect(text).toContain('⚠ สแกนห่างจากรถ 1,500 ม.');
+    expect(text).toContain('⚠ รหัสนี้ใช้บน LINE หลายเครื่องใน 7 วัน');
+    expect(text).toContain('มือถือคนขับ (±15 ม.)');
+    expect(document.querySelector('[data-testid="scan-map"]')).not.toBeNull();
+    const maps = Array.from(document.querySelectorAll('.MuiDrawer-paper a')).map((link) => link.getAttribute('href'));
+    expect(maps).toEqual([
+      'https://www.google.com/maps/search/?api=1&query=13.1,100.9',
+      'https://www.google.com/maps/search/?api=1&query=13.11,100.91'
+    ]);
+    expect(text).toContain('ไม่มีอะไรต้องทำกับเที่ยวนี้'); // trip.read only
   });
 
-  it('unlocks a missed round after confirming, then reloads', async () => {
+  it('unlocks a missed round from its panel, then reloads', async () => {
     await render(['trip.read', 'trip.unlock']);
-    const buttons = buttonsNamed('ปลดล็อก');
-    expect(buttons).toHaveLength(1);
-    await act(async () => { Simulate.click(buttons[0]); });
-    expect(document.body.textContent).toContain('OP ไม่ได้ยืนยันแทน');
-
-    const confirm = buttonsNamed('ปลดล็อก').pop();
-    await act(async () => { Simulate.click(confirm); });
+    await openCell('missed');
+    expect(panelText()).toContain('Driver A · SUB001');
+    expect(panelButton('ยืนยันแทนคนขับ')).toBeUndefined();
+    await act(async () => { Simulate.click(buttonsNamed('ปลดล็อก').pop()); });
     await flush();
 
     expect(unlockTrip).toHaveBeenCalledWith({
@@ -161,41 +211,33 @@ describe('TripManagementView', () => {
     expect(container.textContent).toContain('ปลดล็อกรอบ 17:00 ขาออก รถ S05 แล้ว');
   });
 
-  it('unlocks a missed round that had no driver at its time', async () => {
+  it('tells who will scan an unlocked round that had no driver', async () => {
     fetchTrips.mockResolvedValue({
       company: 'AFC', date: '2026-12-01', today: '2026-12-14', trips: [{ ...missed, driver: null }]
     });
     await render(['trip.read', 'trip.unlock']);
-    await act(async () => { Simulate.click(buttonsNamed('ปลดล็อก')[0]); });
-    expect(document.body.textContent).toContain('ยังไม่มีคนขับผูกรถตอนเวลารอบ');
-    expect(document.body.textContent).toContain('คนขับที่ผูกรถคันนี้อยู่');
+    await openCell('missed');
+    expect(panelText()).toContain('ยังไม่มีคนขับผูกรถตอนเวลารอบ');
+    expect(panelText()).toContain('คนขับที่ผูกรถคันนี้อยู่');
   });
 
-  it('shows the reason a round cannot be unlocked', async () => {
-    unlockTrip.mockRejectedValue({ code: 'TRIP_TOO_OLD', message: 'x' });
+  it('shows why a round cannot be unlocked', async () => {
+    unlockTrip.mockRejectedValue({ code: 'TRIP_CUT', message: 'x' });
     await render(['trip.read', 'trip.unlock']);
-    await act(async () => { Simulate.click(buttonsNamed('ปลดล็อก')[0]); });
+    await openCell('missed');
     await act(async () => { Simulate.click(buttonsNamed('ปลดล็อก').pop()); });
     await flush();
-    expect(document.body.textContent).toContain('ปลดล็อกได้ย้อนหลังไม่เกิน 7 วัน');
+    expect(panelText()).toContain('รอบนี้ถูกตัดเที่ยวแล้ว');
   });
 
-  it('hides confirm and cut without their permissions', async () => {
-    await render(['trip.read', 'trip.unlock']);
-    expect(buttonsNamed('ยืนยันแทน')).toHaveLength(0);
-    expect(buttonsNamed('ตัดเที่ยว')).toHaveLength(0);
-  });
-
-  it('confirms a round for the driver only with a reason (2026-12-14)', async () => {
-    await render(['trip.read', 'trip.confirm']);
-    const buttons = buttonsNamed('ยืนยันแทน');
-    expect(buttons).toHaveLength(1); // the missed round only, not the confirmed one
-    await act(async () => { Simulate.click(buttons[0]); });
-    expect(document.body.textContent).toContain('เที่ยวนี้จะนับให้คนขับคนนี้');
+  it('confirms a round for the driver only with a reason', async () => {
+    await render(['trip.read', 'trip.unlock', 'trip.confirm']);
+    await openCell('missed');
+    await act(async () => { Simulate.click(panelButton('ยืนยันแทนคนขับ')); });
     const submit = buttonsNamed('ยืนยันแทน').pop();
     expect(submit.disabled).toBe(true); // no reason yet
 
-    const input = document.querySelector('[role="dialog"] textarea');
+    const input = document.querySelector('.MuiDrawer-paper textarea');
     await act(async () => { Simulate.change(input, { target: { value: 'มือถือพัง' } }); });
     await act(async () => { Simulate.click(buttonsNamed('ยืนยันแทน').pop()); });
     await flush();
@@ -203,16 +245,14 @@ describe('TripManagementView', () => {
     expect(confirmTripForDriver).toHaveBeenCalledWith({
       company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: 'มือถือพัง'
     }, 'b'.repeat(64));
-    expect(fetchTrips).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain('นับเที่ยวให้ Driver A (SUB001)');
   });
 
-  it('cuts a round after the warning and shows a cut round', async () => {
+  it('cuts a scanned round after the warning, and shows a cut round in grey', async () => {
     await render(['trip.read', 'trip.cut']);
-    expect(buttonsNamed('ตัดเที่ยว')).toHaveLength(2);
-    await act(async () => { Simulate.click(buttonsNamed('ตัดเที่ยว')[0]); });
-    expect(document.body.textContent).toContain('ตัดแล้วยกเลิกไม่ได้');
-    const input = document.querySelector('[role="dialog"] textarea');
+    await openCell('scanned');
+    expect(panelText()).toContain('ตัดแล้วยกเลิกไม่ได้'); // the only action is chosen already
+    const input = document.querySelector('.MuiDrawer-paper textarea');
     await act(async () => { Simulate.change(input, { target: { value: 'วิ่งซ้ำ' } }); });
     await act(async () => { Simulate.click(buttonsNamed('ตัดเที่ยว').pop()); });
     await flush();
@@ -229,10 +269,39 @@ describe('TripManagementView', () => {
     });
     ReactDOM.unmountComponentAtNode(container);
     await render(['trip.read', 'trip.cut']);
-    expect(container.textContent).toContain('ตัดเที่ยว · ไม่นับ');
-    expect(container.textContent).toContain('ตัดโดย OP Nat');
-    expect(container.textContent).toContain('เหตุผล: วิ่งซ้ำ');
-    expect(buttonsNamed('ตัดเที่ยว')).toHaveLength(0);
+    expect(cellOf('cut').textContent).toContain('✂ ตัดเที่ยว');
+    expect(cellOf('cut').textContent).toContain('วิ่งซ้ำ');
+    expect(container.querySelectorAll('tbody tr')[1].textContent).toContain('0/0'); // a cut round is not counted
+    await openCell('cut');
+    expect(panelText()).toContain('OP Nat');
+  });
+
+  it('moves day by day, never past today', async () => {
+    await render(['trip.read']);
+    const next = document.querySelector('[aria-label="วันถัดไป"]');
+    expect(next.disabled).toBe(false);
+    await act(async () => { Simulate.click(next); });
+    await flush();
+    expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-11' });
+    expect(document.querySelector('[aria-label="วันถัดไป"]').disabled).toBe(true);
+    await act(async () => { Simulate.click(document.querySelector('[aria-label="วันก่อนหน้า"]')); });
+    await flush();
+    expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-10' });
+  });
+
+  it('exports the grid to PDF and Excel', async () => {
+    await render(['trip.read']);
+    await act(async () => { Simulate.click(buttonsNamed('ส่งออก PDF')[0]); });
+    expect(printSheet).toHaveBeenCalledTimes(1);
+    const sheet = printSheet.mock.calls[0][0];
+    expect(sheet.company).toBe('SOLSTICE');
+    expect(sheet.dateText).toBe('วันพฤหัสบดี ที่ 10 ธันวาคม 2569');
+    expect(sheet.head.map((cell) => cell.text)).toEqual(['รอบเวลา', 'S01', 'S05', 'ยืนยันแล้ว']);
+    expect(sheet.rows[0][1]).toMatchObject({ text: '✓ 08:55 ⚠', background: '#BBF7D0' });
+
+    await act(async () => { Simulate.click(buttonsNamed('ส่งออก Excel')[0]); });
+    await flush();
+    expect(downloadSheetExcel).toHaveBeenCalledWith(sheet);
   });
 
   it('shows the service error', async () => {

@@ -15,7 +15,7 @@ export default function DriverCreateView() {
     <Page title="ลงทะเบียนพนักงานขับรถใหม่">
       <Container maxWidth="xl">
         <Box py={3}>
-          <Button startIcon={<ArrowLeft size={16} />} onClick={back}>ทะเบียนข้อมูลพนักงานขับรถ</Button>
+          <Button startIcon={<ArrowLeft size={16} />} onClick={back}>ข้อมูลพนักงานขับรถ</Button>
           <Box my={3}><Typography variant="h3">ลงทะเบียนพนักงานขับรถใหม่</Typography></Box>
           {profileReady && (user?.role === 'AdminIT' && user.permissions?.includes('driver.create')
             ? <DriverWriteDialog action="create" refreshPermissions={refreshPermissions} onClose={back} onSaved={() => history.replace('/app/master-data/drivers')} />

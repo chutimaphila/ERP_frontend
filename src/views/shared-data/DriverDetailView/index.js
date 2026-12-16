@@ -31,15 +31,11 @@ import BusinessOutlinedIcon from '@material-ui/icons/BusinessOutlined';
 import AssignmentIndOutlinedIcon from '@material-ui/icons/AssignmentIndOutlined';
 import LocalTaxiOutlinedIcon from '@material-ui/icons/LocalTaxiOutlined';
 import LocalHospitalOutlinedIcon from '@material-ui/icons/LocalHospitalOutlined';
-import CreditCardOutlinedIcon from '@material-ui/icons/CreditCardOutlined';
 import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
-import GavelOutlinedIcon from '@material-ui/icons/GavelOutlined';
 import AirportShuttleOutlinedIcon from '@material-ui/icons/AirportShuttleOutlined';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import {
   ArrowLeft as BackIcon,
-  Download as PdfIcon,
-  Eye as ViewIcon,
   User as UserIcon
 } from 'react-feather';
 import InfoField from 'src/components/InfoField';
@@ -64,7 +60,6 @@ import {
   canReadDriverInformation,
   canReadSensitiveDriverInformation
 } from 'src/utils/permissions';
-import DriverHistoryDocumentDialog from './DriverHistoryDocumentDialog';
 
 const vehicleKeys = new WeakMap();
 let nextVehicleKey = 0;
@@ -210,11 +205,6 @@ const useStyles = makeStyles((theme) => ({
     fontWeight: 400,
     overflowWrap: 'anywhere'
   },
-  profileFooterActions: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    flex: '0 0 auto'
-  },
   breadcrumb: {
     display: 'flex',
     alignItems: 'center',
@@ -263,17 +253,6 @@ const useStyles = makeStyles((theme) => ({
     wordBreak: 'break-word',
     [theme.breakpoints.down('xs')]: { fontSize: 22 }
   },
-  pdfButton: {
-    flex: '0 0 auto',
-    minHeight: 48,
-    padding: theme.spacing(0, 2.5),
-    borderRadius: 9,
-    fontSize: 14,
-    fontWeight: 400,
-    [theme.breakpoints.down('xs')]: {
-      width: '100%'
-    }
-  },
   card: {
     borderRadius: 12,
     height: '100%'
@@ -281,48 +260,6 @@ const useStyles = makeStyles((theme) => ({
   contentDivider: {
     marginTop: theme.spacing(1),
     marginBottom: theme.spacing(1)
-  },
-  documentRow: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing(2),
-    padding: theme.spacing(1.5, 0),
-    '&:not(:last-child)': {
-      borderBottom: `1px solid ${theme.palette.divider}`
-    },
-    [theme.breakpoints.down('xs')]: {
-      alignItems: 'flex-start',
-      flexDirection: 'column'
-    }
-  },
-  documentTitle: {
-    display: 'flex',
-    alignItems: 'center',
-    minWidth: 0,
-    overflowWrap: 'anywhere'
-  },
-  documentIcon: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-    backgroundColor: '#E3F2FD',
-    color: theme.palette.primary.main,
-    marginRight: theme.spacing(1.5),
-    flex: '0 0 auto'
-  },
-  documentDescription: {
-    display: 'block',
-    color: theme.palette.text.secondary
-  },
-  documentAction: {
-    flex: '0 0 auto',
-    [theme.breakpoints.down('xs')]: {
-      width: '100%'
-    }
   },
   vehicleTable: {
     minWidth: 560
@@ -382,79 +319,6 @@ function formatDriverDate(value) {
   return formatDateToAD(value);
 }
 
-function DocumentRow({
-  canReadSensitive,
-  classes,
-  title,
-  icon,
-  description,
-  type,
-  availability,
-  loading,
-  busy,
-  error,
-  onOpen,
-  ariaLabel
-}) {
-  if (!canReadSensitive) return null;
-  const unavailable = availability === false;
-  return (
-    <Box>
-      <Box className={classes.documentRow}>
-        <Box className={classes.documentTitle}>
-          <span className={classes.documentIcon}>{icon}</span>
-          <Box>
-            <Typography variant="body1">{title}</Typography>
-            {description && (
-              <Typography className={classes.documentDescription} variant="body2">
-                {description}
-              </Typography>
-            )}
-            {unavailable && (
-              <Typography variant="caption" color="textSecondary">
-                ไม่มีเอกสารในระบบ
-              </Typography>
-            )}
-          </Box>
-        </Box>
-        {unavailable ? (
-          <Typography variant="body2" color="textSecondary">-</Typography>
-        ) : (
-          <Button
-            className={classes.documentAction}
-            aria-label={ariaLabel}
-            title={`ดู${title}`}
-            variant="outlined"
-            color="primary"
-            size="small"
-            startIcon={loading ? <CircularProgress size={16} /> : <ViewIcon size={17} />}
-            onClick={() => onOpen(type)}
-            disabled={Boolean(loading || busy)}
-          >
-            {loading ? 'กำลังโหลดเอกสาร' : 'ดูเอกสาร'}
-          </Button>
-        )}
-      </Box>
-      {error && <Alert severity="warning">{error}</Alert>}
-    </Box>
-  );
-}
-
-DocumentRow.propTypes = {
-  canReadSensitive: PropTypes.bool,
-  classes: PropTypes.object.isRequired,
-  title: PropTypes.string.isRequired,
-  icon: PropTypes.node.isRequired,
-  description: PropTypes.string,
-  type: PropTypes.string.isRequired,
-  availability: PropTypes.bool,
-  loading: PropTypes.bool,
-  busy: PropTypes.bool,
-  error: PropTypes.string,
-  onOpen: PropTypes.func.isRequired,
-  ariaLabel: PropTypes.string.isRequired
-};
-
 function DriverDetailView({ editing = false }) {
   const classes = useStyles();
   const history = useHistory();
@@ -482,7 +346,6 @@ function DriverDetailView({ editing = false }) {
   const [documentLoading, setDocumentLoading] = useState('');
   const [documentErrors, setDocumentErrors] = useState({});
   const [viewer, setViewer] = useState({ url: '', mimeType: '', title: '' });
-  const [historyDocumentOpen, setHistoryDocumentOpen] = useState(false);
   const documentRequest = useRef('');
   const viewerUrl = useRef('');
   const driverRef = useRef(null);
@@ -567,7 +430,6 @@ function DriverDetailView({ editing = false }) {
       driverRef.current = projected;
       return projected;
     });
-    setHistoryDocumentOpen(false);
     documentRequest.current = '';
     setDocumentLoading('');
     setDocumentErrors({});
@@ -697,30 +559,6 @@ function DriverDetailView({ editing = false }) {
         documentRequest.current = '';
         if (activeCode.current === code) setDocumentLoading('');
       }
-    }
-  };
-
-  const handleOpenHistoryDocument = async () => {
-    const requestedCode = code;
-    canReadSensitiveRef.current = false;
-    setPermissionsVerified(false);
-    const freshProfile = await refreshPermissions();
-    if (!freshProfile || !canReadSensitiveDriverInformation(freshProfile)) {
-      setHistoryDocumentOpen(false);
-      return;
-    }
-    const profileRevision = getProfileRevision();
-    try {
-      const freshDriver = await getDriverByCode(requestedCode);
-      if (activeCode.current !== requestedCode
-        || !canReadSensitiveDriverInformation(getCurrentProfile())
-        || getProfileRevision() !== profileRevision) return;
-      driverRef.current = freshDriver;
-      setDriver(freshDriver);
-      setPermissionsVerified(true);
-      setHistoryDocumentOpen(true);
-    } catch {
-      setHistoryDocumentOpen(false);
     }
   };
 
@@ -906,18 +744,6 @@ function DriverDetailView({ editing = false }) {
                   </Typography>
                 </Box>
               </Box>
-              {canReadSensitive && <Box className={classes.profileFooterActions}>
-                <Button
-                  className={classes.pdfButton}
-                  variant="contained"
-                  color="primary"
-                  size="large"
-                  startIcon={<PdfIcon size={18} />}
-                  onClick={handleOpenHistoryDocument}
-                >
-                  ออกเอกสารประวัติผู้ประจำรถ
-                </Button>
-              </Box>}
             </Box>
           </CardContent>
         </Card>
@@ -967,23 +793,6 @@ function DriverDetailView({ editing = false }) {
                       value={<ExpiryBadge status={idCardExpiryStatus} />}
                     />
                   </Grid>
-                  {canReadSensitive && <Divider className={classes.contentDivider} />}
-                  <Grid item xs={12}>
-                    <DocumentRow
-                      classes={classes}
-                      title="บัตรประชาชน"
-                      description="เอกสารสำเนาบัตรประชาชน"
-                      icon={<CreditCardOutlinedIcon />}
-                      type="idcard"
-                      canReadSensitive={canReadSensitive}
-                      availability={Boolean(driver.IDCARD_NAME)}
-                      loading={documentLoading === 'idcard'}
-                      busy={Boolean(documentLoading)}
-                      error={documentErrors.idcard}
-                      onOpen={handleDocument}
-                      ariaLabel="View ID card document"
-                    />
-                  </Grid>
                 </CardContent>
               </Card>
             </Grid>}
@@ -1022,22 +831,6 @@ function DriverDetailView({ editing = false }) {
                     />
                     <InfoField label="นายทะเบียนประจำจังหวัด" value={driver.DRIVER_LC_ISSUE_LOCA} />
                   </Grid>
-                  {canReadSensitive && <Divider className={classes.contentDivider} />}
-                  <DocumentRow
-                    classes={classes}
-                    title="ใบขับขี่"
-                    description="เอกสารใบอนุญาตขับขี่"
-                    icon={<CreditCardOutlinedIcon />}
-                    type="drivinglicense"
-                    canReadSensitive={canReadSensitive}
-                    availability={documentMetadata.drivingLicense
-                      && documentMetadata.drivingLicense.available}
-                    loading={documentLoading === 'drivinglicense'}
-                    busy={Boolean(documentLoading)}
-                    error={documentErrors.drivinglicense}
-                    onOpen={handleDocument}
-                    ariaLabel="View driving license document"
-                  />
                 </CardContent>
               </Card>
             </Grid>
@@ -1046,7 +839,7 @@ function DriverDetailView({ editing = false }) {
               <Card className={classes.card}>
                 <CardHeader
                   avatar={<LocalHospitalOutlinedIcon color="primary" />}
-                  title={canReadSensitive ? 'ข้อมูลสุขภาพและประวัติอาชญากรรม' : 'ข้อมูลสุขภาพ'}
+                  title="ข้อมูลสุขภาพ"
                 />
                 <Divider />
                 <CardContent>
@@ -1056,37 +849,6 @@ function DriverDetailView({ editing = false }) {
                       value={formatDriverDate(driver.HEALTHCHECKUP_DATE)}
                     />
                   </Grid>
-                  {canReadSensitive && <Divider className={classes.contentDivider} />}
-                  <DocumentRow
-                    classes={classes}
-                    title="ใบตรวจสุขภาพ"
-                    description="เอกสารผลการตรวจสุขภาพพนักงาน"
-                    icon={<LocalHospitalOutlinedIcon />}
-                    type="health"
-                    canReadSensitive={canReadSensitive}
-                    availability={healthDocumentAvailable === false ? false : null}
-                    loading={documentLoading === 'health'}
-                    busy={Boolean(documentLoading)}
-                    error={documentErrors.health}
-                    onOpen={handleDocument}
-                    ariaLabel="View health-check document"
-                  />
-                  {canReadSensitive && <Divider className={classes.contentDivider} />}
-                  <DocumentRow
-                    classes={classes}
-                    title="ประวัติอาชญากรรม"
-                    description="เอกสารผลการตรวจสอบประวัติ"
-                    icon={<GavelOutlinedIcon />}
-                    type="criminalrecord"
-                    canReadSensitive={canReadSensitive}
-                    availability={documentMetadata.criminalRecord
-                      && documentMetadata.criminalRecord.available}
-                    loading={documentLoading === 'criminalrecord'}
-                    busy={Boolean(documentLoading)}
-                    error={documentErrors.criminalrecord}
-                    onOpen={handleDocument}
-                    ariaLabel="View criminal record document"
-                  />
                 </CardContent>
               </Card>
             </Grid>
@@ -1182,13 +944,6 @@ function DriverDetailView({ editing = false }) {
             {formatDateToAD(driver.UDATE, { preserveTime: true })}
           </Typography>
         </Box>
-
-        {canReadSensitive && <DriverHistoryDocumentDialog
-          open={historyDocumentOpen}
-          driver={driver}
-          photoUrl={imageState.code === code ? imageState.url : ''}
-          onClose={() => setHistoryDocumentOpen(false)}
-        />}
 
         {canReadSensitive && <DocumentPreview viewer={viewer} onClose={closeDocumentViewer} />}
       </Container>
