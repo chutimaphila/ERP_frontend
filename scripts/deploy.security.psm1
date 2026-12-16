@@ -27,12 +27,12 @@ function Assert-DeploymentConfig {
         $Config.remoteBaselineManifestSha256 -cne '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f') {
         throw 'Trusted remote baseline manifest configuration was changed.'
     }
-    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261215T083623Z.json' -or
-        $Config.previousProductionManifestSha256 -cne 'd53fe201c1b2b8b410e2ef1184f0355621c1e72a5815fac2b83d00bc1280beb0') {
+    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261215T110935Z.json' -or
+        $Config.previousProductionManifestSha256 -cne '92b18cb07f9e350c7055de7ef9bd5761fd545092dd98ee16c1b204f1d3fda594') {
         throw 'Previous approved Production manifest configuration was changed.'
     }
-    if ([int]$Config.releaseCandidateArtifactCount -ne 44) {
-        throw 'Release candidate artifact count must match the explicitly reviewed 44-artifact candidate.'
+    if ([int]$Config.releaseCandidateArtifactCount -ne 84) {
+        throw 'Release candidate artifact count must match the explicitly reviewed 84-artifact candidate.'
     }
     $required = @{
         PUBLIC_URL = '/new-erp'
@@ -67,7 +67,7 @@ function Test-DeploymentArtifactPath {
     if ($Path -match '^(?:index\.html|asset-manifest\.json|manifest\.json|favicon\.(?:ico|svg)|robots\.txt|service-worker\.js|precache-manifest\.[A-Za-z0-9_.-]+\.js|static/K-PATT-logo\.svg|static/logo-kpatt\.png)$') { return $true }
     if ($Path -match '^static/(?:css|js)/[A-Za-z0-9_.~+-]+\.(?:css|js|LICENSE\.txt)$') { return $true }
     if ($Path -match '^static/media/[A-Za-z0-9_.~+-]+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$' -or
-        $Path -match '^static/(?:home|images)(?:/[A-Za-z0-9_.~+-]+)+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$') { return $true }
+        $Path -match '^static/(?:home|images|factory-logos)(?:/[A-Za-z0-9_.~+-]+)+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$') { return $true }
     return $false
 }
 
@@ -227,7 +227,7 @@ function Join-ValidatedRemoteDirectory {
         [Parameter(Mandatory = $true)][string]$RelativePath
     )
 
-    if ($RemoteRoot -cne $script:ExpectedRemoteRoot -or $RelativePath -notin @('static', 'static/css', 'static/images', 'static/images/products', 'static/js', 'static/media')) {
+    if ($RemoteRoot -cne $script:ExpectedRemoteRoot -or $RelativePath -notin @('static', 'static/css', 'static/images', 'static/images/products', 'static/js', 'static/media', 'static/factory-logos')) {
         throw 'Remote directory is outside the fixed static asset allowlist.'
     }
     return '/' + $RelativePath

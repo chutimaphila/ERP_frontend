@@ -36,7 +36,7 @@ Add-Check 'PUBLIC_URL process override comes from validated deployment config' (
 Add-Check 'Effective Production config validation precedes Jest and build' ($deploySource.IndexOf("verify-production-build.js')") -lt $deploySource.IndexOf('$runtime.NpmCli test') -and $deploySource.IndexOf('$runtime.NpmCli test') -lt $deploySource.IndexOf('$runtime.NpmCli run build'))
 Add-Check 'Production build permits only CRA .env and .env.production while rejecting local/dev/test overrides' ($deploySource.Contains("@('.env.local', '.env.production.local', '.env.development', '.env.development.local', '.env.test', '.env.test.local')") -and $deploySource.Contains('Only .env and .env.production may participate'))
 Add-Check 'Production deployment requires a caller-supplied SHA-256 and validates manifest path' ($deploySource.Contains("ExpectedManifestSha256 -notmatch '^[0-9A-Fa-f]{64}$'") -and $deploySource.Contains('ApprovedManifestPath') -and $deploySource.Contains('approvedEntries'))
-Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 44-file release candidate manifest'))
+Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 84-file release candidate manifest'))
 Add-Check 'Remote plan enforces the exact configured candidate manifest and explicit backup/overwrite actions' ($deploySource.Contains('$plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount') -and $deploySource.Contains("'backup then overwrite'").Equals($true) -and $deploySource.Contains('$invalidActions.Count -ne 0'))
 Add-Check 'Approved remote plan permits only manifest uploads/overwrites and keeps index last' ($deploySource.Contains("@('upload', 'backup then overwrite')") -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
 Add-Check 'Approved dry run compares exact artifact map and index-last order' ($deploySource.Contains('approvedEntries') -and $deploySource.Contains('$currentEntries') -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
@@ -74,24 +74,24 @@ $baselinePinMatchesVerifiedProduction = $config.remoteBaselineManifest -ceq $exp
 Add-Check 'Trusted baseline path and SHA-256 are pinned to the verified 084315 production manifest' $baselinePinMatchesVerifiedProduction
 Add-Check 'Deployment script independently pins the approved baseline path and SHA-256' ($deploySource.Contains("`$expectedBaselineManifest = '$expectedBaselinePath'") -and $deploySource.Contains("`$expectedBaselineSha256 = '$expectedBaselineSha256'"))
 Add-Check 'Verified 084315 Production baseline has the fixed digest and 28 artifacts' $remoteBaselineValid
-Add-Check 'Trusted baseline remains 28 artifacts while explicit candidate count is 44' (@($remoteBaseline.files).Count -eq 28 -and [int]$config.releaseCandidateArtifactCount -eq 44 -and $deploySource.Contains('$baselineManifest.files).Count -ne 28'))
+Add-Check 'Trusted baseline remains 28 artifacts while explicit candidate count is 84' (@($remoteBaseline.files).Count -eq 28 -and [int]$config.releaseCandidateArtifactCount -eq 84 -and $deploySource.Contains('$baselineManifest.files).Count -ne 28'))
 $previousProductionPath = Join-Path $root $config.previousProductionManifest
 $previousProductionValid = $false
 if (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) {
     try {
         $previousProduction = Get-Content -LiteralPath $previousProductionPath -Raw | ConvertFrom-Json
-        $previousProductionValid = (Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.previousProductionManifestSha256 -and $previousProduction.application -ceq 'NEWERP' -and $previousProduction.productionUrl -ceq $config.productionUrl -and @($previousProduction.files).Count -eq 43
+        $previousProductionValid = (Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.previousProductionManifestSha256 -and $previousProduction.application -ceq 'NEWERP' -and $previousProduction.productionUrl -ceq $config.productionUrl -and @($previousProduction.files).Count -eq 44
     } catch { $previousProductionValid = $false }
 }
-$expectedPreviousProductionPath = 'deployment-logs/manifest-20261215T083623Z.json'
-$expectedPreviousProductionSha256 = 'd53fe201c1b2b8b410e2ef1184f0355621c1e72a5815fac2b83d00bc1280beb0'
+$expectedPreviousProductionPath = 'deployment-logs/manifest-20261215T110935Z.json'
+$expectedPreviousProductionSha256 = '92b18cb07f9e350c7055de7ef9bd5761fd545092dd98ee16c1b204f1d3fda594'
 Add-Check 'Previous approved Production manifest path and SHA-256 are pinned' ($config.previousProductionManifest -ceq $expectedPreviousProductionPath -and $config.previousProductionManifestSha256 -ceq $expectedPreviousProductionSha256)
-Add-Check 'Deployment script independently pins and validates previous Production manifest' ($deploySource.Contains("`$expectedPreviousProductionManifest = '$expectedPreviousProductionPath'") -and $deploySource.Contains("`$expectedPreviousProductionSha256 = '$expectedPreviousProductionSha256'") -and $deploySource.Contains('$previousProductionManifest.files).Count -ne 43'))
+Add-Check 'Deployment script independently pins and validates previous Production manifest' ($deploySource.Contains("`$expectedPreviousProductionManifest = '$expectedPreviousProductionPath'") -and $deploySource.Contains("`$expectedPreviousProductionSha256 = '$expectedPreviousProductionSha256'") -and $deploySource.Contains('$previousProductionManifest.files).Count -ne 44'))
 Add-Check 'Pinned previous Production manifest has fixed digest and 29 artifacts' $previousProductionValid
 $buildRoot = Join-Path $root 'build'
 $assetManifestPath = Join-Path $buildRoot 'asset-manifest.json'
 $precachePath = Get-ChildItem -LiteralPath $buildRoot -Filter 'precache-manifest.*.js' -File -ErrorAction SilentlyContinue | Select-Object -First 1
-$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-trip-ops-summary-frontend.json') -Raw | ConvertFrom-Json
+$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-trip-board-frontend.json') -Raw | ConvertFrom-Json
 $referenced = $true
 $assets = Get-Content $assetManifestPath -Raw
 $precache = Get-Content (Join-Path $buildRoot ($candidate.files | Where-Object { $_.path -like 'precache-manifest.*.js' } | Select-Object -First 1 -ExpandProperty path)) -Raw
@@ -128,7 +128,7 @@ $allowed = @(
     'index.html', 'asset-manifest.json', 'manifest.json', 'favicon.ico', 'favicon.svg',
     'static/css/main.123abc.css', 'static/js/main.123abc.js', 'static/js/2.123abc.chunk.js',
     'static/js/main.123abc.js.LICENSE.txt', 'static/media/logo.123abc.svg',
-    'static/images/products/product.svg', 'static/home/hero.webp', 'static/K-PATT-logo.svg',
+    'static/images/products/product.svg', 'static/home/hero.webp', 'static/factory-logos/aisin.jpg', 'static/K-PATT-logo.svg',
     'service-worker.js', 'precache-manifest.123abc.js'
 )
 foreach ($path in $allowed) { Add-Check "Allow artifact $path" (Test-DeploymentArtifactPath $path) }
@@ -151,7 +151,7 @@ Add-Check 'Remote path rejects protected root override' (Test-Throws { Join-Vali
 Add-Check 'Remote path rejects traversal' (Test-Throws { Join-ValidatedRemotePath -RemoteRoot '/' -RelativePath '../api/index.php' })
 Add-Check 'Remote path accepts only the app root allowlist' ((Join-ValidatedRemotePath -RemoteRoot '/' -RelativePath 'static/js/main.123abc.js') -eq '/static/js/main.123abc.js')
 Add-Check 'Remote directory accepts only static asset directories' ((Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static/js') -eq '/static/js')
-Add-Check 'Remote directory allows only explicit NEWERP static parent and image asset paths' ((Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static') -eq '/static' -and (Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static/images') -eq '/static/images' -and (Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static/images/products') -eq '/static/images/products')
+Add-Check 'Remote directory allows only explicit NEWERP static parent and image asset paths' ((Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static') -eq '/static' -and (Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static/images') -eq '/static/images' -and (Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static/images/products') -eq '/static/images/products' -and (Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static/factory-logos') -eq '/static/factory-logos')
 Add-Check 'Remote directory rejects unapproved sibling directories' (Test-Throws { Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'static/api' })
 Add-Check 'Remote directory rejects unrelated parent resources' (Test-Throws { Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath 'api' })
 Add-Check 'Remote directory rejects ERP paths' (Test-Throws { Join-ValidatedRemoteDirectory -RemoteRoot '/' -RelativePath '../api' })
