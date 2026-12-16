@@ -6,6 +6,7 @@ import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { fetchTripCompanies } from 'src/services/tripService';
 import { fetchTripSummary } from 'src/services/tripSummaryService';
+import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
 import TripSummaryView from './index';
 
 jest.mock('src/components/Page', () => {
@@ -20,6 +21,10 @@ jest.mock('src/services/tripService', () => ({
 }));
 jest.mock('src/services/tripSummaryService', () => ({
   fetchTripSummary: jest.fn()
+}));
+jest.mock('src/utils/tripSheetExport', () => ({
+  printSheet: jest.fn(),
+  downloadSheetExcel: jest.fn()
 }));
 
 const moduleInfo = {
@@ -133,5 +138,27 @@ describe('TripSummaryView', () => {
     expect(container.textContent).toContain('ออก 17:00');
     await clickText('1');
     expect(document.body.textContent).toContain('สแกน 07:20 · Driver A (KPN001)');
+  });
+
+  it('exports only the table on screen to PDF and Excel (2026-12-16)', async () => {
+    downloadSheetExcel.mockResolvedValue(undefined);
+    await render(['trip.read']);
+    await clickText('ส่งออก PDF');
+    const factorySheet = printSheet.mock.calls[0][0];
+    expect(factorySheet.title).toBe('ตารางสรุปเที่ยวรถรับ-ส่งพนักงาน ESSILOR');
+    expect(factorySheet.logoUrl).toMatch(/essilor\.jpg$/);
+    expect(factorySheet.dateText).toBe('รอบวันที่ 1 ธ.ค. 2569 – 31 ธ.ค. 2569');
+    expect(factorySheet.head.map((cell) => cell.text)).toEqual(['สาย', 'BE01', 'VE17', 'รวมเที่ยว']);
+    expect(factorySheet.rows[0].map((cell) => cell.text)).toEqual(['บางแสน', '2', '-', '2']);
+
+    await clickText('BE01');
+    await clickText('ส่งออก Excel');
+    await flush();
+    const vehicleSheet = downloadSheetExcel.mock.calls[0][0];
+    expect(vehicleSheet.title).toBe('ตารางแสดงเที่ยวของพนักงานขับรถ ESSILOR');
+    expect(vehicleSheet.facts).toContain('ทะเบียน 30-3201 ชบ');
+    expect(vehicleSheet.head[1]).toEqual({ text: '01', sub: 'อ.' });
+    expect(vehicleSheet.rows[vehicleSheet.rows.length - 1][0].text).toBe('รวม');
+    expect(vehicleSheet.fileName).toBe('สรุปเที่ยววิ่ง-ESSILOR-BE01-2026-12');
   });
 });

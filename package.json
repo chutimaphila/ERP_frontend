@@ -67,6 +67,7 @@
     "jss": "^10.1.1",
     "jss-rtl": "^0.3.0",
     "jwt-decode": "^2.2.0",
+    "leaflet": "1.9.4",
     "lodash": "^4.17.15",
     "moment": "^2.24.0",
     "notistack": "^0.9.9",

@@ -1,6 +1,6 @@
 /* global describe, expect, it */
 import {
-  bangkokToday, directionLabel, errorMessage, filterTrips,
+  bangkokToday, directionLabel, errorMessage, filterTrips, flagLabel,
   sortTrips, summarize, thaiDate, thaiDateTime, tripKey
 } from './tripRows';
 
@@ -68,5 +68,13 @@ describe('tripRows', () => {
     expect(filterTrips(list, 'missed')).toHaveLength(1);
     expect(tripKey(trip({}))).toBe('2026-12-10|S01|08:00|in');
     expect(tripKey(trip({ direction: 'out' }))).not.toBe(tripKey(trip({})));
+  });
+
+  it('words each scan warning', () => {
+    expect(flagLabel('away', trip({ location: { distanceM: 1500 } }))).toBe('สแกนห่างจากรถ 1,500 ม.');
+    expect(flagLabel('away', trip({ location: null }))).toBe('สแกนห่างจากรถเกิน 300 ม.');
+    expect(flagLabel('no_phone_location', trip({}))).toBe('ไม่มีตำแหน่งมือถือตอนสแกน');
+    expect(flagLabel('shared_code', trip({}))).toBe('รหัสนี้ใช้บน LINE หลายเครื่องใน 7 วัน');
+    expect(flagLabel('other', trip({}))).toBe('');
   });
 });

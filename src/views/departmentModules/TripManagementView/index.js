@@ -8,10 +8,7 @@ import {
   Card,
   CircularProgress,
   Container,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
+  IconButton,
   InputAdornment,
   ListSubheader,
   MenuItem,
@@ -25,6 +22,8 @@ import {
   Typography,
   makeStyles
 } from '@material-ui/core';
+import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
+import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
@@ -40,10 +39,19 @@ import {
 import {
   confirmTripForDriver, cutTrip, fetchTripCompanies, fetchTrips, tripErrorCode, unlockTrip
 } from 'src/services/tripService';
+import { factoryLogoPath } from 'src/utils/factoryLogos';
+import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
 import {
-  STATUS_COLORS, STATUS_LABELS, bangkokToday, directionLabel, errorMessage, filterTrips,
-  sortTrips, summarize, thaiDate, thaiDateTime, tripKey
+  bangkokToday, directionLabel, errorMessage, thaiDate, thaiDateTime, tripKey
 } from './tripRows';
+import {
+  CELL_STATES, STATE_COLORS, STATE_LABELS, cellNote, cellState, cellText, dayGrid, daySheet,
+  personShort, shiftDate, thaiLongDate
+} from './dayGrid';
+import SheetHeader from './SheetHeader';
+import TripPanel from './TripPanel';
+
+const SHEET_TITLE = 'เอกสารการรับ - ส่งพนักงานสำหรับพนักงานขับรถ';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -63,44 +71,79 @@ const useStyles = makeStyles((theme) => ({
   },
   factory: { minWidth: 220 },
   factorySearchHeader: { paddingTop: theme.spacing(1), paddingBottom: theme.spacing(1) },
-  summary: {
+  dateBar: { display: 'flex', alignItems: 'center' },
+  progress: {
     display: 'flex',
-    flexWrap: 'wrap',
-    marginTop: theme.spacing(2),
-    // margins instead of flex `gap`, which did not render here
-    '& > *': { margin: theme.spacing(0, 1, 1, 0) }
+    alignItems: 'center',
+    marginLeft: 'auto !important',
+    '& > *': { marginLeft: theme.spacing(1.5) }
   },
-  chip: {
-    border: '1px solid #D9E4EB',
-    borderRadius: 999,
-    padding: theme.spacing(0.5, 1.5),
-    fontSize: 14,
-    cursor: 'pointer',
-    backgroundColor: theme.palette.background.paper,
-    font: 'inherit'
-  },
-  chipActive: {
-    borderColor: theme.palette.primary.main,
-    color: theme.palette.primary.main,
-    fontWeight: 600
-  },
-  tableCard: { marginTop: theme.spacing(2) },
-  status: {
-    display: 'inline-block',
-    borderRadius: 999,
-    padding: theme.spacing(0.25, 1.25),
-    fontSize: 13,
-    fontWeight: 600,
-    whiteSpace: 'nowrap'
+  bar: {
+    width: 200,
+    height: 12,
+    borderRadius: 9,
+    background: '#E5E7EB',
+    overflow: 'hidden',
+    '& > div': { height: '100%', background: '#22C55E' }
   },
   muted: { color: theme.palette.text.secondary, fontSize: 13 },
-  removed: { opacity: 0.55 },
-  actions: {
+  sheet: { marginTop: theme.spacing(2), padding: theme.spacing(2) },
+  tools: {
     display: 'flex',
-    flexDirection: 'column',
-    gap: theme.spacing(0.5),
-    alignItems: 'flex-start'
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    margin: theme.spacing(1.5, 0, 1),
+    '& > *': { marginRight: theme.spacing(2) }
   },
+  legend: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    fontSize: 13,
+    flex: 1,
+    '& > span': { margin: theme.spacing(0.25, 2, 0.25, 0), whiteSpace: 'nowrap' }
+  },
+  swatch: {
+    display: 'inline-block',
+    width: 14,
+    height: 14,
+    borderRadius: 3,
+    border: '1px solid rgba(0,0,0,0.12)',
+    marginRight: 5,
+    verticalAlign: -2
+  },
+  table: {
+    '& th, & td': {
+      border: '1px solid #D9E4EB',
+      padding: theme.spacing(0.5, 0.75),
+      textAlign: 'center',
+      fontSize: 13
+    }
+  },
+  first: {
+    position: 'sticky',
+    left: 0,
+    zIndex: 1,
+    backgroundColor: theme.palette.background.paper,
+    textAlign: 'left !important',
+    whiteSpace: 'nowrap',
+    fontWeight: 600
+  },
+  head: { backgroundColor: '#F4F7F9', fontWeight: 600, color: theme.palette.primary.main },
+  sub: {
+    display: 'block', fontWeight: 400, color: theme.palette.text.secondary, fontSize: 12
+  },
+  cell: {
+    cursor: 'pointer',
+    minWidth: 92,
+    height: 54,
+    '&:hover': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+    '& small': { display: 'block', fontSize: 11 },
+    '& b': { fontWeight: 600, whiteSpace: 'nowrap' }
+  },
+  selected: { outline: `3px solid ${theme.palette.primary.main}`, outlineOffset: -3 },
+  none: { color: '#CBD5E1' },
+  total: { backgroundColor: '#F4F7F9', fontWeight: 700 },
+  full: { color: '#15803D' },
   empty: { padding: theme.spacing(4), textAlign: 'center' }
 }));
 
@@ -113,35 +156,25 @@ function useCsrfToken() {
   return currentUser && typeof currentUser.csrfToken === 'string' ? currentUser.csrfToken : null;
 }
 
-function StatusBadge({ trip }) {
-  const classes = useStyles();
-  if (trip.removedFromPlan) {
-    return <span className={classes.status} style={STATUS_COLORS.pending}>ถอดออกจากแผน</span>;
-  }
-  return (
-    <span className={classes.status} style={STATUS_COLORS[trip.status]}>
-      {STATUS_LABELS[trip.status]}
-    </span>
-  );
-}
+const ratio = ({ done, of }) => `${done}/${of}`;
 
-StatusBadge.propTypes = {
-  trip: PropTypes.shape({
-    removedFromPlan: PropTypes.bool,
-    status: PropTypes.string
-  }).isRequired
-};
-
+/**
+ * "จัดการเที่ยววิ่ง" (redesigned 2026-12-16): one day of a factory as a grid like the trip
+ * summary sheet, under the paper sheet's header. A cell's colour = whether the driver scanned the
+ * round. Tapping a cell opens its panel (details, map of the scan, unlock / confirm / cut).
+ * The grid exports to PDF and Excel.
+ */
 function TripManagementView({ module }) {
   const classes = useStyles();
   const isMountedRef = useIsMountedRef();
   const { user, profileReady } = useNavigationProfile();
   const csrfToken = useCsrfToken();
   const canRead = profileReady && canReadTrips(user);
-  const canUnlock = profileReady && canUnlockTrips(user) && csrfToken !== null;
-  // OP ยืนยันแทนคนขับ / ตัดเที่ยว (2026-12-14)
-  const canConfirm = profileReady && canConfirmTrips(user) && csrfToken !== null;
-  const canCut = profileReady && canCutTrips(user) && csrfToken !== null;
+  const allowedActions = {
+    unlock: profileReady && canUnlockTrips(user) && csrfToken !== null,
+    confirm: profileReady && canConfirmTrips(user) && csrfToken !== null,
+    cut: profileReady && canCutTrips(user) && csrfToken !== null
+  };
 
   const [companies, setCompanies] = useState([]);
   const [company, setCompany] = useState('');
@@ -152,15 +185,14 @@ function TripManagementView({ module }) {
   const [date, setDate] = useState(bangkokToday());
   const [today, setToday] = useState(bangkokToday());
   const [trips, setTrips] = useState([]);
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [loaded, setLoaded] = useState(null); // { company, date } of the rounds shown
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [target, setTarget] = useState(null);
-  const [mode, setMode] = useState('unlock'); // unlock · confirm · cut
-  const [reason, setReason] = useState('');
-  const [unlocking, setUnlocking] = useState(false);
-  const [unlockError, setUnlockError] = useState('');
+  const [selectedKey, setSelectedKey] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     if (!canRead) return;
@@ -183,10 +215,12 @@ function TripManagementView({ module }) {
       const result = await fetchTrips({ company, date });
       if (!isMountedRef.current) return;
       setTrips(result.trips);
+      setLoaded({ company, date: result.date || date });
       if (result.today) setToday(result.today);
     } catch (err) {
       if (isMountedRef.current) {
         setTrips([]);
+        setLoaded(null);
         setError(errorMessage(tripErrorCode(err)));
       }
     } finally {
@@ -198,39 +232,38 @@ function TripManagementView({ module }) {
     loadTrips();
   }, [loadTrips]);
 
-  const counts = useMemo(() => summarize(trips), [trips]);
-  const shown = useMemo(() => filterTrips(sortTrips(trips), statusFilter), [trips, statusFilter]);
+  const grid = useMemo(() => dayGrid(trips), [trips]);
+  const selected = selectedKey ? trips.find((trip) => tripKey(trip) === selectedKey) || null : null;
+  const logoUrl = loaded ? factoryLogoPath(loaded.company) : null;
+  const percent = grid.total.of ? Math.round((grid.total.done / grid.total.of) * 100) : 0;
 
-  const openAction = (trip, nextMode) => {
-    setMode(nextMode);
-    setTarget(trip);
-    setReason('');
-    setUnlockError('');
-  };
-  const reasonRequired = mode !== 'unlock';
-
-  const closeUnlock = () => {
-    if (!unlocking) setTarget(null);
+  const openTrip = (trip) => {
+    setSelectedKey(tripKey(trip));
+    setActionError('');
   };
 
-  const submitAction = async () => {
-    const allowed = { unlock: canUnlock, confirm: canConfirm, cut: canCut }[mode];
-    if (!target || !canRead || !allowed) return;
-    if (reasonRequired && reason.trim() === '') {
-      setUnlockError('กรุณาใส่เหตุผล');
+  const closePanel = () => {
+    if (!busy) setSelectedKey(null);
+  };
+
+  const submitAction = async (mode, reason) => {
+    const trip = selected;
+    if (!trip || !canRead || !allowedActions[mode]) return;
+    if (mode !== 'unlock' && reason.trim() === '') {
+      setActionError('กรุณาใส่เหตุผล');
       return;
     }
-    setUnlocking(true);
-    setUnlockError('');
+    setBusy(true);
+    setActionError('');
     const round = {
-      company,
-      date: target.date,
-      busNo: target.busNo,
-      roundTime: target.roundTime,
-      direction: target.direction,
+      company: loaded ? loaded.company : company,
+      date: trip.date,
+      busNo: trip.busNo,
+      roundTime: trip.roundTime,
+      direction: trip.direction,
       reason
     };
-    const name = `รอบ ${target.roundTime} ${directionLabel(target.direction)} รถ ${target.busNo}`;
+    const name = `รอบ ${trip.roundTime} ${directionLabel(trip.direction)} รถ ${trip.busNo}`;
     try {
       let message;
       if (mode === 'confirm') {
@@ -246,26 +279,56 @@ function TripManagementView({ module }) {
           + ` คนขับสแกนบัตรยืนยันได้ถึง ${thaiDateTime(result.until)} น.`;
       }
       if (!isMountedRef.current) return;
-      setTarget(null);
+      setSelectedKey(null);
       setNotice(message);
       loadTrips();
     } catch (err) {
-      if (isMountedRef.current) setUnlockError(errorMessage(tripErrorCode(err), err.message));
+      if (isMountedRef.current) setActionError(errorMessage(tripErrorCode(err), err.message));
     } finally {
-      if (isMountedRef.current) setUnlocking(false);
+      if (isMountedRef.current) setBusy(false);
     }
   };
 
-  const filterChip = (key, label, count) => (
-    <button
-      type="button"
-      key={key}
-      className={`${classes.chip} ${statusFilter === key ? classes.chipActive : ''}`}
-      onClick={() => setStatusFilter(key)}
-    >
-      {`${label} ${count}`}
-    </button>
-  );
+  const sheet = () => daySheet(grid, { company: loaded.company, date: loaded.date, logoUrl });
+
+  const exportPdf = () => {
+    if (loaded && grid.rounds.length) printSheet(sheet());
+  };
+
+  const exportExcel = async () => {
+    if (!loaded || !grid.rounds.length) return;
+    setExporting(true);
+    try {
+      await downloadSheetExcel(sheet());
+    } catch (err) {
+      if (isMountedRef.current) setError('ส่งออก Excel ไม่สำเร็จ ลองใหม่อีกครั้ง');
+    } finally {
+      if (isMountedRef.current) setExporting(false);
+    }
+  };
+
+  const gridCell = (round, bus) => {
+    const trip = grid.cell(round.key, bus.busNo);
+    if (!trip) return <TableCell key={bus.busNo} className={classes.none}>-</TableCell>;
+    const state = cellState(trip);
+    const note = cellNote(trip);
+    const flagged = (trip.flags || []).length > 0;
+    return (
+      <TableCell
+        key={bus.busNo}
+        className={`${classes.cell} ${selectedKey === tripKey(trip) ? classes.selected : ''}`}
+        style={STATE_COLORS[state]}
+        onClick={() => openTrip(trip)}
+        title={STATE_LABELS[state]}
+        data-state={state}
+      >
+        <small>{trip.route || 'ไม่ระบุสาย'}</small>
+        <b>{cellText(trip)}</b>
+        {flagged && <b title="มีคำเตือน แตะเพื่อดู">{' ⚠'}</b>}
+        {note && <small>{note}</small>}
+      </TableCell>
+    );
+  };
 
   return (
     <Page className={classes.root} title={module.title}>
@@ -331,24 +394,40 @@ function TripManagementView({ module }) {
                   <MenuItem key={name} value={name}>{name}</MenuItem>
                 ))}
               </TextField>
-              <TextField
-                type="date"
-                label="วันที่"
-                variant="outlined"
-                size="small"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-                InputLabelProps={{ shrink: true }}
-                inputProps={{ max: today }}
-              />
+              <div className={classes.dateBar}>
+                <IconButton size="small" aria-label="วันก่อนหน้า" onClick={() => setDate(shiftDate(date, -1))}>
+                  <ChevronLeftIcon />
+                </IconButton>
+                <TextField
+                  type="date"
+                  label="วันที่"
+                  variant="outlined"
+                  size="small"
+                  value={date}
+                  onChange={(event) => setDate(event.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  inputProps={{ max: today }}
+                />
+                <IconButton
+                  size="small"
+                  aria-label="วันถัดไป"
+                  disabled={date >= today}
+                  onClick={() => setDate(shiftDate(date, 1))}
+                >
+                  <ChevronRightIcon />
+                </IconButton>
+              </div>
               <Button variant="outlined" color="primary" onClick={loadTrips} disabled={loading || !company}>
                 โหลดใหม่
               </Button>
-              <Typography className={classes.muted}>
-                ปลดล็อกได้ทุกรอบที่ “ไม่ได้สแกน” ย้อนหลังกี่วันก็ได้
-                {' · คนขับต้องสแกนบัตรตัวเองภายใน 24 ชั่วโมง'}
-                {' · ยืนยันแทน / ตัดเที่ยว ได้เฉพาะวันในรอบบิลปัจจุบัน'}
-              </Typography>
+              {loaded && grid.total.of > 0 && (
+                <div className={classes.progress}>
+                  <Typography variant="body2">
+                    <strong>{`ยืนยันแล้ว ${grid.total.done} / ${grid.total.of} เที่ยว`}</strong>
+                  </Typography>
+                  <div className={classes.bar}><div style={{ width: `${percent}%` }} /></div>
+                </div>
+              )}
             </Card>
 
             {notice && (
@@ -358,193 +437,125 @@ function TripManagementView({ module }) {
               <Box mt={2}><Alert severity="error">{error}</Alert></Box>
             )}
 
-            <div className={classes.summary}>
-              {filterChip('ALL', 'ทั้งหมด', counts.total)}
-              {filterChip('confirmed', STATUS_LABELS.confirmed, counts.confirmed)}
-              {filterChip('missed', STATUS_LABELS.missed, counts.missed)}
-              {filterChip('unlocked', 'ปลดล็อกแล้ว', counts.unlocked)}
-              {filterChip('pending', STATUS_LABELS.pending, counts.pending)}
-              {filterChip('cut', 'ตัดเที่ยว', counts.cut)}
-            </div>
-
-            <Card className={classes.tableCard}>
+            <Card className={classes.sheet}>
               {loading && (
                 <div className={classes.empty}><CircularProgress size={28} /></div>
               )}
-              {!loading && shown.length === 0 && (
-                <div className={classes.empty}>
-                  <Typography className={classes.muted}>
-                    {company ? `ไม่มีรอบวิ่งของ ${company} วันที่ ${thaiDate(date)}` : 'เลือกโรงงาน'}
-                  </Typography>
-                </div>
-              )}
-              {!loading && shown.length > 0 && (
-                <TableContainer>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>รอบ</TableCell>
-                        <TableCell>รถ</TableCell>
-                        <TableCell>สายวิ่ง</TableCell>
-                        <TableCell>ออก → ถึง</TableCell>
-                        <TableCell align="right">ผู้โดยสาร</TableCell>
-                        <TableCell>สถานะ</TableCell>
-                        <TableCell>วันเวลาที่สแกน</TableCell>
-                        <TableCell>ตำแหน่ง ณ ที่สแกน</TableCell>
-                        <TableCell>จัดการ</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {shown.map((trip) => (
-                        <TableRow
-                          key={tripKey(trip)}
-                          className={trip.removedFromPlan ? classes.removed : undefined}
-                        >
-                          <TableCell>
-                            <strong>{trip.roundTime || '-'}</strong>
-                            <div className={classes.muted}>{directionLabel(trip.direction)}</div>
-                          </TableCell>
-                          <TableCell>{trip.busNo || '-'}</TableCell>
-                          <TableCell>{trip.route || '-'}</TableCell>
-                          <TableCell>
-                            {`${trip.out || '-'} → ${trip.arrive || '-'}`}
-                            <div className={classes.muted}>{`${trip.from || '-'} → ${trip.to || '-'}`}</div>
-                          </TableCell>
-                          <TableCell align="right">{trip.passengerCount === null ? '-' : trip.passengerCount}</TableCell>
-                          <TableCell className={classes.statusCell}>
-                            <StatusBadge trip={trip} />
-                            {trip.unlock && (
-                              <div className={classes.muted}>
-                                {`ปลดล็อกโดย ${trip.unlock.by || '-'} · ${thaiDateTime(trip.unlock.at)}`}
-                                {trip.unlock.active && ` · สแกนได้ถึง ${thaiDateTime(trip.unlock.until)}`}
-                                {trip.unlock.reason && <div>{`เหตุผล: ${trip.unlock.reason}`}</div>}
-                              </div>
-                            )}
-                            {trip.cut && (
-                              <div className={classes.muted}>
-                                {`ตัดโดย ${trip.cut.by || '-'} · ${thaiDateTime(trip.cut.at)}`}
-                                {trip.cut.reason && <div>{`เหตุผล: ${trip.cut.reason}`}</div>}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell className={classes.nowrap}>
-                            {/* วันและเวลาที่คนขับสแกนบัตรยืนยัน + คนที่สแกน (2026-12-14) */}
-                            {trip.confirmedAt ? `${thaiDateTime(trip.confirmedAt)} น.` : '-'}
-                            {/* OP ยืนยันแทนคนขับ (2026-12-14) */}
-                            {trip.opConfirm && (
-                              <div className={classes.muted}>
-                                {`OP ยืนยันแทนโดย ${trip.opConfirm.by || '-'}`}
-                                {trip.opConfirm.reason && <div>{`เหตุผล: ${trip.opConfirm.reason}`}</div>}
-                              </div>
-                            )}
-                            {trip.confirmedBy && (
-                              <div className={classes.muted}>
-                                {`${trip.confirmedBy.name || '-'} (${trip.confirmedBy.employeeCode || '-'})`}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {trip.location && trip.location.phone ? (
-                              <a
-                                href={`https://www.google.com/maps/search/?api=1&query=${trip.location.phone.lat},${trip.location.phone.lng}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                ดูตำแหน่ง ณ ที่สแกน
-                              </a>
-                            ) : '-'}
-                          </TableCell>
-                          <TableCell className={classes.nowrap}>
-                            {(trip.canUnlock && canUnlock) || (trip.canConfirm && canConfirm)
-                              || (trip.canCut && canCut) ? (
-                                <div className={classes.actions}>
-                                  {trip.canUnlock && canUnlock && (
-                                  <Button size="small" variant="contained" color="primary" onClick={() => openAction(trip, 'unlock')}>
-                                    ปลดล็อก
-                                  </Button>
-                                  )}
-                                  {trip.canConfirm && canConfirm && (
-                                  <Button size="small" variant="outlined" color="primary" onClick={() => openAction(trip, 'confirm')}>
-                                    ยืนยันแทน
-                                  </Button>
-                                  )}
-                                  {trip.canCut && canCut && (
-                                  <Button size="small" variant="outlined" onClick={() => openAction(trip, 'cut')}>
-                                    ตัดเที่ยว
-                                  </Button>
-                                  )}
-                                </div>
-                              ) : '-'}
-                          </TableCell>
-                        </TableRow>
+              {!loading && loaded && (
+                <>
+                  <SheetHeader
+                    company={loaded.company}
+                    logoUrl={logoUrl}
+                    title={SHEET_TITLE}
+                    dateText={thaiLongDate(loaded.date)}
+                  />
+                  <div className={classes.tools}>
+                    <div className={classes.legend}>
+                      {CELL_STATES.map((state) => (
+                        <span key={state}>
+                          <i
+                            className={classes.swatch}
+                            style={{ background: STATE_COLORS[state].background }}
+                          />
+                          {STATE_LABELS[state]}
+                        </span>
                       ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
+                      <span className={classes.muted}>
+                        - = ไม่มีรอบ · ⚠ = มีคำเตือน · แตะช่องเพื่อดูรายละเอียด / จัดการ
+                      </span>
+                    </div>
+                    <Button variant="outlined" size="small" onClick={exportPdf} disabled={!grid.rounds.length}>
+                      ส่งออก PDF
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      onClick={exportExcel}
+                      disabled={!grid.rounds.length || exporting}
+                    >
+                      {exporting ? 'กำลังสร้างไฟล์…' : 'ส่งออก Excel'}
+                    </Button>
+                  </div>
+                  {grid.rounds.length === 0 ? (
+                    <div className={classes.empty}>
+                      <Typography className={classes.muted}>
+                        {`ไม่มีรอบวิ่งของ ${loaded.company} วันที่ ${thaiDate(loaded.date)}`}
+                      </Typography>
+                    </div>
+                  ) : (
+                    <TableContainer>
+                      <Table size="small" className={classes.table}>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell className={`${classes.first} ${classes.head}`}>รอบเวลา</TableCell>
+                            {grid.buses.map((bus) => (
+                              <TableCell key={bus.busNo} className={classes.head}>
+                                {bus.busNo}
+                                <span className={classes.sub}>{personShort(bus.driver) || '-'}</span>
+                              </TableCell>
+                            ))}
+                            <TableCell className={classes.total}>ยืนยันแล้ว</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {grid.rounds.map((round) => (
+                            <TableRow key={round.key}>
+                              <TableCell className={classes.first}>{round.label}</TableCell>
+                              {grid.buses.map((bus) => gridCell(round, bus))}
+                              <TableCell className={classes.total}>
+                                {ratio(grid.rowTotal(round.key))}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                          <TableRow>
+                            <TableCell className={`${classes.first} ${classes.total}`}>ยืนยันแล้ว</TableCell>
+                            {grid.buses.map((bus) => {
+                              const sum = grid.busTotal(bus.busNo);
+                              return (
+                                <TableCell
+                                  key={bus.busNo}
+                                  className={`${classes.total} ${sum.of && sum.done === sum.of ? classes.full : ''}`}
+                                >
+                                  {ratio(sum)}
+                                </TableCell>
+                              );
+                            })}
+                            <TableCell className={classes.total}>{ratio(grid.total)}</TableCell>
+                          </TableRow>
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  )}
+                  <Box mt={1}>
+                    <Typography className={classes.muted}>
+                      ยืนยันแล้ว = คนขับสแกนบัตร หรือ OP ยืนยันแทน · เที่ยวที่ตัดไม่นับ
+                      {' · ปลดล็อกได้ทุกรอบที่ “ไม่ได้สแกน” · ยืนยันแทน / ตัดเที่ยว ได้เฉพาะวันในรอบบิลปัจจุบัน'}
+                    </Typography>
+                  </Box>
+                </>
+              )}
+              {!loading && !loaded && !error && (
+                <div className={classes.empty}>
+                  <Typography className={classes.muted}>เลือกโรงงาน</Typography>
+                </div>
               )}
             </Card>
           </>
         )}
 
-        <Dialog open={target !== null} onClose={closeUnlock} maxWidth="sm" fullWidth>
-          <DialogTitle>
-            {{ unlock: 'ปลดล็อกให้คนขับสแกนยืนยันใหม่', confirm: 'ยืนยันเที่ยวแทนคนขับ', cut: 'ตัดเที่ยว (ไม่นับเที่ยวนี้)' }[mode]}
-          </DialogTitle>
-          {target && (
-            <DialogContent>
-              <Typography gutterBottom>
-                {`รอบ ${target.roundTime} ${directionLabel(target.direction)} · รถ ${target.busNo} · วันที่ ${thaiDate(target.date)}`}
-              </Typography>
-              <Typography gutterBottom>
-                {`คนขับ: ${target.driver ? `${target.driver.name || '-'} (${target.driver.employeeCode || '-'})` : 'ยังไม่มีคนขับผูกรถตอนเวลารอบ'}`}
-              </Typography>
-              {mode === 'unlock' && (
-                <Typography className={classes.muted} gutterBottom>
-                  {target.driver
-                    ? 'OP ไม่ได้ยืนยันแทน: ระบบจะเปิดรอบนี้ให้คนขับคนนี้ (เข้าแอปจากเครื่องไหนก็ได้) สแกนบัตรพนักงานของตัวเองได้อีกครั้งภายใน 24 ชั่วโมง'
-                    : 'OP ไม่ได้ยืนยันแทน: คนขับที่ผูกรถคันนี้อยู่ จะเห็นรอบนี้และสแกนบัตรพนักงานของตัวเองยืนยันได้ภายใน 24 ชั่วโมง'}
-                </Typography>
-              )}
-              {mode === 'confirm' && (
-                <Typography className={classes.muted} gutterBottom>
-                  {target.driver
-                    ? 'ใช้เมื่อคนขับสแกนไม่ได้ เช่น มือถือพัง · เที่ยวนี้จะนับให้คนขับคนนี้ คนขับเห็นในใบงานว่า “OP ยืนยันแทน”'
-                    : 'ยังไม่มีคนขับผูกรถตอนเวลารอบ · เที่ยวนี้จะนับตามรถ ไม่เข้ายอดของคนขับคนไหน'}
-                </Typography>
-              )}
-              {mode === 'cut' && (
-                <Alert severity="warning">
-                  รถวิ่งจริง แต่ไม่นับเที่ยวนี้ในรอบบิล · ตัดแล้วยกเลิกไม่ได้
-                  {' · คนขับจะเห็นป้าย “OP ตัดเที่ยวนี้” พร้อมเหตุผล'}
-                </Alert>
-              )}
-              <TextField
-                label={reasonRequired ? 'เหตุผล (บังคับ)' : 'เหตุผล (ไม่บังคับ)'}
-                required={reasonRequired}
-                variant="outlined"
-                fullWidth
-                multiline
-                rows={2}
-                margin="normal"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                inputProps={{ maxLength: 255 }}
-              />
-              {unlockError && <Alert severity="error">{unlockError}</Alert>}
-            </DialogContent>
-          )}
-          <DialogActions>
-            <Button onClick={closeUnlock} disabled={unlocking}>ยกเลิก</Button>
-            <Button
-              onClick={submitAction}
-              color="primary"
-              variant="contained"
-              disabled={unlocking || (reasonRequired && reason.trim() === '')}
-            >
-              {unlocking ? 'กำลังบันทึก…' : { unlock: 'ปลดล็อก', confirm: 'ยืนยันแทน', cut: 'ตัดเที่ยว' }[mode]}
-            </Button>
-          </DialogActions>
-        </Dialog>
+        <TripPanel
+          trip={selected}
+          company={loaded ? loaded.company : company}
+          allowed={{
+            unlock: Boolean(selected && selected.canUnlock && allowedActions.unlock),
+            confirm: Boolean(selected && selected.canConfirm && allowedActions.confirm),
+            cut: Boolean(selected && selected.canCut && allowedActions.cut)
+          }}
+          busy={busy}
+          error={actionError}
+          onClose={closePanel}
+          onSubmit={submitAction}
+        />
       </Container>
     </Page>
   );

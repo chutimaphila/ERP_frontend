@@ -36,11 +36,14 @@ import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { canReadTrips } from 'src/utils/permissions';
 import { fetchTripCompanies, tripErrorCode } from 'src/services/tripService';
 import { fetchTripSummary } from 'src/services/tripSummaryService';
+import { factoryLogoPath } from 'src/utils/factoryLogos';
+import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
 import { bangkokToday, errorMessage } from '../TripManagementView/tripRows';
 import {
   STATUS_TEXT, daysOf, factoryTable, monthPeriod, periodLabel, roundTable, tripDetail,
   vehicleTable
 } from './summaryTables';
+import summarySheet from './summarySheet';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -64,6 +67,13 @@ const useStyles = makeStyles((theme) => ({
   breadcrumbs: { marginTop: theme.spacing(2) },
   sheet: { marginTop: theme.spacing(2) },
   sheetHead: { padding: theme.spacing(2) },
+  sheetTop: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    '& > div > *': { marginLeft: theme.spacing(1) }
+  },
   sheetFacts: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -349,6 +359,7 @@ function TripSummaryView({ module }) {
   const [busNo, setBusNo] = useState(null);
   const [route, setRoute] = useState(null);
   const [cell, setCell] = useState(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     if (!canRead) return;
@@ -419,6 +430,41 @@ function TripSummaryView({ module }) {
   const driversText = vehicle && vehicle.drivers.length
     ? vehicle.drivers.map(personText).join(', ')
     : '-';
+
+  /** The table on screen as an export sheet (2026-12-16): only the level being looked at. */
+  const exportSheet = () => {
+    let level = 'factory';
+    let table = factory;
+    if (rounds) {
+      level = 'round';
+      table = rounds;
+    } else if (vehicle) {
+      level = 'vehicle';
+      table = vehicle;
+    }
+    const facts = vehicle ? [`พนักงานขับรถ ${driversText}`, `ทะเบียน ${plateText(bus)}`, `เบอร์รถ ${busNo}`] : [];
+    return summarySheet({
+      level,
+      table,
+      company,
+      title: sheetTitle,
+      periodText: `รอบวันที่ ${periodLabel(summary.from, summary.to)}`,
+      facts,
+      logoUrl: factoryLogoPath(company),
+      fileName: ['สรุปเที่ยววิ่ง', company, busNo, route, summary.from.slice(0, 7)].filter(Boolean).join('-')
+    });
+  };
+
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      await downloadSheetExcel(exportSheet());
+    } catch (err) {
+      if (isMountedRef.current) setError('ส่งออก Excel ไม่สำเร็จ ลองใหม่อีกครั้ง');
+    } finally {
+      if (isMountedRef.current) setExporting(false);
+    }
+  };
 
   let sheet = null;
   if (rounds) {
@@ -559,7 +605,19 @@ function TripSummaryView({ module }) {
               {!loading && summary && (
                 <>
                   <div className={classes.sheetHead}>
-                    <Typography variant="h5">{sheetTitle}</Typography>
+                    <div className={classes.sheetTop}>
+                      <Typography variant="h5">{sheetTitle}</Typography>
+                      {hasRoutes && (
+                        <div>
+                          <Button variant="outlined" size="small" onClick={() => printSheet(exportSheet())}>
+                            ส่งออก PDF
+                          </Button>
+                          <Button variant="outlined" size="small" onClick={exportExcel} disabled={exporting}>
+                            {exporting ? 'กำลังสร้างไฟล์…' : 'ส่งออก Excel'}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                     <div className={classes.sheetFacts}>
                       <Typography variant="body2">
                         {`รอบวันที่ ${periodLabel(summary.from, summary.to)}`}

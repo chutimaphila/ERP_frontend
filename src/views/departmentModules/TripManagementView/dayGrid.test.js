@@ -1,0 +1,89 @@
+/* global describe, expect, it */
+import {
+  cellNote, cellState, cellText, dayGrid, daySheet, shiftDate, thaiLongDate
+} from './dayGrid';
+
+const trip = (busNo, roundTime, direction, status, more = {}) => ({
+  date: '2026-12-15',
+  busNo,
+  roundTime,
+  direction,
+  status,
+  route: `สาย ${busNo}`,
+  removedFromPlan: false,
+  driver: null,
+  confirmedBy: null,
+  flags: [],
+  ...more
+});
+
+describe('dayGrid', () => {
+  it('writes the date like the paper sheet', () => {
+    expect(thaiLongDate('2026-12-15')).toBe('วันอังคาร ที่ 15 ธันวาคม 2569');
+    expect(thaiLongDate('2027-01-01')).toBe('วันศุกร์ ที่ 1 มกราคม 2570');
+    expect(thaiLongDate('nope')).toBe('-');
+  });
+
+  it('moves a day back and forth across months', () => {
+    expect(shiftDate('2026-12-01', -1)).toBe('2026-11-30');
+    expect(shiftDate('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('gives each round its state, text and note', () => {
+    expect(cellState(trip('A1', '06:30', 'in', 'confirmed'))).toBe('scanned');
+    expect(cellText(trip('A1', '06:30', 'in', 'confirmed', { confirmedAtThai: '05:12' }))).toBe('✓ 05:12');
+    const op = trip('A1', '06:30', 'in', 'confirmed', { opConfirm: { reason: 'มือถือพัง' } });
+    expect(cellState(op)).toBe('op');
+    expect(cellNote(op)).toBe('มือถือพัง');
+    expect(cellState(trip('A1', '06:30', 'in', 'pending'))).toBe('waiting');
+    expect(cellState(trip('A1', '06:30', 'in', 'unlocked'))).toBe('unlocked');
+    expect(cellState(trip('A1', '06:30', 'in', 'missed'))).toBe('missed');
+    expect(cellState(trip('A1', '06:30', 'in', 'cut'))).toBe('cut');
+    expect(cellState(trip('A1', '06:30', 'in', 'missed', { removedFromPlan: true }))).toBe('removed');
+  });
+
+  it('lays rounds × vehicles with totals that skip cut and removed rounds', () => {
+    const grid = dayGrid([
+      trip('A10', '17:00', 'out', 'missed', { driver: { name: 'Later' } }),
+      trip('A2', '06:30', 'in', 'confirmed', { confirmedBy: { name: 'Scanner' }, driver: { name: 'Holder' } }),
+      trip('A10', '06:30', 'in', 'confirmed', { opConfirm: { reason: 'x' }, driver: { name: 'First' } }),
+      trip('A2', '17:00', 'out', 'cut'),
+      trip('A2', '06:30', 'out', 'pending'),
+      trip('A10', '08:00', 'in', 'missed', { removedFromPlan: true })
+    ]);
+    expect(grid.rounds.map((round) => round.label)).toEqual(['เข้า 06:30', 'ออก 06:30', 'เข้า 08:00', 'ออก 17:00']);
+    expect(grid.buses.map((bus) => bus.busNo)).toEqual(['A2', 'A10']);
+    expect(grid.buses[0].driver).toEqual({ name: 'Scanner' });
+    expect(grid.buses[1].driver).toEqual({ name: 'Later' }); // the latest round's driver
+    expect(grid.cell('in|06:30', 'A2').status).toBe('confirmed');
+    expect(grid.cell('in|06:30', 'A99')).toBeNull();
+    expect(grid.rowTotal('in|06:30')).toEqual({ done: 2, of: 2 });
+    expect(grid.rowTotal('out|17:00')).toEqual({ done: 0, of: 1 });
+    expect(grid.busTotal('A2')).toEqual({ done: 1, of: 2 });
+    expect(grid.total).toEqual({ done: 2, of: 4 });
+  });
+
+  it('keeps a round still in the plan over a removed one in the same cell', () => {
+    const grid = dayGrid([
+      trip('A1', '06:30', 'in', 'missed', { removedFromPlan: true }),
+      trip('A1', '06:30', 'in', 'confirmed')
+    ]);
+    expect(grid.cell('in|06:30', 'A1').status).toBe('confirmed');
+  });
+
+  it('turns the grid into an export sheet with the same colours and totals', () => {
+    const grid = dayGrid([
+      trip('A1', '06:30', 'in', 'confirmed', { confirmedAtThai: '05:12', flags: ['away'] }),
+      trip('A2', '06:30', 'in', 'missed')
+    ]);
+    const sheet = daySheet(grid, { company: 'AFT', date: '2026-12-15', logoUrl: '/x.png' });
+    expect(sheet.fileName).toBe('เที่ยววิ่ง-AFT-2026-12-15');
+    expect(sheet.dateText).toBe('วันอังคาร ที่ 15 ธันวาคม 2569');
+    expect(sheet.head.map((cell) => cell.text)).toEqual(['รอบเวลา', 'A1', 'A2', 'ยืนยันแล้ว']);
+    expect(sheet.rows[0][1]).toMatchObject({ sub: 'สาย A1', text: '✓ 05:12 ⚠', background: '#BBF7D0' });
+    expect(sheet.rows[0][2]).toMatchObject({ text: '✕ ไม่ได้สแกน', background: '#FECACA' });
+    expect(sheet.rows[0][3]).toMatchObject({ text: '1/2', total: true });
+    expect(sheet.rows[1].map((cell) => cell.text)).toEqual(['ยืนยันแล้ว', '1/1', '0/1', '1/2']);
+    expect(sheet.legend).toHaveLength(6);
+  });
+});
