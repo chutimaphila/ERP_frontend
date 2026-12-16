@@ -20,10 +20,18 @@ import ExportReportModal, {
   DRIVER_EXPORT_COLUMNS,
   DRIVER_EXPORT_PROFILE_COLUMNS
 } from '../../../components/ExportReportModal';
-import { fetchDrivers as fetchDriversApi } from '../../../services/driverService';
+import {
+  fetchDrivers as fetchDriversApi,
+  getDriverByCode,
+  getDriverEmployeeDocument,
+  getDriverHealthCheckDocument,
+  getDriverProfileImage
+} from '../../../services/driverService';
+import DriverHistoryDocumentDialog from '../DriverDetailView/DriverHistoryDocumentDialog';
 import Header from './Header';
 import Results from './Results';
 import {
+  DRIVER_DOCUMENT_COLUMNS,
   buildCustomerOptions,
   isCompleteDriverDataset,
   matchesDriverKeyword,
@@ -41,6 +49,14 @@ const useStyles = makeStyles((theme) => ({
     marginTop: theme.spacing(2)
   }
 }));
+
+function documentErrorMessage(error) {
+  const statusCode = error.response ? error.response.status : error.status;
+  if (statusCode === 401 || statusCode === 403) return 'ไม่มีสิทธิ์เข้าถึงเอกสารนี้';
+  if (statusCode === 503) return 'บริการเอกสารยังไม่พร้อมใช้งาน';
+  if (statusCode === 404) return 'ไม่พบหรือไม่สามารถเรียกเอกสารได้';
+  return 'ไม่สามารถเชื่อมต่อบริการเอกสารได้';
+}
 
 const INITIAL_FILTERS = {
   query: '',
@@ -70,6 +86,99 @@ function DriverListView() {
   const [errorMessage, setErrorMessage] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const syncInProgressRef = useRef(false);
+  const [documentLoading, setDocumentLoading] = useState('');
+  const [documentError, setDocumentError] = useState('');
+  const [historyDocument, setHistoryDocument] = useState(null);
+  const documentRequestRef = useRef('');
+  const documentUrlsRef = useRef([]);
+  const photoUrlRef = useRef('');
+
+  const closeHistoryDocument = useCallback(() => {
+    if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+    photoUrlRef.current = '';
+    setHistoryDocument(null);
+  }, []);
+
+  // Drop any open sensitive document as soon as access is lost.
+  useEffect(() => {
+    if (canReadSensitive) return;
+    closeHistoryDocument();
+  }, [canReadSensitive, closeHistoryDocument]);
+
+  // Tabs may still show these blobs, so they are released only when the registry unmounts.
+  useEffect(() => () => {
+    documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+  }, []);
+
+  // Runs `load` after a fresh sensitive-permission check; one request at a time.
+  const runDocumentRequest = async (key, load) => {
+    if (documentRequestRef.current) return;
+    documentRequestRef.current = key;
+    setDocumentLoading(key);
+    setDocumentError('');
+    try {
+      const freshProfile = await refreshPermissions();
+      if (!freshProfile || !canReadSensitiveDriverInformation(freshProfile)) {
+        throw Object.assign(new Error('forbidden'), { status: 403 });
+      }
+      const revision = getProfileRevision();
+      await load(() => isMountedRef.current
+        && getProfileRevision() === revision
+        && canReadSensitiveDriverInformation(getCurrentProfile()));
+    } catch (error) {
+      if (isMountedRef.current) setDocumentError(documentErrorMessage(error));
+    } finally {
+      documentRequestRef.current = '';
+      if (isMountedRef.current) setDocumentLoading('');
+    }
+  };
+
+  const handleOpenDocument = async (driver, type) => {
+    if (documentRequestRef.current) return;
+    // Open the tab inside the click; Safari blocks window.open after an await.
+    const tab = window.open('', '_blank');
+    if (!tab) {
+      setDocumentError('เบราว์เซอร์บล็อกการเปิดแท็บใหม่ กรุณาอนุญาตป๊อปอัปแล้วลองอีกครั้ง');
+      return;
+    }
+    tab.opener = null;
+    let opened = false;
+    await runDocumentRequest(`${driver.CODE}:${type}`, async (stillAllowed) => {
+      const { field } = DRIVER_DOCUMENT_COLUMNS.find((column) => column.type === type);
+      const blob = type === 'health'
+        ? await getDriverHealthCheckDocument(driver[field])
+        : await getDriverEmployeeDocument(driver[field], type);
+      if (!stillAllowed() || tab.closed) return;
+      const url = URL.createObjectURL(blob);
+      documentUrlsRef.current.push(url);
+      tab.location.href = url;
+      opened = true;
+    });
+    if (!opened && !tab.closed) tab.close();
+  };
+
+  const handleOpenHistory = (driver) => runDocumentRequest(
+    `${driver.CODE}:history`,
+    async (stillAllowed) => {
+      const detail = await getDriverByCode(driver.CODE);
+      let photoUrl = '';
+      if (detail.PROFILEIMAGE_NAME) {
+        try {
+          photoUrl = URL.createObjectURL(await getDriverProfileImage(detail.PROFILEIMAGE_NAME));
+        } catch {
+          photoUrl = '';
+        }
+      }
+      if (!stillAllowed()) {
+        if (photoUrl) URL.revokeObjectURL(photoUrl);
+        return;
+      }
+      closeHistoryDocument();
+      photoUrlRef.current = photoUrl;
+      setHistoryDocument({ driver: detail, photoUrl });
+    }
+  );
 
   const loadDrivers = useCallback(async (showProgress = false) => {
     if (!isMountedRef.current || syncInProgressRef.current) return;
@@ -82,7 +191,8 @@ function DriverListView() {
       const result = await fetchDriversApi({
         keyword: '',
         page: 1,
-        limit: 1000
+        limit: 1000,
+        includeDocumentReferences: true
       });
       let list = [];
       if (Array.isArray(result)) {
@@ -280,6 +390,12 @@ function DriverListView() {
           </Box>
         )}
 
+        {documentError && (
+          <Box className={classes.alertBox}>
+            <Alert severity="warning" onClose={() => setDocumentError('')}>{documentError}</Alert>
+          </Box>
+        )}
+
         {!datasetComplete && filters.query.trim() && (
           <Box className={classes.alertBox}>
             <Alert severity="info">
@@ -310,6 +426,10 @@ function DriverListView() {
               selectedIds={selectedIds}
               onSelectOne={handleSelectOne}
               onSelectAll={setSelectedIds}
+              canReadSensitive={canReadSensitive}
+              documentLoading={documentLoading}
+              onOpenDocument={handleOpenDocument}
+              onOpenHistory={handleOpenHistory}
             />
           )}
         </Box>
@@ -323,6 +443,15 @@ function DriverListView() {
           onConfirmExport={handleConfirmExport}
           canReadSensitive={canReadSensitive}
         />
+        )}
+
+        {canReadSensitive && (
+          <DriverHistoryDocumentDialog
+            open={Boolean(historyDocument)}
+            driver={historyDocument ? historyDocument.driver : null}
+            photoUrl={historyDocument ? historyDocument.photoUrl : ''}
+            onClose={closeHistoryDocument}
+          />
         )}
       </Container>
     </Page>

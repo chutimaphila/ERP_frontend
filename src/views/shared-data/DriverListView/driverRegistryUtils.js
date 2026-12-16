@@ -101,3 +101,20 @@ export function sortDriversByVehicleNumber(drivers = [], direction = 'asc') {
     return String(left.EMPLOYEE_CODE || '').localeCompare(String(right.EMPLOYEE_CODE || ''));
   });
 }
+
+// Document columns shown only with driver.sensitive.read; `field` holds the file reference.
+export const DRIVER_DOCUMENT_COLUMNS = [
+  { type: 'history', label: 'เอกสารพนักงาน', title: 'เอกสารประวัติผู้ประจำรถ' },
+  {
+    type: 'idcard', label: 'เอกสารบัตรปชช.', title: 'บัตรประชาชน', field: 'IDCARD_NAME'
+  },
+  {
+    type: 'drivinglicense', label: 'เอกสารใบขับขี่', title: 'ใบขับขี่', field: 'DRIVINGLICENSE_NAME'
+  },
+  {
+    type: 'health', label: 'เอกสารใบตรวจสุขภาพ', title: 'ใบตรวจสุขภาพ', field: 'HEALTHCHECKUP_NAME'
+  },
+  {
+    type: 'criminalrecord', label: 'เอกสารประวัติอาชญากรรม', title: 'ประวัติอาชญากรรม', field: 'CRIMINALRECORD_NAME'
+  }
+];

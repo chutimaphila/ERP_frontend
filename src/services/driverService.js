@@ -48,7 +48,11 @@ export function buildDriverAddress(item = {}) {
 
 export function normalizeDriver(
   item = {},
-  { includeProfileDetails = false, includeExportDetails = false } = {}
+  {
+    includeProfileDetails = false,
+    includeExportDetails = false,
+    includeDocumentReferences = false
+  } = {}
 ) {
   const source = item && typeof item === 'object' ? item : {};
   const code = source.CODE;
@@ -135,6 +139,14 @@ export function normalizeDriver(
     PROFILEIMAGE_NAME: source.PROFILEIMAGE_NAME ?? null
   } : {};
 
+  // File references only; the Backend omits them for users without driver.sensitive.read.
+  const documentReferences = includeDocumentReferences ? {
+    IDCARD_NAME: source.IDCARD_NAME ?? null,
+    DRIVINGLICENSE_NAME: source.DRIVINGLICENSE_NAME ?? null,
+    HEALTHCHECKUP_NAME: source.HEALTHCHECKUP_NAME ?? null,
+    CRIMINALRECORD_NAME: source.CRIMINALRECORD_NAME ?? null
+  } : {};
+
   const exportDetails = includeExportDetails ? {
     EnglishTitlename: source.EnglishTitlename ?? null,
     EnglishFirstname: source.EnglishFirstname ?? null,
@@ -161,6 +173,7 @@ export function normalizeDriver(
 
   return {
     ...normalized,
+    ...documentReferences,
     ...exportDetails,
     ...profileDetails,
     FULL_NAME: buildFullName(normalized)
@@ -196,7 +209,8 @@ export async function fetchDrivers(params = {}) {
 
   return {
     drivers: rawList.map((item) => normalizeDriver(item, {
-      includeExportDetails: params.includeExportDetails === true
+      includeExportDetails: params.includeExportDetails === true,
+      includeDocumentReferences: params.includeDocumentReferences === true
     })),
     pagination: payload?.pagination || null
   };

@@ -6,6 +6,7 @@ import {
   Box,
   Card,
   Checkbox,
+  CircularProgress,
   Divider,
   Hidden,
   IconButton,
@@ -19,11 +20,12 @@ import {
   Typography,
   makeStyles
 } from '@material-ui/core';
-import { Eye as EyeIcon } from 'react-feather';
+import { Download as DownloadIcon, Eye as EyeIcon } from 'react-feather';
 import { evaluateLicense, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { buildFullName } from '../../../services/driverService';
 import FilterBar from './FilterBar';
+import { DRIVER_DOCUMENT_COLUMNS } from './driverRegistryUtils';
 
 const vehicleKeys = new WeakMap();
 let nextVehicleKey = 0;
@@ -115,6 +117,10 @@ const useStyles = makeStyles((theme) => ({
     lineHeight: 1.25,
     overflowWrap: 'anywhere'
   },
+  documentHeaderLine: {
+    display: 'block',
+    whiteSpace: 'nowrap'
+  },
   mobileVehicleList: {
     display: 'flex',
     flexDirection: 'column',
@@ -162,6 +168,10 @@ function Results({
   sortDirection,
   canSortByVehicle,
   onToggleVehicleSort,
+  canReadSensitive,
+  documentLoading,
+  onOpenDocument,
+  onOpenHistory,
   ...rest
 }) {
   const classes = useStyles();
@@ -187,6 +197,32 @@ function Results({
       </Box>
     ))
   );
+
+  const renderDocumentButton = (driver, column) => {
+    const isHistory = column.type === 'history';
+    const unavailable = !isHistory && !String(driver[column.field] || '').trim();
+    let title = isHistory ? `ออก${column.title}` : `ดู${column.title}`;
+    if (unavailable) title = `ไม่มี${column.title}ในระบบ`;
+    let icon = isHistory ? <DownloadIcon size={18} /> : <EyeIcon size={18} />;
+    if (documentLoading === `${driver.CODE}:${column.type}`) icon = <CircularProgress size={18} />;
+    return (
+      <Tooltip title={title} key={column.type}>
+        <span>
+          <IconButton
+            size="small"
+            color="primary"
+            aria-label={`${title} ${driver.EMPLOYEE_CODE}`}
+            disabled={!driver.CODE || unavailable || Boolean(documentLoading)}
+            onClick={() => (isHistory
+              ? onOpenHistory(driver)
+              : onOpenDocument(driver, column.type))}
+          >
+            {icon}
+          </IconButton>
+        </span>
+      </Tooltip>
+    );
+  };
 
   useEffect(() => {
     setPage(0);
@@ -249,6 +285,15 @@ function Results({
                 <TableCell>ตรวจสุขภาพล่าสุด</TableCell>
                 <TableCell>บริษัทวิ่งงาน</TableCell>
                 <TableCell>อัปเดตล่าสุด</TableCell>
+                {canReadSensitive && DRIVER_DOCUMENT_COLUMNS.map((column) => (
+                  <TableCell align="center" key={column.type}>
+                    {/* Two unbreakable lines so narrow columns never split a word. */}
+                    <span className={classes.documentHeaderLine}>เอกสาร</span>
+                    <span className={classes.documentHeaderLine}>
+                      {column.label.replace(/^เอกสาร/, '')}
+                    </span>
+                  </TableCell>
+                ))}
                 <TableCell align="right">จัดการ</TableCell>
               </TableRow>
             </TableHead>
@@ -256,7 +301,7 @@ function Results({
             <TableBody>
               {paginatedDrivers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={10} align="center">
+                  <TableCell colSpan={canReadSensitive ? 15 : 10} align="center">
                     <Box py={4}>
                       <Typography variant="body2" color="textSecondary">
                         ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่เลือก
@@ -349,6 +394,12 @@ function Results({
                         </Typography>
                       </TableCell>
 
+                      {canReadSensitive && DRIVER_DOCUMENT_COLUMNS.map((column) => (
+                        <TableCell align="center" key={column.type}>
+                          {renderDocumentButton(driver, column)}
+                        </TableCell>
+                      ))}
+
                       <TableCell align="right">
                         <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
                           <IconButton
@@ -420,7 +471,11 @@ function Results({
               ['วันหมดอายุใบขับขี่', <ExpiryBadge status={license} />],
               ['ตรวจสุขภาพล่าสุด', displayDate(driver.HEALTHCHECKUP_DATE)],
               ['ลูกค้า / โรงงาน', customerName],
-              ['อัปเดตล่าสุด', displayDate(driver.UDATE)]
+              ['อัปเดตล่าสุด', displayDate(driver.UDATE)],
+              ...(canReadSensitive ? DRIVER_DOCUMENT_COLUMNS.map((column) => [
+                column.label,
+                renderDocumentButton(driver, column)
+              ]) : [])
             ];
 
             return (
@@ -508,7 +563,11 @@ Results.propTypes = {
   onResetFilters: PropTypes.func.isRequired,
   sortDirection: PropTypes.oneOf([null, 'asc', 'desc']),
   canSortByVehicle: PropTypes.bool,
-  onToggleVehicleSort: PropTypes.func
+  onToggleVehicleSort: PropTypes.func,
+  canReadSensitive: PropTypes.bool,
+  documentLoading: PropTypes.string,
+  onOpenDocument: PropTypes.func,
+  onOpenHistory: PropTypes.func
 };
 
 export default Results;
