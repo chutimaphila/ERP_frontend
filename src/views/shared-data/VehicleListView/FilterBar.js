@@ -231,7 +231,7 @@ function FilterBar({
     || filters.customer !== 'ALL'
     || filters.gps !== 'ALL'
     || filters.taxStatus !== 'ALL' || Boolean(filters.vehicleType)
-    || Boolean(filters.sort) || (filters.actStatus || 'ALL') !== 'ALL'
+    || (filters.sort || 'asc') !== 'asc' || (filters.actStatus || 'ALL') !== 'ALL'
     || (filters.insuranceStatus || 'ALL') !== 'ALL';
 
   return (

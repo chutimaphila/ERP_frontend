@@ -82,7 +82,8 @@ function DriverListView() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [isSyncing, setIsSyncing] = useState(false);
   const [datasetComplete, setDatasetComplete] = useState(false);
-  const [vehicleSortDirection, setVehicleSortDirection] = useState(null);
+  // Vehicle-number ascending is the default view; reset returns to it.
+  const [vehicleSortDirection, setVehicleSortDirection] = useState('asc');
   const [errorMessage, setErrorMessage] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const syncInProgressRef = useRef(false);
@@ -240,7 +241,7 @@ function DriverListView() {
 
   const handleResetFilters = () => {
     setFilters(INITIAL_FILTERS);
-    setVehicleSortDirection(null);
+    setVehicleSortDirection('asc');
   };
 
   const customers = useMemo(() => buildCustomerOptions(drivers), [drivers]);

@@ -22,7 +22,7 @@ import VehicleExportDialog from './ExportDialog';
 
 const VEHICLE_EXPORT_PERMISSION = 'vehicle.export';
 const INITIAL_LOCAL_FILTERS = {
-  vehicleType: '', actStatus: 'ALL', insuranceStatus: 'ALL', sort: ''
+  vehicleType: '', actStatus: 'ALL', insuranceStatus: 'ALL', sort: 'asc'
 };
 const codeOrder = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
 const INITIAL_FILTERS = { customer: 'ALL', gps: 'ALL', taxStatus: 'ALL' };
