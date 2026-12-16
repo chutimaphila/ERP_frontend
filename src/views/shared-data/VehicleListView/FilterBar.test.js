@@ -136,6 +136,20 @@ describe('Vehicle Information filter controls', () => {
     expect(props.onFilterChange).toHaveBeenCalledWith('sort', 'asc');
   });
 
+  it('treats the default ascending sort as no active filter but a descending sort as one', () => {
+    const clearButton = () => Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'ล้างตัวกรอง');
+    container = document.createElement('div');
+    act(() => {
+      ReactDOM.render(<FilterBar {...props} filters={{ ...props.filters, sort: 'asc' }} />, container);
+    });
+    expect(clearButton().disabled).toBe(true);
+    act(() => {
+      ReactDOM.render(<FilterBar {...props} filters={{ ...props.filters, sort: 'desc' }} />, container);
+    });
+    expect(clearButton().disabled).toBe(false);
+  });
+
   it('changes the tax expiry filter using an API-provided status option', () => {
     container = document.createElement('div');
     act(() => { ReactDOM.render(<FilterBar {...props} />, container); });

@@ -189,7 +189,7 @@ describe('Vehicle Information page orchestration', () => {
     expect(container.querySelector('[data-testid="vehicle-1"]')).toBeTruthy();
   });
 
-  it('sorts across API pages before paginating and filters expiry across the same records', async () => {
+  it('sorts by vehicle number across API pages by default and filters expiry across the same records', async () => {
     const first = Array.from({ length: 25 }, (_, i) => ({ ...record(i + 2), ACT_EXP_DATE: '2099-01-01' }));
     fetchVehicles.mockResolvedValueOnce({
       vehicles: first, pagination: { total: 26, totalPages: 2 }
@@ -197,8 +197,7 @@ describe('Vehicle Information page orchestration', () => {
       vehicles: [{ ...record(1), ACT_EXP_DATE: '2000-01-01' }], pagination: { total: 26, totalPages: 2 }
     });
     await renderPage();
-    expect(container.querySelector('[data-testid="vehicle-1"]')).toBeNull();
-    act(() => Simulate.click(container.querySelector('[data-testid="sort"]')));
+    // VH-1 arrives on the second API page but leads the default ascending view.
     expect(container.querySelector('[data-testid^="vehicle-"]').textContent).toBe('VH-1');
     act(() => Simulate.click(container.querySelector('[data-testid="filter-act"]')));
     expect(container.querySelectorAll('[data-testid^="vehicle-"]')).toHaveLength(1);
@@ -265,6 +264,7 @@ describe('Vehicle Information page orchestration', () => {
 
   it('uses the existing export API with selected loaded IDs, exact columns and verified CSRF', async () => {
     await renderPage();
+    parseCsv.mockReturnValueOnce([['เบอร์รถ'], ['VH001']]);
     act(() => Simulate.click(container.querySelector('[data-testid="vehicle-1"]')));
     act(() => Simulate.click(container.querySelector('[data-testid="open-export"]')));
     await act(async () => {
@@ -287,7 +287,6 @@ describe('Vehicle Information page orchestration', () => {
     await renderPage();
     global.mockVehicleExportColumns = ['VH_TYPE'];
     parseCsv.mockReturnValueOnce([['เบอร์รถ', 'ประเภทรถ'], ['V10', 'Bus'], ['V2', 'Truck']]);
-    act(() => Simulate.click(container.querySelector('[data-testid="sort"]')));
     act(() => Simulate.click(container.querySelector('[data-testid="vehicle-1"]')));
     act(() => Simulate.click(container.querySelector('[data-testid="open-export"]')));
     await act(async () => { Simulate.click(container.querySelector('[data-testid="confirm-export"]')); });
