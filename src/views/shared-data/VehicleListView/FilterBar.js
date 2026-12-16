@@ -185,7 +185,8 @@ const useStyles = makeStyles((theme) => ({
     alignItems: 'center',
     justifyContent: 'flex-end',
     flexWrap: 'wrap',
-    gap: theme.spacing(1.5),
+    // Child margins instead of flex gap, which does not render for some users.
+    '& > * + *': { marginLeft: theme.spacing(1) },
 
     [theme.breakpoints.down('sm')]: {
       width: '100%',
@@ -208,8 +209,11 @@ const useStyles = makeStyles((theme) => ({
     flexShrink: 0,
   },
 
+  // Same highlight as the active sort button on the driver list.
   sortButton: {
     flexShrink: 0,
+    backgroundColor: '#E3F2FD',
+    '&:hover': { backgroundColor: '#BBDEFB' },
   },
 }));
 
@@ -441,12 +445,14 @@ function FilterBar({
           <Button
             className={classes.sortButton}
             size="small"
+            color="primary"
             variant="outlined"
             startIcon={filters.sort === 'desc' ? <ArrowDown size={15} /> : <SortIcon size={15} />}
             onClick={() => onFilterChange('sort', filters.sort === 'asc' ? 'desc' : 'asc')}
-            aria-label="เรียงตามเบอร์รถ"
+            aria-label="เรียงข้อมูลตามเบอร์รถ"
+            aria-pressed
           >
-            เรียงตามเบอร์รถ
+            เรียงข้อมูลตามเบอร์รถ
           </Button>
         </Box>
       </Box>

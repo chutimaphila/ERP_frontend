@@ -114,8 +114,8 @@ describe('Vehicle Information filter controls', () => {
     expect(filterGroup.querySelector('input[aria-label="ค้นหายานพาหนะ"]')).toBeNull();
     expect(summary.textContent).toContain('แสดง');
     expect(summary.textContent).toContain('เลือกแล้ว');
-    expect(summary.querySelector('[aria-label="เรียงตามเบอร์รถ"]')).toBeTruthy();
-    expect(summary.textContent).toContain('เรียงตามเบอร์รถ');
+    expect(summary.querySelector('[aria-label="เรียงข้อมูลตามเบอร์รถ"]')).toBeTruthy();
+    expect(summary.textContent).toContain('เรียงข้อมูลตามเบอร์รถ');
     expect(summaryActions.querySelectorAll('button')).toHaveLength(2);
   });
 
@@ -130,7 +130,7 @@ describe('Vehicle Information filter controls', () => {
     const clear = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'ล้างตัวกรอง');
     act(() => Simulate.click(clear));
     expect(props.onClear).toHaveBeenCalledTimes(1);
-    const sort = container.querySelector('button[aria-label="เรียงตามเบอร์รถ"]');
+    const sort = container.querySelector('button[aria-label="เรียงข้อมูลตามเบอร์รถ"]');
     expect(sort.disabled).toBe(false);
     act(() => Simulate.click(sort));
     expect(props.onFilterChange).toHaveBeenCalledWith('sort', 'asc');
