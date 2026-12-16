@@ -5,6 +5,7 @@ import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
 import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
 import EventNoteOutlinedIcon from '@material-ui/icons/EventNoteOutlined';
 import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
+import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutlined';
 import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined';
@@ -75,6 +76,12 @@ const departmentModuleSections = [
         title: 'รวมรายการแก้ไข',
         path: '/app/vehicle-inspection/corrections',
         icon: BuildOutlinedIcon
+      },
+      {
+        id: 'vehicle-inspection-registrations',
+        title: 'ลงทะเบียนรถร่วมใหม่',
+        path: '/app/vehicle-inspection/registrations',
+        icon: LocalShippingOutlinedIcon
       }
     ]
   },

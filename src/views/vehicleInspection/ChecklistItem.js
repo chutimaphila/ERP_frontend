@@ -185,15 +185,17 @@ function ChecklistItem({
             helperText={showValidationErrors && !isMeaningfulText(answer.description)
               ? 'กรุณาระบุรายละเอียดปัญหา' : ''}
           />
-          <Box mt={1.5}>
-            <ImageAttachments
-              attachments={answer.attachments}
-              onAddFiles={(files) => onAddAttachments('checklist', item.id, files)}
-              onRemove={(attachmentId) => onRemoveAttachment('checklist', item.id, attachmentId)}
-              processing={processing}
-              error={attachmentError}
-            />
-          </Box>
+          {onAddAttachments && (
+            <Box mt={1.5}>
+              <ImageAttachments
+                attachments={answer.attachments}
+                onAddFiles={(files) => onAddAttachments('checklist', item.id, files)}
+                onRemove={(attachmentId) => onRemoveAttachment('checklist', item.id, attachmentId)}
+                processing={processing}
+                error={attachmentError}
+              />
+            </Box>
+          )}
         </Box>
       )}
       <Dialog open={confirmPass} onClose={() => setConfirmPass(false)}>
@@ -221,12 +223,13 @@ ChecklistItem.propTypes = {
   showValidationErrors: PropTypes.bool.isRequired,
   onSetResult: PropTypes.func.isRequired,
   onUpdateFailure: PropTypes.func.isRequired,
-  onAddAttachments: PropTypes.func.isRequired,
-  onRemoveAttachment: PropTypes.func.isRequired,
+  // without these the item has no photo section (new subcontract registration)
+  onAddAttachments: PropTypes.func,
+  onRemoveAttachment: PropTypes.func,
   processing: PropTypes.bool.isRequired,
   attachmentError: PropTypes.string
 };
-ChecklistItem.defaultProps = { attachmentError: '' };
+ChecklistItem.defaultProps = { attachmentError: '', onAddAttachments: null, onRemoveAttachment: null };
 
 export function ChecklistGroup({
   group, results, expanded, onToggle, showValidationErrors, onSetResult,
@@ -290,11 +293,12 @@ ChecklistGroup.propTypes = {
   showValidationErrors: PropTypes.bool.isRequired,
   onSetResult: PropTypes.func.isRequired,
   onUpdateFailure: PropTypes.func.isRequired,
-  onAddAttachments: PropTypes.func.isRequired,
-  onRemoveAttachment: PropTypes.func.isRequired,
+  onAddAttachments: PropTypes.func,
+  onRemoveAttachment: PropTypes.func,
   processingKeys: PropTypes.instanceOf(Set).isRequired,
   attachmentErrors: PropTypes.object.isRequired
 };
+ChecklistGroup.defaultProps = { onAddAttachments: null, onRemoveAttachment: null };
 
 export function AdditionSection({
   additions, onAdd, onUpdate, onRemove, onAddAttachments,

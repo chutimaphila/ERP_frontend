@@ -28,6 +28,18 @@ const vehicleInspectionRoutes = [
   {
     exact: true,
     guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/registrations',
+    component: lazy(() => import('./RegistrationsView'))
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/registrations/:registrationId',
+    component: lazy(() => import('./RegistrationView'))
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
     path: '/app/vehicle-inspection/corrections',
     component: lazy(() => import('./InspectionCorrectionsView'))
   },

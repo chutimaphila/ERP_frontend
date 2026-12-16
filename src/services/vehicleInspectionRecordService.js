@@ -76,6 +76,30 @@ export const searchInspections = ({ firstOnly, findings, ...filters }) => get('/
   ...filters, ...(firstOnly ? { firstOnly: '1' } : {}), ...(findings ? { findings: '1' } : {})
 });
 
+/** Subcontract vehicle registrations; waitingForHr = accepted, not yet received by AdminHR. */
+export const listRegistrations = (waitingForHr = false) => get(
+  '/api/vehicle-inspection/registrations', waitingForHr ? { waitingForHr: '1' } : {}
+);
+
+export const getRegistration = (id) => get('/api/vehicle-inspection/registration', { id });
+
+export const saveRegistration = (body, csrfToken) => post(
+  `/api/vehicle-inspection/registrations/${body.id ? 'update' : 'create'}`, body, csrfToken
+);
+
+export const deleteRegistration = (id, csrfToken) => post(
+  '/api/vehicle-inspection/registrations/delete', { id }, csrfToken
+);
+
+/** decision: 'accepted' | 'rejected' */
+export const decideRegistration = (id, decision, csrfToken) => post(
+  '/api/vehicle-inspection/registrations/decide', { id, decision }, csrfToken
+);
+
+export const receiveRegistration = (id, csrfToken) => post(
+  '/api/vehicle-inspection/registrations/receive', { id }, csrfToken
+);
+
 export const listPlans = () => get('/api/vehicle-inspection/plans');
 
 /** { year, roundNo, month, vehicleGroup: subcontract|company, title }; round reused/created. */

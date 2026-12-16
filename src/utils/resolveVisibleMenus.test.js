@@ -54,7 +54,8 @@ describe('resolveVisibleMenus', () => {
 
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
-      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read', 'op_access.manage', 'vehicle_inspection.read'] });
+      const permissions = ['trip.read', 'op_access.manage', 'vehicle_inspection.read', 'vehicle_inspection.write'];
+      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);
     });
   });

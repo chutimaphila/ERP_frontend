@@ -1,6 +1,7 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
 import {
-  canAcknowledgeVehicleInspection, canManageOpAccess, canReadTrips, canReadVehicleInspection
+  canAcknowledgeVehicleInspection, canManageOpAccess, canReadTrips, canReadVehicleInspection,
+  canReceiveVehicleRegistration, canWriteVehicleInspection
 } from './permissions';
 
 function hasValidRole(role) {
@@ -42,6 +43,8 @@ export default function resolveVisibleMenus(
     'vehicle-inspection': !profileLoading && canReadVehicleInspection(user),
     'vehicle-inspection-history': !profileLoading && canReadVehicleInspection(user),
     'vehicle-inspection-corrections': !profileLoading && canReadVehicleInspection(user),
+    'vehicle-inspection-registrations': !profileLoading
+      && (canWriteVehicleInspection(user) || canReceiveVehicleRegistration(user)),
     'vehicle-inspection-plan-notice': !profileLoading && canAcknowledgeVehicleInspection(user)
   };
   const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);
