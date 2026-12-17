@@ -13,6 +13,7 @@ import CheckOutlinedIcon from '@material-ui/icons/CheckOutlined';
 import DeleteForeverOutlinedIcon from '@material-ui/icons/DeleteForeverOutlined';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
+import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import PlayArrowIcon from '@material-ui/icons/PlayArrow';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
@@ -44,7 +45,7 @@ const useStyles = makeStyles((theme) => ({
   title: { marginBottom: theme.spacing(1) },
   action: { marginLeft: theme.spacing(1), marginBottom: theme.spacing(1) },
   chip: { marginRight: theme.spacing(1), marginBottom: theme.spacing(1) },
-  factory: { padding: theme.spacing(1, 0), borderTop: `1px solid ${theme.palette.divider}` },
+  factory: { padding: theme.spacing(2, 0), borderTop: `1px solid ${theme.palette.divider}` },
   // phone: full-width row under the other actions; PC: same row
   startButton: {
     marginBottom: theme.spacing(1),
@@ -55,9 +56,12 @@ const useStyles = makeStyles((theme) => ({
   },
   field: { marginBottom: theme.spacing(2) },
   progressDone: { backgroundColor: theme.palette.success.main },
-  miniProgress: {
-    width: 120, height: 6, borderRadius: 3, marginTop: theme.spacing(0.5)
-  },
+  factoryPart: { marginRight: theme.spacing(3) },
+  opIcon: { marginRight: theme.spacing(0.5) },
+  factoryProgress: { flex: 1, height: 8, borderRadius: 4 },
+  progressText: { marginLeft: theme.spacing(1.5), whiteSpace: 'nowrap' },
+  ackChip: { color: theme.palette.success.dark, borderColor: theme.palette.success.main },
+  noAckChip: { color: theme.palette.error.main, borderColor: theme.palette.error.main },
   // MUI v4 Button/Chip only offer primary/secondary, so status colors come from the palette
   openChip: { color: theme.palette.success.dark, borderColor: theme.palette.success.main },
   successButton: {
@@ -149,7 +153,13 @@ function InspectionPlanView() {
       await action();
       after();
     } catch (error) {
-      setActionError(error.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์แก้ไขแพลน' : 'บันทึกไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่');
+      // backend month rule: "date must be between YYYY-MM-DD and YYYY-MM-DD."
+      const range = error.status === 400 && /date must be between (\S+) and (\S+)\./.exec(error.message || '');
+      if (error.status === 403) setActionError('บัญชีนี้ไม่มีสิทธิ์แก้ไขแพลน');
+      else if (range) {
+        setActionError(`วันตรวจอยู่นอกช่วงเดือนของรอบนี้ เลือกได้ตั้งแต่ ${formatThaiInspectionDate(range[1])}`
+          + ` ถึง ${formatThaiInspectionDate(range[2])}`);
+      } else setActionError('บันทึกไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่');
     } finally {
       setBusy(false);
     }
@@ -335,31 +345,42 @@ function InspectionPlanView() {
                           const progress = progressByCode[factory.code];
                           const done = progress
                             ? percent(progress.inspectedVehicles, progress.expectedVehicles) : 0;
+                          const ackClass = factory.acknowledgedBy
+                            ? classes.ackChip : classes.noAckChip;
                           return (
                             <Box className={classes.factory} key={factory.code}>
-                              <Box display="flex" justifyContent="space-between" flexWrap="wrap">
-                                <Typography variant="subtitle1"><strong>{factoryName(factory)}</strong></Typography>
-                                {progress && (
-                                <Box display="flex" flexDirection="column" alignItems="flex-end">
-                                  <Typography variant="subtitle1">
-                                    {`ตรวจแล้ว ${progress.inspectedVehicles}/${progress.expectedVehicles} คัน (${done}%)`}
+                              <Typography variant="subtitle1"><strong>{factoryName(factory)}</strong></Typography>
+                              <Box display="flex" alignItems="center" flexWrap="wrap" mt={0.5}>
+                                <Box display="flex" alignItems="center" className={classes.factoryPart}>
+                                  <PersonOutlineOutlinedIcon fontSize="small" color="action" className={classes.opIcon} />
+                                  <Typography variant="body2" color="textSecondary">
+                                    {`OP : ${(factory.operators || []).join(', ') || 'ยังไม่มี OP ที่รับผิดชอบ'}`}
                                   </Typography>
-                                  <LinearProgress
-                                    variant="determinate"
-                                    value={done}
-                                    className={classes.miniProgress}
-                                    classes={done === 100 ? { bar: classes.progressDone } : {}}
-                                    aria-label={`ความคืบหน้า ${factoryName(factory)}`}
-                                  />
                                 </Box>
-                                )}
+                                <Chip
+                                  size="small"
+                                  variant="outlined"
+                                  icon={factory.acknowledgedBy ? <CheckOutlinedIcon /> : undefined}
+                                  label={factory.acknowledgedBy
+                                    ? `รับทราบแล้ว (${factory.acknowledgedBy})`
+                                    : 'ยังไม่รับทราบ'}
+                                  className={ackClass}
+                                />
                               </Box>
-                              <Typography variant="body2" color="textSecondary">
-                                {`OP: ${(factory.operators || []).join(', ') || 'ยังไม่มี OP ที่รับผิดชอบ'}`}
-                              </Typography>
-                              <Typography variant="body2" color={factory.acknowledgedBy ? 'primary' : 'error'}>
-                                {factory.acknowledgedBy ? `รับทราบแล้ว (${factory.acknowledgedBy})` : 'ยังไม่รับทราบ'}
-                              </Typography>
+                              {progress && (
+                              <Box display="flex" alignItems="center" mt={1.5}>
+                                <LinearProgress
+                                  variant="determinate"
+                                  value={done}
+                                  className={classes.factoryProgress}
+                                  classes={done === 100 ? { bar: classes.progressDone } : {}}
+                                  aria-label={`ความคืบหน้า ${factoryName(factory)}`}
+                                />
+                                <Typography variant="caption" color="textSecondary" className={classes.progressText}>
+                                  {`ตรวจแล้ว ${progress.inspectedVehicles}/${progress.expectedVehicles} คัน (${done}%)`}
+                                </Typography>
+                              </Box>
+                              )}
                             </Box>
                           );
                         })}

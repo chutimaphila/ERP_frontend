@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { MemoryRouter, Route } from 'react-router-dom';
-import { getFactoryOperators, getPlan } from 'src/services/vehicleInspectionRecordService';
+import { getFactoryOperators, getPlan, updateAppointment } from 'src/services/vehicleInspectionRecordService';
 import { fetchVehicleCustomers } from 'src/services/vehicleService';
 import useInspectionSession from '../useInspectionSession';
 import { getBangkokDateString } from '../vehicleInspectionDateUtils';
@@ -105,7 +105,7 @@ describe('InspectionPlanView', () => {
     expect(text).toContain('วันนี้');
     expect(text).toContain('แผนมีการแก้ไข');
     expect(text).toContain('Synthetic Planner');
-    expect(text).toContain('OP: Synthetic OP One');
+    expect(text).toContain('OP : Synthetic OP One');
     expect(text).toContain('รับทราบแล้ว (Synthetic OP)');
     expect(text).toContain('ยังไม่มี OP ที่รับผิดชอบ');
     expect(text).toContain('ตรวจแล้ว 4/12 คัน (33%)');
@@ -136,6 +136,20 @@ describe('InspectionPlanView', () => {
     const other = document.querySelector('input[type="radio"][value="__other__"]');
     expect(other.checked).toBe(true);
     expect(document.querySelector('input[maxlength="255"]').value).toBe('Past place');
+  });
+
+  it('explains when the date is outside the round months', async () => {
+    const error = new Error('date must be between 2026-12-01 and 2027-01-31.');
+    error.status = 400;
+    updateAppointment.mockRejectedValue(error);
+    await renderView(true);
+    const edit = Array.from(container.querySelectorAll('[data-testid="appointment-6"] button'))
+      .find((button) => button.textContent === 'แก้ไข');
+    await act(async () => { Simulate.click(edit); });
+    await act(async () => { Simulate.submit(document.querySelector('[role="dialog"] form')); });
+    expect(updateAppointment).toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"]').textContent)
+      .toContain('วันตรวจอยู่นอกช่วงเดือนของรอบนี้');
   });
 
   it('hides start and edit actions when the round is closed or the user is read-only', async () => {
