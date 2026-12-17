@@ -128,6 +128,16 @@ describe('InspectionPlanView', () => {
     expect(toggleOf(6).getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('keeps a custom location under "other" when editing a day', async () => {
+    await renderView(true);
+    const edit = Array.from(container.querySelectorAll('[data-testid="appointment-5"] button'))
+      .find((button) => button.textContent === 'แก้ไข');
+    await act(async () => { Simulate.click(edit); });
+    const other = document.querySelector('input[type="radio"][value="__other__"]');
+    expect(other.checked).toBe(true);
+    expect(document.querySelector('input[maxlength="255"]').value).toBe('Past place');
+  });
+
   it('hides start and edit actions when the round is closed or the user is read-only', async () => {
     await renderView(true, { roundStatus: 'closed' });
     expect(buttonTexts()).not.toContain('เริ่มตรวจเช็ค');

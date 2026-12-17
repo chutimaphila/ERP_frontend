@@ -85,9 +85,10 @@ const useStyles = makeStyles((theme) => ({
 const percent = (done, total) => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0);
 
 const emptyForm = {
-  id: null, date: '', location: '', customers: []
+  id: null, date: '', location: '', otherLocation: false, customers: []
 };
 
+const OTHER_LOCATION = '__other__';
 const CONFIRM_TITLES = { appointment: 'ลบวันตรวจ', plan: 'ลบแพลน', round: 'ยืนยันตรวจครบแล้ว' };
 
 function InspectionPlanView() {
@@ -134,6 +135,7 @@ function InspectionPlanView() {
       id: appointment.id,
       date: appointment.date,
       location: appointment.location,
+      otherLocation: !PLAN_LOCATIONS.includes(appointment.location),
       customers: appointment.factories.map((factory) => ({
         code: factory.code, shortName: factory.shortName, fullName: factory.fullName
       }))
@@ -174,8 +176,6 @@ function InspectionPlanView() {
   };
 
   const formValid = form && form.date && form.location.trim() && form.customers.length > 0;
-  const locationChoices = form && form.location && !PLAN_LOCATIONS.includes(form.location)
-    ? [...PLAN_LOCATIONS, form.location] : PLAN_LOCATIONS;
   const progressByCode = plan
     ? Object.fromEntries(plan.progress.map((row) => [row.code, row])) : {};
   const roundOpen = Boolean(plan) && plan.roundStatus === 'open';
@@ -402,17 +402,33 @@ function InspectionPlanView() {
               <FormControl className={classes.field} component="fieldset" required>
                 <FormLabel component="legend">สถานที่ตรวจ</FormLabel>
                 <RadioGroup
-                  value={form.location}
+                  value={form.otherLocation ? OTHER_LOCATION : form.location}
                   onChange={(event) => {
                     const { value } = event.target;
-                    setForm((current) => ({ ...current, location: value }));
+                    setForm((current) => (value === OTHER_LOCATION
+                      ? { ...current, otherLocation: true, location: '' }
+                      : { ...current, otherLocation: false, location: value }));
                   }}
                 >
-                  {/* an older free-text location stays selectable so editing does not drop it */}
-                  {locationChoices.map((place) => (
+                  {PLAN_LOCATIONS.map((place) => (
                     <FormControlLabel key={place} value={place} control={<Radio color="primary" />} label={place} />
                   ))}
+                  <FormControlLabel value={OTHER_LOCATION} control={<Radio color="primary" />} label="อื่น ๆ" />
                 </RadioGroup>
+                {form.otherLocation && (
+                  <TextField
+                    autoFocus
+                    fullWidth
+                    required
+                    label="ระบุสถานที่ตรวจ"
+                    value={form.location}
+                    inputProps={{ maxLength: 255 }}
+                    onChange={(event) => {
+                      const { value } = event.target;
+                      setForm((current) => ({ ...current, location: value }));
+                    }}
+                  />
+                )}
               </FormControl>
               <Autocomplete
                 className={classes.field}
