@@ -3,7 +3,8 @@ const BASE_URL = 'https://dev.khungpattana.com';
 // Package D factories, keyed by SHORT_NAME (upper case) as stored in kpattgroup_mk.
 // DEFAULT (null) means the default rule: BASE_URL/<short name in lower case>/
 // Anything else is the explicit path(s) to use instead.
-// Old booking system (package A/B): path after LEGACY_BASE_URL, keyed like BOOKING_PATHS; /login is appended.
+// Old booking system (package A/B): path after LEGACY_BASE_URL, keyed like BOOKING_PATHS;
+// /login is appended.
 const LEGACY_BASE_URL = 'https://dev.khungpattana.com';
 const LEGACY = {
   BPH: 'bph',
@@ -81,7 +82,7 @@ export const hasNoBookingSystem = (shortName) => NO_BOOKING_SYSTEM.has(keyOf(sho
 export default function getBookingLinks(shortName) {
   const key = keyOf(shortName);
   if (Object.prototype.hasOwnProperty.call(LEGACY, key)) {
-    return [{ label: null, legacy: true, url: `${LEGACY_BASE_URL}/${LEGACY[key]}/login` }];
+    return [{ label: null, url: `${LEGACY_BASE_URL}/${LEGACY[key]}/login` }];
   }
   if (!Object.prototype.hasOwnProperty.call(BOOKING_PATHS, key)) return [];
   const entries = BOOKING_PATHS[key] || [{ path: key.toLowerCase() }];
