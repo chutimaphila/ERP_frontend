@@ -81,5 +81,5 @@ export default function getBookingLinks(shortName) {
   }
   if (!Object.prototype.hasOwnProperty.call(BOOKING_PATHS, key)) return [];
   const entries = BOOKING_PATHS[key] || [{ path: key.toLowerCase() }];
-  return entries.map(({ path, label = null }) => ({ label, url: `${BASE_URL}/${path}/` }));
+  return entries.map(({ path, label = null }) => ({ label, url: `${BASE_URL}/${path}/login` }));
 }

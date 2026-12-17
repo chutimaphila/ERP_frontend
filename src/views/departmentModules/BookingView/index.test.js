@@ -32,10 +32,10 @@ it('enables booking links for package D factories only', async () => {
   await render();
   expect(container.textContent).toContain('Company Three');
   expect(container.textContent).toContain('7 โรงงาน');
-  expect(container.querySelector('a[href="https://dev.khungpattana.com/solstice/"]')).not.toBeNull();
-  expect(container.querySelector('a[href="https://dev.khungpattana.com/daikyo/"]')).not.toBeNull();
+  expect(container.querySelector('a[href="https://dev.khungpattana.com/solstice/login"]')).not.toBeNull();
+  expect(container.querySelector('a[href="https://dev.khungpattana.com/daikyo/login"]')).not.toBeNull();
   ['agc', 'micheline-laemchabang', 'posco-rayong', 'posco-wellgrow', 'lcmt'].forEach((path) => {
-    expect(container.querySelector(`a[href="https://dev.khungpattana.com/${path}/"]`)).not.toBeNull();
+    expect(container.querySelector(`a[href="https://dev.khungpattana.com/${path}/login"]`)).not.toBeNull();
   });
   expect(Array.from(container.querySelectorAll('button')).some((button) => (
     button.textContent.includes('เข้าสู่การจอง') && button.disabled
