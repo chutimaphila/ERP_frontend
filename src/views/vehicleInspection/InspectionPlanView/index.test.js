@@ -125,7 +125,7 @@ describe('InspectionPlanView', () => {
     jest.clearAllMocks();
 
     await renderView(false);
-    expect(container.textContent).toContain('4 / 12 คัน');
+    expect(container.textContent).toContain('4 / 12 คัน (33%)');
     expect(buttonTexts()).not.toContain('เพิ่มวันตรวจ');
     expect(buttonTexts()).not.toContain('เริ่มตรวจเช็ค');
     expect(buttonTexts()).not.toContain('แก้ไข');

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import {
   Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
-  DialogTitle, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography, makeStyles
+  DialogTitle, LinearProgress, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert, Autocomplete } from '@material-ui/lab';
 import AddIcon from '@material-ui/icons/Add';
@@ -42,8 +42,14 @@ const useStyles = makeStyles((theme) => ({
   chip: { marginRight: theme.spacing(1), marginBottom: theme.spacing(1) },
   factory: { padding: theme.spacing(1, 0), borderTop: `1px solid ${theme.palette.divider}` },
   startButton: { marginTop: theme.spacing(1), minHeight: 48 },
-  field: { marginBottom: theme.spacing(2) }
+  field: { marginBottom: theme.spacing(2) },
+  progressRow: { padding: theme.spacing(1.5, 0), borderTop: `1px solid ${theme.palette.divider}` },
+  progressBar: { height: 10, borderRadius: 5, marginTop: theme.spacing(0.75) },
+  progressDone: { backgroundColor: theme.palette.success.main },
+  pending: { color: theme.palette.warning.dark, marginTop: theme.spacing(0.5) }
 }));
+
+const percent = (done, total) => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0);
 
 const emptyForm = {
   id: null, date: '', location: '', customers: []
@@ -159,7 +165,7 @@ function InspectionPlanView() {
           description={plan ? `${planRoundLabel(plan)} · ${VEHICLE_GROUP_LABELS[plan.vehicleGroup] || ''}` : ''}
           icon={<EventOutlinedIcon />}
           actions={(
-            <Box>
+            <Box display="flex" justifyContent="flex-end" flexGrow={1}>
               {canWrite && plan && (
                 <Button className={classes.action} color="primary" variant="contained" startIcon={<AddIcon />} onClick={() => openForm(null)}>
                   เพิ่มวันตรวจ
@@ -179,12 +185,14 @@ function InspectionPlanView() {
                 label={roundOpen ? 'รอบนี้เปิดอยู่' : 'รอบนี้ปิดแล้ว (บันทึกได้เฉพาะรายการแก้ไข)'}
                 color={roundOpen ? 'primary' : 'default'}
               />
-              {canWrite && roundOpen && (
-                <Button className={classes.chip} size="small" variant="outlined" onClick={() => setConfirm({ kind: 'round' })}>ปิดรอบ</Button>
-              )}
-              {canWrite && (
-                <Button className={classes.chip} size="small" variant="outlined" onClick={() => setConfirm({ kind: 'plan' })}>ลบแพลน</Button>
-              )}
+              <Box ml="auto">
+                {canWrite && roundOpen && (
+                  <Button className={classes.chip} size="small" variant="outlined" onClick={() => setConfirm({ kind: 'round' })}>ปิดรอบ</Button>
+                )}
+                {canWrite && (
+                  <Button className={classes.chip} size="small" variant="outlined" onClick={() => setConfirm({ kind: 'plan' })}>ลบแพลน</Button>
+                )}
+              </Box>
             </Box>
 
             {plan.appointments.length === 0 && (
@@ -220,7 +228,7 @@ function InspectionPlanView() {
                         )}
                       </Box>
                       {canWrite && (
-                        <Box>
+                        <Box ml="auto">
                           <Button className={classes.action} variant="outlined" size="small" onClick={() => openForm(appointment)}>แก้ไข</Button>
                           <Button
                             className={classes.action}
@@ -257,17 +265,18 @@ function InspectionPlanView() {
                       })}
                     </Box>
                     {canWrite && roundOpen && !isPast && (
-                      <Button
-                        className={classes.startButton}
-                        color="primary"
-                        variant="contained"
-                        size="large"
-                        fullWidth
-                        startIcon={<PlayArrowIcon />}
-                        onClick={startInspection}
-                      >
-                        เริ่มตรวจเช็ค
-                      </Button>
+                      <Box display="flex" justifyContent="flex-end">
+                        <Button
+                          className={classes.startButton}
+                          color="primary"
+                          variant="contained"
+                          size="large"
+                          startIcon={<PlayArrowIcon />}
+                          onClick={startInspection}
+                        >
+                          เริ่มตรวจเช็ค
+                        </Button>
+                      </Box>
                     )}
                   </CardContent>
                 </Card>
@@ -277,37 +286,48 @@ function InspectionPlanView() {
             <Card className={classes.card}>
               <CardContent>
                 <Typography className={classes.title} variant="h5">ความคืบหน้าต่อโรงงาน</Typography>
-                <Box overflow="auto">
-                  <Table size="small" aria-label="ความคืบหน้าการตรวจต่อโรงงาน">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>โรงงาน</TableCell>
-                        <TableCell align="right">ตรวจแล้ว / ทั้งหมด</TableCell>
-                        <TableCell align="right">รอแก้ไข</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {plan.progress.length === 0 && plan.outsidePlan.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={3}>ยังไม่มีโรงงานในแพลนหรือผลตรวจ</TableCell>
-                        </TableRow>
+                {plan.progress.length === 0 && plan.outsidePlan.length === 0 && (
+                  <Typography color="textSecondary">ยังไม่มีโรงงานในแพลนหรือผลตรวจ</Typography>
+                )}
+                <Box aria-label="ความคืบหน้าการตรวจต่อโรงงาน" role="list" mb={1}>
+                  {plan.progress.map((row) => {
+                    const value = percent(row.inspectedVehicles, row.expectedVehicles);
+                    return (
+                      <Box className={classes.progressRow} key={row.code} role="listitem">
+                        <Box display="flex" justifyContent="space-between" flexWrap="wrap">
+                          <Typography variant="subtitle1"><strong>{factoryName(row)}</strong></Typography>
+                          <Typography variant="subtitle1">
+                            {`${row.inspectedVehicles} / ${row.expectedVehicles} คัน (${value}%)`}
+                          </Typography>
+                        </Box>
+                        <LinearProgress
+                          variant="determinate"
+                          value={value}
+                          className={classes.progressBar}
+                          classes={value === 100 ? { bar: classes.progressDone } : undefined}
+                          aria-label={`ความคืบหน้า ${factoryName(row)}`}
+                        />
+                        {row.pendingCorrectionVehicles > 0 && (
+                          <Typography variant="body2" className={classes.pending}>
+                            {`รอแก้ไข ${row.pendingCorrectionVehicles} คัน`}
+                          </Typography>
+                        )}
+                      </Box>
+                    );
+                  })}
+                  {plan.outsidePlan.map((row) => (
+                    <Box className={classes.progressRow} key={`outside-${row.code || 'none'}`} role="listitem">
+                      <Box display="flex" justifyContent="space-between" flexWrap="wrap">
+                        <Typography variant="subtitle1">{`${factoryName(row)} (นอกแผน)`}</Typography>
+                        <Typography variant="subtitle1">{`ตรวจ ${row.inspectedVehicles} คัน`}</Typography>
+                      </Box>
+                      {row.pendingCorrectionVehicles > 0 && (
+                        <Typography variant="body2" className={classes.pending}>
+                          {`รอแก้ไข ${row.pendingCorrectionVehicles} คัน`}
+                        </Typography>
                       )}
-                      {plan.progress.map((row) => (
-                        <TableRow key={row.code}>
-                          <TableCell>{factoryName(row)}</TableCell>
-                          <TableCell align="right">{`${row.inspectedVehicles} / ${row.expectedVehicles} คัน`}</TableCell>
-                          <TableCell align="right">{row.pendingCorrectionVehicles}</TableCell>
-                        </TableRow>
-                      ))}
-                      {plan.outsidePlan.map((row) => (
-                        <TableRow key={`outside-${row.code || 'none'}`}>
-                          <TableCell>{`${factoryName(row)} (นอกแผน)`}</TableCell>
-                          <TableCell align="right">{`${row.inspectedVehicles} คัน`}</TableCell>
-                          <TableCell align="right">{row.pendingCorrectionVehicles}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                    </Box>
+                  ))}
                 </Box>
                 <Typography variant="caption" color="textSecondary">
                   นับผลตรวจทั้งรอบ (รวมแพลนอื่นในรอบเดียวกัน) จากรถทุกคันของโรงงาน
