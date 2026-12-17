@@ -61,7 +61,7 @@ const departmentModuleSections = [
     items: [
       {
         id: 'vehicle-inspection',
-        title: 'แพลนการตรวจเช็ค',
+        title: 'รอบการตรวจรถประจำปี',
         path: '/app/vehicle-inspection',
         icon: EventNoteOutlinedIcon
       },
