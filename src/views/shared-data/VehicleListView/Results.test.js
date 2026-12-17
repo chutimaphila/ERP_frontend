@@ -130,7 +130,7 @@ describe('Vehicle Information results', () => {
     const headers = Array.from(container.querySelectorAll('thead tr:first-child td')).map((cell) => cell.textContent.trim());
     expect(headers).toHaveLength(10);
     expect(headers.slice(1, 5)).toEqual([
-      'เบอร์รถ /บริษัทที่วิ่งงาน', 'ทะเบียนรถ / GPS', 'เจ้าของ / ประเภทรถ', 'ชื่อ พขร.'
+      'เบอร์รถ /บริษัทที่วิ่งงาน', 'ชื่อ พขร.', 'ทะเบียนรถ / GPS', 'เจ้าของ / ประเภทรถ'
     ]);
     expect(headers).toContain('วันหมดอายุป้ายทะเบียนภาษี');
     expect(container.textContent).toContain('VH-04');
@@ -141,8 +141,9 @@ describe('Vehicle Information results', () => {
     expect(container.textContent).toContain('25/09/2027');
     const cells = container.querySelectorAll('tbody tr:first-child td');
     expect(cells[1].textContent).toContain('VH-04');
-    expect(cells[2].textContent).toContain('GPS: -');
-    expect(cells[3].textContent).toContain('Example Owner');
+    expect(cells[2].textContent).toContain('Example Driver');
+    expect(cells[3].textContent).toContain('GPS: -');
+    expect(cells[4].textContent).toContain('Example Owner');
     expect(cells[8].textContent).toContain('01/12/2026');
     expect(cells[8].textContent).toContain('10:20:00');
     expect(container.textContent).not.toContain('Read API');
