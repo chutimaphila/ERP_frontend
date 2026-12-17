@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import {
   Box, Button, Card, CardContent, Chip, CircularProgress, Collapse, Dialog, DialogActions,
-  DialogContent, DialogTitle, IconButton, LinearProgress, TextField, Typography, makeStyles
+  DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, IconButton, Radio,
+  RadioGroup, LinearProgress, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert, Autocomplete } from '@material-ui/lab';
 import AddIcon from '@material-ui/icons/Add';
@@ -44,13 +45,21 @@ const useStyles = makeStyles((theme) => ({
   action: { marginLeft: theme.spacing(1), marginBottom: theme.spacing(1) },
   chip: { marginRight: theme.spacing(1), marginBottom: theme.spacing(1) },
   factory: { padding: theme.spacing(1, 0), borderTop: `1px solid ${theme.palette.divider}` },
-  startButton: { marginTop: theme.spacing(1), minHeight: 48 },
+  // phone: full-width row under the other actions; PC: same row
+  startButton: {
+    marginBottom: theme.spacing(1),
+    color: theme.palette.common.white,
+    backgroundColor: theme.palette.success.main,
+    '&:hover': { backgroundColor: theme.palette.success.dark },
+    [theme.breakpoints.down('xs')]: { width: '100%', minHeight: 48 }
+  },
   field: { marginBottom: theme.spacing(2) },
-  progressRow: { padding: theme.spacing(1.5, 0), borderTop: `1px solid ${theme.palette.divider}` },
-  progressBar: { height: 10, borderRadius: 5, marginTop: theme.spacing(0.75) },
   progressDone: { backgroundColor: theme.palette.success.main },
+  miniProgress: {
+    width: 120, height: 6, borderRadius: 3, marginTop: theme.spacing(0.5)
+  },
   // MUI v4 Button/Chip only offer primary/secondary, so status colors come from the palette
-  openChip: { backgroundColor: theme.palette.success.main, color: theme.palette.common.white },
+  openChip: { color: theme.palette.success.dark, borderColor: theme.palette.success.main },
   successButton: {
     color: theme.palette.success.dark,
     borderColor: theme.palette.success.main,
@@ -66,9 +75,11 @@ const useStyles = makeStyles((theme) => ({
     borderColor: theme.palette.info.main,
     '&:hover': { backgroundColor: 'rgba(33, 150, 243, 0.08)', borderColor: theme.palette.info.dark }
   },
+  // on phones the add/edit dialog sits at the top so the keyboard does not cover it
+  dialogContainer: { [theme.breakpoints.down('xs')]: { alignItems: 'flex-start' } },
+  dialogPaper: { [theme.breakpoints.down('xs')]: { marginTop: theme.spacing(1) } },
   expandIcon: { transition: theme.transitions.create('transform') },
-  expandIconOpen: { transform: 'rotate(180deg)' },
-  pending: { color: theme.palette.warning.dark, marginTop: theme.spacing(0.5) }
+  expandIconOpen: { transform: 'rotate(180deg)' }
 }));
 
 const percent = (done, total) => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0);
@@ -163,6 +174,8 @@ function InspectionPlanView() {
   };
 
   const formValid = form && form.date && form.location.trim() && form.customers.length > 0;
+  const locationChoices = form && form.location && !PLAN_LOCATIONS.includes(form.location)
+    ? [...PLAN_LOCATIONS, form.location] : PLAN_LOCATIONS;
   const progressByCode = plan
     ? Object.fromEntries(plan.progress.map((row) => [row.code, row])) : {};
   const roundOpen = Boolean(plan) && plan.roundStatus === 'open';
@@ -206,6 +219,7 @@ function InspectionPlanView() {
             <Box mb={2} display="flex" flexWrap="wrap" alignItems="center">
               <Chip
                 label={roundOpen ? 'รอบนี้เปิดอยู่' : 'รอบนี้ปิดแล้ว (บันทึกได้เฉพาะรายการแก้ไข)'}
+                variant="outlined"
                 className={`${classes.chip} ${roundOpen ? classes.openChip : ''}`}
               />
               <Box ml="auto">
@@ -232,22 +246,17 @@ function InspectionPlanView() {
                   </Button>
                 )}
               </Box>
-            </Box>
-
-            {canWrite && roundOpen && (
-              <Box display="flex" justifyContent="flex-end" mb={2}>
+              {canWrite && roundOpen && (
                 <Button
                   className={classes.startButton}
-                  color="primary"
                   variant="contained"
-                  size="large"
                   startIcon={<PlayArrowIcon />}
                   onClick={startInspection}
                 >
                   เริ่มตรวจเช็ค
                 </Button>
-              </Box>
-            )}
+              )}
+            </Box>
 
             {plan.appointments.length === 0 && (
               <Card className={classes.card}>
@@ -324,14 +333,25 @@ function InspectionPlanView() {
                       <Box mt={1}>
                         {appointment.factories.map((factory) => {
                           const progress = progressByCode[factory.code];
+                          const done = progress
+                            ? percent(progress.inspectedVehicles, progress.expectedVehicles) : 0;
                           return (
                             <Box className={classes.factory} key={factory.code}>
                               <Box display="flex" justifyContent="space-between" flexWrap="wrap">
                                 <Typography variant="subtitle1"><strong>{factoryName(factory)}</strong></Typography>
                                 {progress && (
-                                <Typography variant="subtitle1">
-                                  {`ตรวจแล้ว ${progress.inspectedVehicles}/${progress.expectedVehicles} คัน`}
-                                </Typography>
+                                <Box display="flex" flexDirection="column" alignItems="flex-end">
+                                  <Typography variant="subtitle1">
+                                    {`ตรวจแล้ว ${progress.inspectedVehicles}/${progress.expectedVehicles} คัน (${done}%)`}
+                                  </Typography>
+                                  <LinearProgress
+                                    variant="determinate"
+                                    value={done}
+                                    className={classes.miniProgress}
+                                    classes={done === 100 ? { bar: classes.progressDone } : {}}
+                                    aria-label={`ความคืบหน้า ${factoryName(factory)}`}
+                                  />
+                                </Box>
                                 )}
                               </Box>
                               <Typography variant="body2" color="textSecondary">
@@ -349,64 +369,17 @@ function InspectionPlanView() {
                 </Card>
               );
             })}
-
-            <Card className={classes.card}>
-              <CardContent>
-                <Typography className={classes.title} variant="h5">ความคืบหน้าต่อโรงงาน</Typography>
-                {plan.progress.length === 0 && plan.outsidePlan.length === 0 && (
-                  <Typography color="textSecondary">ยังไม่มีโรงงานในแพลนหรือผลตรวจ</Typography>
-                )}
-                <Box aria-label="ความคืบหน้าการตรวจต่อโรงงาน" role="list" mb={1}>
-                  {plan.progress.map((row) => {
-                    const value = percent(row.inspectedVehicles, row.expectedVehicles);
-                    return (
-                      <Box className={classes.progressRow} key={row.code} role="listitem">
-                        <Box display="flex" justifyContent="space-between" flexWrap="wrap">
-                          <Typography variant="subtitle1"><strong>{factoryName(row)}</strong></Typography>
-                          <Typography variant="subtitle1">
-                            {`${row.inspectedVehicles} / ${row.expectedVehicles} คัน (${value}%)`}
-                          </Typography>
-                        </Box>
-                        <LinearProgress
-                          variant="determinate"
-                          value={value}
-                          className={classes.progressBar}
-                          classes={value === 100 ? { bar: classes.progressDone } : undefined}
-                          aria-label={`ความคืบหน้า ${factoryName(row)}`}
-                        />
-                        {row.pendingCorrectionVehicles > 0 && (
-                          <Typography variant="body2" className={classes.pending}>
-                            {`รอแก้ไข ${row.pendingCorrectionVehicles} คัน`}
-                          </Typography>
-                        )}
-                      </Box>
-                    );
-                  })}
-                  {plan.outsidePlan.map((row) => (
-                    <Box className={classes.progressRow} key={`outside-${row.code || 'none'}`} role="listitem">
-                      <Box display="flex" justifyContent="space-between" flexWrap="wrap">
-                        <Typography variant="subtitle1">{`${factoryName(row)} (นอกแผน)`}</Typography>
-                        <Typography variant="subtitle1">{`ตรวจ ${row.inspectedVehicles} คัน`}</Typography>
-                      </Box>
-                      {row.pendingCorrectionVehicles > 0 && (
-                        <Typography variant="body2" className={classes.pending}>
-                          {`รอแก้ไข ${row.pendingCorrectionVehicles} คัน`}
-                        </Typography>
-                      )}
-                    </Box>
-                  ))}
-                </Box>
-                <Typography variant="caption" color="textSecondary">
-                  นับผลตรวจทั้งรอบ (รวมแพลนอื่นในรอบเดียวกัน) จากรถทุกคันของโรงงาน
-                  โดยใช้ผลล่าสุดของรถแต่ละคัน
-                </Typography>
-              </CardContent>
-            </Card>
           </>
         )}
       </Box>
 
-      <Dialog open={Boolean(form)} onClose={() => !busy && setForm(null)} fullWidth maxWidth="sm">
+      <Dialog
+        open={Boolean(form)}
+        onClose={() => !busy && setForm(null)}
+        fullWidth
+        maxWidth="sm"
+        classes={{ container: classes.dialogContainer, paper: classes.dialogPaper }}
+      >
         {form && (
           <form onSubmit={saveForm}>
             <DialogTitle>{form.id ? 'แก้ไขวันตรวจ' : 'เพิ่มวันตรวจ'}</DialogTitle>
@@ -426,22 +399,27 @@ function InspectionPlanView() {
                 fullWidth
                 required
               />
-              <Autocomplete
-                className={classes.field}
-                freeSolo
-                options={PLAN_LOCATIONS}
-                inputValue={form.location}
-                onInputChange={(event, value) => setForm((current) => ({
-                  ...current, location: value
-                }))}
-                renderInput={(params) => <TextField {...params} label="สถานที่ตรวจ" required />}
-              />
+              <FormControl className={classes.field} component="fieldset" required>
+                <FormLabel component="legend">สถานที่ตรวจ</FormLabel>
+                <RadioGroup
+                  value={form.location}
+                  onChange={(event) => {
+                    const { value } = event.target;
+                    setForm((current) => ({ ...current, location: value }));
+                  }}
+                >
+                  {/* an older free-text location stays selectable so editing does not drop it */}
+                  {locationChoices.map((place) => (
+                    <FormControlLabel key={place} value={place} control={<Radio color="primary" />} label={place} />
+                  ))}
+                </RadioGroup>
+              </FormControl>
               <Autocomplete
                 className={classes.field}
                 multiple
                 options={customers}
                 value={form.customers}
-                getOptionLabel={(option) => `${option.code} · ${factoryName(option)}`}
+                getOptionLabel={(option) => option.shortName || factoryName(option)}
                 getOptionSelected={(option, value) => option.code === value.code}
                 onChange={(event, value) => setForm((current) => ({
                   ...current, customers: value

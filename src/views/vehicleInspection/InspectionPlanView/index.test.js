@@ -108,8 +108,8 @@ describe('InspectionPlanView', () => {
     expect(text).toContain('OP: Synthetic OP One');
     expect(text).toContain('รับทราบแล้ว (Synthetic OP)');
     expect(text).toContain('ยังไม่มี OP ที่รับผิดชอบ');
-    expect(text).toContain('ตรวจแล้ว 4/12 คัน');
-    expect(text).toContain('ไม่ระบุโรงงาน (นอกแผน)');
+    expect(text).toContain('ตรวจแล้ว 4/12 คัน (33%)');
+    expect(text).not.toContain('ความคืบหน้าต่อโรงงาน');
     const cards = Array.from(container.querySelectorAll('[data-testid^="appointment-"]')).map((card) => card.dataset.testid);
     expect(cards).toEqual(['appointment-6', 'appointment-5']);
     // one round-level start button, not tied to a plan day
@@ -136,7 +136,7 @@ describe('InspectionPlanView', () => {
     jest.clearAllMocks();
 
     await renderView(false);
-    expect(container.textContent).toContain('4 / 12 คัน (33%)');
+    expect(container.textContent).toContain('ตรวจแล้ว 4/12 คัน (33%)');
     expect(buttonTexts()).not.toContain('เพิ่มวันตรวจ');
     expect(buttonTexts()).not.toContain('เริ่มตรวจเช็ค');
     expect(buttonTexts()).not.toContain('แก้ไข');
