@@ -1,3 +1,4 @@
+/* global describe, it, expect */
 import getBookingLinks, { hasNoBookingSystem } from './bookingLinks';
 
 const urlOf = (shortName) => getBookingLinks(shortName).map(({ url }) => url);
@@ -8,7 +9,6 @@ describe('getBookingLinks: old booking system', () => {
     expect(urlOf('BSNCR')).toEqual(['https://dev.khungpattana.com/arakawa/login']);
     expect(urlOf('EOLT')).toEqual(['https://dev.khungpattana.com/essilor/login']);
     expect(urlOf('AAM')).toEqual(['https://dev.khungpattana.com/aam/login']);
-    expect(getBookingLinks('bph')[0].legacy).toBe(true);
   });
 
   it('keeps MISUMI working under both spellings', () => {

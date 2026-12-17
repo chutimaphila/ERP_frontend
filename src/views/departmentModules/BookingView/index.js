@@ -131,9 +131,6 @@ function BookingView({ module }) {
                       {hasNoBookingSystem(row.SHORT_NAME) && (
                         <Typography variant="caption" color="textSecondary">(ยังไม่มีระบบการจอง)</Typography>
                       )}
-                      {links.some((link) => link.legacy) && (
-                        <Typography variant="caption" color="textSecondary">(ระบบจองรุ่นเก่า)</Typography>
-                      )}
                       <Box className={classes.actions}>
                         {(links.length ? links : [{ label: null, url: undefined }]).map((link) => (
                           <Button
