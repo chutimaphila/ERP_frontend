@@ -55,7 +55,9 @@ Add-Check 'Invalid remote hash is rejected' (-not (Test-RemoteArtifactHashBaseli
 Add-Check 'Session, server-response, and reconnect timeouts are explicitly bounded' ($deploySource.Contains('FromSeconds(60)') -and $deploySource.Contains('FromSeconds(45)') -and $deploySource.Contains('ReconnectTime = [TimeSpan]::FromSeconds(60)'))
 Add-Check 'Reconnect performs TLS/root/NEWERP marker validation for each new session' ($deploySource.Contains('New-ConnectedFtpsSession') -and $deploySource.Contains("@('index.html', 'manifest.json')") -and $deploySource.Contains('FtpSecure]::Explicit'))
 Add-Check 'WinSCP diagnostic logging is sanitized and raw log is removed' ($deploySource.Contains('SessionLogPath = $rawLog') -and $deploySource.Contains('Save-SanitizedWinScpLog') -and $deploySource.Contains('Remove-Item -LiteralPath $RawPath -Force'))
-Add-Check 'Retry wrapper is used only by read-only remote probes' ($deploySource.Contains('Invoke-ReadOnlyWithReconnect') -and $deploySource.Contains('Invoke-RemoteReadOnly') -and $deploySource -notmatch 'PutFiles\([^\r\n]*Invoke-ReadOnlyWithReconnect')
+Add-Check 'Writes reconnect only through the resumable runner, never through the whole-operation read retry' ($deploySource.Contains('Invoke-ResumableFtpsSteps') -and $deploySource -notmatch 'PutFiles\([^\r\n]*Invoke-ReadOnlyWithReconnect' -and ([regex]::Matches($deploySource, 'New-ConnectedFtpsSession -EncryptedCredential').Count -eq 2))
+Add-Check 'Uploads keep index.html last and connection-limit failures skip the rollback' ($deploySource.Contains("`$uploadOrder = @(`$manifest | Where-Object { `$_.path -ne 'index.html' }) + @(`$manifest | Where-Object { `$_.path -eq 'index.html' })") -and $deploySource.Contains('-Items $uploadOrder') -and $deploySource.Contains("-like 'FTPS reconnect limit reached*'") -and $deploySource.IndexOf("-like 'FTPS reconnect limit reached*'") -lt $deploySource.IndexOf('-Items $rollbackEntries'))
+Add-Check 'Reconnect log lines are sanitized' ($deploySource.Contains('$safeMessage = ConvertTo-SanitizedWinScpLine -Line $message'))
 Add-Check 'Non-reconnectable errors fail closed instead of becoming missing files' ((Test-ReadOnlyRetryableConnectionError 'Session has unexpectedly closed') -and -not (Test-ReadOnlyRetryableConnectionError 'File not found'))
 
 try { Assert-DeploymentConfig -Config $config; $validConfig = $true } catch { $validConfig = $false }
@@ -193,6 +195,40 @@ $nonConnectionAbort = Test-Throws {
     Invoke-ReadOnlyWithReconnect -SessionFactory { $nonConnectionState.factory++; New-TestFtpsSession } -Operation { param($session) throw 'Permission denied' } -OnRetry { $nonConnectionState.retry++ } -MaxAttempts 3 -InitialDelaySeconds 0
 }
 Add-Check 'Non-connection failure aborts immediately without retry' ($nonConnectionAbort -and $nonConnectionState.factory -eq 1 -and $nonConnectionState.retry -eq 0)
+# Resumable runner: a server that drops the session mid-run must not cause repeated or skipped items.
+$resume = @{ factory = 0; sessions = @(); done = @(); failedOnce = $false; retries = @() }
+Invoke-ResumableFtpsSteps -SessionFactory {
+    $resume.factory++
+    $testSession = New-TestFtpsSession
+    $resume.sessions += $testSession
+    $testSession
+} -CloseSession { param($session) $session.Dispose() } -Items @('a', 'b', 'c', 'd', 'e') -Step {
+    param($session, $item)
+    if ($item -eq 'c' -and -not $resume.failedOnce) { $resume.failedOnce = $true; throw 'Disconnected from server' }
+    $resume.done += $item
+} -OnRetry { param($attempt, $delay, $message, $done) $resume.retries += $done } -InitialDelaySeconds 0
+Add-Check 'Resumable runner reconnects and continues at the failed item without repeating finished ones' ((($resume.done -join ',') -eq 'a,b,c,d,e') -and $resume.factory -eq 2 -and $resume.retries.Count -eq 1 -and $resume.retries[0] -eq 2 -and @($resume.sessions | Where-Object { -not $_.Disposed }).Count -eq 0)
+$dropEveryTwo = @{ inSession = 0; done = @() }
+Invoke-ResumableFtpsSteps -SessionFactory { $dropEveryTwo.inSession = 0; New-TestFtpsSession } -CloseSession { param($session) $session.Dispose() } -Items @(1..7) -Step {
+    param($session, $item)
+    if ($dropEveryTwo.inSession -eq 2) { throw 'Session has unexpectedly closed' }
+    $dropEveryTwo.inSession++
+    $dropEveryTwo.done += $item
+} -OnRetry { } -MaxReconnectsWithoutProgress 1 -InitialDelaySeconds 0
+Add-Check 'Progress resets the reconnect limit so a server that drops every session still finishes' ((($dropEveryTwo.done -join ',') -eq '1,2,3,4,5,6,7'))
+$stuck = @{ factory = 0; sessions = @() }
+$stuckMessage = ''
+try {
+    Invoke-ResumableFtpsSteps -SessionFactory { $stuck.factory++; $testSession = New-TestFtpsSession; $stuck.sessions += $testSession; $testSession } -CloseSession { param($session) $session.Dispose() } -Items @('a') -Step { param($session, $item) throw 'Lost connection' } -OnRetry { } -MaxReconnectsWithoutProgress 3 -InitialDelaySeconds 0
+} catch { $stuckMessage = $_.Exception.Message }
+Add-Check 'Reconnects without progress stop at the limit and dispose every session' ($stuckMessage -like 'FTPS reconnect limit reached*' -and $stuck.factory -eq 4 -and @($stuck.sessions | Where-Object { -not $_.Disposed }).Count -eq 0)
+$hardFail = @{ factory = 0; retry = 0 }
+$hardMessage = ''
+try {
+    Invoke-ResumableFtpsSteps -SessionFactory { $hardFail.factory++; New-TestFtpsSession } -CloseSession { param($session) $session.Dispose() } -Items @('a', 'b') -Step { param($session, $item) throw 'Remote verification failed for a.' } -OnRetry { $hardFail.retry++ } -InitialDelaySeconds 0
+} catch { $hardMessage = $_.Exception.Message }
+Add-Check 'Non-connection failures in the resumable runner stop at once with the original message' ($hardMessage -eq 'Remote verification failed for a.' -and $hardFail.factory -eq 1 -and $hardFail.retry -eq 0)
+Add-Check 'Server disconnect messages are reconnectable while file errors are not' ((Test-ReadOnlyRetryableConnectionError 'Disconnected from server') -and (Test-ReadOnlyRetryableConnectionError 'Lost connection.') -and -not (Test-ReadOnlyRetryableConnectionError 'Permission denied') -and -not (Test-ReadOnlyRetryableConnectionError 'File not found'))
 $privatePreflightTemp = $null
 try {
     $privatePreflightTemp = New-FrontendPrivateTempDirectory
