@@ -7,6 +7,7 @@ import {
 import { Alert, Autocomplete } from '@material-ui/lab';
 import AddIcon from '@material-ui/icons/Add';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import PlayArrowIcon from '@material-ui/icons/PlayArrow';
 import Page from 'src/components/Page';
@@ -26,6 +27,11 @@ import {
 import useInspectionSession from '../useInspectionSession';
 
 const useStyles = makeStyles((theme) => ({
+  breadcrumb: {
+    display: 'flex', alignItems: 'center', flexWrap: 'wrap', marginBottom: theme.spacing(2)
+  },
+  breadcrumbButton: { color: theme.palette.primary.main, padding: theme.spacing(0.5), minWidth: 0 },
+  breadcrumbCurrent: { color: theme.palette.text.secondary },
   root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
   header: { marginBottom: theme.spacing(2) },
   card: { marginBottom: theme.spacing(2) },
@@ -135,6 +141,17 @@ function InspectionPlanView() {
   return (
     <Page className={classes.root} title={plan ? plan.title : 'แพลนการตรวจ'}>
       <Box px={{ xs: 1, sm: 3 }}>
+        <Box className={classes.breadcrumb}>
+          <Button
+            className={classes.breadcrumbButton}
+            startIcon={<ArrowBackIcon fontSize="small" />}
+            onClick={() => history.push('/app/vehicle-inspection')}
+          >
+            รอบการตรวจรถ
+          </Button>
+          <ChevronRightIcon fontSize="small" color="disabled" />
+          <Typography className={classes.breadcrumbCurrent} variant="body2">กำหนดการตรวจ</Typography>
+        </Box>
         <SectionHeader
           className={classes.header}
           eyebrow="VEHICLE INSPECTION / PLAN"
@@ -143,9 +160,6 @@ function InspectionPlanView() {
           icon={<EventOutlinedIcon />}
           actions={(
             <Box>
-              <Button className={classes.action} variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => history.push('/app/vehicle-inspection')}>
-                แพลนทั้งหมด
-              </Button>
               {canWrite && plan && (
                 <Button className={classes.action} color="primary" variant="contained" startIcon={<AddIcon />} onClick={() => openForm(null)}>
                   เพิ่มวันตรวจ
