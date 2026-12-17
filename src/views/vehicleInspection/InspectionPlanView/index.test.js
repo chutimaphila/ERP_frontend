@@ -1,7 +1,7 @@
 /* global afterEach, describe, expect, it, jest */
 import React from 'react';
 import ReactDOM from 'react-dom';
-import { act } from 'react-dom/test-utils';
+import { act, Simulate } from 'react-dom/test-utils';
 import { MemoryRouter, Route } from 'react-router-dom';
 import { getFactoryOperators, getPlan } from 'src/services/vehicleInspectionRecordService';
 import { fetchVehicleCustomers } from 'src/services/vehicleService';
@@ -112,15 +112,26 @@ describe('InspectionPlanView', () => {
     expect(text).toContain('ไม่ระบุโรงงาน (นอกแผน)');
     const cards = Array.from(container.querySelectorAll('[data-testid^="appointment-"]')).map((card) => card.dataset.testid);
     expect(cards).toEqual(['appointment-6', 'appointment-5']);
-    // start button only on today's (not past) card
+    // one round-level start button, not tied to a plan day
     expect(buttonTexts().filter((label) => label === 'เริ่มตรวจเช็ค')).toHaveLength(1);
     expect(buttonTexts()).toContain('เพิ่มวันตรวจ');
+  });
+
+  it('opens only today by default and toggles a day on click', async () => {
+    await renderView(true);
+    const toggleOf = (id) => container.querySelector(`[data-testid="appointment-${id}"] button[aria-expanded]`);
+    expect(toggleOf(6).getAttribute('aria-expanded')).toBe('true');
+    expect(toggleOf(5).getAttribute('aria-expanded')).toBe('false');
+    await act(async () => { Simulate.click(toggleOf(5)); });
+    expect(toggleOf(5).getAttribute('aria-expanded')).toBe('true');
+    await act(async () => { Simulate.click(toggleOf(6)); });
+    expect(toggleOf(6).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('hides start and edit actions when the round is closed or the user is read-only', async () => {
     await renderView(true, { roundStatus: 'closed' });
     expect(buttonTexts()).not.toContain('เริ่มตรวจเช็ค');
-    expect(buttonTexts()).not.toContain('ปิดรอบ');
+    expect(buttonTexts()).not.toContain('ตรวจครบแล้ว');
     ReactDOM.unmountComponentAtNode(container);
     jest.clearAllMocks();
 

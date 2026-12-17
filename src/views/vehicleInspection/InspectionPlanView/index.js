@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import {
-  Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
-  DialogTitle, LinearProgress, TextField, Typography, makeStyles
+  Box, Button, Card, CardContent, Chip, CircularProgress, Collapse, Dialog, DialogActions,
+  DialogContent, DialogTitle, IconButton, LinearProgress, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert, Autocomplete } from '@material-ui/lab';
 import AddIcon from '@material-ui/icons/Add';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
+import CheckOutlinedIcon from '@material-ui/icons/CheckOutlined';
+import DeleteForeverOutlinedIcon from '@material-ui/icons/DeleteForeverOutlined';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
+import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import PlayArrowIcon from '@material-ui/icons/PlayArrow';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
@@ -46,6 +49,25 @@ const useStyles = makeStyles((theme) => ({
   progressRow: { padding: theme.spacing(1.5, 0), borderTop: `1px solid ${theme.palette.divider}` },
   progressBar: { height: 10, borderRadius: 5, marginTop: theme.spacing(0.75) },
   progressDone: { backgroundColor: theme.palette.success.main },
+  // MUI v4 Button/Chip only offer primary/secondary, so status colors come from the palette
+  openChip: { backgroundColor: theme.palette.success.main, color: theme.palette.common.white },
+  successButton: {
+    color: theme.palette.success.dark,
+    borderColor: theme.palette.success.main,
+    '&:hover': { backgroundColor: 'rgba(76, 175, 80, 0.08)', borderColor: theme.palette.success.dark }
+  },
+  dangerButton: {
+    color: theme.palette.error.main,
+    borderColor: theme.palette.error.main,
+    '&:hover': { backgroundColor: 'rgba(244, 67, 54, 0.08)', borderColor: theme.palette.error.dark }
+  },
+  editButton: {
+    color: theme.palette.info.dark,
+    borderColor: theme.palette.info.main,
+    '&:hover': { backgroundColor: 'rgba(33, 150, 243, 0.08)', borderColor: theme.palette.info.dark }
+  },
+  expandIcon: { transition: theme.transitions.create('transform') },
+  expandIconOpen: { transform: 'rotate(180deg)' },
   pending: { color: theme.palette.warning.dark, marginTop: theme.spacing(0.5) }
 }));
 
@@ -55,7 +77,7 @@ const emptyForm = {
   id: null, date: '', location: '', customers: []
 };
 
-const CONFIRM_TITLES = { appointment: 'ลบวันตรวจ', plan: 'ลบแพลน', round: 'ปิดรอบการตรวจ' };
+const CONFIRM_TITLES = { appointment: 'ลบวันตรวจ', plan: 'ลบแพลน', round: 'ยืนยันตรวจครบแล้ว' };
 
 function InspectionPlanView() {
   const classes = useStyles();
@@ -63,6 +85,8 @@ function InspectionPlanView() {
   const { planId } = useParams();
   const { csrfToken, canWrite } = useInspectionSession();
   const [plan, setPlan] = useState(null);
+  // per-day open/closed overrides; days without an entry follow the default (only today open)
+  const [expanded, setExpanded] = useState({});
   const [loadError, setLoadError] = useState('');
   const [customers, setCustomers] = useState([]);
   const [operators, setOperators] = useState({});
@@ -181,19 +205,49 @@ function InspectionPlanView() {
           <>
             <Box mb={2} display="flex" flexWrap="wrap" alignItems="center">
               <Chip
-                className={classes.chip}
                 label={roundOpen ? 'รอบนี้เปิดอยู่' : 'รอบนี้ปิดแล้ว (บันทึกได้เฉพาะรายการแก้ไข)'}
-                color={roundOpen ? 'primary' : 'default'}
+                className={`${classes.chip} ${roundOpen ? classes.openChip : ''}`}
               />
               <Box ml="auto">
                 {canWrite && roundOpen && (
-                  <Button className={classes.chip} size="small" variant="outlined" onClick={() => setConfirm({ kind: 'round' })}>ปิดรอบ</Button>
+                  <Button
+                    className={`${classes.chip} ${classes.successButton}`}
+                    size="small"
+                    variant="outlined"
+                    startIcon={<CheckOutlinedIcon />}
+                    onClick={() => setConfirm({ kind: 'round' })}
+                  >
+                    ตรวจครบแล้ว
+                  </Button>
                 )}
                 {canWrite && (
-                  <Button className={classes.chip} size="small" variant="outlined" onClick={() => setConfirm({ kind: 'plan' })}>ลบแพลน</Button>
+                  <Button
+                    className={`${classes.chip} ${classes.dangerButton}`}
+                    size="small"
+                    variant="outlined"
+                    startIcon={<DeleteForeverOutlinedIcon />}
+                    onClick={() => setConfirm({ kind: 'plan' })}
+                  >
+                    ลบแพลน
+                  </Button>
                 )}
               </Box>
             </Box>
+
+            {canWrite && roundOpen && (
+              <Box display="flex" justifyContent="flex-end" mb={2}>
+                <Button
+                  className={classes.startButton}
+                  color="primary"
+                  variant="contained"
+                  size="large"
+                  startIcon={<PlayArrowIcon />}
+                  onClick={startInspection}
+                >
+                  เริ่มตรวจเช็ค
+                </Button>
+              </Box>
+            )}
 
             {plan.appointments.length === 0 && (
               <Card className={classes.card}>
@@ -205,6 +259,8 @@ function InspectionPlanView() {
             {sortAppointmentsForDayList(plan.appointments, today).map((appointment) => {
               const isToday = appointment.date === today;
               const isPast = appointment.date < today;
+              const open = expanded[appointment.id] ?? isToday;
+              const toggle = () => setExpanded((cur) => ({ ...cur, [appointment.id]: !open }));
               return (
                 <Card
                   key={appointment.id}
@@ -227,57 +283,68 @@ function InspectionPlanView() {
                           </Typography>
                         )}
                       </Box>
-                      {canWrite && (
-                        <Box ml="auto">
-                          <Button className={classes.action} variant="outlined" size="small" onClick={() => openForm(appointment)}>แก้ไข</Button>
-                          <Button
-                            className={classes.action}
-                            variant="outlined"
-                            size="small"
-                            onClick={() => { setActionError(''); setConfirm({ kind: 'appointment', target: appointment }); }}
-                          >
-                            ลบ
-                          </Button>
-                        </Box>
-                      )}
+                      <Box ml="auto" display="flex" alignItems="center">
+                        {canWrite && (
+                          <>
+                            <Button
+                              className={`${classes.action} ${classes.editButton}`}
+                              variant="outlined"
+                              size="small"
+                              onClick={() => openForm(appointment)}
+                            >
+                              แก้ไข
+                            </Button>
+                            <Button
+                              className={`${classes.action} ${classes.dangerButton}`}
+                              variant="outlined"
+                              size="small"
+                              onClick={() => { setActionError(''); setConfirm({ kind: 'appointment', target: appointment }); }}
+                            >
+                              ลบ
+                            </Button>
+                          </>
+                        )}
+                        <IconButton
+                          className={classes.action}
+                          size="small"
+                          onClick={toggle}
+                          aria-expanded={open}
+                          aria-label={open ? 'ย่อรายละเอียด' : 'ขยายรายละเอียด'}
+                        >
+                          <ExpandMoreIcon className={`${classes.expandIcon} ${open ? classes.expandIconOpen : ''}`} />
+                        </IconButton>
+                      </Box>
                     </Box>
-                    <Box mt={1}>
-                      {appointment.factories.map((factory) => {
-                        const progress = progressByCode[factory.code];
-                        return (
-                          <Box className={classes.factory} key={factory.code}>
-                            <Box display="flex" justifyContent="space-between" flexWrap="wrap">
-                              <Typography variant="subtitle1"><strong>{factoryName(factory)}</strong></Typography>
-                              {progress && (
+                    {!open && (
+                      <Typography variant="body2" color="textSecondary">
+                        {`${appointment.factories.length} โรงงาน · กดลูกศรเพื่อดูรายละเอียด`}
+                      </Typography>
+                    )}
+                    <Collapse in={open}>
+                      <Box mt={1}>
+                        {appointment.factories.map((factory) => {
+                          const progress = progressByCode[factory.code];
+                          return (
+                            <Box className={classes.factory} key={factory.code}>
+                              <Box display="flex" justifyContent="space-between" flexWrap="wrap">
+                                <Typography variant="subtitle1"><strong>{factoryName(factory)}</strong></Typography>
+                                {progress && (
                                 <Typography variant="subtitle1">
                                   {`ตรวจแล้ว ${progress.inspectedVehicles}/${progress.expectedVehicles} คัน`}
                                 </Typography>
-                              )}
+                                )}
+                              </Box>
+                              <Typography variant="body2" color="textSecondary">
+                                {`OP: ${(factory.operators || []).join(', ') || 'ยังไม่มี OP ที่รับผิดชอบ'}`}
+                              </Typography>
+                              <Typography variant="body2" color={factory.acknowledgedBy ? 'primary' : 'error'}>
+                                {factory.acknowledgedBy ? `รับทราบแล้ว (${factory.acknowledgedBy})` : 'ยังไม่รับทราบ'}
+                              </Typography>
                             </Box>
-                            <Typography variant="body2" color="textSecondary">
-                              {`OP: ${(factory.operators || []).join(', ') || 'ยังไม่มี OP ที่รับผิดชอบ'}`}
-                            </Typography>
-                            <Typography variant="body2" color={factory.acknowledgedBy ? 'primary' : 'error'}>
-                              {factory.acknowledgedBy ? `รับทราบแล้ว (${factory.acknowledgedBy})` : 'ยังไม่รับทราบ'}
-                            </Typography>
-                          </Box>
-                        );
-                      })}
-                    </Box>
-                    {canWrite && roundOpen && !isPast && (
-                      <Box display="flex" justifyContent="flex-end">
-                        <Button
-                          className={classes.startButton}
-                          color="primary"
-                          variant="contained"
-                          size="large"
-                          startIcon={<PlayArrowIcon />}
-                          onClick={startInspection}
-                        >
-                          เริ่มตรวจเช็ค
-                        </Button>
+                          );
+                        })}
                       </Box>
-                    )}
+                    </Collapse>
                   </CardContent>
                 </Card>
               );
@@ -410,7 +477,7 @@ function InspectionPlanView() {
                 {confirm.kind === 'appointment'
                   && `ลบวันตรวจ ${formatThaiInspectionDate(confirm.target.date)} ที่ ${confirm.target.location}? การรับทราบของ OP ในวันนี้จะถูกลบด้วย`}
                 {confirm.kind === 'plan' && 'ลบแพลนนี้และวันตรวจทั้งหมดในแพลน? ผลตรวจที่บันทึกแล้วยังอยู่ในรอบ'}
-                {confirm.kind === 'round' && 'ปิดรอบนี้? หลังปิดจะบันทึกผลตรวจใหม่ไม่ได้ บันทึกได้เฉพาะรายการแก้ไข'}
+                {confirm.kind === 'round' && 'ยืนยันว่าตรวจครบแล้ว? รอบนี้จะถูกปิด บันทึกผลตรวจใหม่ไม่ได้ บันทึกได้เฉพาะรายการแก้ไข'}
               </Typography>
               {actionError && <Alert severity="error" role="alert">{actionError}</Alert>}
             </DialogContent>
