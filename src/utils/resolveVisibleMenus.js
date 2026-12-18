@@ -1,5 +1,8 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
-import { canManageOpAccess, canReadConduct, canReadTrips } from './permissions';
+import {
+  canAcknowledgeVehicleInspection, canManageOpAccess, canReadConduct, canReadTrips, canReadVehicleInspection,
+  canReceiveVehicleRegistration, canWriteVehicleInspection
+} from './permissions';
 
 function hasValidRole(role) {
   return typeof role === 'string' && role.length > 0 && role.trim() === role;
@@ -37,7 +40,15 @@ export default function resolveVisibleMenus(
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
     'conduct-score': !profileLoading && canReadConduct(user),
-    'op-access': !profileLoading && canManageOpAccess(user)
+    'op-access': !profileLoading && canManageOpAccess(user),
+    'vehicle-inspection': !profileLoading && canReadVehicleInspection(user),
+    'vehicle-inspection-history': !profileLoading && canReadVehicleInspection(user),
+    'vehicle-inspection-corrections': !profileLoading && canReadVehicleInspection(user),
+    'vehicle-inspection-registrations': !profileLoading
+      && (canWriteVehicleInspection(user) || canReceiveVehicleRegistration(user)),
+    'vehicle-inspection-plan-notice': !profileLoading && canAcknowledgeVehicleInspection(user),
+    'vehicle-registration-notice': !profileLoading && canReceiveVehicleRegistration(user),
+    'notification-center': !profileLoading && Boolean(user)
   };
   const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);
   const sourceSections = sections.map((section) => ({
@@ -47,7 +58,9 @@ export default function resolveVisibleMenus(
   const role = !profileLoading && user && hasValidRole(user.role) ? user.role : null;
   const position = !profileLoading && user && typeof user.posit === 'string' ? user.posit : null;
   if (role && menuVisibilityPolicy.systemAdministratorRoles.includes(role)) {
-    return sourceSections.map((section) => ({ ...section, items: section.items.slice() }));
+    return sourceSections
+      .filter((section) => section.items.length > 0)
+      .map((section) => ({ ...section, items: section.items.slice() }));
   }
 
   const departmentSectionIds = role

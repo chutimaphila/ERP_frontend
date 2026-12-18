@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {
   Box,
   Container,
@@ -15,7 +16,7 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-export default function AccessDeniedView() {
+export default function AccessDeniedView({ message = 'Your ERP account does not have permission to open Driver Information.' }) {
   const classes = useStyles();
   return (
     <Page className={classes.root} title="Access denied">
@@ -23,10 +24,12 @@ export default function AccessDeniedView() {
         <Box textAlign="center" py={6}>
           <Typography variant="h4" gutterBottom>Access denied</Typography>
           <Typography color="textSecondary" paragraph>
-            Your ERP account does not have permission to open Driver Information.
+            {message}
           </Typography>
         </Box>
       </Container>
     </Page>
   );
 }
+
+AccessDeniedView.propTypes = { message: PropTypes.string };

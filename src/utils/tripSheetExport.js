@@ -93,11 +93,8 @@ ${facts ? `<div class="facts">${facts}</div>` : ''}${legend ? `<div class="legen
 </body></html>`;
 }
 
-/**
- * Opens the browser's print window for the sheet (save as PDF or print) from a hidden frame,
- * once the logo has loaded. The frame is removed afterwards.
- */
-export function printSheet(sheet) {
+/** Prints a whole HTML document from a hidden frame (save as PDF or print), then removes it. */
+export function printHtml(html) {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.position = 'fixed';
@@ -118,9 +115,18 @@ export function printSheet(sheet) {
     view.focus();
     view.print();
   };
-  frame.srcdoc = sheetHtml(sheet);
+  frame.srcdoc = html;
   return frame;
 }
+
+/**
+ * Opens the browser's print window for the sheet (save as PDF or print) from a hidden frame,
+ * once the logo has loaded. The frame is removed afterwards.
+ */
+export function printSheet(sheet) {
+  return printHtml(sheetHtml(sheet));
+}
+
 
 const argb = (hex) => `FF${String(hex || '#FFFFFF').replace('#', '').toUpperCase()}`;
 const BORDER = { style: 'thin', color: { argb: 'FFCBD5E1' } };

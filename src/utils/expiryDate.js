@@ -98,7 +98,7 @@ export function evaluateExpiryDate(expDateStr, warnDays = 30) {
   };
 }
 
-function getSoftStyleByAlertLevel(alertLevel) {
+export function getSoftStyleByAlertLevel(alertLevel) {
   switch (alertLevel) {
     case '30_DAYS':
       return {
@@ -119,6 +119,12 @@ function getSoftStyleByAlertLevel(alertLevel) {
       return {
         backgroundColor: 'rgba(76, 175, 80, 0.16)',
         color: '#2e7d32'
+      };
+    case 'NEUTRAL':
+      return {
+        backgroundColor: 'rgba(148, 163, 184, 0.18)',
+        backgroundImage: 'none',
+        color: '#64748b'
       };
     default:
       return undefined;

@@ -12,7 +12,8 @@ const modulePages = {
   'conduct-score': lazy(() => import('src/views/departmentModules/ConductScoreView'))
 };
 
-const departmentModuleRoutes = departmentModuleItems.map((module) => {
+// Vehicle Inspection items have their own routes (src/views/vehicleInspection/routes.js).
+const departmentModuleRoutes = departmentModuleItems.filter((module) => !module.id.startsWith('vehicle-inspection')).map((module) => {
   const ModulePage = modulePages[module.id] || ModulePlaceholderPage;
   return {
     exact: true,

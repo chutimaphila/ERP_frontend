@@ -1,8 +1,13 @@
 export const DRIVER_READ_PERMISSION = 'driver.read';
+export const VEHICLE_READ_PERMISSION = 'vehicle.read';
 export const DRIVER_EXPORT_PERMISSION = 'driver.export';
 export const DRIVER_SENSITIVE_READ_PERMISSION = 'driver.sensitive.read';
 export const DRIVER_BANK_READ_PERMISSION = 'driver.bank.read';
 export const VEHICLE_DOCUMENT_READ_PERMISSION = 'vehicle.document.read';
+export const VEHICLE_INSPECTION_READ_PERMISSION = 'vehicle_inspection.read';
+export const VEHICLE_INSPECTION_WRITE_PERMISSION = 'vehicle_inspection.write';
+export const VEHICLE_INSPECTION_ACKNOWLEDGE_PERMISSION = 'vehicle_inspection.acknowledge';
+export const VEHICLE_REGISTRATION_RECEIVE_PERMISSION = 'vehicle_inspection.registration_receive';
 
 export function hasPermission(permissions, permission) {
   return Array.isArray(permissions)
@@ -14,6 +19,18 @@ export const canReadDriverInformation = (user) => (
   hasPermission(user && user.permissions, DRIVER_READ_PERMISSION)
 );
 
+export const canReadVehicleInspection = (user) => (
+  hasPermission(user && user.permissions, VEHICLE_INSPECTION_READ_PERMISSION)
+);
+export const canWriteVehicleInspection = (user) => (
+  hasPermission(user && user.permissions, VEHICLE_INSPECTION_WRITE_PERMISSION)
+);
+export const canAcknowledgeVehicleInspection = (user) => (
+  hasPermission(user && user.permissions, VEHICLE_INSPECTION_ACKNOWLEDGE_PERMISSION)
+);
+export const canReceiveVehicleRegistration = (user) => (
+  hasPermission(user && user.permissions, VEHICLE_REGISTRATION_RECEIVE_PERMISSION)
+);
 export const canExportDriverInformation = (user) => (
   hasPermission(user && user.permissions, DRIVER_EXPORT_PERMISSION)
 );

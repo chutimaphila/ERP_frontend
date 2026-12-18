@@ -44,7 +44,11 @@ const useStyles = makeStyles((theme) => ({
     position: 'relative',
     flex: '1 1 auto',
     height: '100%',
-    overflow: 'auto'
+    overflow: 'auto',
+    // Keep touch scrolling inside this box: without it a swipe at the top/bottom edge
+    // chains to the locked page and the next swipe stalls until that fling ends.
+    overscrollBehaviorY: 'contain',
+    WebkitOverflowScrolling: 'touch'
   }
 }));
 

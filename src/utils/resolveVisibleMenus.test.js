@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import sharedModuleSections from 'src/config/navigation/sharedModules';
 import departmentModuleSections from 'src/config/navigation/departmentModules';
+import notificationModuleSections from 'src/config/navigation/notificationModules';
 import menuVisibilityPolicy, { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
 import resolveVisibleMenus from './resolveVisibleMenus';
 
@@ -54,9 +55,24 @@ describe('resolveVisibleMenus', () => {
 
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
-      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read', 'conduct.read', 'op_access.manage'] });
+      const permissions = ['trip.read', 'conduct.read', 'op_access.manage', 'vehicle_inspection.read', 'vehicle_inspection.write'];
+      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);
     });
+  });
+
+  it('shows the notification center to every role, and each inbox only with its permission', () => {
+    const sections = notificationModuleSections.concat(allSections);
+    const items = (user) => {
+      const center = resolveVisibleMenus(sections, user).find(({ id }) => id === 'notifications');
+      return center ? center.items.map(({ id }) => id) : [];
+    };
+    expect(items({ role: 'Account', permissions: [] })).toEqual(['notification-center']);
+    expect(items({ role: 'Operation', permissions: ['vehicle_inspection.acknowledge'] }))
+      .toEqual(['notification-center', 'vehicle-inspection-plan-notice']);
+    expect(items({ role: 'AdminHR', permissions: ['vehicle_inspection.registration_receive'] }))
+      .toEqual(['notification-center', 'vehicle-registration-notice']);
+    expect(items(null)).toEqual([]);
   });
 
   it('automatically exposes future sections and items to AdminIT from navigation configuration', () => {
@@ -73,7 +89,10 @@ describe('resolveVisibleMenus', () => {
 
     const visible = resolveVisibleMenus(sections, { role: 'AdminIT', posit: 'Staff' });
 
-    expect(visible).toHaveLength(9);
+    // 9 sections minus MAINTENANCE: its only item is permission-gated and this profile
+    // has no permissions, so the section would render as an empty header
+    expect(visible).toHaveLength(8);
+    expect(visible.map(({ id }) => id)).not.toContain('maintenance');
     expect(visible[0].items[visible[0].items.length - 1].id).toBe('future-master-item');
     expect(visible[visible.length - 1].items[0].id).toBe('future-item');
     expect(JSON.stringify(sections)).toBe(original);
@@ -166,4 +185,11 @@ it('gates trip navigation by permission independently of role', () => {
   expect(tripVisible({ role: 'Operation', permissions: ['conduct.read'] }, 'conduct-score')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'conduct-score')).toBe(false);
   expect(tripVisible({ role: 'AdminIT', permissions: [] }, 'conduct-score')).toBe(false);
+});
+
+it('gates vehicle inspection navigation by vehicle_inspection.read, not vehicle.read', () => {
+  const visible = (permissions) => resolveVisibleMenus(allSections, { role: 'Operation', permissions })
+    .some((section) => section.items.some((item) => item.id === 'vehicle-inspection'));
+  expect(visible(['vehicle_inspection.read'])).toBe(true);
+  expect(visible(['vehicle.read'])).toBe(false);
 });
