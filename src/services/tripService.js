@@ -13,6 +13,12 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = ['confirmed', 'missed', 'pending', 'unlocked', 'cut'];
 // scan warnings from KPN DRIVER (2026-12-15): warn only, the trip still counts
 const FLAGS = ['away', 'no_phone_location', 'shared_code'];
+/**
+ * How rounds are put on days (2026-12-18): "shift" = the shift day (an out round before 12:00
+ * belongs to the day before: the night shift that came in at 20:00), "date" = the calendar day.
+ */
+export const COUNT_MODES = ['shift', 'date'];
+export const countMode = (value) => (COUNT_MODES.includes(value) ? value : 'shift');
 
 function readEnvelope(response) {
   const envelope = response && response.data;
@@ -67,6 +73,8 @@ export function normalizeTrip(row) {
   const unlock = source.unlock && typeof source.unlock === 'object' ? source.unlock : null;
   return {
     date: text(source.date),
+    // the shift day KPN DRIVER puts the round on (2026-12-18); null from an older KPN DRIVER
+    shiftDate: DATE_PATTERN.test(source.shiftDate || '') ? source.shiftDate : null,
     busNo: text(source.busNo),
     roundTime: text(source.roundTime),
     direction: source.direction === 'out' ? 'out' : 'in',
@@ -109,7 +117,11 @@ export async function fetchTripCompanies() {
   return data.companies.filter((company) => typeof company === 'string' && COMPANY_PATTERN.test(company));
 }
 
-export async function fetchTrips({ company, date }) {
+/**
+ * The rounds of one day. by = "shift" (default): the day's rounds plus the next morning's out
+ * rounds before 12:00, whose date stays the calendar day (actions need it); "date": calendar day.
+ */
+export async function fetchTrips({ company, date, by = 'shift' }) {
   if (typeof company !== 'string' || !COMPANY_PATTERN.test(company)) {
     throw new Error('Please choose a factory.');
   }
@@ -118,7 +130,7 @@ export async function fetchTrips({ company, date }) {
   }
   const response = await client.get('/api/trip/read', {
     withCredentials: true,
-    params: { company, date }
+    params: { company, date, by: countMode(by) }
   });
   const data = readEnvelope(response);
   if (!Array.isArray(data.trips)) {
@@ -127,6 +139,7 @@ export async function fetchTrips({ company, date }) {
   return {
     company: data.company,
     date: data.date,
+    by: COUNT_MODES.includes(data.by) ? data.by : countMode(by),
     today: typeof data.today === 'string' && DATE_PATTERN.test(data.today) ? data.today : null,
     trips: data.trips.map(normalizeTrip)
   };

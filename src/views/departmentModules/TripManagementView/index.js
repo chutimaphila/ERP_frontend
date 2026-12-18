@@ -41,11 +41,13 @@ import {
 } from 'src/services/tripService';
 import { factoryLogoPath } from 'src/utils/factoryLogos';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
+import CountModeToggle from './CountModeToggle';
 import {
   bangkokToday, directionLabel, errorMessage, thaiDate, thaiDateTime, tripKey
 } from './tripRows';
 import {
-  CELL_STATES, STATE_COLORS, STATE_LABELS, cellNote, cellState, cellText, dayGrid, daySheet,
+  CELL_STATES, NIGHT_SHIFT, STATE_COLORS, STATE_LABELS, cellNote, cellState, cellText, dayGrid,
+  daySheet,
   personShort, shiftDate, thaiLongDate
 } from './dayGrid';
 import SheetHeader from './SheetHeader';
@@ -144,7 +146,16 @@ const useStyles = makeStyles((theme) => ({
   none: { color: '#CBD5E1' },
   total: { backgroundColor: '#F4F7F9', fontWeight: 700 },
   full: { color: '#15803D' },
-  empty: { padding: theme.spacing(4), textAlign: 'center' }
+  empty: { padding: theme.spacing(4), textAlign: 'center' },
+  // the night shift's round of the next morning on a shift day (2026-12-18): stands out
+  nightRow: { '& > td': { borderTop: `3px solid ${NIGHT_SHIFT.border} !important` } },
+  nightLabel: {
+    backgroundColor: `${NIGHT_SHIFT.background} !important`,
+    color: `${NIGHT_SHIFT.color} !important`,
+    '& small': {
+      display: 'block', fontWeight: 400, fontSize: 12, whiteSpace: 'nowrap'
+    }
+  }
 }));
 
 function useCsrfToken() {
@@ -183,6 +194,8 @@ function TripManagementView({ module }) {
     name.toLocaleLowerCase().includes(factorySearch.trim().toLocaleLowerCase())
   ));
   const [date, setDate] = useState(bangkokToday());
+  // วันกะ by default (2026-12-18): OP bills the night shift on the day it started
+  const [by, setBy] = useState('shift');
   const [today, setToday] = useState(bangkokToday());
   const [trips, setTrips] = useState([]);
   const [loaded, setLoaded] = useState(null); // { company, date } of the rounds shown
@@ -212,10 +225,10 @@ function TripManagementView({ module }) {
     setLoading(true);
     setError('');
     try {
-      const result = await fetchTrips({ company, date });
+      const result = await fetchTrips({ company, date, by });
       if (!isMountedRef.current) return;
       setTrips(result.trips);
-      setLoaded({ company, date: result.date || date });
+      setLoaded({ company, date: result.date || date, by: result.by });
       if (result.today) setToday(result.today);
     } catch (err) {
       if (isMountedRef.current) {
@@ -226,13 +239,14 @@ function TripManagementView({ module }) {
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
-  }, [canRead, company, date, isMountedRef]);
+  }, [canRead, company, date, by, isMountedRef]);
 
   useEffect(() => {
     loadTrips();
   }, [loadTrips]);
 
-  const grid = useMemo(() => dayGrid(trips), [trips]);
+  const loadedDate = loaded ? loaded.date : null;
+  const grid = useMemo(() => dayGrid(trips, loadedDate), [trips, loadedDate]);
   const selected = selectedKey ? trips.find((trip) => tripKey(trip) === selectedKey) || null : null;
   const logoUrl = loaded ? factoryLogoPath(loaded.company) : null;
   const percent = grid.total.of ? Math.round((grid.total.done / grid.total.of) * 100) : 0;
@@ -289,7 +303,9 @@ function TripManagementView({ module }) {
     }
   };
 
-  const sheet = () => daySheet(grid, { company: loaded.company, date: loaded.date, logoUrl });
+  const sheet = () => daySheet(grid, {
+    company: loaded.company, date: loaded.date, logoUrl, by: loaded.by
+  });
 
   const exportPdf = () => {
     if (loaded && grid.rounds.length) printSheet(sheet());
@@ -417,6 +433,7 @@ function TripManagementView({ module }) {
                   <ChevronRightIcon />
                 </IconButton>
               </div>
+              <CountModeToggle value={by} onChange={setBy} disabled={loading} />
               <Button variant="outlined" color="primary" onClick={loadTrips} disabled={loading || !company}>
                 โหลดใหม่
               </Button>
@@ -447,7 +464,8 @@ function TripManagementView({ module }) {
                     company={loaded.company}
                     logoUrl={logoUrl}
                     title={SHEET_TITLE}
-                    dateText={thaiLongDate(loaded.date)}
+                    dateText={loaded.by === 'shift'
+                      ? `${thaiLongDate(loaded.date)} (นับตามวันกะ)` : thaiLongDate(loaded.date)}
                   />
                   <div className={classes.tools}>
                     <div className={classes.legend}>
@@ -499,8 +517,16 @@ function TripManagementView({ module }) {
                         </TableHead>
                         <TableBody>
                           {grid.rounds.map((round) => (
-                            <TableRow key={round.key}>
-                              <TableCell className={classes.first}>{round.label}</TableCell>
+                            <TableRow
+                              key={round.key}
+                              className={round.nextMorning ? classes.nightRow : undefined}
+                            >
+                              <TableCell
+                                className={`${classes.first} ${round.nextMorning ? classes.nightLabel : ''}`}
+                              >
+                                {round.label}
+                                {round.nextMorning && <small>{NIGHT_SHIFT.note}</small>}
+                              </TableCell>
                               {grid.buses.map((bus) => gridCell(round, bus))}
                               <TableCell className={classes.total}>
                                 {ratio(grid.rowTotal(round.key))}
