@@ -184,11 +184,11 @@ function VehicleResults({
   const documentColumns = canViewDocuments ? VEHICLE_DOCUMENT_COLUMNS : [];
   // Document columns get pixel widths so the table scrolls sideways instead of squeezing.
   const columnWidths = canViewDocuments
-    ? [['select', '60px'], ['company', '200px'], ['plate', '230px'], ['owner', '240px'],
-      ['driver', '180px'], ['tax', '140px'], ['act', '140px'], ['insurance', '140px'],
+    ? [['select', '60px'], ['company', '200px'], ['driver', '180px'], ['plate', '230px'],
+      ['owner', '240px'], ['tax', '140px'], ['act', '140px'], ['insurance', '140px'],
       ['updated', '110px'], ...VEHICLE_DOCUMENT_COLUMNS.map(({ type }) => [`document-${type}`, '100px']),
       ['actions', '96px']]
-    : [['select', '4%'], ['company', '13%'], ['plate', '15%'], ['owner', '16%'], ['driver', '12%'],
+    : [['select', '4%'], ['company', '13%'], ['driver', '12%'], ['plate', '15%'], ['owner', '16%'],
       ['tax', '9%'], ['act', '9%'], ['insurance', '9%'], ['updated', '7%'], ['actions', '6%']];
   const tableMinWidth = canViewDocuments
     ? columnWidths.reduce((sum, [, width]) => sum + parseInt(width, 10), 0)
@@ -274,9 +274,9 @@ function VehicleResults({
                   <br />
                   บริษัทที่วิ่งงาน
                 </TableCell>
+                <TableCell className={classes.driverCell}>ชื่อ พขร.</TableCell>
                 <TableCell className={classes.plateCell}>ทะเบียนรถ / GPS</TableCell>
                 <TableCell className={classes.ownerCell}>เจ้าของ / ประเภทรถ</TableCell>
-                <TableCell className={classes.driverCell}>ชื่อ พขร.</TableCell>
                 <TableCell className={classes.expiryCell}>
                   วันหมดอายุ
                   <br />
@@ -321,6 +321,9 @@ function VehicleResults({
                       secondary={vehicle.CUSTOMER_SHORT_NAME}
                     />
                   </TableCell>
+                  <TableCell className={classes.driverCell}>
+                    <Typography className={classes.primaryText}>{vehicle.DRIVER_NAME || '-'}</Typography>
+                  </TableCell>
                   <TableCell className={classes.plateCell}>
                     <RegistrationPlate vehicle={vehicle} />
                     <Typography component="div" className={classes.secondaryText}>
@@ -331,9 +334,6 @@ function VehicleResults({
                   </TableCell>
                   <TableCell className={classes.ownerCell}>
                     <PrimarySecondary primary={vehicle.OWNER_NAME} secondary={vehicle.VH_TYPE} />
-                  </TableCell>
-                  <TableCell className={classes.driverCell}>
-                    <Typography className={classes.primaryText}>{vehicle.DRIVER_NAME || '-'}</Typography>
                   </TableCell>
                   <TableCell className={classes.expiryCell}>
                     <ExpiryBadge status={evaluateExpiryDate(vehicle.TAX_EXP_DATE)} />

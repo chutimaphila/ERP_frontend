@@ -11,6 +11,8 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = ['confirmed', 'missed', 'pending', 'unlocked', 'cut'];
 
 const text = (value) => (typeof value === 'string' && value !== '' ? value : null);
+// "shift" = shift days (default, 2026-12-18), "date" = calendar days
+const mode = (value) => (value === 'date' ? 'date' : 'shift');
 
 function person(value) {
   if (!value || typeof value !== 'object') return null;
@@ -27,10 +29,15 @@ function action(value) {
 /**
  * One round of GET /api/trip/summary, keeping only the fields the tables use.
  * null = an unusable row.
+ * by = "shift" (2026-12-18): `date` becomes the shift day the round counts on (an out round
+ * before 12:00 → the day before), `calendarDate` keeps the round's own day; "date": both the same.
  */
-export function normalizeSummaryTrip(row) {
+export function normalizeSummaryTrip(row, by = 'date') {
   const source = row && typeof row === 'object' ? row : {};
-  const date = text(source.date);
+  const calendarDate = text(source.date);
+  const shiftDate = text(source.shiftDate);
+  const date = by === 'shift' && shiftDate && DATE_PATTERN.test(shiftDate)
+    ? shiftDate : calendarDate;
   const busNo = text(source.busNo);
   const roundTime = text(source.roundTime);
   if (!date || !DATE_PATTERN.test(date) || !busNo || !roundTime
@@ -40,6 +47,7 @@ export function normalizeSummaryTrip(row) {
   }
   return {
     date,
+    calendarDate,
     busNo,
     roundTime,
     direction: source.direction,
@@ -68,7 +76,9 @@ function normalizeVehicle(row) {
  * A factory's rounds over a period (at most 31 days) + every vehicle of the factory
  * (vehicles null = the list is unavailable right now).
  */
-export async function fetchTripSummary({ company, from, to }) {
+export async function fetchTripSummary({
+  company, from, to, by = 'shift'
+}) {
   if (typeof company !== 'string' || !COMPANY_PATTERN.test(company)) {
     throw new Error('Please choose a factory.');
   }
@@ -78,7 +88,9 @@ export async function fetchTripSummary({ company, from, to }) {
   }
   const response = await client.get('/api/trip/summary', {
     withCredentials: true,
-    params: { company, from, to }
+    params: {
+      company, from, to, by: mode(by)
+    }
   });
   const envelope = response && response.data;
   const data = envelope && envelope.status === 'success' ? envelope.data : null;
@@ -93,6 +105,9 @@ export async function fetchTripSummary({ company, from, to }) {
     vehicles: Array.isArray(data.vehicles)
       ? data.vehicles.map(normalizeVehicle).filter(Boolean)
       : null,
-    trips: data.trips.map(normalizeSummaryTrip).filter(Boolean)
+    by: mode(by),
+    // a shift day keeps only its own rounds (an older Backend answers calendar days)
+    trips: data.trips.map((row) => normalizeSummaryTrip(row, mode(by)))
+      .filter((trip) => trip && trip.date >= from && trip.date <= to)
   };
 }

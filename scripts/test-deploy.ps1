@@ -36,7 +36,7 @@ Add-Check 'PUBLIC_URL process override comes from validated deployment config' (
 Add-Check 'Effective Production config validation precedes Jest and build' ($deploySource.IndexOf("verify-production-build.js')") -lt $deploySource.IndexOf('$runtime.NpmCli test') -and $deploySource.IndexOf('$runtime.NpmCli test') -lt $deploySource.IndexOf('$runtime.NpmCli run build'))
 Add-Check 'Production build permits only CRA .env and .env.production while rejecting local/dev/test overrides' ($deploySource.Contains("@('.env.local', '.env.production.local', '.env.development', '.env.development.local', '.env.test', '.env.test.local')") -and $deploySource.Contains('Only .env and .env.production may participate'))
 Add-Check 'Production deployment requires a caller-supplied SHA-256 and validates manifest path' ($deploySource.Contains("ExpectedManifestSha256 -notmatch '^[0-9A-Fa-f]{64}$'") -and $deploySource.Contains('ApprovedManifestPath') -and $deploySource.Contains('approvedEntries'))
-Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 84-file release candidate manifest'))
+Add-Check 'Approved manifest artifacts must match current build before remote writes' ($deploySource.Contains('Current build artifacts differ from the approved 87-file release candidate manifest'))
 Add-Check 'Remote plan enforces the exact configured candidate manifest and explicit backup/overwrite actions' ($deploySource.Contains('$plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount') -and $deploySource.Contains("'backup then overwrite'").Equals($true) -and $deploySource.Contains('$invalidActions.Count -ne 0'))
 Add-Check 'Approved remote plan permits only manifest uploads/overwrites and keeps index last' ($deploySource.Contains("@('upload', 'backup then overwrite')") -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
 Add-Check 'Approved dry run compares exact artifact map and index-last order' ($deploySource.Contains('approvedEntries') -and $deploySource.Contains('$currentEntries') -and $deploySource.Contains("$plan[-1].path -cne 'index.html'"))
@@ -55,7 +55,9 @@ Add-Check 'Invalid remote hash is rejected' (-not (Test-RemoteArtifactHashBaseli
 Add-Check 'Session, server-response, and reconnect timeouts are explicitly bounded' ($deploySource.Contains('FromSeconds(60)') -and $deploySource.Contains('FromSeconds(45)') -and $deploySource.Contains('ReconnectTime = [TimeSpan]::FromSeconds(60)'))
 Add-Check 'Reconnect performs TLS/root/NEWERP marker validation for each new session' ($deploySource.Contains('New-ConnectedFtpsSession') -and $deploySource.Contains("@('index.html', 'manifest.json')") -and $deploySource.Contains('FtpSecure]::Explicit'))
 Add-Check 'WinSCP diagnostic logging is sanitized and raw log is removed' ($deploySource.Contains('SessionLogPath = $rawLog') -and $deploySource.Contains('Save-SanitizedWinScpLog') -and $deploySource.Contains('Remove-Item -LiteralPath $RawPath -Force'))
-Add-Check 'Retry wrapper is used only by read-only remote probes' ($deploySource.Contains('Invoke-ReadOnlyWithReconnect') -and $deploySource.Contains('Invoke-RemoteReadOnly') -and $deploySource -notmatch 'PutFiles\([^\r\n]*Invoke-ReadOnlyWithReconnect')
+Add-Check 'Writes reconnect only through the resumable runner, never through the whole-operation read retry' ($deploySource.Contains('Invoke-ResumableFtpsSteps') -and $deploySource -notmatch 'PutFiles\([^\r\n]*Invoke-ReadOnlyWithReconnect' -and ([regex]::Matches($deploySource, 'New-ConnectedFtpsSession -EncryptedCredential').Count -eq 2))
+Add-Check 'Uploads keep index.html last and connection-limit failures skip the rollback' ($deploySource.Contains("`$uploadOrder = @(`$manifest | Where-Object { `$_.path -ne 'index.html' }) + @(`$manifest | Where-Object { `$_.path -eq 'index.html' })") -and $deploySource.Contains('-Items $uploadOrder') -and $deploySource.Contains("-like 'FTPS reconnect limit reached*'") -and $deploySource.IndexOf("-like 'FTPS reconnect limit reached*'") -lt $deploySource.IndexOf('-Items $rollbackEntries'))
+Add-Check 'Reconnect log lines are sanitized' ($deploySource.Contains('$safeMessage = ConvertTo-SanitizedWinScpLine -Line $message'))
 Add-Check 'Non-reconnectable errors fail closed instead of becoming missing files' ((Test-ReadOnlyRetryableConnectionError 'Session has unexpectedly closed') -and -not (Test-ReadOnlyRetryableConnectionError 'File not found'))
 
 try { Assert-DeploymentConfig -Config $config; $validConfig = $true } catch { $validConfig = $false }
@@ -74,7 +76,7 @@ $baselinePinMatchesVerifiedProduction = $config.remoteBaselineManifest -ceq $exp
 Add-Check 'Trusted baseline path and SHA-256 are pinned to the verified 084315 production manifest' $baselinePinMatchesVerifiedProduction
 Add-Check 'Deployment script independently pins the approved baseline path and SHA-256' ($deploySource.Contains("`$expectedBaselineManifest = '$expectedBaselinePath'") -and $deploySource.Contains("`$expectedBaselineSha256 = '$expectedBaselineSha256'"))
 Add-Check 'Verified 084315 Production baseline has the fixed digest and 28 artifacts' $remoteBaselineValid
-Add-Check 'Trusted baseline remains 28 artifacts while explicit candidate count is 84' (@($remoteBaseline.files).Count -eq 28 -and [int]$config.releaseCandidateArtifactCount -eq 84 -and $deploySource.Contains('$baselineManifest.files).Count -ne 28'))
+Add-Check 'Trusted baseline remains 28 artifacts while explicit candidate count is 87' (@($remoteBaseline.files).Count -eq 28 -and [int]$config.releaseCandidateArtifactCount -eq 87 -and $deploySource.Contains('$baselineManifest.files).Count -ne 28'))
 $previousProductionPath = Join-Path $root $config.previousProductionManifest
 $previousProductionValid = $false
 if (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) {
@@ -83,15 +85,15 @@ if (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) {
         $previousProductionValid = (Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.previousProductionManifestSha256 -and $previousProduction.application -ceq 'NEWERP' -and $previousProduction.productionUrl -ceq $config.productionUrl -and @($previousProduction.files).Count -eq 84
     } catch { $previousProductionValid = $false }
 }
-$expectedPreviousProductionPath = 'deployment-logs/manifest-20261216T091158Z.json'
-$expectedPreviousProductionSha256 = '7dab491f3fe74c1a2406e57acb488a69ee58d3360f9ec0b1068f1352da4cfb2c'
+$expectedPreviousProductionPath = 'deployment-logs/manifest-20261217T124914Z.json'
+$expectedPreviousProductionSha256 = 'b1905e398cafc6ade9a81a854361655749553b23ebfc7fb7260af6e2c5a288d5'
 Add-Check 'Previous approved Production manifest path and SHA-256 are pinned' ($config.previousProductionManifest -ceq $expectedPreviousProductionPath -and $config.previousProductionManifestSha256 -ceq $expectedPreviousProductionSha256)
 Add-Check 'Deployment script independently pins and validates previous Production manifest' ($deploySource.Contains("`$expectedPreviousProductionManifest = '$expectedPreviousProductionPath'") -and $deploySource.Contains("`$expectedPreviousProductionSha256 = '$expectedPreviousProductionSha256'") -and $deploySource.Contains('$previousProductionManifest.files).Count -ne 84'))
 Add-Check 'Pinned previous Production manifest has fixed digest and 29 artifacts' $previousProductionValid
 $buildRoot = Join-Path $root 'build'
 $assetManifestPath = Join-Path $buildRoot 'asset-manifest.json'
 $precachePath = Get-ChildItem -LiteralPath $buildRoot -Filter 'precache-manifest.*.js' -File -ErrorAction SilentlyContinue | Select-Object -First 1
-$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-sort-buttons-frontend.json') -Raw | ConvertFrom-Json
+$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-conduct-shift-day-frontend.json') -Raw | ConvertFrom-Json
 $referenced = $true
 $assets = Get-Content $assetManifestPath -Raw
 $precache = Get-Content (Join-Path $buildRoot ($candidate.files | Where-Object { $_.path -like 'precache-manifest.*.js' } | Select-Object -First 1 -ExpandProperty path)) -Raw
@@ -193,6 +195,40 @@ $nonConnectionAbort = Test-Throws {
     Invoke-ReadOnlyWithReconnect -SessionFactory { $nonConnectionState.factory++; New-TestFtpsSession } -Operation { param($session) throw 'Permission denied' } -OnRetry { $nonConnectionState.retry++ } -MaxAttempts 3 -InitialDelaySeconds 0
 }
 Add-Check 'Non-connection failure aborts immediately without retry' ($nonConnectionAbort -and $nonConnectionState.factory -eq 1 -and $nonConnectionState.retry -eq 0)
+# Resumable runner: a server that drops the session mid-run must not cause repeated or skipped items.
+$resume = @{ factory = 0; sessions = @(); done = @(); failedOnce = $false; retries = @() }
+Invoke-ResumableFtpsSteps -SessionFactory {
+    $resume.factory++
+    $testSession = New-TestFtpsSession
+    $resume.sessions += $testSession
+    $testSession
+} -CloseSession { param($session) $session.Dispose() } -Items @('a', 'b', 'c', 'd', 'e') -Step {
+    param($session, $item)
+    if ($item -eq 'c' -and -not $resume.failedOnce) { $resume.failedOnce = $true; throw 'Disconnected from server' }
+    $resume.done += $item
+} -OnRetry { param($attempt, $delay, $message, $done) $resume.retries += $done } -InitialDelaySeconds 0
+Add-Check 'Resumable runner reconnects and continues at the failed item without repeating finished ones' ((($resume.done -join ',') -eq 'a,b,c,d,e') -and $resume.factory -eq 2 -and $resume.retries.Count -eq 1 -and $resume.retries[0] -eq 2 -and @($resume.sessions | Where-Object { -not $_.Disposed }).Count -eq 0)
+$dropEveryTwo = @{ inSession = 0; done = @() }
+Invoke-ResumableFtpsSteps -SessionFactory { $dropEveryTwo.inSession = 0; New-TestFtpsSession } -CloseSession { param($session) $session.Dispose() } -Items @(1..7) -Step {
+    param($session, $item)
+    if ($dropEveryTwo.inSession -eq 2) { throw 'Session has unexpectedly closed' }
+    $dropEveryTwo.inSession++
+    $dropEveryTwo.done += $item
+} -OnRetry { } -MaxReconnectsWithoutProgress 1 -InitialDelaySeconds 0
+Add-Check 'Progress resets the reconnect limit so a server that drops every session still finishes' ((($dropEveryTwo.done -join ',') -eq '1,2,3,4,5,6,7'))
+$stuck = @{ factory = 0; sessions = @() }
+$stuckMessage = ''
+try {
+    Invoke-ResumableFtpsSteps -SessionFactory { $stuck.factory++; $testSession = New-TestFtpsSession; $stuck.sessions += $testSession; $testSession } -CloseSession { param($session) $session.Dispose() } -Items @('a') -Step { param($session, $item) throw 'Lost connection' } -OnRetry { } -MaxReconnectsWithoutProgress 3 -InitialDelaySeconds 0
+} catch { $stuckMessage = $_.Exception.Message }
+Add-Check 'Reconnects without progress stop at the limit and dispose every session' ($stuckMessage -like 'FTPS reconnect limit reached*' -and $stuck.factory -eq 4 -and @($stuck.sessions | Where-Object { -not $_.Disposed }).Count -eq 0)
+$hardFail = @{ factory = 0; retry = 0 }
+$hardMessage = ''
+try {
+    Invoke-ResumableFtpsSteps -SessionFactory { $hardFail.factory++; New-TestFtpsSession } -CloseSession { param($session) $session.Dispose() } -Items @('a', 'b') -Step { param($session, $item) throw 'Remote verification failed for a.' } -OnRetry { $hardFail.retry++ } -InitialDelaySeconds 0
+} catch { $hardMessage = $_.Exception.Message }
+Add-Check 'Non-connection failures in the resumable runner stop at once with the original message' ($hardMessage -eq 'Remote verification failed for a.' -and $hardFail.factory -eq 1 -and $hardFail.retry -eq 0)
+Add-Check 'Server disconnect messages are reconnectable while file errors are not' ((Test-ReadOnlyRetryableConnectionError 'Disconnected from server') -and (Test-ReadOnlyRetryableConnectionError 'Lost connection.') -and -not (Test-ReadOnlyRetryableConnectionError 'Permission denied') -and -not (Test-ReadOnlyRetryableConnectionError 'File not found'))
 $privatePreflightTemp = $null
 try {
     $privatePreflightTemp = New-FrontendPrivateTempDirectory

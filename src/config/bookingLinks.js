@@ -3,26 +3,31 @@ const BASE_URL = 'https://dev.khungpattana.com';
 // Package D factories, keyed by SHORT_NAME (upper case) as stored in kpattgroup_mk.
 // DEFAULT (null) means the default rule: BASE_URL/<short name in lower case>/
 // Anything else is the explicit path(s) to use instead.
-// Old booking system (package A/B) on the www host: path after the host, keyed like BOOKING_PATHS.
-const LEGACY_BASE_URL = 'https://www.khungpattana.com';
+// Old booking system (package A/B): path after LEGACY_BASE_URL, keyed like BOOKING_PATHS;
+// /login is appended.
+const LEGACY_BASE_URL = 'https://dev.khungpattana.com';
 const LEGACY = {
-  AFC: 'afc/',
-  CONTI: 'conti/',
-  MIZUMI: 'misumi/mn.php',
-  BSNCR: 'bipt/mn.php',
-  BPH: 'bph/',
-  BRH: 'brh/',
-  AFT: 'aft/',
-  ASTEMO: 'astemo/',
-  DANIELI: 'danieli/',
-  CHANGAN: 'changan/',
-  FCNC: 'fcnc/',
-  HDMC: 'hdmc/',
-  UNIVANCE: 'univance/',
-  EOLT: 'essilor/'
+  BPH: 'bph',
+  CHANGAN: 'changan',
+  BSNCR: 'arakawa',
+  BRH: 'brh',
+  CONTI: 'conti',
+  DANIELI: 'danieli',
+  EOLT: 'essilor',
+  FCNC: 'fcnc',
+  HANON: 'hanon',
+  AFC: 'afc',
+  AFT: 'aft',
+  ASTEMO: 'astemo',
+  HDMC: 'hdmc',
+  // The database spells it MIZUMI; MISUMI keeps the link working once it is renamed.
+  MIZUMI: 'misumi',
+  MISUMI: 'misumi',
+  UNIVANCE: 'univance',
+  AAM: 'aam'
 };
 // Factories that are listed but have no booking system at all.
-const NO_BOOKING_SYSTEM = new Set(['HANON']);
+const NO_BOOKING_SYSTEM = new Set([]);
 const DEFAULT = null;
 const BOOKING_PATHS = {
   SOLSTICE: DEFAULT,
@@ -77,7 +82,7 @@ export const hasNoBookingSystem = (shortName) => NO_BOOKING_SYSTEM.has(keyOf(sho
 export default function getBookingLinks(shortName) {
   const key = keyOf(shortName);
   if (Object.prototype.hasOwnProperty.call(LEGACY, key)) {
-    return [{ label: null, legacy: true, url: `${LEGACY_BASE_URL}/${LEGACY[key]}` }];
+    return [{ label: null, url: `${LEGACY_BASE_URL}/${LEGACY[key]}/login` }];
   }
   if (!Object.prototype.hasOwnProperty.call(BOOKING_PATHS, key)) return [];
   const entries = BOOKING_PATHS[key] || [{ path: key.toLowerCase() }];
