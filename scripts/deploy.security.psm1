@@ -27,12 +27,12 @@ function Assert-DeploymentConfig {
         $Config.remoteBaselineManifestSha256 -cne '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f') {
         throw 'Trusted remote baseline manifest configuration was changed.'
     }
-    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261216T091158Z.json' -or
-        $Config.previousProductionManifestSha256 -cne '7dab491f3fe74c1a2406e57acb488a69ee58d3360f9ec0b1068f1352da4cfb2c') {
+    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261217T124914Z.json' -or
+        $Config.previousProductionManifestSha256 -cne 'b1905e398cafc6ade9a81a854361655749553b23ebfc7fb7260af6e2c5a288d5') {
         throw 'Previous approved Production manifest configuration was changed.'
     }
-    if ([int]$Config.releaseCandidateArtifactCount -ne 84) {
-        throw 'Release candidate artifact count must match the explicitly reviewed 84-artifact candidate.'
+    if ([int]$Config.releaseCandidateArtifactCount -ne 87) {
+        throw 'Release candidate artifact count must match the explicitly reviewed 87-artifact candidate.'
     }
     $required = @{
         PUBLIC_URL = '/new-erp'
@@ -235,7 +235,51 @@ function Join-ValidatedRemoteDirectory {
 
 function Test-ReadOnlyRetryableConnectionError {
     param([Parameter(Mandatory = $true)][string]$Message)
-    return $Message -match '(?i)(session has unexpectedly closed|connection (?:has been )?(?:closed|lost|reset)|network error|timeout|not connected|broken pipe|server unexpectedly closed)'
+    return $Message -match '(?i)(session has unexpectedly closed|connection (?:has been )?(?:closed|lost|reset|aborted|failed|refused)|network error|timeout|not connected|broken pipe|server unexpectedly closed|disconnected|lost connection|\b421\b)'
+}
+
+# Runs $Step once per item, in order. A reconnectable FTPS error closes the session, opens a new one
+# and resumes at the item that failed, so a server that drops long sessions cannot force a full restart.
+# Any other error is rethrown unchanged. The limit counts consecutive reconnects that made no progress.
+function Invoke-ResumableFtpsSteps {
+    param(
+        [Parameter(Mandatory = $true)][scriptblock]$SessionFactory,
+        [Parameter(Mandatory = $true)][scriptblock]$CloseSession,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Items,
+        [Parameter(Mandatory = $true)][scriptblock]$Step,
+        [Parameter(Mandatory = $true)][scriptblock]$OnRetry,
+        [ValidateRange(1, 20)][int]$MaxReconnectsWithoutProgress = 10,
+        [ValidateRange(0, 10)][int]$InitialDelaySeconds = 1,
+        [ValidateRange(0, 60)][int]$MaxDelaySeconds = 30
+    )
+    $index = 0
+    $stalled = 0
+    while ($index -lt $Items.Count) {
+        $session = $null
+        $startIndex = $index
+        try {
+            $session = & $SessionFactory
+            while ($index -lt $Items.Count) {
+                & $Step $session $Items[$index] | Out-Null
+                $index++
+            }
+        }
+        catch {
+            $message = [string]$_.Exception.Message
+            if (-not (Test-ReadOnlyRetryableConnectionError -Message $message)) { throw }
+            if ($index -gt $startIndex) { $stalled = 0 }
+            $stalled++
+            if ($stalled -gt $MaxReconnectsWithoutProgress) {
+                throw ('FTPS reconnect limit reached after {0} of {1} items.' -f $index, $Items.Count)
+            }
+            $delay = [int][Math]::Min($MaxDelaySeconds, $InitialDelaySeconds * [Math]::Pow(2, $stalled - 1))
+            & $OnRetry $stalled $delay $message $index
+            if ($delay -gt 0) { Start-Sleep -Seconds $delay }
+        }
+        finally {
+            if ($session) { & $CloseSession $session }
+        }
+    }
 }
 
 function ConvertTo-SanitizedWinScpLine {
@@ -278,4 +322,4 @@ function Invoke-ReadOnlyWithReconnect {
     throw 'Read-only FTPS operation aborted.'
 }
 
-Export-ModuleMember -Function Assert-DeploymentConfig, Test-DeploymentArtifactPath, Assert-RepositoryBuildRoot, Get-AllowedBuildManifest, Assert-ManifestArtifactCurrent, Test-RemoteArtifactHashBaseline, New-FrontendPrivateTempDirectory, Test-FrontendPrivateTempPath, Remove-FrontendPrivateTempDirectory, Join-ValidatedRemotePath, Join-ValidatedRemoteDirectory, Test-ReadOnlyRetryableConnectionError, ConvertTo-SanitizedWinScpLine, Invoke-ReadOnlyWithReconnect
+Export-ModuleMember -Function Assert-DeploymentConfig, Test-DeploymentArtifactPath, Assert-RepositoryBuildRoot, Get-AllowedBuildManifest, Assert-ManifestArtifactCurrent, Test-RemoteArtifactHashBaseline, New-FrontendPrivateTempDirectory, Test-FrontendPrivateTempPath, Remove-FrontendPrivateTempDirectory, Join-ValidatedRemotePath, Join-ValidatedRemoteDirectory, Test-ReadOnlyRetryableConnectionError, ConvertTo-SanitizedWinScpLine, Invoke-ReadOnlyWithReconnect, Invoke-ResumableFtpsSteps

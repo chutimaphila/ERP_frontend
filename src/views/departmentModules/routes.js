@@ -8,7 +8,8 @@ const modulePages = {
   booking: lazy(() => import('src/views/departmentModules/BookingView')),
   'op-access': lazy(() => import('src/views/departmentModules/OpAccessView')),
   'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView')),
-  'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView'))
+  'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView')),
+  'conduct-score': lazy(() => import('src/views/departmentModules/ConductScoreView'))
 };
 
 // Vehicle Inspection items have their own routes (src/views/vehicleInspection/routes.js).

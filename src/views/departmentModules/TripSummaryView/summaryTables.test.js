@@ -109,6 +109,23 @@ describe('summaryTables', () => {
     expect(table.total).toBe(vehicleTable(trips, 'BE01', december).rowTotal('บางแสน'));
   });
 
+  it('level 3 on shift days: the next morning\'s out round goes last (2026-12-18)', () => {
+    const night = [
+      { ...base, roundTime: '20:00' },
+      {
+        ...base, date: '2026-12-01', calendarDate: '2026-12-02', direction: 'out', roundTime: '05:00'
+      },
+      {
+        ...base, date: '2026-12-02', calendarDate: '2026-12-02', direction: 'out', roundTime: '17:00'
+      }
+    ];
+    const table = roundTable(night, 'BE01', 'บางแสน', december);
+    expect(table.rounds.map(({ label }) => label)).toEqual(['ออก 17:00', 'เข้า 20:00', 'ออก 05:00 (เช้าวันถัดไป)']);
+    expect(table.cell('next|out|05:00', '2026-12-01')).toBe(1);
+    expect(table.dayTotal('2026-12-01')).toBe(2);
+    expect(table.rounds.map((round) => round.nextMorning)).toEqual([false, false, true]);
+  });
+
   it('describes each round of a cell', () => {
     expect(tripDetail(trips[0])).toBe('สแกน 07:20 · Driver A (KPN001)');
     expect(tripDetail(trips[3])).toBe('ไม่ได้สแกน · คนขับ Driver A (KPN001)');

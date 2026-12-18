@@ -40,10 +40,12 @@ import { factoryLogoPath } from 'src/utils/factoryLogos';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
 import { bangkokToday, errorMessage } from '../TripManagementView/tripRows';
 import {
-  STATUS_TEXT, daysOf, factoryTable, monthPeriod, periodLabel, roundTable, tripDetail,
-  vehicleTable
+  NIGHT_ROUND_NOTE, STATUS_TEXT, daysOf, factoryTable, monthPeriod, periodLabel, roundTable,
+  tripDetail, vehicleTable
 } from './summaryTables';
 import summarySheet from './summarySheet';
+import CountModeToggle from '../TripManagementView/CountModeToggle';
+import { NIGHT_SHIFT } from '../TripManagementView/dayGrid';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -118,7 +120,16 @@ const useStyles = makeStyles((theme) => ({
     color: theme.palette.text.secondary,
     fontSize: 11
   },
-  empty: { padding: theme.spacing(4), textAlign: 'center' }
+  empty: { padding: theme.spacing(4), textAlign: 'center' },
+  // the night shift's round of the next morning on a shift day (2026-12-18): stands out
+  nightRow: { '& > td': { borderTop: `3px solid ${NIGHT_SHIFT.border} !important` } },
+  nightLabel: {
+    backgroundColor: `${NIGHT_SHIFT.background} !important`,
+    color: `${NIGHT_SHIFT.color} !important`,
+    '& small': {
+      display: 'block', fontWeight: 400, fontSize: 12, whiteSpace: 'nowrap'
+    }
+  }
 }));
 
 const currentMonth = (today) => today.slice(0, 7);
@@ -316,8 +327,11 @@ function RoundSheet({ table, onOpenCell }) {
         </TableHead>
         <TableBody>
           {table.rounds.map((round) => (
-            <TableRow key={round.key}>
-              <TableCell className={classes.first}>{round.label}</TableCell>
+            <TableRow key={round.key} className={round.nextMorning ? classes.nightRow : undefined}>
+              <TableCell className={`${classes.first} ${round.nextMorning ? classes.nightLabel : ''}`}>
+                {round.label}
+                {round.nextMorning && <small>{NIGHT_ROUND_NOTE}</small>}
+              </TableCell>
               {table.days.map((day) => (
                 <TableCell key={day.date}>{cellOf(round, day)}</TableCell>
               ))}
@@ -353,6 +367,8 @@ function TripSummaryView({ module }) {
     name.toLocaleLowerCase().includes(factorySearch.trim().toLocaleLowerCase())
   ));
   const [month, setMonth] = useState(currentMonth(bangkokToday()));
+  // วันกะ by default (2026-12-18): OP bills the night shift on the day it started
+  const [by, setBy] = useState('shift');
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -382,7 +398,9 @@ function TripSummaryView({ module }) {
     setLoading(true);
     setError('');
     try {
-      const result = await fetchTripSummary({ company, from: range.from, to: range.to });
+      const result = await fetchTripSummary({
+        company, from: range.from, to: range.to, by
+      });
       if (!isMountedRef.current) return;
       setSummary(result);
     } catch (err) {
@@ -393,7 +411,7 @@ function TripSummaryView({ module }) {
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
-  }, [canRead, company, month, isMountedRef]);
+  }, [canRead, company, month, by, isMountedRef]);
 
   useEffect(() => {
     setBusNo(null);
@@ -448,7 +466,8 @@ function TripSummaryView({ module }) {
       table,
       company,
       title: sheetTitle,
-      periodText: `รอบวันที่ ${periodLabel(summary.from, summary.to)}`,
+      periodText: `รอบวันที่ ${periodLabel(summary.from, summary.to)}`
+        + `${summary.by === 'shift' ? ' (นับตามวันกะ)' : ''}`,
       facts,
       logoUrl: factoryLogoPath(company),
       fileName: ['สรุปเที่ยววิ่ง', company, busNo, route, summary.from.slice(0, 7)].filter(Boolean).join('-')
@@ -556,6 +575,7 @@ function TripSummaryView({ module }) {
                 InputLabelProps={{ shrink: true }}
                 inputProps={{ max: currentMonth(bangkokToday()) }}
               />
+              <CountModeToggle value={by} onChange={setBy} disabled={loading} />
               <Button
                 variant="outlined"
                 color="primary"
@@ -567,6 +587,7 @@ function TripSummaryView({ module }) {
               <Typography className={classes.muted}>
                 นับเฉพาะเที่ยวที่ยืนยันแล้ว (คนขับสแกน หรือ OP ยืนยันแทน)
                 {' · เที่ยวที่ OP ตัดไม่นับ'}
+                {by === 'shift' ? ' · วันกะ: รอบออกก่อน 12:00 นับเป็นของวันก่อนหน้า' : ''}
               </Typography>
             </Card>
 

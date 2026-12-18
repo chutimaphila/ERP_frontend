@@ -136,8 +136,8 @@ function Invoke-RemoteReadOnly {
 }
 
 if (-not $TestConnection) {
-    $pinnedManifest = Join-Path $script:LogRoot 'candidate-sort-buttons-frontend.json'
-    $pinnedHash = 'BA7FB7243B2BAB1B4713FA5AEA1553583B758A105CE6174683D6D9D507A30CEC'
+    $pinnedManifest = Join-Path $script:LogRoot 'candidate-conduct-shift-day-frontend.json'
+    $pinnedHash = '122C4641DD9C5B454D1A710FCCA71D7D42C897D2311BC45C71F88ACA6E8D5E25'
     if ($ApprovedManifestPath -and [IO.Path]::GetFullPath($ApprovedManifestPath) -ine $pinnedManifest) { throw 'Unexpected release manifest path.' }
     if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -ine $pinnedHash) { throw 'Unexpected release manifest hash.' }
     $ApprovedManifestPath = $pinnedManifest
@@ -189,7 +189,7 @@ try {
         }
         $buildRoot = $script:BuildRoot
         $manifest = Get-AllowedBuildManifest -RepositoryRoot $script:Root -BuildRoot $buildRoot
-        if ($manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current production build does not match the explicitly configured 84-file release candidate. No remote files were modified.' }
+        if ($manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current production build does not match the explicitly configured 87-file release candidate. No remote files were modified.' }
         if (-not [string]::IsNullOrWhiteSpace($ApprovedManifestPath)) {
             $approvedFullPath = [IO.Path]::GetFullPath($ApprovedManifestPath)
             $approvedPrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
@@ -198,7 +198,7 @@ try {
             $approved = Get-Content -LiteralPath $approvedFullPath -Raw | ConvertFrom-Json
             $approvedEntries = @($approved.files | ForEach-Object { '{0}|{1}|{2}' -f $_.path, $_.size, $_.sha256 } | Sort-Object)
             $currentEntries = @($manifest | ForEach-Object { '{0}|{1}|{2}' -f $_.path, $_.size, $_.sha256 } | Sort-Object)
-            if (($approvedEntries -join "`n") -cne ($currentEntries -join "`n") -or $manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current build artifacts differ from the approved 84-file release candidate manifest. No remote files were modified.' }
+            if (($approvedEntries -join "`n") -cne ($currentEntries -join "`n") -or $manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current build artifacts differ from the approved 87-file release candidate manifest. No remote files were modified.' }
             Write-DeployLog 'Current build matches the exact approved manifest file list and SHA-256.'
         }
         $manifestRecord = [ordered]@{ application = 'NEWERP'; runId = $script:RunId; productionUrl = $script:Config.productionUrl; build = [ordered]@{ node = $nodeVersion; npm = $npmVersion }; files = $manifest }
@@ -214,8 +214,8 @@ try {
     $expectedBaselineManifest = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json'
     $expectedBaselineSha256 = '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f'
     if ($script:Config.remoteBaselineManifest -cne $expectedBaselineManifest -or $script:Config.remoteBaselineManifestSha256 -cne $expectedBaselineSha256) { throw 'Trusted remote baseline configuration differs from the pinned Production release.' }
-    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261216T091158Z.json'
-    $expectedPreviousProductionSha256 = '7dab491f3fe74c1a2406e57acb488a69ee58d3360f9ec0b1068f1352da4cfb2c'
+    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261217T124914Z.json'
+    $expectedPreviousProductionSha256 = 'b1905e398cafc6ade9a81a854361655749553b23ebfc7fb7260af6e2c5a288d5'
     if ($script:Config.previousProductionManifest -cne $expectedPreviousProductionManifest -or $script:Config.previousProductionManifestSha256 -cne $expectedPreviousProductionSha256) { throw 'Previous approved Production manifest differs from the pinned release.' }
     $baselinePath = [IO.Path]::GetFullPath((Join-Path $script:Root $script:Config.remoteBaselineManifest))
     $baselinePrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
@@ -265,24 +265,34 @@ try {
         return
     }
 
-    $remoteState = Invoke-RemoteReadOnly -EncryptedCredential $encryptedCredential -Operation {
+    # Shared by every FTPS phase: each new session re-verifies TLS, the virtual root and NEWERP markers.
+    $openFtpsSession = { New-ConnectedFtpsSession -EncryptedCredential $encryptedCredential }
+    $closeFtpsSession = {
         param($connectedSession)
-        $result = @{}
-        $tempRoot = New-FrontendPrivateTempDirectory
-        $transfer = New-Object WinSCP.TransferOptions
-        $transfer.TransferMode = [WinSCP.TransferMode]::Binary
-        $index = 0
-        try {
-        foreach ($entry in $manifest) {
+        try { $connectedSession.Dispose() } catch {}
+        Save-SanitizedWinScpLog -RawPath ([string]$connectedSession.DiagnosticLogPath)
+    }
+    $logReconnect = {
+        param($attempt, $delay, $message, $done)
+        $safeMessage = ConvertTo-SanitizedWinScpLine -Line $message -Username ([string]$script:Config.username)
+        Write-DeployLog ("FTPS connection lost after {0} items ({1}); reconnecting and resuming (attempt {2}/10 without progress, backoff {3}s)." -f $done, $safeMessage, $attempt, $delay)
+    }
+
+    $remoteState = @{}
+    $tempRoot = New-FrontendPrivateTempDirectory
+    $transfer = New-Object WinSCP.TransferOptions
+    $transfer.TransferMode = [WinSCP.TransferMode]::Binary
+    try {
+        Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items @($manifest) -Step {
+            param($connectedSession, $entry)
             $remotePath = Join-ValidatedRemotePath -RemoteRoot $script:Config.remoteRoot -RelativePath $entry.path
             if (-not $connectedSession.FileExists($remotePath)) {
-                $result[$entry.path] = [pscustomobject]@{ exists = $false; sha256 = $null; size = $null }
-                $index++
-                continue
+                $remoteState[$entry.path] = [pscustomobject]@{ exists = $false; sha256 = $null; size = $null }
+                return
             }
             $remoteInfo = $connectedSession.GetFileInfo($remotePath)
             if ([string]$remoteInfo.FileType -cne '-' -or [long]$remoteInfo.Length -lt 0) { throw ("Remote artifact type or size is invalid: {0}." -f $entry.path) }
-            $downloadPath = Join-Path $tempRoot ("remote-{0:D3}.bin" -f $index)
+            $downloadPath = Join-Path $tempRoot ("remote-{0:D3}.bin" -f $remoteState.Count)
             if (-not (Test-FrontendPrivateTempPath -Path (Split-Path -Parent $downloadPath))) { throw 'Remote hash download escaped its secured temporary directory.' }
             $connectedSession.GetFiles($remotePath, $downloadPath, $false, $transfer).Check()
             $downloadItem = Get-Item -LiteralPath $downloadPath -Force
@@ -292,13 +302,11 @@ try {
             $previousProductionHash = if ($script:PreviousProduction.ContainsKey([string]$entry.path)) { [string]$script:PreviousProduction[[string]$entry.path] } else { '' }
             $trusted = (Test-RemoteArtifactHashBaseline -RemoteHash $remoteHash -CurrentHash ([string]$entry.sha256) -BaselineHash $baselineHash -PreviousProductionHash $previousProductionHash) -or ($script:ReviewedRemote.ContainsKey([string]$entry.path) -and $script:ReviewedRemote[[string]$entry.path] -ceq $remoteHash)
             Remove-Item -LiteralPath $downloadPath -Force
-            $result[$entry.path] = [pscustomobject]@{ exists = $true; trusted = $trusted; sha256 = $remoteHash; size = [long]$remoteInfo.Length }
-            $index++
+            $remoteState[$entry.path] = [pscustomobject]@{ exists = $true; trusted = $trusted; sha256 = $remoteHash; size = [long]$remoteInfo.Length }
         }
-        return $result
-        } finally {
-            if (Test-Path -LiteralPath $tempRoot) { Remove-FrontendPrivateTempDirectory -Path $tempRoot }
-        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $tempRoot) { Remove-FrontendPrivateTempDirectory -Path $tempRoot }
     }
     $existingRemote = @{}
     foreach ($entry in $manifest) { $existingRemote[$entry.path] = [bool]$remoteState[$entry.path].exists }
@@ -318,7 +326,7 @@ try {
             $actualOverwrite = @($plan | Where-Object { $_.action -eq 'backup then overwrite' } | ForEach-Object path | Sort-Object)
             $actualNew = @($plan | Where-Object { $_.action -eq 'upload' } | ForEach-Object path | Sort-Object)
             $invalidActions = @($plan | Where-Object { $_.action -notin @('upload', 'backup then overwrite') })
-            if ($plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount -or ($actualNew.Count + $actualOverwrite.Count) -ne $plan.Count -or $invalidActions.Count -ne 0 -or $plan[-1].path -cne 'index.html') { throw 'Remote plan differs from the exact approved 84-file release candidate manifest or index-last order. No remote files were modified.' }
+            if ($plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount -or ($actualNew.Count + $actualOverwrite.Count) -ne $plan.Count -or $invalidActions.Count -ne 0 -or $plan[-1].path -cne 'index.html') { throw 'Remote plan differs from the exact approved 87-file release candidate manifest or index-last order. No remote files were modified.' }
             Write-DeployLog ("Remote plan contains only the exact approved manifest paths: {0} new uploads and {1} backed-up overwrites; index.html is last." -f $actualNew.Count, $actualOverwrite.Count)
         }
         if (-not $Deploy) {
@@ -327,38 +335,41 @@ try {
         return
         }
 
-        $session = New-ConnectedFtpsSession -EncryptedCredential $encryptedCredential
-        try {
         $backupRoot = Join-Path (Join-Path $script:Root $script:Config.backupDirectory) $script:RunId
         New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
         $transfer = New-Object WinSCP.TransferOptions
         $transfer.TransferMode = [WinSCP.TransferMode]::Binary
         $transfer.OverwriteMode = [WinSCP.OverwriteMode]::Overwrite
-        foreach ($entry in $manifest) {
+        $uploadOrder = @($manifest | Where-Object { $_.path -ne 'index.html' }) + @($manifest | Where-Object { $_.path -eq 'index.html' })
+        $rollbackEntries = @($uploadOrder | Where-Object { $existingRemote[$_.path] })
+
+        Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items @($manifest | Where-Object { $existingRemote[$_.path] }) -Step {
+            param($session, $entry)
             $remotePath = Join-ValidatedRemotePath -RemoteRoot $script:Config.remoteRoot -RelativePath $entry.path
-            if ($existingRemote[$entry.path]) {
-                $localBackup = Join-Path $backupRoot $entry.path
-                $localParent = Split-Path -Parent $localBackup
-                if (-not (Test-Path -LiteralPath $localParent)) { New-Item -ItemType Directory -Path $localParent -Force | Out-Null }
-                $session.GetFiles($remotePath, $localBackup, $false, $transfer).Check()
-                if ((Get-FileHash -LiteralPath $localBackup -Algorithm SHA256).Hash.ToLowerInvariant() -cne [string]$remoteState[$entry.path].sha256) { throw ("Remote artifact changed after preflight; no upload was started: {0}." -f $entry.path) }
-                Write-DeployLog ("Backed up existing remote artifact: {0}" -f $entry.path)
-            }
+            $localBackup = Join-Path $backupRoot $entry.path
+            $localParent = Split-Path -Parent $localBackup
+            if (-not (Test-Path -LiteralPath $localParent)) { New-Item -ItemType Directory -Path $localParent -Force | Out-Null }
+            $session.GetFiles($remotePath, $localBackup, $false, $transfer).Check()
+            if ((Get-FileHash -LiteralPath $localBackup -Algorithm SHA256).Hash.ToLowerInvariant() -cne [string]$remoteState[$entry.path].sha256) { throw ("Remote artifact changed after preflight; no upload was started: {0}." -f $entry.path) }
+            Write-DeployLog ("Backed up existing remote artifact: {0}" -f $entry.path)
         }
         $directories = @($manifest | ForEach-Object { Split-Path -Parent $_.path.Replace('/', '\') } | Where-Object { $_ } | Sort-Object -Unique)
-        foreach ($directory in $directories) {
+        Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items $directories -Step {
+            param($session, $directory)
             $remoteDirectory = Join-ValidatedRemoteDirectory -RemoteRoot $script:Config.remoteRoot -RelativePath $directory.Replace('\', '/')
             if (-not $session.FileExists($remoteDirectory)) { $session.CreateDirectory($remoteDirectory) | Out-Null }
         }
         try {
-        foreach ($entry in @($manifest | Where-Object { $_.path -ne 'index.html' }) + @($manifest | Where-Object { $_.path -eq 'index.html' })) {
+        Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items $uploadOrder -Step {
+            param($session, $entry)
             $localPath = Assert-ManifestArtifactCurrent -RepositoryRoot $script:Root -BuildRoot $buildRoot -Entry $entry
             $remotePath = Join-ValidatedRemotePath -RemoteRoot $script:Config.remoteRoot -RelativePath $entry.path
             $session.PutFiles($localPath, $remotePath, $false, $transfer).Check()
             Write-DeployLog ("Uploaded build artifact: {0}" -f $entry.path)
         }
         $verifyRoot = Join-Path (Join-Path $script:Root $script:Config.logDirectory) "verify-$script:RunId"
-        foreach ($entry in $manifest) {
+        Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items @($manifest) -Step {
+            param($session, $entry)
             $remotePath = Join-ValidatedRemotePath -RemoteRoot $script:Config.remoteRoot -RelativePath $entry.path
             $localVerify = Join-Path $verifyRoot ($entry.path.Replace('/', '\'))
             $verifyParent = Split-Path -Parent $localVerify
@@ -370,8 +381,14 @@ try {
         Write-DeployLog ("Deployment completed. Local rollback copies: {0}" -f $backupRoot)
         } catch {
             $failure = $_
-            foreach ($entry in @($manifest | Where-Object { $_.path -ne 'index.html' }) + @($manifest | Where-Object { $_.path -eq 'index.html' })) {
-                if (-not $existingRemote[$entry.path]) { continue }
+            if ([string]$failure.Exception.Message -like 'FTPS reconnect limit reached*') {
+                # The server keeps refusing us, so a rollback would fail the same way. Rerunning resumes safely:
+                # its preflight trusts files that already match this release.
+                Write-DeployLog ("Upload interrupted by repeated connection loss; Production may hold a mix of old and new files until this release is rerun. Original files: {0}" -f $backupRoot)
+                throw $failure
+            }
+            Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items $rollbackEntries -Step {
+                param($session, $entry)
                 $backup = Join-Path $backupRoot $entry.path
                 $expected = [string]$remoteState[$entry.path].sha256
                 if ((Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Rollback backup hash mismatch.' }
@@ -383,11 +400,6 @@ try {
             }
             Write-DeployLog 'Existing artifacts restored and verified; index.html restored last.'
             throw $failure
-        }
-        }
-        finally {
-            $session.Dispose()
-            Save-SanitizedWinScpLog -RawPath ([string]$session.DiagnosticLogPath)
         }
 
 }

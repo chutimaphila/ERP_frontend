@@ -11,6 +11,7 @@ import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutli
 import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import ReportProblemOutlinedIcon from '@material-ui/icons/ReportProblemOutlined';
+import StarBorderOutlinedIcon from '@material-ui/icons/StarBorderOutlined';
 
 const departmentModuleSections = [
   {
@@ -52,6 +53,12 @@ const departmentModuleSections = [
         title: 'สรุปเที่ยววิ่ง',
         path: '/app/operation-control/summary',
         icon: AssessmentOutlinedIcon
+      },
+      {
+        id: 'conduct-score',
+        title: 'คะแนนความประพฤติ',
+        path: '/app/operation-control/conduct',
+        icon: StarBorderOutlinedIcon
       }
     ]
   },

@@ -4,6 +4,9 @@
  * the screen; 0 shows as "-".
  */
 
+import { NIGHT_SHIFT } from '../TripManagementView/dayGrid';
+import { NIGHT_ROUND_NOTE } from './summaryTables';
+
 const count = (value) => (value ? String(value) : '-');
 const totalCell = (value) => ({ text: String(value || 0), total: true });
 const dayHead = (day) => ({ text: String(day.day).padStart(2, '0'), sub: day.weekday });
@@ -41,14 +44,22 @@ export default function summarySheet({
   } else {
     const rowKeys = level === 'vehicle'
       ? table.routes.map((route) => ({ key: route, label: route }))
-      : table.rounds.map((round) => ({ key: round.key, label: round.label }));
+      : table.rounds.map((round) => ({
+        key: round.key, label: round.label, night: round.nextMorning
+      }));
     head = [
       { text: level === 'vehicle' ? 'รายการ' : 'รอบเวลา' },
       ...table.days.map(dayHead),
       { text: level === 'vehicle' ? 'รวมวิ่ง' : 'รวม' }
     ];
     rows = rowKeys.map((row) => [
-      { text: row.label, first: true },
+      row.night ? {
+        text: row.label,
+        first: true,
+        note: NIGHT_ROUND_NOTE,
+        background: NIGHT_SHIFT.background,
+        color: NIGHT_SHIFT.color
+      } : { text: row.label, first: true },
       ...table.days.map((day) => ({ text: count(table.cell(row.key, day.date)) })),
       totalCell(table.rowTotal(row.key))
     ]);
