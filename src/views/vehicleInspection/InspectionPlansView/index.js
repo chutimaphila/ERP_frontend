@@ -3,7 +3,8 @@ import { useHistory } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogTitle, Divider, MenuItem, TextField, Typography, makeStyles, useMediaQuery,
+  DialogContent, DialogTitle, Divider, FormControlLabel, MenuItem, Switch, TextField, Typography,
+  makeStyles, useMediaQuery,
   useTheme
 } from '@material-ui/core';
 import { Alert, ToggleButton, ToggleButtonGroup } from '@material-ui/lab';
@@ -21,11 +22,16 @@ import {
 } from '../vehicleInspectionDateUtils';
 import { VEHICLE_GROUP_LABELS, defaultPlanTitle, planRoundLabel } from '../planUtils';
 import useInspectionSession from '../useInspectionSession';
+import RoundStatusSwitch from '../RoundStatusSwitch';
 
 const useStyles = makeStyles((theme) => ({
+  cardSwitch: {
+    position: 'absolute', top: theme.spacing(1), right: theme.spacing(1.5), zIndex: 1
+  },
   root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
   header: { marginBottom: theme.spacing(2) },
   card: {
+    position: 'relative',
     marginBottom: theme.spacing(2),
     borderLeft: `6px solid ${theme.palette.divider}`
   },
@@ -74,7 +80,9 @@ const newForm = () => {
     title: defaultPlanTitle('subcontract'),
     roundNo: Math.ceil(month / 3),
     month,
-    year: getCurrentBangkokYear()
+    year: getCurrentBangkokYear(),
+    // a new round starts closed: OP sees the plan and inspections start only once it is switched on
+    open: false
   };
 };
 
@@ -189,18 +197,22 @@ function InspectionPlansView() {
               <CardActionArea onClick={() => history.push(`/app/vehicle-inspection/plans/${plan.id}`)}>
                 <CardContent>
                   <Box display="flex" alignItems="center">
-                    <Box flexGrow={1} minWidth={0}>
+                    <Box flexGrow={1} minWidth={0} pr={canWrite ? 17 : 0}>
                       <Typography variant="overline" className={classes.groupLabel}>
                         {VEHICLE_GROUP_LABELS[plan.vehicleGroup] || plan.vehicleGroup}
                       </Typography>
                       <Typography variant="h5">{plan.title}</Typography>
                       <Typography variant="body1" className={classes.roundLabel}>{planRoundLabel(plan)}</Typography>
                     </Box>
-                    <Chip
-                      size="small"
-                      color={open ? 'primary' : 'default'}
-                      label={open ? 'เปิดรับผลตรวจ' : 'ปิดรอบแล้ว'}
-                    />
+                    {!canWrite && (
+                      <Chip
+                        size="small"
+                        label={open ? 'เปิดรับผลตรวจ' : 'ปิดรอบแล้ว'}
+                        style={open
+                          ? { backgroundColor: '#e8f5e9', color: '#2e7d32', fontWeight: 700 }
+                          : { backgroundColor: '#eeeeee', color: '#757575', fontWeight: 700 }}
+                      />
+                    )}
                   </Box>
                   <Divider className={classes.divider} />
                   <Box display="flex" flexWrap="wrap" alignItems="center">
@@ -229,6 +241,17 @@ function InspectionPlansView() {
                   </Box>
                 </CardContent>
               </CardActionArea>
+              {/* top-right, outside the action area so toggling does not open the round */}
+              {canWrite && (
+                <Box className={classes.cardSwitch}>
+                  <RoundStatusSwitch
+                    roundId={plan.roundId}
+                    open={open}
+                    onChanged={load}
+                    onError={setLoadError}
+                  />
+                </Box>
+              )}
             </Card>
           );
         })}
@@ -326,6 +349,24 @@ function InspectionPlansView() {
                   fullWidth
                   required
                 />
+              </Box>
+
+              <Box className={classes.block}>
+                <Typography variant="body1" className={classes.sectionLabel}>4. สถานะรอบ</Typography>
+                <FormControlLabel
+                  control={(
+                    <Switch
+                      color="primary"
+                      checked={form.open}
+                      onChange={(event) => setForm({ ...form, open: event.target.checked })}
+                    />
+                  )}
+                  label={form.open ? 'เปิดรับผลตรวจ' : 'ปิดรอบ'}
+                />
+                <Typography variant="caption" color="textSecondary" display="block">
+                  ระหว่างปิดรอบ ยังบันทึกผลตรวจไม่ได้ และ OP จะยังไม่เห็นแผน
+                  เปิดภายหลังได้ที่การ์ดรอบ
+                </Typography>
               </Box>
 
               {formError && <Box mt={2}><Alert severity="error" role="alert">{formError}</Alert></Box>}

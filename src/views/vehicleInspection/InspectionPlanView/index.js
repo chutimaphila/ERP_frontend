@@ -19,8 +19,8 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { fetchVehicleCustomers } from 'src/services/vehicleService';
 import {
-  closeRound, createAppointment, deleteAppointment, deletePlan, getFactoryOperators, getPlan,
-  updateAppointment
+  createAppointment, deleteAppointment, deleteRound, getFactoryOperators, getPlan,
+  getRoundDeletePreview, updateAppointment
 } from 'src/services/vehicleInspectionRecordService';
 import {
   formatThaiInspectionDate, formatThaiInspectionDateTime, getBangkokDateString
@@ -29,6 +29,7 @@ import {
   PLAN_LOCATIONS, VEHICLE_GROUP_LABELS, factoryName, planRoundLabel, sortAppointmentsForDayList,
   toCustomerOption
 } from '../planUtils';
+import RoundStatusSwitch from '../RoundStatusSwitch';
 import useInspectionSession from '../useInspectionSession';
 
 const useStyles = makeStyles((theme) => ({
@@ -64,11 +65,6 @@ const useStyles = makeStyles((theme) => ({
   noAckChip: { color: theme.palette.error.main, borderColor: theme.palette.error.main },
   // MUI v4 Button/Chip only offer primary/secondary, so status colors come from the palette
   openChip: { color: theme.palette.success.dark, borderColor: theme.palette.success.main },
-  successButton: {
-    color: theme.palette.success.dark,
-    borderColor: theme.palette.success.main,
-    '&:hover': { backgroundColor: 'rgba(76, 175, 80, 0.08)', borderColor: theme.palette.success.dark }
-  },
   dangerButton: {
     color: theme.palette.error.main,
     borderColor: theme.palette.error.main,
@@ -93,7 +89,7 @@ const emptyForm = {
 };
 
 const OTHER_LOCATION = '__other__';
-const CONFIRM_TITLES = { appointment: 'ลบวันตรวจ', plan: 'ลบแพลน', round: 'ยืนยันตรวจครบแล้ว' };
+const CONFIRM_TITLES = { appointment: 'ลบวันตรวจ', round: 'ลบรอบการตรวจ' };
 
 function InspectionPlanView() {
   const classes = useStyles();
@@ -110,6 +106,9 @@ function InspectionPlanView() {
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  // round delete: counts from the server and the typed confirmation
+  const [deletePreview, setDeletePreview] = useState(null);
+  const [deleteTyped, setDeleteTyped] = useState('');
   const today = getBangkokDateString();
 
   const load = useCallback(async () => {
@@ -181,14 +180,26 @@ function InspectionPlanView() {
 
   const confirmActions = {
     appointment: () => run(() => deleteAppointment(confirm.target.id, csrfToken), reload),
-    plan: () => run(() => deletePlan(Number(planId), csrfToken), () => history.push('/app/vehicle-inspection')),
-    round: () => run(() => closeRound(plan.roundId, csrfToken), reload)
+    round: () => run(() => deleteRound(plan.roundId, csrfToken), () => history.push('/app/vehicle-inspection'))
+  };
+
+  const askDeleteRound = async () => {
+    setActionError('');
+    setDeleteTyped('');
+    setDeletePreview(null);
+    setConfirm({ kind: 'round' });
+    try {
+      setDeletePreview(await getRoundDeletePreview(plan.roundId));
+    } catch (error) {
+      setActionError('โหลดจำนวนข้อมูลที่จะถูกลบไม่สำเร็จ กรุณาลองใหม่');
+    }
   };
 
   const formValid = form && form.date && form.location.trim() && form.customers.length > 0;
   const progressByCode = plan
     ? Object.fromEntries(plan.progress.map((row) => [row.code, row])) : {};
   const roundOpen = Boolean(plan) && plan.roundStatus === 'open';
+  const deleteWord = plan ? `ครั้งที่ ${plan.roundNumber}` : '';
   const startInspection = () => history.push(`/app/vehicle-inspection/rounds/${plan.roundId}/inspect?planId=${plan.id}`);
 
   return (
@@ -227,32 +238,30 @@ function InspectionPlanView() {
         {plan && (
           <>
             <Box mb={2} display="flex" flexWrap="wrap" alignItems="center">
-              <Chip
-                label={roundOpen ? 'รอบนี้เปิดอยู่' : 'รอบนี้ปิดแล้ว (บันทึกได้เฉพาะรายการแก้ไข)'}
-                variant="outlined"
-                className={`${classes.chip} ${roundOpen ? classes.openChip : ''}`}
-              />
+              {canWrite ? (
+                <RoundStatusSwitch
+                  roundId={plan.roundId}
+                  open={roundOpen}
+                  onChanged={load}
+                  onError={setActionError}
+                />
+              ) : (
+                <Chip
+                  label={roundOpen ? 'รอบนี้เปิดอยู่' : 'รอบนี้ปิดแล้ว (บันทึกได้เฉพาะรายการแก้ไข)'}
+                  variant="outlined"
+                  className={`${classes.chip} ${roundOpen ? classes.openChip : ''}`}
+                />
+              )}
               <Box ml="auto">
-                {canWrite && roundOpen && (
-                  <Button
-                    className={`${classes.chip} ${classes.successButton}`}
-                    size="small"
-                    variant="outlined"
-                    startIcon={<CheckOutlinedIcon />}
-                    onClick={() => setConfirm({ kind: 'round' })}
-                  >
-                    ตรวจครบแล้ว
-                  </Button>
-                )}
                 {canWrite && (
                   <Button
                     className={`${classes.chip} ${classes.dangerButton}`}
                     size="small"
                     variant="outlined"
                     startIcon={<DeleteForeverOutlinedIcon />}
-                    onClick={() => setConfirm({ kind: 'plan' })}
+                    onClick={askDeleteRound}
                   >
-                    ลบแพลน
+                    ลบรอบการตรวจ
                   </Button>
                 )}
               </Box>
@@ -491,14 +500,40 @@ function InspectionPlanView() {
               <Typography>
                 {confirm.kind === 'appointment'
                   && `ลบวันตรวจ ${formatThaiInspectionDate(confirm.target.date)} ที่ ${confirm.target.location}? การรับทราบของ OP ในวันนี้จะถูกลบด้วย`}
-                {confirm.kind === 'plan' && 'ลบแพลนนี้และวันตรวจทั้งหมดในแพลน? ผลตรวจที่บันทึกแล้วยังอยู่ในรอบ'}
-                {confirm.kind === 'round' && 'ยืนยันว่าตรวจครบแล้ว? รอบนี้จะถูกปิด บันทึกผลตรวจใหม่ไม่ได้ บันทึกได้เฉพาะรายการแก้ไข'}
               </Typography>
+              {confirm.kind === 'round' && (
+                <>
+                  <Typography>{`ลบรอบ ${planRoundLabel(plan)} และทุกอย่างในรอบนี้แบบถาวร กู้คืนไม่ได้`}</Typography>
+                  {deletePreview ? (
+                    <Box component="ul" pl={2.5} my={1}>
+                      <li>{`แพลน ${deletePreview.plans} แพลน (รวมแพลนรถร่วมและรถบริษัทในรอบเดียวกัน) พร้อมวันตรวจทั้งหมด`}</li>
+                      <li>{`ผลตรวจและรายการแก้ไข ${deletePreview.inspections} รายการ`}</li>
+                      <li>{`รูปภาพ ${deletePreview.images} รูป`}</li>
+                    </Box>
+                  ) : !actionError && <Box py={1}><CircularProgress size={20} aria-label="กำลังนับข้อมูล" /></Box>}
+                  <TextField
+                    fullWidth
+                    variant="outlined"
+                    size="small"
+                    label={`พิมพ์ "${deleteWord}" เพื่อยืนยัน`}
+                    value={deleteTyped}
+                    onChange={(event) => setDeleteTyped(event.target.value)}
+                    inputProps={{ 'aria-label': 'พิมพ์เพื่อยืนยันการลบรอบ' }}
+                  />
+                </>
+              )}
               {actionError && <Alert severity="error" role="alert">{actionError}</Alert>}
             </DialogContent>
             <DialogActions>
               <Button onClick={() => setConfirm(null)} disabled={busy}>ยกเลิก</Button>
-              <Button color="secondary" variant="contained" disabled={busy} onClick={confirmActions[confirm.kind]}>ยืนยัน</Button>
+              <Button
+                color="secondary"
+                variant="contained"
+                disabled={busy || (confirm.kind === 'round' && (!deletePreview || deleteTyped.trim() !== deleteWord))}
+                onClick={confirmActions[confirm.kind]}
+              >
+                ยืนยัน
+              </Button>
             </DialogActions>
           </>
         )}

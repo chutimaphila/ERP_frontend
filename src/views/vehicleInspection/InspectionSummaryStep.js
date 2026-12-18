@@ -8,6 +8,10 @@ import Alert from '@material-ui/lab/Alert';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
 import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
+import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
+import AssignmentTurnedInOutlinedIcon from '@material-ui/icons/AssignmentTurnedInOutlined';
+import ErrorOutlineIcon from '@material-ui/icons/ErrorOutline';
+import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
@@ -23,7 +27,14 @@ const useStyles = makeStyles((theme) => ({
   card: {
     marginTop: theme.spacing(1.5), minWidth: 0, borderRadius: 12, boxShadow: '0 1px 3px rgba(15, 23, 42, 0.08)'
   },
-  sectionTitle: { fontWeight: 700, fontSize: 16, marginBottom: theme.spacing(1) },
+  sectionTitle: { fontWeight: 700, fontSize: 16 },
+  sectionHead: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.spacing(1)
+  },
+  sectionIcon: { fontSize: 22, marginRight: theme.spacing(1), color: theme.palette.text.secondary },
+  countPill: {
+    fontSize: 12, fontWeight: 700, borderRadius: 10, padding: '2px 10px', flexShrink: 0
+  },
   badgeCount: {
     display: 'block', fontSize: 22, fontWeight: 700, lineHeight: 1.2
   },
@@ -65,7 +76,7 @@ const useStyles = makeStyles((theme) => ({
   danger: { backgroundColor: 'rgba(239, 68, 68, 0.16)', color: '#b91c1c' },
   warning: { backgroundColor: 'rgba(251, 146, 60, 0.2)', color: '#c2410c' },
   issue: {
-    padding: theme.spacing(1, 1.5),
+    padding: theme.spacing(1.5),
     minWidth: 0,
     marginTop: theme.spacing(1),
     borderRadius: 8,
@@ -73,7 +84,39 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: '#FEF6F6'
   },
   additionIssue: { borderLeftColor: '#fb923c', backgroundColor: '#FFF8F1' },
-  issueTitle: { fontWeight: 600 },
+  issueTitle: { fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' },
+  issueHead: { display: 'flex', alignItems: 'flex-start', minWidth: 0 },
+  issueNo: {
+    width: 26,
+    height: 26,
+    borderRadius: '50%',
+    flexShrink: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: theme.spacing(1.25),
+    fontSize: 13,
+    fontWeight: 700,
+    color: '#fff',
+    backgroundColor: '#ef4444'
+  },
+  additionNo: { backgroundColor: '#fb923c' },
+  // aligns details under the title, past the number circle
+  issueBody: { marginLeft: 26 + theme.spacing(1.25), minWidth: 0 },
+  tag: {
+    display: 'inline-block',
+    marginTop: theme.spacing(0.75),
+    fontSize: 12,
+    fontWeight: 600,
+    borderRadius: 10,
+    padding: '2px 10px',
+    color: '#b91c1c',
+    backgroundColor: '#fff',
+    border: '1px solid rgba(239, 68, 68, 0.35)'
+  },
+  detail: {
+    marginTop: theme.spacing(0.75), color: theme.palette.text.secondary, overflowWrap: 'anywhere', whiteSpace: 'pre-line'
+  },
   field: { marginTop: theme.spacing(1.5) },
   actions: {
     display: 'flex', justifyContent: 'space-between', gap: theme.spacing(1), flexWrap: 'wrap', marginTop: theme.spacing(2)
@@ -159,7 +202,10 @@ function InspectionSummaryStep({
 
       <Card className={classes.card}>
         <CardContent>
-          <Typography className={classes.sectionTitle}>ผลการตรวจ</Typography>
+          <Box display="flex" alignItems="center" mb={1}>
+            <AssignmentTurnedInOutlinedIcon className={classes.sectionIcon} />
+            <Typography className={classes.sectionTitle}>ผลการตรวจ</Typography>
+          </Box>
           <Box className={classes.totals} aria-label="สรุปจำนวนผลตรวจ">
             <Typography className={`${classes.badge} ${classes.success}`} component="div">
               <span className={classes.badgeCount}>{progress.passed}</span>
@@ -179,28 +225,32 @@ function InspectionSummaryStep({
 
       <Card className={classes.card}>
         <CardContent>
-          <Typography className={classes.sectionTitle}>รายการที่ไม่ผ่าน</Typography>
+          <Box className={classes.sectionHead}>
+            <Box display="flex" alignItems="center">
+              <ErrorOutlineIcon className={classes.sectionIcon} style={{ color: '#ef4444' }} />
+              <Typography className={classes.sectionTitle}>รายการที่ไม่ผ่าน</Typography>
+            </Box>
+            {failedItems.length > 0 && (
+              <span className={`${classes.countPill} ${classes.danger}`}>{`${failedItems.length} ข้อ`}</span>
+            )}
+          </Box>
           {failedItems.length === 0 ? (
             <Alert severity="success" icon={<CheckCircleOutlineIcon />}>ไม่มีรายการตรวจที่ไม่ผ่าน</Alert>
           ) : failedItems.map((item) => {
             const answer = results[item.id];
             return (
               <Box className={classes.issue} key={item.id}>
-                <Typography variant="subtitle1" className={classes.issueTitle}>
-                  ข้อ
-                  {item.id}
-                  {' '}
-                  {item.label}
-                </Typography>
-                <Typography variant="body2">
-                  ประเภทปัญหา:
-                  {answer.problemType || '-'}
-                </Typography>
-                <Typography className={classes.value} variant="body2">
-                  รายละเอียด:
-                  {answer.description || '-'}
-                </Typography>
-                <ImageAttachments attachments={answer.attachments} readOnly />
+                <Box className={classes.issueHead}>
+                  <span className={classes.issueNo} aria-label={`ข้อ ${item.id}`}>{item.id}</span>
+                  <Typography variant="subtitle1" className={classes.issueTitle}>{item.label}</Typography>
+                </Box>
+                <Box className={classes.issueBody}>
+                  {answer.problemType && <span className={classes.tag}>{answer.problemType}</span>}
+                  <Typography className={classes.detail} variant="body2">
+                    {answer.description || 'ไม่ได้ระบุรายละเอียด'}
+                  </Typography>
+                  <ImageAttachments attachments={answer.attachments} readOnly />
+                </Box>
               </Box>
             );
           })}
@@ -210,12 +260,23 @@ function InspectionSummaryStep({
       {additions.length > 0 && (
         <Card className={classes.card}>
           <CardContent>
-            <Typography className={classes.sectionTitle}>Addition</Typography>
-            {additions.map((addition) => (
+            <Box className={classes.sectionHead}>
+              <Box display="flex" alignItems="center">
+                <AddCircleOutlineIcon className={classes.sectionIcon} style={{ color: '#fb923c' }} />
+                <Typography className={classes.sectionTitle}>Addition</Typography>
+              </Box>
+              <span className={`${classes.countPill} ${classes.warning}`}>{`${additions.length} รายการ`}</span>
+            </Box>
+            {additions.map((addition, index) => (
               <Box className={`${classes.issue} ${classes.additionIssue}`} key={addition.id}>
-                <Typography variant="subtitle1" className={classes.issueTitle}>{addition.name}</Typography>
-                <Typography className={classes.value} variant="body2">{addition.description}</Typography>
-                <ImageAttachments attachments={addition.attachments} readOnly />
+                <Box className={classes.issueHead}>
+                  <span className={`${classes.issueNo} ${classes.additionNo}`}>{index + 1}</span>
+                  <Typography variant="subtitle1" className={classes.issueTitle}>{addition.name}</Typography>
+                </Box>
+                <Box className={classes.issueBody}>
+                  <Typography className={classes.detail} variant="body2">{addition.description}</Typography>
+                  <ImageAttachments attachments={addition.attachments} readOnly />
+                </Box>
               </Box>
             ))}
           </CardContent>
@@ -225,7 +286,10 @@ function InspectionSummaryStep({
       {correctionRequired && (
         <Card className={classes.card}>
           <CardContent>
-            <Typography className={classes.sectionTitle}>กำหนดวันตรวจซ้ำ</Typography>
+            <Box display="flex" alignItems="center" mb={1}>
+              <EventOutlinedIcon className={classes.sectionIcon} />
+              <Typography className={classes.sectionTitle}>กำหนดวันตรวจซ้ำ</Typography>
+            </Box>
             <TextField
               className={classes.field}
               fullWidth
@@ -247,9 +311,11 @@ function InspectionSummaryStep({
 
       <Card className={classes.card}>
         <CardContent>
-          <Typography className={classes.sectionTitle}>ผู้ตรวจ</Typography>
-          <Box className={classes.briefLine}>
-            <PersonOutlineOutlinedIcon className={classes.briefIcon} />
+          <Box display="flex" alignItems="center" mb={1}>
+            <HowToRegOutlinedIcon className={classes.sectionIcon} />
+            <Typography className={classes.sectionTitle}>ผู้ตรวจ</Typography>
+          </Box>
+          <Box>
             <Typography variant="body1" className={classes.briefStrong}>{(user && user.fullname) || '-'}</Typography>
           </Box>
         </CardContent>

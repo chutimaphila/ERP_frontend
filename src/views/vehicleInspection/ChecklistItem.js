@@ -5,7 +5,7 @@ import {
   ExpansionPanelDetails as AccordionDetails,
   ExpansionPanelSummary as AccordionSummary,
   Box, Button, Card, CardContent,
-  Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, TextField,
+  Dialog, DialogActions, DialogContent, DialogTitle, Divider, TextField,
   Typography, makeStyles
 } from '@material-ui/core';
 import Autocomplete from '@material-ui/lab/Autocomplete';
@@ -111,9 +111,22 @@ const useStyles = makeStyles((theme) => ({
   },
   additionCard: { marginTop: theme.spacing(2), minWidth: 0 },
   additionHeader: {
-    display: 'flex', justifyContent: 'space-between', gap: theme.spacing(1), alignItems: 'center'
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    '& > :first-child': { marginRight: theme.spacing(1.5), minWidth: 0 }
   },
-  additionEntry: { padding: theme.spacing(2, 0), minWidth: 0 },
+  // each addition sits in its own soft box; child margins instead of flex gap
+  additionEntry: {
+    marginTop: theme.spacing(2),
+    padding: theme.spacing(1.5, 1.5, 2),
+    borderRadius: 10,
+    border: `1px solid ${theme.palette.divider}`,
+    backgroundColor: '#FAFBFC',
+    minWidth: 0
+  },
+  additionTitle: { fontWeight: 700 },
+  additionField: { marginTop: theme.spacing(2) },
   action: { minHeight: 44, flexShrink: 0 }
 }));
 
@@ -337,7 +350,7 @@ export function AdditionSection({
             onClick={onAdd}
             className={classes.action}
           >
-            + เพิ่มรายการ
+            เพิ่มรายการ
           </Button>
         </Box>
         {additions.map((addition, index) => {
@@ -346,11 +359,9 @@ export function AdditionSection({
             && (!isMeaningfulText(addition.name) || !isMeaningfulText(addition.description));
           return (
             <Box className={classes.additionEntry} key={addition.id}>
-              {index > 0 && <Divider />}
-              <Box display="flex" alignItems="center" justifyContent="space-between" gridGap={8}>
-                <Typography variant="subtitle2">
-                  รายการเพิ่มเติม
-                  {index + 1}
+              <Box display="flex" alignItems="center" justifyContent="space-between">
+                <Typography variant="subtitle2" className={classes.additionTitle}>
+                  {`รายการเพิ่มเติม ${index + 1}`}
                 </Typography>
                 <Button
                   className={classes.action}
@@ -362,35 +373,31 @@ export function AdditionSection({
                   ลบรายการ
                 </Button>
               </Box>
-              <Grid container spacing={1.5}>
-                <Grid item xs={12} md={5}>
-                  <TextField
-                    fullWidth
-                    size="small"
-                    variant="outlined"
-                    label="รายการที่ต้องแก้ไข"
-                    value={addition.name}
-                    onChange={(event) => onUpdate(addition.id, { name: event.target.value })}
-                    error={incomplete && !isMeaningfulText(addition.name)}
-                    helperText={incomplete && !isMeaningfulText(addition.name) ? 'กรุณาระบุรายการ' : ''}
-                  />
-                </Grid>
-                <Grid item xs={12} md={7}>
-                  <TextField
-                    fullWidth
-                    multiline
-                    rows={2}
-                    size="small"
-                    variant="outlined"
-                    label="รายละเอียด"
-                    value={addition.description}
-                    onChange={(event) => onUpdate(addition.id, { description: event.target.value })}
-                    error={incomplete && !isMeaningfulText(addition.description)}
-                    helperText={incomplete && !isMeaningfulText(addition.description) ? 'กรุณาระบุรายละเอียด' : ''}
-                  />
-                </Grid>
-              </Grid>
-              <Box mt={1}>
+              <TextField
+                className={classes.additionField}
+                fullWidth
+                size="small"
+                variant="outlined"
+                label="รายการที่ต้องแก้ไข"
+                value={addition.name}
+                onChange={(event) => onUpdate(addition.id, { name: event.target.value })}
+                error={incomplete && !isMeaningfulText(addition.name)}
+                helperText={incomplete && !isMeaningfulText(addition.name) ? 'กรุณาระบุรายการ' : ''}
+              />
+              <TextField
+                className={classes.additionField}
+                fullWidth
+                multiline
+                rows={2}
+                size="small"
+                variant="outlined"
+                label="รายละเอียด"
+                value={addition.description}
+                onChange={(event) => onUpdate(addition.id, { description: event.target.value })}
+                error={incomplete && !isMeaningfulText(addition.description)}
+                helperText={incomplete && !isMeaningfulText(addition.description) ? 'กรุณาระบุรายละเอียด' : ''}
+              />
+              <Box mt={2}>
                 <ImageAttachments
                   attachments={addition.attachments}
                   onAddFiles={(files) => onAddAttachments('addition', addition.id, files)}

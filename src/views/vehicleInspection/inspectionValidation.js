@@ -146,3 +146,24 @@ export function getChecklistGroupByItemId(itemId) {
     group.items.some((item) => item.id === itemId)
   ));
 }
+
+/** Plain-language list of what still blocks the summary step, for the warning box. */
+export function describeChecklistGaps(validation, results = {}) {
+  const unanswered = [];
+  const missingDetail = [];
+  validation.incompleteItemIds.forEach((id) => {
+    (results[id] && results[id].result === 'FAIL' ? missingDetail : unanswered).push(id);
+  });
+  const gaps = [];
+  if (unanswered.length) {
+    gaps.push(`ยังไม่ได้เลือกผลตรวจ ${unanswered.length} ข้อ: ข้อ ${unanswered.join(', ')}`);
+  }
+  if (missingDetail.length) {
+    gaps.push(`ข้อที่ไม่ผ่านยังไม่ได้เลือกประเภทปัญหาหรือกรอกรายละเอียด: ข้อ ${missingDetail.join(', ')}`);
+  }
+  if (validation.incompleteAdditionIds.length) {
+    gaps.push(`Addition ยังกรอกชื่อหรือรายละเอียดไม่ครบ ${validation.incompleteAdditionIds.length} รายการ`);
+  }
+  if (validation.imageProcessingPending) gaps.push('รูปภาพยังประมวลผลไม่เสร็จ กรุณารอสักครู่');
+  return gaps;
+}

@@ -57,6 +57,14 @@ export const createRound = ({
 
 export const closeRound = (id, csrfToken) => post('/api/vehicle-inspection/rounds/close', { id }, csrfToken);
 
+export const openRound = (id, csrfToken) => post('/api/vehicle-inspection/rounds/open', { id }, csrfToken);
+
+/** {plans, inspections, images} a round delete would remove. */
+export const getRoundDeletePreview = (id) => get('/api/vehicle-inspection/rounds/delete-preview', { id });
+
+/** Hard delete: the round, both plans, appointments, inspections, corrections and image files. */
+export const deleteRound = (id, csrfToken) => post('/api/vehicle-inspection/rounds/delete', { id }, csrfToken);
+
 export const listInspections = (roundId) => get('/api/vehicle-inspection/inspections', { roundId });
 
 export const getInspection = (id) => get('/api/vehicle-inspection/inspection', { id });

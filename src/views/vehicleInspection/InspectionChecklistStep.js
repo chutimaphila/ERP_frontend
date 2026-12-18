@@ -5,10 +5,11 @@ import {
 } from '@material-ui/core';
 import Alert from '@material-ui/lab/Alert';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import { useSnackbar } from 'notistack';
 import { AdditionSection, ChecklistGroup } from './ChecklistItem';
 import { INSPECTION_CHECKLIST_GROUPS } from './inspectionChecklist';
 import {
-  getChecklistProgress, validateChecklistProgress
+  describeChecklistGaps, getChecklistProgress, validateChecklistProgress
 } from './inspectionValidation';
 
 const useStyles = makeStyles((theme) => ({
@@ -91,7 +92,10 @@ function InspectionChecklistStep({
   const [expandedGroups, setExpandedGroups] = useState(() => (
     new Set([INSPECTION_CHECKLIST_GROUPS[0].id])
   ));
-  const [continueError, setContinueError] = useState('');
+  // once the user taps "สรุปผล" with gaps, the list stays live until everything is filled in
+  const [showGaps, setShowGaps] = useState(false);
+  // undefined outside a SnackbarProvider (unit tests); the inline list still shows
+  const snackbar = useSnackbar();
   const progress = useMemo(() => getChecklistProgress(results), [results]);
   const summaryValidation = useMemo(() => validateChecklistProgress({
     results, additions, processingCount
@@ -100,9 +104,22 @@ function InspectionChecklistStep({
   const handleContinue = () => {
     const validation = validateChecklistProgress({ results, additions, processingCount });
     if (!validation.valid) {
-      setContinueError(validation.imageProcessingPending
-        ? 'กรุณารอการประมวลผลรูปภาพก่อนสรุปผล'
-        : 'กรุณาตรวจครบทุกข้อและกรอกรายละเอียดข้อบกพร่อง/รายการ Addition ให้ครบ');
+      setShowGaps(true);
+      if (snackbar) {
+        snackbar.enqueueSnackbar((
+          <Box>
+            <Typography variant="subtitle2">ยังสรุปผลไม่ได้ กรุณากรอกให้ครบ</Typography>
+            {describeChecklistGaps(validation, results).map((gap) => (
+              <Typography variant="body2" key={gap}>{`• ${gap}`}</Typography>
+            ))}
+          </Box>
+        ), {
+          variant: 'warning',
+          preventDuplicate: true,
+          autoHideDuration: 5000,
+          anchorOrigin: { vertical: 'top', horizontal: 'center' }
+        });
+      }
       setExpandedGroups((current) => {
         const next = new Set(current);
         validation.incompleteItemIds.forEach((itemId) => {
@@ -123,7 +140,7 @@ function InspectionChecklistStep({
       }
       return;
     }
-    setContinueError('');
+    setShowGaps(false);
     onContinue();
   };
 
@@ -232,7 +249,15 @@ function InspectionChecklistStep({
         attachmentErrors={attachmentErrors}
       />
 
-      {continueError && <Alert severity="warning" role="alert">{continueError}</Alert>}
+      {showGaps && !summaryValidation.valid && (
+        <Alert severity="warning" role="alert">
+          <Typography variant="subtitle2">ยังสรุปผลไม่ได้ กรุณากรอกให้ครบ</Typography>
+          <Box component="ul" m={0} pl={2.5}>
+            {describeChecklistGaps(summaryValidation, results)
+              .map((gap) => <li key={gap}>{gap}</li>)}
+          </Box>
+        </Alert>
+      )}
       {showValidationErrors && processingCount > 0 && (
         <Alert severity="info">
           กำลังประมวลผลรูปภาพ
@@ -270,7 +295,6 @@ function InspectionChecklistStep({
               color="primary"
               variant="contained"
               onClick={handleContinue}
-              disabled={!summaryValidation.valid}
             >
               สรุปผล
             </Button>

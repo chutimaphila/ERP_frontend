@@ -11,11 +11,14 @@ describe('InspectionChecklistStep presentation', () => {
   let container;
 
   afterEach(() => {
-    if (container) ReactDOM.unmountComponentAtNode(container);
+    if (container) {
+      ReactDOM.unmountComponentAtNode(container);
+      container.remove();
+    }
     container = null;
   });
 
-  it('shows only the key vehicle context and keeps summary unavailable until complete', () => {
+  it('shows only the key vehicle context and lists what is missing when summary is tapped too early', () => {
     const results = INSPECTION_CHECKLIST_ITEMS.reduce((allResults, item) => ({
       ...allResults,
       [item.id]: {
@@ -26,6 +29,8 @@ describe('InspectionChecklistStep presentation', () => {
       }
     }), {});
     container = document.createElement('div');
+    // attached so React 16 (document-level listeners) receives the click
+    document.body.appendChild(container);
 
     act(() => {
       ReactDOM.render(
@@ -67,7 +72,11 @@ describe('InspectionChecklistStep presentation', () => {
     expect(container.textContent).toContain('ABC');
     expect(container.textContent).not.toContain('ชื่อเต็มที่ไม่ควรแสดง');
     expect(container.textContent).not.toContain('1234 กม.');
-    expect(Array.from(container.querySelectorAll('button')).slice(-1)[0].disabled).toBe(true);
+    const summaryButton = Array.from(container.querySelectorAll('button')).slice(-1)[0];
+    expect(summaryButton.disabled).toBe(false);
+    act(() => { summaryButton.click(); });
+    expect(container.textContent).toContain('ยังสรุปผลไม่ได้');
+    expect(container.textContent).toContain('ยังไม่ได้เลือกผลตรวจ 32 ข้อ');
     expect(container.querySelectorAll('svg.MuiSvgIcon-root').length).toBeGreaterThan(0);
   });
 });

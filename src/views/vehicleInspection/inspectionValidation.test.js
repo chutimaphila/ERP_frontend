@@ -2,6 +2,7 @@
 import { createEmptyChecklistResults } from './inspectionChecklist';
 import {
   calculateInspectionStatus,
+  describeChecklistGaps,
   getChecklistGroupProgress,
   getChecklistProgress,
   isValidDateOnly,
@@ -133,5 +134,25 @@ describe('inspection workflow validation', () => {
     });
     expect(calculateInspectionStatus(additionOnly)).toBe('PENDING_CORRECTION');
     expect(calculateInspectionStatus({ ...passing, isDraft: true })).toBe('DRAFT');
+  });
+});
+
+describe('describeChecklistGaps', () => {
+  it('lists unanswered items, failed items missing detail, bad additions and pending images', () => {
+    const results = createEmptyChecklistResults();
+    Object.keys(results).forEach((id) => { results[id] = { ...results[id], result: 'PASS' }; });
+    results[3] = { ...results[3], result: null };
+    results[5] = {
+      ...results[5], result: 'FAIL', problemType: '', description: ''
+    };
+    const validation = validateChecklistProgress({
+      results, additions: [{ id: 'a1', name: '', description: '' }], processingCount: 1
+    });
+    expect(describeChecklistGaps(validation, results)).toEqual([
+      'ยังไม่ได้เลือกผลตรวจ 1 ข้อ: ข้อ 3',
+      'ข้อที่ไม่ผ่านยังไม่ได้เลือกประเภทปัญหาหรือกรอกรายละเอียด: ข้อ 5',
+      'Addition ยังกรอกชื่อหรือรายละเอียดไม่ครบ 1 รายการ',
+      'รูปภาพยังประมวลผลไม่เสร็จ กรุณารอสักครู่'
+    ]);
   });
 });
