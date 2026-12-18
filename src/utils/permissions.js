@@ -32,3 +32,5 @@ export const canManageOpAccess = (user) => hasPermission(user && user.permission
 export const canUnlockTrips = (user) => hasPermission(user && user.permissions, 'trip.unlock');
 export const canConfirmTrips = (user) => hasPermission(user && user.permissions, 'trip.confirm');
 export const canCutTrips = (user) => hasPermission(user && user.permissions, 'trip.cut');
+export const canReadConduct = (user) => hasPermission(user && user.permissions, 'conduct.read');
+export const canWriteConduct = (user) => hasPermission(user && user.permissions, 'conduct.write');
