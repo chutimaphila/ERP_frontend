@@ -43,7 +43,7 @@ const useStyles = makeStyles((theme) => ({
   },
   workflowHeader: { marginBottom: theme.spacing(2) },
   contextAction: { minHeight: 40, flexShrink: 0 },
-  draft: { marginTop: theme.spacing(1.5), minWidth: 0 },
+  draft: { marginTop: theme.spacing(1.5), marginBottom: theme.spacing(3), minWidth: 0 },
   draftRow: {
     display: 'flex',
     alignItems: 'center',
@@ -559,21 +559,23 @@ function InspectionWorkflowView({
                       /32
                     </Typography>
                   </Box>
-                  <Button
-                    color="primary"
-                    variant="outlined"
-                    onClick={() => handleResumeDraft(draft)}
-                  >
-                    ทำต่อ
-                  </Button>
-                  <Button color="secondary" onClick={() => handleDeleteDraft(draft)}>
-                    ลบแบบร่าง
-                  </Button>
+                  {/* both buttons stay on one line, pushed right */}
+                  <Box display="flex" alignItems="center" flexShrink={0} ml="auto">
+                    <Button color="secondary" onClick={() => handleDeleteDraft(draft)}>
+                      ลบแบบร่าง
+                    </Button>
+                    <Box ml={1}>
+                      <Button
+                        color="primary"
+                        variant="outlined"
+                        onClick={() => handleResumeDraft(draft)}
+                      >
+                        ทำต่อ
+                      </Button>
+                    </Box>
+                  </Box>
                 </Box>
               ))}
-              <Typography variant="caption" color="textSecondary">
-                แบบร่างเป็นข้อมูลจำลองในหน่วยความจำ การ Refresh หรือปิดหน้านี้อาจทำให้ข้อมูลหาย
-              </Typography>
             </CardContent>
           </Card>
         )}
