@@ -139,10 +139,26 @@ describe('tripService', () => {
     }));
     const result = await fetchTrips({ company: 'SOLSTICE', date: '2026-12-10' });
     expect(mockClient.get).toHaveBeenCalledWith('/api/trip/read', {
-      withCredentials: true, params: { company: 'SOLSTICE', date: '2026-12-10' }
+      withCredentials: true, params: { company: 'SOLSTICE', date: '2026-12-10', by: 'shift' }
     });
     expect(result.today).toBe('2026-12-11');
+    expect(result.by).toBe('shift');
     expect(result.trips).toHaveLength(1);
+  });
+
+  it('asks for calendar days or shift days and keeps each round\'s shift day (2026-12-18)', async () => {
+    mockClient.get.mockResolvedValue(ok({
+      company: 'SOLSTICE',
+      date: '2026-12-10',
+      by: 'date',
+      trips: [{ ...row, shiftDate: '2026-12-09' }, { ...row, shiftDate: 'x' }]
+    }));
+    const result = await fetchTrips({ company: 'SOLSTICE', date: '2026-12-10', by: 'date' });
+    expect(mockClient.get.mock.calls[0][1].params.by).toBe('date');
+    expect(result.by).toBe('date');
+    expect(result.trips.map((trip) => trip.shiftDate)).toEqual(['2026-12-09', null]);
+    await fetchTrips({ company: 'SOLSTICE', date: '2026-12-10', by: 'nonsense' });
+    expect(mockClient.get.mock.calls[1][1].params.by).toBe('shift');
   });
 
   it('refuses a bad factory or date before calling the API', async () => {

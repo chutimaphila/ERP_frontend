@@ -37,6 +37,17 @@ const MONTHS = [
 ];
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+const SHORT_MONTHS = [
+  'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+  'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+];
+
+/** "2026-12-17" → "17 ธ.ค." (an early out round of the next morning, on a shift day). */
+export function thaiShortDate(date) {
+  const match = DATE_PATTERN.exec(date || '');
+  return match ? `${Number(match[3])} ${SHORT_MONTHS[Number(match[2]) - 1]}` : '';
+}
+
 /** "2026-12-15" → "วันอังคาร ที่ 15 ธันวาคม 2569" (the paper sheet's date box). */
 export function thaiLongDate(date) {
   const match = DATE_PATTERN.exec(date || '');
@@ -94,7 +105,8 @@ const byBusNo = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: tr
 export const roundKeyOf = (trip) => `${trip.direction === 'out' ? 'out' : 'in'}|${trip.roundTime || ''}`;
 
 /**
- * The grid of one day.
+ * The grid of one day. day = the day shown: on a shift day (2026-12-18) the next morning's out
+ * rounds before 12:00 come with their own (later) date; they go last, labelled with that date.
  * rounds: [{ key, label }] by time, "เข้า" before "ออก" at the same time
  * buses:  [{ busNo, driver }] in natural order;
  *         driver = who scanned / held the vehicle in its latest round
@@ -102,26 +114,32 @@ export const roundKeyOf = (trip) => `${trip.direction === 'out' ? 'out' : 'in'}|
  *         (a removed round only when nothing else is there)
  * rowTotal / busTotal / total → { done, of } (done = scanned or OP-confirmed; of = rounds not cut)
  */
-export function dayGrid(trips) {
+export function dayGrid(trips, day = null) {
   const list = Array.isArray(trips) ? trips.filter((trip) => trip && trip.busNo) : [];
   const roundMap = new Map();
   const busMap = new Map();
   const cells = new Map();
+  const nextDay = (trip) => Boolean(day && trip.date && trip.date > day);
+  // minutes since the start of the day shown (the next morning = after midnight)
+  const at = (trip) => minutes(trip.roundTime) + (nextDay(trip) ? 24 * 60 : 0);
   list.forEach((trip) => {
-    const key = roundKeyOf(trip);
+    const later = nextDay(trip);
+    const key = `${later ? `${trip.date}|` : ''}${roundKeyOf(trip)}`;
     if (!roundMap.has(key)) {
       roundMap.set(key, {
         key,
         direction: trip.direction === 'out' ? 'out' : 'in',
         roundTime: trip.roundTime || '',
+        at: at(trip),
         label: `${trip.direction === 'out' ? 'ออก' : 'เข้า'} ${trip.roundTime || '-'}`
+          + `${later ? ` (${thaiShortDate(trip.date)})` : ''}`
       });
     }
     const person = trip.confirmedBy || trip.driver || null;
     const bus = busMap.get(trip.busNo) || { busNo: trip.busNo, driver: null, at: -1 };
-    if (person && !trip.removedFromPlan && minutes(trip.roundTime) >= bus.at) {
+    if (person && !trip.removedFromPlan && at(trip) >= bus.at) {
       bus.driver = person;
-      bus.at = minutes(trip.roundTime);
+      bus.at = at(trip);
     }
     busMap.set(trip.busNo, bus);
     const cellKey = `${key}#${trip.busNo}`;
@@ -130,8 +148,8 @@ export function dayGrid(trips) {
   });
 
   const rounds = Array.from(roundMap.values()).sort((a, b) => (
-    minutes(a.roundTime) - minutes(b.roundTime) || Number(a.direction === 'out') - Number(b.direction === 'out')
-  ));
+    a.at - b.at || Number(a.direction === 'out') - Number(b.direction === 'out')
+  )).map(({ at: _at, ...round }) => round);
   const buses = Array.from(busMap.values())
     .sort((a, b) => byBusNo(a.busNo, b.busNo))
     .map(({ busNo, driver }) => ({ busNo, driver }));
@@ -163,14 +181,16 @@ export const personShort = (person) => (person ? person.name || person.employeeC
  * The grid as a plain sheet for the PDF / Excel export (src/utils/tripSheetExport):
  * the same rows, columns, colours and totals as the screen.
  */
-export function daySheet(grid, { company, date, logoUrl }) {
+export function daySheet(grid, {
+  company, date, logoUrl, by = 'date'
+}) {
   const ratio = ({ done: d, of }) => `${d}/${of}`;
   return {
     fileName: `เที่ยววิ่ง-${company}-${date}`,
     company,
     logoUrl,
     title: 'เอกสารการรับ - ส่งพนักงานสำหรับพนักงานขับรถ',
-    dateText: thaiLongDate(date),
+    dateText: by === 'shift' ? `${thaiLongDate(date)} (นับตามวันกะ)` : thaiLongDate(date),
     legend: CELL_STATES.map((state) => ({ text: STATE_LABELS[state], ...STATE_COLORS[state] })),
     head: [
       { text: 'รอบเวลา' },

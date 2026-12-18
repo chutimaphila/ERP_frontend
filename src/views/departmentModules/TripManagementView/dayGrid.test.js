@@ -63,6 +63,26 @@ describe('dayGrid', () => {
     expect(grid.total).toEqual({ done: 2, of: 4 });
   });
 
+  it('puts the next morning\'s out rounds of a shift day last, with their date (2026-12-18)', () => {
+    const trips = [
+      trip('A1', '05:00', 'out', 'confirmed', { date: '2026-12-16', shiftDate: '2026-12-15', driver: { name: 'Night' } }),
+      trip('A1', '20:00', 'in', 'confirmed', { shiftDate: '2026-12-15' }),
+      trip('A1', '06:30', 'in', 'confirmed', { shiftDate: '2026-12-15', driver: { name: 'Day' } })
+    ];
+    const grid = dayGrid(trips, '2026-12-15');
+    expect(grid.rounds.map((round) => round.label)).toEqual(['เข้า 06:30', 'เข้า 20:00', 'ออก 05:00 (16 ธ.ค.)']);
+    expect(grid.cell('2026-12-16|out|05:00', 'A1').date).toBe('2026-12-16');
+    expect(grid.buses[0].driver).toEqual({ name: 'Night' }); // the night shift's round is the latest
+    expect(grid.total).toEqual({ done: 3, of: 3 });
+    // without the day shown (or on a calendar day) nothing moves
+    expect(dayGrid(trips).rounds[0].label).toBe('ออก 05:00');
+    const sheet = daySheet(grid, {
+      company: 'AFT', date: '2026-12-15', logoUrl: null, by: 'shift'
+    });
+    expect(sheet.dateText).toBe('วันอังคาร ที่ 15 ธันวาคม 2569 (นับตามวันกะ)');
+    expect(sheet.rows[2][0].text).toBe('ออก 05:00 (16 ธ.ค.)');
+  });
+
   it('keeps a round still in the plan over a removed one in the same cell', () => {
     const grid = dayGrid([
       trip('A1', '06:30', 'in', 'missed', { removedFromPlan: true }),

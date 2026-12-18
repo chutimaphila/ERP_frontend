@@ -282,11 +282,33 @@ describe('TripManagementView', () => {
     expect(next.disabled).toBe(false);
     await act(async () => { Simulate.click(next); });
     await flush();
-    expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-11' });
+    expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-11', by: 'shift' });
     expect(document.querySelector('[aria-label="วันถัดไป"]').disabled).toBe(true);
     await act(async () => { Simulate.click(document.querySelector('[aria-label="วันก่อนหน้า"]')); });
     await flush();
-    expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-10' });
+    expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-10', by: 'shift' });
+  });
+
+  it('counts by shift day by default and switches to calendar days (2026-12-18)', async () => {
+    fetchTrips.mockImplementation(async ({ company, date, by }) => ({
+      company,
+      date,
+      by,
+      today: '2026-12-11',
+      trips: by === 'shift' ? [confirmed, {
+        ...missed, date: '2026-12-11', shiftDate: '2026-12-10', roundTime: '05:00', direction: 'out'
+      }] : [confirmed]
+    }));
+    await render(['trip.read']);
+    expect(fetchTrips).toHaveBeenLastCalledWith(expect.objectContaining({ by: 'shift' }));
+    expect(container.textContent).toContain('(นับตามวันกะ)');
+    const rows = container.querySelectorAll('tbody tr');
+    expect(rows[rows.length - 2].textContent).toContain('ออก 05:00 (11 ธ.ค.)');
+    await act(async () => { Simulate.click(buttonsNamed('นับตามวันที่ตามเวลา')[0]); });
+    await flush();
+    expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-10', by: 'date' });
+    expect(container.textContent).not.toContain('(นับตามวันกะ)');
+    expect(container.textContent).not.toContain('ออก 05:00');
   });
 
   it('exports the grid to PDF and Excel', async () => {

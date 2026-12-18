@@ -41,6 +41,7 @@ import {
 } from 'src/services/tripService';
 import { factoryLogoPath } from 'src/utils/factoryLogos';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
+import CountModeToggle from './CountModeToggle';
 import {
   bangkokToday, directionLabel, errorMessage, thaiDate, thaiDateTime, tripKey
 } from './tripRows';
@@ -183,6 +184,8 @@ function TripManagementView({ module }) {
     name.toLocaleLowerCase().includes(factorySearch.trim().toLocaleLowerCase())
   ));
   const [date, setDate] = useState(bangkokToday());
+  // วันกะ by default (2026-12-18): OP bills the night shift on the day it started
+  const [by, setBy] = useState('shift');
   const [today, setToday] = useState(bangkokToday());
   const [trips, setTrips] = useState([]);
   const [loaded, setLoaded] = useState(null); // { company, date } of the rounds shown
@@ -212,10 +215,10 @@ function TripManagementView({ module }) {
     setLoading(true);
     setError('');
     try {
-      const result = await fetchTrips({ company, date });
+      const result = await fetchTrips({ company, date, by });
       if (!isMountedRef.current) return;
       setTrips(result.trips);
-      setLoaded({ company, date: result.date || date });
+      setLoaded({ company, date: result.date || date, by: result.by });
       if (result.today) setToday(result.today);
     } catch (err) {
       if (isMountedRef.current) {
@@ -226,13 +229,14 @@ function TripManagementView({ module }) {
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
-  }, [canRead, company, date, isMountedRef]);
+  }, [canRead, company, date, by, isMountedRef]);
 
   useEffect(() => {
     loadTrips();
   }, [loadTrips]);
 
-  const grid = useMemo(() => dayGrid(trips), [trips]);
+  const loadedDate = loaded ? loaded.date : null;
+  const grid = useMemo(() => dayGrid(trips, loadedDate), [trips, loadedDate]);
   const selected = selectedKey ? trips.find((trip) => tripKey(trip) === selectedKey) || null : null;
   const logoUrl = loaded ? factoryLogoPath(loaded.company) : null;
   const percent = grid.total.of ? Math.round((grid.total.done / grid.total.of) * 100) : 0;
@@ -289,7 +293,9 @@ function TripManagementView({ module }) {
     }
   };
 
-  const sheet = () => daySheet(grid, { company: loaded.company, date: loaded.date, logoUrl });
+  const sheet = () => daySheet(grid, {
+    company: loaded.company, date: loaded.date, logoUrl, by: loaded.by
+  });
 
   const exportPdf = () => {
     if (loaded && grid.rounds.length) printSheet(sheet());
@@ -417,6 +423,7 @@ function TripManagementView({ module }) {
                   <ChevronRightIcon />
                 </IconButton>
               </div>
+              <CountModeToggle value={by} onChange={setBy} disabled={loading} />
               <Button variant="outlined" color="primary" onClick={loadTrips} disabled={loading || !company}>
                 โหลดใหม่
               </Button>
@@ -447,7 +454,8 @@ function TripManagementView({ module }) {
                     company={loaded.company}
                     logoUrl={logoUrl}
                     title={SHEET_TITLE}
-                    dateText={thaiLongDate(loaded.date)}
+                    dateText={loaded.by === 'shift'
+                      ? `${thaiLongDate(loaded.date)} (นับตามวันกะ)` : thaiLongDate(loaded.date)}
                   />
                   <div className={classes.tools}>
                     <div className={classes.legend}>

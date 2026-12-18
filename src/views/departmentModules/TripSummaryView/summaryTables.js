@@ -33,10 +33,18 @@ export const driverOf = (trip) => trip.confirmedBy || trip.driver || null;
 
 export const routeOf = (trip) => trip.route || NO_ROUTE;
 
-export const roundKey = (trip) => `${trip.direction}|${trip.roundTime}`;
+/**
+ * Counted on a shift day but run the next morning (2026-12-18): an out round before 12:00,
+ * whose calendar day is after the day it counts on.
+ */
+export const isNextMorning = (trip) => Boolean(
+  trip.calendarDate && trip.date && trip.calendarDate > trip.date
+);
 
-export const roundLabel = (direction, roundTime) => (
-  `${direction === 'out' ? 'ออก' : 'เข้า'} ${roundTime}`
+export const roundKey = (trip) => `${isNextMorning(trip) ? 'next|' : ''}${trip.direction}|${trip.roundTime}`;
+
+export const roundLabel = (direction, roundTime, nextMorning = false) => (
+  `${direction === 'out' ? 'ออก' : 'เข้า'} ${roundTime}${nextMorning ? ' (เช้าวันถัดไป)' : ''}`
 );
 
 const cellKey = (a, b) => `${a}${KEY_SEPARATOR}${b}`;
@@ -200,10 +208,17 @@ export function roundTable(trips, busNo, route, days) {
   const rounds = [];
   mine.forEach((trip) => {
     if (!rounds.some((round) => round.key === roundKey(trip))) {
-      rounds.push({ key: roundKey(trip), direction: trip.direction, roundTime: trip.roundTime });
+      rounds.push({
+        key: roundKey(trip),
+        direction: trip.direction,
+        roundTime: trip.roundTime,
+        nextMorning: isNextMorning(trip)
+      });
     }
   });
-  rounds.sort((a, b) => a.roundTime.localeCompare(b.roundTime)
+  // the next morning's rounds of a shift day go last
+  rounds.sort((a, b) => a.nextMorning - b.nextMorning
+    || a.roundTime.localeCompare(b.roundTime)
     || (a.direction === 'out') - (b.direction === 'out'));
 
   const cells = new Map();
@@ -226,7 +241,7 @@ export function roundTable(trips, busNo, route, days) {
     days,
     rounds: rounds.map((round) => ({
       ...round,
-      label: roundLabel(round.direction, round.roundTime)
+      label: roundLabel(round.direction, round.roundTime, round.nextMorning)
     })),
     trips: tripsOf,
     cell: (key, date) => tripsOf(key, date).filter(isCounted).length,
