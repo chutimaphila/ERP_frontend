@@ -123,6 +123,7 @@ describe('summaryTables', () => {
     expect(table.rounds.map(({ label }) => label)).toEqual(['ออก 17:00', 'เข้า 20:00', 'ออก 05:00 (เช้าวันถัดไป)']);
     expect(table.cell('next|out|05:00', '2026-12-01')).toBe(1);
     expect(table.dayTotal('2026-12-01')).toBe(2);
+    expect(table.rounds.map((round) => round.nextMorning)).toEqual([false, false, true]);
   });
 
   it('describes each round of a cell', () => {

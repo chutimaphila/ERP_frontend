@@ -40,11 +40,12 @@ import { factoryLogoPath } from 'src/utils/factoryLogos';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
 import { bangkokToday, errorMessage } from '../TripManagementView/tripRows';
 import {
-  STATUS_TEXT, daysOf, factoryTable, monthPeriod, periodLabel, roundTable, tripDetail,
-  vehicleTable
+  NIGHT_ROUND_NOTE, STATUS_TEXT, daysOf, factoryTable, monthPeriod, periodLabel, roundTable,
+  tripDetail, vehicleTable
 } from './summaryTables';
 import summarySheet from './summarySheet';
 import CountModeToggle from '../TripManagementView/CountModeToggle';
+import { NIGHT_SHIFT } from '../TripManagementView/dayGrid';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -119,7 +120,16 @@ const useStyles = makeStyles((theme) => ({
     color: theme.palette.text.secondary,
     fontSize: 11
   },
-  empty: { padding: theme.spacing(4), textAlign: 'center' }
+  empty: { padding: theme.spacing(4), textAlign: 'center' },
+  // the night shift's round of the next morning on a shift day (2026-12-18): stands out
+  nightRow: { '& > td': { borderTop: `3px solid ${NIGHT_SHIFT.border} !important` } },
+  nightLabel: {
+    backgroundColor: `${NIGHT_SHIFT.background} !important`,
+    color: `${NIGHT_SHIFT.color} !important`,
+    '& small': {
+      display: 'block', fontWeight: 400, fontSize: 12, whiteSpace: 'nowrap'
+    }
+  }
 }));
 
 const currentMonth = (today) => today.slice(0, 7);
@@ -317,8 +327,11 @@ function RoundSheet({ table, onOpenCell }) {
         </TableHead>
         <TableBody>
           {table.rounds.map((round) => (
-            <TableRow key={round.key}>
-              <TableCell className={classes.first}>{round.label}</TableCell>
+            <TableRow key={round.key} className={round.nextMorning ? classes.nightRow : undefined}>
+              <TableCell className={`${classes.first} ${round.nextMorning ? classes.nightLabel : ''}`}>
+                {round.label}
+                {round.nextMorning && <small>{NIGHT_ROUND_NOTE}</small>}
+              </TableCell>
               {table.days.map((day) => (
                 <TableCell key={day.date}>{cellOf(round, day)}</TableCell>
               ))}

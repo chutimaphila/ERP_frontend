@@ -30,6 +30,17 @@ export const STATE_COLORS = {
   removed: { background: '#F8FAFC', color: '#94A3B8' }
 };
 
+/**
+ * The next morning's out round of a shift day (2026-12-18): a yellow row with an orange line on
+ * top and a note, so OP sees at a glance that it is the night shift counted on this day.
+ */
+export const NIGHT_SHIFT = {
+  background: '#FEF3C7',
+  color: '#78350F',
+  border: '#F59E0B',
+  note: '🌙 กะดึก · นับเป็นของวันนี้'
+};
+
 const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 const MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -131,6 +142,7 @@ export function dayGrid(trips, day = null) {
         direction: trip.direction === 'out' ? 'out' : 'in',
         roundTime: trip.roundTime || '',
         at: at(trip),
+        nextMorning: later,
         label: `${trip.direction === 'out' ? 'ออก' : 'เข้า'} ${trip.roundTime || '-'}`
           + `${later ? ` (${thaiShortDate(trip.date)})` : ''}`
       });
@@ -199,7 +211,13 @@ export function daySheet(grid, {
     ],
     rows: [
       ...grid.rounds.map((round) => [
-        { text: round.label, first: true },
+        round.nextMorning ? {
+          text: round.label,
+          first: true,
+          note: NIGHT_SHIFT.note,
+          background: NIGHT_SHIFT.background,
+          color: NIGHT_SHIFT.color
+        } : { text: round.label, first: true },
         ...grid.buses.map((bus) => {
           const trip = grid.cell(round.key, bus.busNo);
           if (!trip) return { text: '-' };

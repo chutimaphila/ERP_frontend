@@ -304,6 +304,7 @@ describe('TripManagementView', () => {
     expect(container.textContent).toContain('(นับตามวันกะ)');
     const rows = container.querySelectorAll('tbody tr');
     expect(rows[rows.length - 2].textContent).toContain('ออก 05:00 (11 ธ.ค.)');
+    expect(rows[rows.length - 2].textContent).toContain('🌙 กะดึก · นับเป็นของวันนี้');
     await act(async () => { Simulate.click(buttonsNamed('นับตามวันที่ตามเวลา')[0]); });
     await flush();
     expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-10', by: 'date' });

@@ -81,6 +81,9 @@ describe('dayGrid', () => {
     });
     expect(sheet.dateText).toBe('วันอังคาร ที่ 15 ธันวาคม 2569 (นับตามวันกะ)');
     expect(sheet.rows[2][0].text).toBe('ออก 05:00 (16 ธ.ค.)');
+    expect(sheet.rows[2][0]).toMatchObject({ note: '🌙 กะดึก · นับเป็นของวันนี้', background: '#FEF3C7' });
+    expect(sheet.rows[0][0].background).toBeUndefined();
+    expect(grid.rounds.map((round) => round.nextMorning)).toEqual([false, false, true]);
   });
 
   it('keeps a round still in the plan over a removed one in the same cell', () => {

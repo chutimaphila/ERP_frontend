@@ -41,6 +41,9 @@ export const isNextMorning = (trip) => Boolean(
   trip.calendarDate && trip.date && trip.calendarDate > trip.date
 );
 
+// the note under such a round's label (screen and exports)
+export const NIGHT_ROUND_NOTE = '🌙 กะดึก · นับในวันของคอลัมน์';
+
 export const roundKey = (trip) => `${isNextMorning(trip) ? 'next|' : ''}${trip.direction}|${trip.roundTime}`;
 
 export const roundLabel = (direction, roundTime, nextMorning = false) => (

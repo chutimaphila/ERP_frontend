@@ -46,7 +46,8 @@ import {
   bangkokToday, directionLabel, errorMessage, thaiDate, thaiDateTime, tripKey
 } from './tripRows';
 import {
-  CELL_STATES, STATE_COLORS, STATE_LABELS, cellNote, cellState, cellText, dayGrid, daySheet,
+  CELL_STATES, NIGHT_SHIFT, STATE_COLORS, STATE_LABELS, cellNote, cellState, cellText, dayGrid,
+  daySheet,
   personShort, shiftDate, thaiLongDate
 } from './dayGrid';
 import SheetHeader from './SheetHeader';
@@ -145,7 +146,16 @@ const useStyles = makeStyles((theme) => ({
   none: { color: '#CBD5E1' },
   total: { backgroundColor: '#F4F7F9', fontWeight: 700 },
   full: { color: '#15803D' },
-  empty: { padding: theme.spacing(4), textAlign: 'center' }
+  empty: { padding: theme.spacing(4), textAlign: 'center' },
+  // the night shift's round of the next morning on a shift day (2026-12-18): stands out
+  nightRow: { '& > td': { borderTop: `3px solid ${NIGHT_SHIFT.border} !important` } },
+  nightLabel: {
+    backgroundColor: `${NIGHT_SHIFT.background} !important`,
+    color: `${NIGHT_SHIFT.color} !important`,
+    '& small': {
+      display: 'block', fontWeight: 400, fontSize: 12, whiteSpace: 'nowrap'
+    }
+  }
 }));
 
 function useCsrfToken() {
@@ -507,8 +517,16 @@ function TripManagementView({ module }) {
                         </TableHead>
                         <TableBody>
                           {grid.rounds.map((round) => (
-                            <TableRow key={round.key}>
-                              <TableCell className={classes.first}>{round.label}</TableCell>
+                            <TableRow
+                              key={round.key}
+                              className={round.nextMorning ? classes.nightRow : undefined}
+                            >
+                              <TableCell
+                                className={`${classes.first} ${round.nextMorning ? classes.nightLabel : ''}`}
+                              >
+                                {round.label}
+                                {round.nextMorning && <small>{NIGHT_SHIFT.note}</small>}
+                              </TableCell>
                               {grid.buses.map((bus) => gridCell(round, bus))}
                               <TableCell className={classes.total}>
                                 {ratio(grid.rowTotal(round.key))}
