@@ -37,7 +37,9 @@ const useStyles = makeStyles(() => createStyles({
     },
     body: {
       height: '100%',
-      width: '100%'
+      width: '100%',
+      // same stack as MUI Typography, so text outside Typography (e.g. plain spans) matches
+      fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif'
     },
     '#root': {
       height: '100%',

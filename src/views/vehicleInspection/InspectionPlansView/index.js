@@ -158,9 +158,11 @@ function InspectionPlansView() {
           description="สร้างรอบการตรวจ กำหนดวันและสถานที่ตรวจ แล้วกดเริ่มตรวจได้จากวันตรวจ"
           icon={<EventNoteOutlinedIcon />}
           actions={canWrite && (
-            <Button color="primary" variant="contained" startIcon={<AddIcon />} onClick={openForm}>
-              สร้างรอบการตรวจ
-            </Button>
+            <Box display="flex" justifyContent="flex-end" width="100%">
+              <Button color="primary" variant="contained" startIcon={<AddIcon />} onClick={openForm}>
+                สร้างรอบการตรวจ
+              </Button>
+            </Box>
           )}
         />
         {notice && <Box mb={2}><Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert></Box>}

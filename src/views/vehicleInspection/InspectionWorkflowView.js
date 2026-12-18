@@ -16,6 +16,7 @@ import { createInspection, toInspectionBody, updateInspection } from 'src/servic
 import VehicleInformationStep, { mapVehicleTypeToFormType } from './VehicleInformationStep';
 import VehicleSearchStep from './VehicleSearchStep';
 import InspectionTimeline from './InspectionTimeline';
+import PlanDayPanel from './PlanDayPanel';
 import InspectionChecklistStep from './InspectionChecklistStep';
 import InspectionSummaryStep from './InspectionSummaryStep';
 import { createEmptyChecklistResults } from './inspectionChecklist';
@@ -41,11 +42,7 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down('xs')]: { paddingTop: theme.spacing(2) }
   },
   workflowHeader: { marginBottom: theme.spacing(2) },
-  contextAction: {
-    minHeight: 40,
-    flexShrink: 0,
-    [theme.breakpoints.down('xs')]: { width: '100%' }
-  },
+  contextAction: { minHeight: 40, flexShrink: 0 },
   draft: { marginTop: theme.spacing(1.5), minWidth: 0 },
   draftRow: {
     display: 'flex',
@@ -85,7 +82,7 @@ function createAttachmentId() {
 }
 
 function InspectionWorkflowView({
-  initialRound, onBackToRounds, parentInspectionId, editInspection, initialVehicle
+  initialRound, onBackToRounds, parentInspectionId, editInspection, initialVehicle, planId
 }) {
   const classes = useStyles();
   const { csrfToken } = useInspectionSession();
@@ -495,32 +492,28 @@ function InspectionWorkflowView({
         {activeStep === 0 && (
           <SectionHeader
             className={classes.workflowHeader}
-            eyebrow="VEHICLE INSPECTION / INSPECTION WORKFLOW"
+            eyebrow="VEHICLE INSPECTION / WORKFLOW"
             title={round.title}
             description={(
               <>
                 {parentInspectionId ? 'บันทึกรายการแก้ไข · ' : ''}
                 {editInspection ? 'แก้ไขผลตรวจที่บันทึกแล้ว · ' : ''}
-                แบบร่างเก็บไว้ชั่วคราวในหน้านี้ (หายเมื่อรีเฟรชหรือปิดหน้า) จนกว่าจะกดบันทึกผลตรวจ
-                {round.remarks && (
-                  <>
-                    {' · หมายเหตุ: '}
-                    {round.remarks}
-                  </>
-                )}
+                แบบร่างเก็บไว้ชั่วคราว จะหายเมื่อรีเฟรชหรือปิดหน้า
               </>
             )}
             icon={<VerifiedUserOutlinedIcon />}
             actions={(
-              <Button
-                className={classes.contextAction}
-                color="default"
-                variant="outlined"
-                onClick={handleExit}
-                startIcon={<ArrowBackIcon />}
-              >
-                กลับไปรอบตรวจ
-              </Button>
+              <Box display="flex" justifyContent="flex-end" width="100%">
+                <Button
+                  className={classes.contextAction}
+                  color="default"
+                  variant="outlined"
+                  onClick={handleExit}
+                  startIcon={<ArrowBackIcon />}
+                >
+                  กลับไปรอบตรวจ
+                </Button>
+              </Box>
             )}
           />
         )}
@@ -573,6 +566,9 @@ function InspectionWorkflowView({
             selectionError={selectionError}
           />
         </Box>
+
+        {/* remounts on returning to step 0, so counts reload after a save */}
+        {activeStep === 0 && planId && <Box mt={3}><PlanDayPanel planId={planId} /></Box>}
 
         {activeStep === 1 && vehicle && (
           <VehicleInformationStep
@@ -677,11 +673,13 @@ InspectionWorkflowView.propTypes = {
   // API entry (GET /api/vehicle-inspection/inspection) to edit in place
   editInspection: PropTypes.object,
   // vehicle to start a correction entry with, skipping the search step
-  initialVehicle: PropTypes.object
+  initialVehicle: PropTypes.object,
+  // set when started from a plan: shows that plan's day (today, else yesterday) above the search
+  planId: PropTypes.number
 };
 
 InspectionWorkflowView.defaultProps = {
-  parentInspectionId: null, editInspection: null, initialVehicle: null
+  parentInspectionId: null, editInspection: null, initialVehicle: null, planId: null
 };
 
 export default InspectionWorkflowView;

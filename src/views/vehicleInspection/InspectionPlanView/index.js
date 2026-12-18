@@ -189,7 +189,7 @@ function InspectionPlanView() {
   const progressByCode = plan
     ? Object.fromEntries(plan.progress.map((row) => [row.code, row])) : {};
   const roundOpen = Boolean(plan) && plan.roundStatus === 'open';
-  const startInspection = () => history.push(`/app/vehicle-inspection/rounds/${plan.roundId}/inspect`);
+  const startInspection = () => history.push(`/app/vehicle-inspection/rounds/${plan.roundId}/inspect?planId=${plan.id}`);
 
   return (
     <Page className={classes.root} title={plan ? plan.title : 'แพลนการตรวจ'}>

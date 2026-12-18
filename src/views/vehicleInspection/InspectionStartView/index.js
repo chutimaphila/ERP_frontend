@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useHistory, useParams } from 'react-router-dom';
+import { useHistory, useLocation, useParams } from 'react-router-dom';
 import { Box, CircularProgress } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
@@ -10,6 +10,7 @@ import { listInspectionRounds } from '../inspectionRoundService';
 function InspectionStartView() {
   const history = useHistory();
   const { roundId } = useParams();
+  const planId = Number(new URLSearchParams(useLocation().search).get('planId')) || null;
   const [state, setState] = useState({ status: 'loading', round: null });
 
   useEffect(() => {
@@ -25,7 +26,11 @@ function InspectionStartView() {
 
   if (state.status === 'ready') {
     return (
-      <InspectionWorkflowView initialRound={state.round} onBackToRounds={() => history.goBack()} />
+      <InspectionWorkflowView
+        initialRound={state.round}
+        planId={planId}
+        onBackToRounds={() => history.goBack()}
+      />
     );
   }
   return (

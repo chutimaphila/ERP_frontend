@@ -161,7 +161,6 @@ function VehicleSearchStep({ onSelectVehicle, selectionLoadingId, selectionError
             }
           }}
           inputProps={{ maxLength: 60, 'aria-label': 'ค้นหาทะเบียนรถ' }}
-          helperText="ค้นหาแบบบางส่วนได้ ไม่เกิน 50 ตัวอักษร"
         />
       </form>
 
