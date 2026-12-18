@@ -27,12 +27,12 @@ function Assert-DeploymentConfig {
         $Config.remoteBaselineManifestSha256 -cne '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f') {
         throw 'Trusted remote baseline manifest configuration was changed.'
     }
-    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261217T095251Z.json' -or
-        $Config.previousProductionManifestSha256 -cne 'fba7840463e310599ca3ef052b0ae19d5e92ee39a0b75672dc23e738094cd027') {
+    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261217T124914Z.json' -or
+        $Config.previousProductionManifestSha256 -cne 'b1905e398cafc6ade9a81a854361655749553b23ebfc7fb7260af6e2c5a288d5') {
         throw 'Previous approved Production manifest configuration was changed.'
     }
-    if ([int]$Config.releaseCandidateArtifactCount -ne 84) {
-        throw 'Release candidate artifact count must match the explicitly reviewed 84-artifact candidate.'
+    if ([int]$Config.releaseCandidateArtifactCount -ne 87) {
+        throw 'Release candidate artifact count must match the explicitly reviewed 87-artifact candidate.'
     }
     $required = @{
         PUBLIC_URL = '/new-erp'
