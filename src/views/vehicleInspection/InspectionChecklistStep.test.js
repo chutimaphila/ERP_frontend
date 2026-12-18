@@ -54,7 +54,7 @@ describe('InspectionChecklistStep presentation', () => {
           onAddAddition={jest.fn()}
           onUpdateAddition={jest.fn()}
           onRemoveAddition={jest.fn()}
-          onSaveDraft={jest.fn()}
+          onCancel={jest.fn()}
           onContinue={jest.fn()}
         />,
         container

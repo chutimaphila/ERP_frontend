@@ -351,19 +351,38 @@ function InspectionWorkflowView({
     remarks: state.remarks
   });
 
-  const handleSaveDraft = async (step = activeStep) => {
-    if (!vehicle) return;
-    await attachmentQueue.current;
-    if (!mounted.current) return;
+  // Autosave the in-memory draft on every change in the checklist and summary steps.
+  // Editing a saved entry is not drafted: cancelling it just drops the changes.
+  useEffect(() => {
+    if (!vehicle || activeStep < 2 || submission || editInspection) return;
     try {
       const state = currentState.current;
-      const saved = saveMockInspectionDraft(createWorkflowSnapshot(step, state), state.draftId);
-      setDraftId(saved.id);
+      const snapshot = createWorkflowSnapshot(activeStep, state);
+      const saved = saveMockInspectionDraft(snapshot, state.draftId);
+      if (saved.id !== state.draftId) setDraftId(saved.id);
       refreshDrafts();
-      setDraftMessage('บันทึกแบบร่างไว้ชั่วคราวแล้ว (หายเมื่อรีเฟรชหน้า)');
+      setDraftMessage('');
     } catch (error) {
-      setDraftMessage('บันทึกแบบร่างไม่สำเร็จ กรุณาลองใหม่');
+      setDraftMessage('บันทึกแบบร่างอัตโนมัติไม่สำเร็จ ข้อมูลยังอยู่ในหน้านี้');
     }
+    // createWorkflowSnapshot reads currentState; the listed values are what the user changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vehicle, activeStep, submission, mileage, inspectionFormType, results, additions,
+    reinspectionDate, remarks]);
+
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const handleCancelInspection = () => {
+    setConfirmCancel(false);
+    if (editInspection) {
+      selectionSequence.current += 1;
+      onBackToRounds();
+      return;
+    }
+    const { draftId: currentDraftId } = currentState.current;
+    if (currentDraftId) removeMockInspectionDraft(currentDraftId);
+    resetVehicleWorkflow();
+    refreshDrafts();
+    setActiveStep(0);
   };
 
   const handleResumeDraft = (draft) => {
@@ -498,7 +517,7 @@ function InspectionWorkflowView({
               <>
                 {parentInspectionId ? 'บันทึกรายการแก้ไข · ' : ''}
                 {editInspection ? 'แก้ไขผลตรวจที่บันทึกแล้ว · ' : ''}
-                แบบร่างเก็บไว้ชั่วคราว จะหายเมื่อรีเฟรชหรือปิดหน้า
+                ระบบบันทึกแบบร่างอัตโนมัติ โดยจะหายไปเมื่อรีเฟรชหน้าจอ
               </>
             )}
             icon={<VerifiedUserOutlinedIcon />}
@@ -608,7 +627,7 @@ function InspectionWorkflowView({
             onAddAddition={handleAddAddition}
             onUpdateAddition={handleUpdateAddition}
             onRemoveAddition={handleRemoveAddition}
-            onSaveDraft={() => handleSaveDraft(2)}
+            onCancel={() => setConfirmCancel(true)}
             onContinue={handleContinueToSummary}
           />
         )}
@@ -631,7 +650,7 @@ function InspectionWorkflowView({
             onBack={goBack}
             onReinspectionDateChange={setReinspectionDate}
             onRemarksChange={setRemarks}
-            onSaveDraft={() => handleSaveDraft(3)}
+            onCancel={() => setConfirmCancel(true)}
             onSubmit={handleSubmit}
             onInspectNext={handleInspectNext}
             onBackToRounds={onBackToRounds}
@@ -643,6 +662,20 @@ function InspectionWorkflowView({
           </Alert>
         )}
       </Box>
+      <Dialog open={confirmCancel} onClose={() => setConfirmCancel(false)}>
+        <DialogTitle>ยืนยันยกเลิกการตรวจ?</DialogTitle>
+        <DialogContent>
+          <Typography color="textSecondary">
+            {editInspection
+              ? 'การแก้ไขที่ยังไม่บันทึกจะหายไป ผลตรวจที่บันทึกไว้แล้วจะไม่ถูกลบ'
+              : 'ถ้ายกเลิก ประวัติการตรวจรถคันนี้จะถูกลบออก'}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmCancel(false)}>ยกเลิก</Button>
+          <Button style={{ color: '#c62828' }} onClick={handleCancelInspection}>ยืนยัน</Button>
+        </DialogActions>
+      </Dialog>
       <Dialog open={Boolean(discardAction)} onClose={() => setDiscardAction(null)}>
         <DialogTitle>ยืนยันการละทิ้งข้อมูลตรวจ</DialogTitle>
         <DialogContent>

@@ -63,6 +63,12 @@ export function formatThaiInspectionDate(value) {
   return formatWithoutEra({ day: 'numeric', month: 'long', year: 'numeric' }, date);
 }
 
+/** e.g. "18 ธ.ค. 2026" */
+export function formatThaiInspectionShortDate(value) {
+  const date = value ? parseDateOnly(value) : null;
+  return date ? formatWithoutEra({ day: 'numeric', month: 'short', year: 'numeric' }, date) : '-';
+}
+
 export function formatThaiInspectionDateTime(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '-';

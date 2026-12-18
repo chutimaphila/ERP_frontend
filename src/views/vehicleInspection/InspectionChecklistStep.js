@@ -84,7 +84,7 @@ function InspectionChecklistStep({
   round, vehicle, inspectionFormType, results, additions,
   processingCount, processingKeys, attachmentErrors, showValidationErrors,
   onBack, onSetResult, onUpdateFailure, onAddAttachments, onRemoveAttachment,
-  onAddAddition, onUpdateAddition, onRemoveAddition, onSaveDraft, onContinue
+  onAddAddition, onUpdateAddition, onRemoveAddition, onCancel, onContinue
 }) {
   const classes = useStyles();
   const rootRef = useRef(null);
@@ -262,7 +262,9 @@ function InspectionChecklistStep({
             <LinearProgress className={classes.actionTrack} variant="determinate" value={(progress.answered / progress.total) * 100} />
           </Box>
           <Box className={classes.actionButtons}>
-            <Button className={classes.actionButton} variant="outlined" onClick={onSaveDraft}>บันทึกแบบร่าง</Button>
+            <Button className={classes.actionButton} variant="outlined" style={{ color: '#c62828', borderColor: '#c62828' }} onClick={onCancel}>
+              ยกเลิกการตรวจ
+            </Button>
             <Button
               className={classes.actionButton}
               color="primary"
@@ -297,7 +299,7 @@ InspectionChecklistStep.propTypes = {
   onAddAddition: PropTypes.func.isRequired,
   onUpdateAddition: PropTypes.func.isRequired,
   onRemoveAddition: PropTypes.func.isRequired,
-  onSaveDraft: PropTypes.func.isRequired,
+  onCancel: PropTypes.func.isRequired,
   onContinue: PropTypes.func.isRequired
 };
 

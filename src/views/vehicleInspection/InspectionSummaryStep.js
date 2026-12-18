@@ -1,19 +1,22 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box, Button, Card, CardContent, Grid,
+  Box, Button, Card, CardContent,
   TextField, Typography, makeStyles
 } from '@material-ui/core';
 import Alert from '@material-ui/lab/Alert';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
+import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
+import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
+import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import ImageAttachments from './ImageAttachments';
 import { INSPECTION_CHECKLIST_ITEMS } from './inspectionChecklist';
 import {
   calculateInspectionStatus, getChecklistProgress,
   requiresReinspection, validateFinalSubmission, validateReinspectionDate
 } from './inspectionValidation';
-import { formatThaiInspectionDate } from './vehicleInspectionDateUtils';
+import { formatThaiInspectionDate, formatThaiInspectionShortDate } from './vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
   card: { marginTop: theme.spacing(1.5), minWidth: 0 },
@@ -21,9 +24,23 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: theme.spacing(1), flexWrap: 'wrap'
   },
   back: { marginLeft: 'auto', minHeight: 44 },
-  item: { minWidth: 0, padding: theme.spacing(0.75, 0) },
-  label: { color: theme.palette.text.secondary },
-  value: { overflowWrap: 'anywhere', whiteSpace: 'pre-line' },
+  brief: {
+    marginTop: theme.spacing(1.5),
+    padding: theme.spacing(2),
+    borderRadius: 12,
+    borderLeft: `4px solid ${theme.palette.primary.main}`,
+    backgroundColor: '#F3F8FB'
+  },
+  briefTitle: {
+    fontWeight: 700, fontSize: 17, color: theme.palette.primary.main, marginBottom: theme.spacing(1)
+  },
+  briefLine: {
+    display: 'flex', alignItems: 'center', minWidth: 0, marginTop: theme.spacing(0.75)
+  },
+  briefIcon: {
+    fontSize: 20, color: theme.palette.text.secondary, marginRight: theme.spacing(1), flexShrink: 0
+  },
+  briefStrong: { fontWeight: 600, overflowWrap: 'anywhere' },
   totals: {
     display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1), marginTop: theme.spacing(1)
   },
@@ -41,18 +58,7 @@ const useStyles = makeStyles((theme) => ({
   errors: { marginTop: theme.spacing(1), paddingLeft: theme.spacing(2.5) }
 }));
 
-function DataItem({ label, value }) {
-  const classes = useStyles();
-  return (
-    <Grid item xs={12} sm={6}>
-      <Box className={classes.item}>
-        <Typography className={classes.label} variant="caption">{label}</Typography>
-        <Typography className={classes.value} variant="body2">{value || '-'}</Typography>
-      </Box>
-    </Grid>
-  );
-}
-DataItem.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.node };
+const joinParts = (parts) => parts.filter(Boolean).join('  ·  ');
 
 function getStatusLabel(status) {
   if (status === 'PASSED') return 'ผ่าน';
@@ -72,7 +78,7 @@ function InspectionSummaryStep({
   round, vehicle, inspectionFormType, mileage, startDate, results, additions,
   reinspectionDate, remarks, processingCount, submission,
   showValidationErrors, submitting, onBack, onReinspectionDateChange,
-  onRemarksChange, onSaveDraft, onSubmit, onInspectNext, onBackToRounds
+  onRemarksChange, onCancel, onSubmit, onInspectNext, onBackToRounds
 }) {
   const classes = useStyles();
   const progress = getChecklistProgress(results);
@@ -98,30 +104,42 @@ function InspectionSummaryStep({
 
   return (
     <Box data-testid="inspection-summary-step">
-      <Card className={classes.card}>
-        <CardContent>
-          <Box className={classes.header}>
-            <Typography variant="h6">ข้อมูลการตรวจ</Typography>
-            <Button className={classes.back} onClick={onBack} startIcon={<ArrowBackIcon />}>
-              กลับไปแก้ไขผลตรวจ
-            </Button>
-          </Box>
-          <Grid container spacing={1}>
-            <DataItem label="รอบการตรวจ" value={round.title} />
-            <DataItem label="ทะเบียนรถ" value={vehicle.registrationPlate} />
-            <DataItem label="พนักงานขับรถ" value={vehicle.driverName} />
-            <DataItem
-              label="ลูกค้า / โรงงาน"
-              value={[vehicle.customerShortName, vehicle.customerFactory]
-                .filter((value, index, names) => value && names.indexOf(value) === index).join(' / ')}
-            />
-            <DataItem label="ประเภทรถจาก ERP" value={vehicle.vehicleType} />
-            {!sameType && <DataItem label="ประเภทแบบตรวจที่เลือก" value={inspectionFormType} />}
-            <DataItem label="เลขไมล์" value={`${mileage} กม.`} />
-            <DataItem label="วันที่เริ่มตรวจ" value={formatThaiInspectionDate(startDate)} />
-          </Grid>
-        </CardContent>
-      </Card>
+      <Box className={classes.brief}>
+        <Typography className={classes.briefTitle}>{round.title}</Typography>
+        <Box className={classes.briefLine}>
+          <DirectionsBusOutlinedIcon className={classes.briefIcon} />
+          <Typography variant="body1" className={classes.briefStrong}>
+            {joinParts([
+              vehicle.registrationPlate,
+              sameType ? vehicle.vehicleType : `${vehicle.vehicleType} (ตรวจแบบ ${inspectionFormType})`,
+              vehicle.customerShortName || vehicle.customerFactory
+            ])}
+          </Typography>
+        </Box>
+        <Box className={classes.briefLine}>
+          <PersonOutlineOutlinedIcon className={classes.briefIcon} />
+          <Typography variant="body2">
+            {joinParts([
+              `พขร. ${vehicle.driverName || '-'}`,
+              vehicle.drivingLicenseType && `ใบขับขี่ ${vehicle.drivingLicenseType}`
+            ])}
+          </Typography>
+        </Box>
+        <Box className={classes.briefLine}>
+          <EventOutlinedIcon className={classes.briefIcon} />
+          <Typography variant="body2">
+            {joinParts([
+              `เลขไมล์ ${mileage} กม.`,
+              `วันที่ตรวจ ${formatThaiInspectionShortDate(startDate)}`
+            ])}
+          </Typography>
+        </Box>
+        <Box display="flex" justifyContent="flex-end" mt={1.5}>
+          <Button className={classes.back} onClick={onBack} startIcon={<ArrowBackIcon />}>
+            กลับไปแก้ไขผลตรวจ
+          </Button>
+        </Box>
+      </Box>
 
       <Card className={classes.card}>
         <CardContent>
@@ -279,7 +297,9 @@ function InspectionSummaryStep({
         </Box>
       ) : (
         <Box className={classes.actions}>
-          <Button className={classes.action} variant="outlined" onClick={onSaveDraft}>บันทึกแบบร่าง</Button>
+          <Button className={classes.action} variant="outlined" style={{ color: '#c62828', borderColor: '#c62828' }} onClick={onCancel}>
+            ยกเลิกการตรวจ
+          </Button>
           <Button
             className={classes.action}
             color="primary"
@@ -312,7 +332,7 @@ InspectionSummaryStep.propTypes = {
   onBack: PropTypes.func.isRequired,
   onReinspectionDateChange: PropTypes.func.isRequired,
   onRemarksChange: PropTypes.func.isRequired,
-  onSaveDraft: PropTypes.func.isRequired,
+  onCancel: PropTypes.func.isRequired,
   onSubmit: PropTypes.func.isRequired,
   onInspectNext: PropTypes.func.isRequired,
   onBackToRounds: PropTypes.func.isRequired

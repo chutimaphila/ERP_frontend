@@ -86,9 +86,22 @@ const useStyles = makeStyles((theme) => ({
   resultButtons: {
     display: 'flex', gap: theme.spacing(1), marginTop: theme.spacing(1.5), width: '100%'
   },
-  resultButton: { flex: '1 1 50%', minHeight: 48, textTransform: 'none' },
-  passSelected: { color: '#2e7d32', backgroundColor: 'rgba(76, 175, 80, 0.16)' },
-  failSelected: { color: '#b91c1c', backgroundColor: 'rgba(239, 68, 68, 0.16)' },
+  // no transition and no tap delay: the chosen color shows on the first tap.
+  // touch-action: manipulation drops the browser's double-tap-zoom wait on phones.
+  resultButton: {
+    flex: '1 1 50%', minHeight: 48, textTransform: 'none', transition: 'none', touchAction: 'manipulation'
+  },
+  // hover repeats the base color: on phones hover sticks after a tap and showed MUI's grey
+  passSelected: {
+    color: '#1b5e20',
+    backgroundColor: '#c8e6c9',
+    '&:hover, &:focus, &:active': { backgroundColor: '#c8e6c9' }
+  },
+  failSelected: {
+    color: '#b71c1c',
+    backgroundColor: '#ffcdd2',
+    '&:hover, &:focus, &:active': { backgroundColor: '#ffcdd2' }
+  },
   defectForm: {
     marginTop: theme.spacing(2),
     padding: theme.spacing(1.5),
@@ -132,6 +145,8 @@ function ChecklistItem({
           variant={answer.result === 'PASS' ? 'contained' : 'outlined'}
           aria-pressed={answer.result === 'PASS'}
           onClick={setPass}
+          disableRipple
+          disableElevation
           startIcon={<CheckIcon />}
         >
           ผ่าน
@@ -141,6 +156,8 @@ function ChecklistItem({
           variant={answer.result === 'FAIL' ? 'contained' : 'outlined'}
           aria-pressed={answer.result === 'FAIL'}
           onClick={() => onSetResult(item.id, 'FAIL', false)}
+          disableRipple
+          disableElevation
           startIcon={<CloseIcon />}
         >
           ไม่ผ่าน

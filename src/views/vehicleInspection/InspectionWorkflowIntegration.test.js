@@ -86,13 +86,13 @@ jest.mock('./VehicleInformationStep', () => {
 jest.mock('./InspectionChecklistStep', () => {
   const ReactForChecklist = jest.requireActual('react');
   return ({
-    onContinue, onSaveDraft, onBack, onSetResult, results
+    onContinue, onCancel, onBack, onSetResult, results
   }) => {
     const answered = Object.values(results).filter((answer) => answer.result).length;
     return ReactForChecklist.createElement(
       'section', { 'data-testid': 'inspection-checklist-step', 'data-answered': answered },
       ReactForChecklist.createElement('button', { type: 'button', onClick: onBack }, 'Back to vehicle'),
-      ReactForChecklist.createElement('button', { type: 'button', onClick: onSaveDraft }, 'Save checklist draft'),
+      ReactForChecklist.createElement('button', { type: 'button', onClick: onCancel }, 'Cancel checklist'),
       ReactForChecklist.createElement('button', {
         type: 'button', onClick: () => onSetResult(1, 'PASS', true)
       }, 'Set one pass'),
@@ -109,11 +109,11 @@ jest.mock('./InspectionChecklistStep', () => {
 jest.mock('./InspectionSummaryStep', () => {
   const ReactForSummary = jest.requireActual('react');
   return ({
-    onBack, onSaveDraft, onSubmit
+    onBack, onCancel, onSubmit
   }) => ReactForSummary.createElement(
     'section', { 'data-testid': 'inspection-summary-step' },
     ReactForSummary.createElement('button', { type: 'button', onClick: onBack }, 'Back to checklist'),
-    ReactForSummary.createElement('button', { type: 'button', onClick: onSaveDraft }, 'Save summary draft'),
+    ReactForSummary.createElement('button', { type: 'button', onClick: onCancel }, 'Cancel summary'),
     ReactForSummary.createElement('button', { type: 'button', onClick: onSubmit }, 'Submit summary')
   );
 });
@@ -272,7 +272,7 @@ describe('Inspection workflow UI', () => {
     expect(onBackToRounds).toHaveBeenCalledTimes(1);
   });
 
-  it('saves and resumes an in-memory draft with checklist progress intact', async () => {
+  it('autosaves and resumes an in-memory draft with checklist progress intact', async () => {
     onBackToRounds = jest.fn();
     getVehicleByPlate.mockResolvedValue(vehicle);
     renderWorkflow();
@@ -287,12 +287,6 @@ describe('Inspection workflow UI', () => {
       .find((button) => button.textContent === 'Start inspection')));
     act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'Set one pass')));
-    await act(async () => {
-      Simulate.click(Array.from(container.querySelectorAll('button'))
-        .find((button) => button.textContent === 'Save checklist draft'));
-      await Promise.resolve();
-    });
-    expect(container.textContent).toContain('บันทึกแบบร่างไว้ชั่วคราวแล้ว');
 
     act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'Back to vehicle')));
@@ -306,6 +300,31 @@ describe('Inspection workflow UI', () => {
     });
     expect(container.querySelector('[data-testid="inspection-checklist-step"]')
       .getAttribute('data-answered')).toBe('1');
+  });
+
+  it('cancels after confirming: the draft is deleted and the search step is back', async () => {
+    onBackToRounds = jest.fn();
+    getVehicleByPlate.mockResolvedValue(vehicle);
+    renderWorkflow();
+    await act(async () => {
+      Simulate.click(Array.from(container.querySelectorAll('button'))
+        .find((button) => button.textContent === 'Select synthetic vehicle'));
+      await Promise.resolve();
+    });
+    act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Set mileage')));
+    act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Start inspection')));
+    act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Set one pass')));
+    act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Cancel checklist')));
+    expect(container.textContent).toContain('ถ้ายกเลิก ประวัติการตรวจรถคันนี้จะถูกลบออก');
+    act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'ยืนยัน')));
+    expect(container.textContent).toContain('Select synthetic vehicle');
+    expect(container.textContent).not.toContain('แบบร่างในรอบนี้');
+    expect(onBackToRounds).not.toHaveBeenCalled();
   });
 
   it('submits a completed inspection to the backend with the round, vehicle and 32 results', async () => {
