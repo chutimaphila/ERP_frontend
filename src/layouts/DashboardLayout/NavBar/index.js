@@ -21,6 +21,7 @@ import Logo from 'src/components/Logo';
 import sharedModuleSections from 'src/config/navigation/sharedModules';
 import notificationModuleSections from 'src/config/navigation/notificationModules';
 import departmentModuleSections from 'src/config/navigation/departmentModules';
+import checkinModuleSections from 'src/config/navigation/checkinModules';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import resolveVisibleMenus from 'src/utils/resolveVisibleMenus';
@@ -91,7 +92,7 @@ function NavBar({
   const { effectiveUser, isPreviewActive } = useNavigationPreview();
   const navigationUser = isPreviewActive ? effectiveUser : user;
   const allNavigationSections = getSidebarNavigationSections(
-    notificationModuleSections.concat(sharedModuleSections),
+    notificationModuleSections.concat(checkinModuleSections, sharedModuleSections),
     departmentModuleSections,
     profileReady && navigationUser?.role === 'AdminIT'
   );

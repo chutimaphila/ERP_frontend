@@ -2,6 +2,7 @@
 import sharedModuleSections from 'src/config/navigation/sharedModules';
 import departmentModuleSections from 'src/config/navigation/departmentModules';
 import notificationModuleSections from 'src/config/navigation/notificationModules';
+import checkinModuleSections from 'src/config/navigation/checkinModules';
 import menuVisibilityPolicy, { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
 import resolveVisibleMenus from './resolveVisibleMenus';
 
@@ -72,6 +73,17 @@ describe('resolveVisibleMenus', () => {
       .toEqual(['notification-center', 'vehicle-inspection-plan-notice']);
     expect(items({ role: 'AdminHR', permissions: ['vehicle_inspection.registration_receive'] }))
       .toEqual(['notification-center', 'vehicle-registration-notice']);
+    expect(items(null)).toEqual([]);
+  });
+
+  it('shows employee check-in to any role holding checkin.use', () => {
+    const sections = checkinModuleSections.concat(allSections);
+    const items = (user) => {
+      const section = resolveVisibleMenus(sections, user).find(({ id }) => id === 'checkin');
+      return section ? section.items.map(({ id }) => id) : [];
+    };
+    expect(items({ role: 'Safety', permissions: ['checkin.use'] })).toEqual(['employee-checkin']);
+    expect(items({ role: 'Account', permissions: [] })).toEqual([]);
     expect(items(null)).toEqual([]);
   });
 
