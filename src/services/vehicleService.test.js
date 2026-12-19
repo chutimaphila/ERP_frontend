@@ -1,6 +1,7 @@
 /* global afterEach, beforeEach, describe, expect, it, jest */
 import {
   createVehicle,
+  deleteVehicle,
   exportVehicles,
   fetchVehicleFilters,
   fetchVehicleTypes,
@@ -16,7 +17,8 @@ jest.mock('src/utils/safetyApiClient', () => ({
   default: () => ({
     get: (...args) => global.vehicleMockGet(...args),
     post: (...args) => global.vehicleMockPost(...args),
-    put: (...args) => global.vehicleMockPut(...args)
+    put: (...args) => global.vehicleMockPut(...args),
+    delete: (...args) => global.vehicleMockDelete(...args)
   })
 }));
 
@@ -25,12 +27,14 @@ describe('Vehicle Information API client', () => {
     global.vehicleMockGet = jest.fn();
     global.vehicleMockPost = jest.fn();
     global.vehicleMockPut = jest.fn();
+    global.vehicleMockDelete = jest.fn();
   });
 
   afterEach(() => {
     delete global.vehicleMockGet;
     delete global.vehicleMockPost;
     delete global.vehicleMockPut;
+    delete global.vehicleMockDelete;
   });
 
   it('loads API-owned customer and GPS filter values without inventing options', async () => {
@@ -210,6 +214,22 @@ describe('Vehicle Information API client', () => {
     }));
     await expect(updateVehicle({ id: 17, fields: { ID: 2 }, csrfToken: 'a'.repeat(64) })).rejects.toThrow('invalid');
     await expect(updateVehicle({ id: 17, fields: { ACT_EXP_DATE: '2027-03-26' }, csrfToken: 'invalid' })).rejects.toThrow('verified account session');
+  });
+
+  it('deletes one vehicle by id with JSON body, CSRF token and session credentials', async () => {
+    global.vehicleMockDelete.mockResolvedValue({
+      data: { status: 'success', success: true, data: { id: 17 } }
+    });
+    await expect(deleteVehicle({ id: '17', csrfToken: 'a'.repeat(64) })).resolves.toBe(17);
+    expect(global.vehicleMockDelete).toHaveBeenCalledWith('/api/vehicle/delete', expect.objectContaining({
+      data: { id: 17 },
+      withCredentials: true,
+      headers: expect.objectContaining({ 'Content-Type': 'application/json', 'X-CSRF-Token': 'a'.repeat(64) })
+    }));
+    await expect(deleteVehicle({ id: 0, csrfToken: 'a'.repeat(64) })).rejects.toThrow('Invalid vehicle');
+    await expect(deleteVehicle({ id: 17, csrfToken: 'invalid' })).rejects.toThrow('verified account session');
+    global.vehicleMockDelete.mockResolvedValue({ data: { status: 'success', data: { id: 99 } } });
+    await expect(deleteVehicle({ id: 17, csrfToken: 'a'.repeat(64) })).rejects.toThrow('invalid response');
   });
 
   it('sends document bytes and an ordered manifest with the vehicle create request', async () => {
