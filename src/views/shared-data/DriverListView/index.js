@@ -98,7 +98,7 @@ function DriverListView({ registry: registryId }) {
   const history = useHistory();
   const showRegistration = !isEmployee && profileReady
     && ['Admin', 'AdminHR', 'AdminIT'].includes(user?.role);
-  const canCreate = showRegistration && user.role === 'AdminIT' && user.permissions?.includes('driver.create');
+  const canCreate = showRegistration && user.permissions?.includes('driver.create');
   const canExport = profileReady && canExportDriverInformation(user);
   const canReadSensitive = profileReady && canReadSensitiveDriverInformation(user);
 

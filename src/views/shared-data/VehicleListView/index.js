@@ -81,7 +81,7 @@ function VehicleListView() {
     VEHICLE_EXPORT_PERMISSION
   );
   const showRegistration = profileReady && ['Admin', 'AdminHR', 'AdminIT'].includes(actualUser?.role);
-  const canCreate = showRegistration && actualUser.role === 'AdminIT' && actualUser.permissions?.includes('vehicle.create');
+  const canCreate = showRegistration && actualUser.permissions?.includes('vehicle.create');
   const [records, setRecords] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
