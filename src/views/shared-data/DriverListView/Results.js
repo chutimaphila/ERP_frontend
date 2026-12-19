@@ -281,7 +281,7 @@ function Results({
   };
 
   const renderQrButton = (driver) => (
-    <Tooltip title="QR Code รหัสพนักงาน">
+    <Tooltip title={<TooltipText>QR Code รหัสพนักงาน</TooltipText>}>
       <IconButton
         size="small"
         color="primary"
@@ -298,7 +298,7 @@ function Results({
     const emptyHint = canEdit ? 'เพิ่ม RFID' : 'ไม่มี RFID ในระบบ';
     return (
       <Tooltip title={<TooltipText>{rfid ? `RFID ${rfid}` : emptyHint}</TooltipText>}>
-        <span>
+        <span data-row-control>
           <IconButton
             size="small"
             color="primary"
@@ -321,8 +321,8 @@ function Results({
     let icon = DOCUMENT_ICONS[column.type];
     if (documentLoading === `${driver.CODE}:${column.type}`) icon = <CircularProgress size={24} />;
     return (
-      <Tooltip title={title} key={column.type}>
-        <span>
+      <Tooltip title={<TooltipText>{title}</TooltipText>} key={column.type}>
+        <span data-row-control>
           <IconButton
             size="small"
             color="primary"

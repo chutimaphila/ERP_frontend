@@ -10,7 +10,7 @@ import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
 import RecordActionMenu, {
-  CursorTooltip, isInteractiveClick, menuPosition, recordActionHint
+  CursorTooltip, isInteractiveClick, menuPosition, recordActionHint, TooltipText
 } from 'src/components/RecordActionMenu';
 import FilterBar from './FilterBar';
 
@@ -218,8 +218,8 @@ function VehicleResults({
     const available = Boolean(vehicle.DOCUMENTS && vehicle.DOCUMENTS[column.type]);
     const title = available ? `ดู${column.title}` : `ไม่มี${column.title}ในระบบ`;
     return (
-      <Tooltip title={title} key={column.type}>
-        <span>
+      <Tooltip title={<TooltipText>{title}</TooltipText>} key={column.type}>
+        <span data-row-control>
           <IconButton
             size="small"
             color="primary"
