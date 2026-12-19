@@ -1,5 +1,5 @@
 /* global afterEach, describe, expect, it, jest */
-import { writeDriver } from './driverService';
+import { replaceDocument, writeDriver } from './driverService';
 
 jest.mock('src/utils/safetyApiClient', () => ({
   __esModule: true,
@@ -42,5 +42,32 @@ describe('writeDriver registry routing', () => {
     await expect(writeDriver('delete', 'abc', {}, token)).rejects.toThrow();
     await expect(writeDriver('resign', 'abc', {}, 'bad')).rejects.toThrow();
     expect(global.driverWriteMockPost).not.toHaveBeenCalled();
+  });
+});
+
+describe('replaceDocument', () => {
+  afterEach(() => { delete global.driverWriteMockPost; });
+
+  it('posts multipart code or id, type and file to the registry document-replace API', async () => {
+    global.driverWriteMockPost = jest.fn().mockResolvedValue({ data: { status: 'success', data: { reference: 'ref' } } });
+    const file = new Blob(['x'], { type: 'application/pdf' });
+    expect(await replaceDocument({
+      registry: 'vehicle', locator: 7, type: 'tax', file, csrfToken: token
+    })).toBe('ref');
+    const [url, form, config] = global.driverWriteMockPost.mock.calls[0];
+    expect(url).toBe('/api/vehicle/document-replace');
+    expect([form.get('id'), form.get('type'), form.has('code')]).toEqual(['7', 'tax', false]);
+    expect(config.withCredentials).toBe(true);
+    await replaceDocument({
+      registry: 'employee', locator: 'abc', type: 'idcard', file, csrfToken: token
+    });
+    expect(global.driverWriteMockPost.mock.calls[1][1].get('code')).toBe('abc');
+    await expect(replaceDocument({
+      registry: 'bank', locator: 1, type: 'tax', file, csrfToken: token
+    })).rejects.toThrow();
+    await expect(replaceDocument({
+      registry: 'driver', locator: 1, type: 'tax', file, csrfToken: 'x'
+    })).rejects.toThrow();
+    expect(global.driverWriteMockPost).toHaveBeenCalledTimes(2);
   });
 });

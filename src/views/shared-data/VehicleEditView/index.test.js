@@ -78,6 +78,7 @@ jest.mock('@material-ui/core', () => {
     })
   };
 });
+jest.mock('src/components/DocumentUploadButton', () => () => null);
 jest.mock('@material-ui/icons/DirectionsCarOutlined', () => () => null);
 jest.mock('@material-ui/icons/DescriptionOutlined', () => () => null);
 jest.mock('@material-ui/icons/LocalTaxiOutlined', () => () => null);

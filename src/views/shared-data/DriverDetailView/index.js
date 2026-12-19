@@ -42,6 +42,7 @@ import InfoField from 'src/components/InfoField';
 import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import { useSnackbar } from 'notistack';
 import DocumentPreview from 'src/components/DocumentPreview';
+import DocumentUploadButton from 'src/components/DocumentUploadButton';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
@@ -660,6 +661,13 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
     history.replace(config.basePath);
   };
   const editTitle = `แก้ไข${config.title}`;
+  const uploadCsrfToken = async () => {
+    const profile = await refreshPermissions();
+    if (!profile || !profile.permissions.includes(`${registryId}.update`)) {
+      throw new Error('ไม่มีสิทธิ์อัปโหลดเอกสารนี้');
+    }
+    return profile.csrfToken;
+  };
   const mayEdit = canReadSensitive && user.permissions.includes(`${registryId}.update`);
   const mayResign = !editing && user.permissions.includes(`${registryId}.delete`);
   if (editing && !mayEdit) return <Alert severity="error">{`ไม่มีสิทธิ์${editTitle}`}</Alert>;
@@ -774,16 +782,38 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
               onClose={() => history.replace(detailPath)} onSaved={() => history.replace(detailPath)}
               documentActions={(
                 <Grid item xs={12}><Card><CardHeader title="เอกสารพนักงาน" /><Divider /><CardContent>
+                  <Box my={1} display="flex" alignItems="center" justifyContent="space-between">
+                    <Typography>รูปโปรไฟล์ (JPG)</Typography>
+                    <DocumentUploadButton
+                      registry={registryId}
+                      locator={driver.CODE}
+                      type="profile"
+                      imageOnly
+                      hasFile={Boolean(driver.PROFILEIMAGE_NAME)}
+                      getCsrfToken={uploadCsrfToken}
+                      onUploaded={loadDriverDetail}
+                    />
+                  </Box>
                   {[
-                    ['idcard', 'บัตรประชาชน', Boolean(driver.IDCARD_NAME)],
-                    ['drivinglicense', 'ใบขับขี่', documentMetadata.drivingLicense?.available],
-                    ['health', 'ใบตรวจสุขภาพ', healthDocumentAvailable],
-                    ['criminalrecord', 'ประวัติอาชญากรรม', documentMetadata.criminalRecord?.available]
-                  ].map(([type, title, available]) => (
+                    ['idcard', 'idcard', 'บัตรประชาชน', Boolean(driver.IDCARD_NAME)],
+                    ['drivinglicense', 'drivinglicense', 'ใบขับขี่', documentMetadata.drivingLicense?.available],
+                    ['health', 'healthcheckup', 'ใบตรวจสุขภาพ', healthDocumentAvailable],
+                    ['criminalrecord', 'criminalrecord', 'ประวัติอาชญากรรม', documentMetadata.criminalRecord?.available]
+                  ].map(([type, uploadType, title, available]) => (
                     <Box key={type} my={1} display="flex" alignItems="center" justifyContent="space-between">
                       <Typography>{title}</Typography>
-                      <Button type="button" variant="outlined" color="primary" disabled={available === false || Boolean(documentLoading)}
-                        onClick={() => handleDocument(type)}>{available === false ? 'ไม่มีเอกสาร' : 'ดูเอกสาร'}</Button>
+                      <Box display="flex" alignItems="flex-start">
+                        <Button type="button" variant="outlined" color="primary" disabled={available === false || Boolean(documentLoading)}
+                          onClick={() => handleDocument(type)}>{available === false ? 'ไม่มีเอกสาร' : 'ดูเอกสาร'}</Button>
+                        <DocumentUploadButton
+                          registry={registryId}
+                          locator={driver.CODE}
+                          type={uploadType}
+                          hasFile={available !== false}
+                          getCsrfToken={uploadCsrfToken}
+                          onUploaded={loadDriverDetail}
+                        />
+                      </Box>
                       {documentErrors[type] && <Alert severity="error">{documentErrors[type]}</Alert>}
                     </Box>
                   ))}

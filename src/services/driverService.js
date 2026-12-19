@@ -397,3 +397,27 @@ export async function writeDriver(action, code, fields, csrfToken, files = {}, {
     throw new Error('บันทึกข้อมูลไม่สำเร็จ');
   }
 }
+
+/**
+ * Replace one stored document (or the profile photo) of a driver, company employee or vehicle.
+ * The backend deletes the previous file after the new one is saved.
+ */
+export async function replaceDocument({
+  registry, locator, type, file, csrfToken
+}) {
+  if (!['driver', 'employee', 'vehicle'].includes(registry) || !file || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
+    throw new Error('ไม่สามารถยืนยันสิทธิ์การอัปโหลดได้');
+  }
+  const payload = new FormData();
+  payload.append(registry === 'vehicle' ? 'id' : 'code', String(locator));
+  payload.append('type', type);
+  payload.append('file', file);
+  const response = await safetyClient.post(`/api/${registry}/document-replace`, payload, {
+    headers: { [AUTH_CSRF_HEADER]: csrfToken, 'Content-Type': 'multipart/form-data' },
+    withCredentials: true
+  });
+  if (response.data?.status !== 'success' || !response.data?.data?.reference) {
+    throw new Error('อัปโหลดเอกสารไม่สำเร็จ');
+  }
+  return response.data.data.reference;
+}
