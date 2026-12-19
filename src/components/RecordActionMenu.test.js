@@ -10,9 +10,9 @@ describe('RecordActionMenu', () => {
   });
 
   it('builds the hover hint from the allowed actions', () => {
-    expect(recordActionHint({ canEdit: true, canDelete: true })).toBe('คลิกเพื่อ ดู/แก้/ลบ');
-    expect(recordActionHint({ canEdit: true, canDelete: false })).toBe('คลิกเพื่อ ดู/แก้');
-    expect(recordActionHint({})).toBe('คลิกเพื่อ ดู');
+    expect(recordActionHint({ canEdit: true, canDelete: true })).toBe('คลิกเพื่อดู/แก้ไข/ลบ');
+    expect(recordActionHint({ canEdit: true, canDelete: false })).toBe('คลิกเพื่อดู/แก้ไข');
+    expect(recordActionHint({})).toBe('คลิกเพื่อดู');
   });
 
   it('treats clicks on buttons, links and inputs inside a row as control clicks', () => {

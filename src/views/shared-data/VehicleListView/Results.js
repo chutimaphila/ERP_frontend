@@ -10,7 +10,7 @@ import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
 import RecordActionMenu, {
-  isInteractiveClick, menuPosition, recordActionHint
+  CursorTooltip, isInteractiveClick, menuPosition, recordActionHint
 } from 'src/components/RecordActionMenu';
 import FilterBar from './FilterBar';
 
@@ -318,7 +318,7 @@ function VehicleResults({
               {vehicles.length === 0 ? (
                 <TableRow><TableCell colSpan={columnWidths.length} align="center"><Box py={4}>{emptyMessage}</Box></TableCell></TableRow>
               ) : vehicles.map((vehicle) => (
-                <Tooltip title={rowHint} placement="top-start" enterDelay={400} key={vehicle.ID}>
+                <CursorTooltip title={rowHint} key={vehicle.ID}>
                   <TableRow
                     hover
                     className={classes.clickableRow}
@@ -370,7 +370,7 @@ function VehicleResults({
                       <UpdatedAt value={vehicle.UDATE} />
                     </TableCell>
                   </TableRow>
-                </Tooltip>
+                </CursorTooltip>
               ))}
             </TableBody>
           </Table>
