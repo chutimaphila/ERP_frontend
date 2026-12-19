@@ -14,7 +14,7 @@ import {
 } from 'src/utils/permissions';
 import { sanitizeDriverExportColumnKeys } from 'src/utils/driverExportPolicy';
 import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
-import { evaluateLicense } from 'src/utils/expiryDate';
+import { evaluateIdCard, evaluateLicense } from 'src/utils/expiryDate';
 import { wait } from 'src/utils/wait';
 import ExportReportModal, {
   DRIVER_EXPORT_COLUMNS,
@@ -69,8 +69,15 @@ const INITIAL_FILTERS = {
   query: '',
   factory: 'ALL',
   posit: 'ALL',
-  licenseStatus: 'ALL'
+  licenseStatus: 'ALL',
+  idCardStatus: 'ALL',
+  healthDocument: 'ALL',
+  criminalDocument: 'ALL'
 };
+
+// 'HAS' / 'NONE' filter on whether a document file reference exists.
+const matchesDocument = (choice, reference) => choice === 'ALL'
+  || (choice === 'HAS') === Boolean(String(reference || '').trim());
 
 function DriverListView() {
   const classes = useStyles();
@@ -274,10 +281,18 @@ function DriverListView() {
       const matchesLicense = filters.licenseStatus === 'ALL'
         || license.code === filters.licenseStatus;
 
-      return matchesQuery && matchesFactory && matchesPosit && matchesLicense;
+      // ID card dates and document references arrive only with driver.sensitive.read.
+      const matchesSensitive = !canReadSensitive || (
+        (filters.idCardStatus === 'ALL'
+          || evaluateIdCard(driver.IDCARD_EXP).code === filters.idCardStatus)
+        && matchesDocument(filters.healthDocument, driver.HEALTHCHECKUP_NAME)
+        && matchesDocument(filters.criminalDocument, driver.CRIMINALRECORD_NAME)
+      );
+
+      return matchesQuery && matchesFactory && matchesPosit && matchesLicense && matchesSensitive;
     });
     return sortDriverList(filtered, sortKey, sortDirection);
-  }, [drivers, filters, sortKey, sortDirection]);
+  }, [drivers, filters, sortKey, sortDirection, canReadSensitive]);
 
   const handleSelectOne = (empCode) => {
     setSelectedIds((prev) => (prev.includes(empCode)

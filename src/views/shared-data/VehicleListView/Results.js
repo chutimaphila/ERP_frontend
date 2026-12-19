@@ -145,14 +145,14 @@ function VehicleActions({
       {canEdit && (
         <Tooltip title="Edit vehicle">
           <IconButton size="small" onClick={() => onEdit(vehicle)} aria-label="Edit vehicle">
-            <EditIcon size={18} />
+            <EditIcon size={24} />
           </IconButton>
         </Tooltip>
       )}
       {hasAuthenticatedProfile && (
         <Tooltip title="View vehicle details">
           <IconButton size="small" onClick={() => onView(vehicle)} aria-label="View vehicle details">
-            <EyeIcon size={18} />
+            <EyeIcon size={24} />
           </IconButton>
         </Tooltip>
       )}
@@ -215,8 +215,8 @@ function VehicleResults({
             onClick={() => onOpenDocument(vehicle, column.type)}
           >
             {documentLoading === `${vehicle.ID}:${column.type}`
-              ? <CircularProgress size={18} />
-              : <DescriptionOutlinedIcon fontSize="small" />}
+              ? <CircularProgress size={24} />
+              : <DescriptionOutlinedIcon />}
           </IconButton>
         </span>
       </Tooltip>

@@ -1,3 +1,5 @@
+import { evaluateExpiryDate } from 'src/utils/expiryDate';
+
 export function buildCustomerOptions(drivers = []) {
   const byCode = new Map();
   drivers.forEach((driver) => {
@@ -125,3 +127,14 @@ export const DRIVER_DOCUMENT_COLUMNS = [
     type: 'criminalrecord', label: 'เอกสารประวัติอาชญากรรม', title: 'ประวัติอาชญากรรม', field: 'CRIMINALRECORD_NAME'
   }
 ];
+
+const EXPIRY_DOCUMENTS = [['ใบขับขี่', 'DRIVER_LC_EXP'], ['บัตรประชาชน', 'IDCARD_EXP']];
+const EXPIRY_WARNING_LEVELS = ['EXPIRED', '1_WEEK', '30_DAYS'];
+
+// Documents that are expired or expire within 30 days; IDCARD_EXP is absent without
+// driver.sensitive.read, so those users see the driving licence only.
+export function getExpiringDriverDocuments(driver = {}) {
+  return EXPIRY_DOCUMENTS
+    .map(([label, field]) => ({ label, status: evaluateExpiryDate(driver[field]) }))
+    .filter(({ status }) => EXPIRY_WARNING_LEVELS.includes(status.alertLevel));
+}

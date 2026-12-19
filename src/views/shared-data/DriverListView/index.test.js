@@ -123,6 +123,16 @@ jest.mock('./Results', () => {
       'data-testid': 'set-filter',
       onClick: () => onChangeFilter('query', 'VH001')
     }, 'set-filter'),
+    ReactForResults.createElement('button', {
+      type: 'button',
+      'data-testid': 'filter-health-none',
+      onClick: () => onChangeFilter('healthDocument', 'NONE')
+    }, 'filter-health-none'),
+    ReactForResults.createElement('button', {
+      type: 'button',
+      'data-testid': 'filter-idcard-expired',
+      onClick: () => onChangeFilter('idCardStatus', 'EXPIRED')
+    }, 'filter-idcard-expired'),
     drivers[0] && ReactForResults.createElement('button', {
       type: 'button',
       'data-testid': 'select-first',
@@ -392,6 +402,40 @@ describe('Driver Registry refresh behavior', () => {
     act(() => Simulate.click(container.querySelector('[data-testid="toggle-sort"]')));
     expect(container.querySelector('[data-testid="sort-key"]').textContent).toBe('vehicle');
     expect(container.querySelector('[data-testid="filtered"]').textContent).toBe('000002,000001');
+  });
+
+  describe('ID card and document filters', () => {
+    const load = async (permissions) => {
+      mockPermissions = permissions;
+      fetchDriversApi.mockResolvedValueOnce({
+        drivers: [
+          { ...driver('000001'), HEALTHCHECKUP_NAME: 'health.pdf', IDCARD_EXP: '2000-01-01' },
+          { ...driver('000002'), HEALTHCHECKUP_NAME: '', IDCARD_EXP: '2099-12-31' }
+        ],
+        pagination: { total: 2 }
+      });
+      await act(async () => {
+        ReactDOM.render(<MemoryRouter><DriverListView /></MemoryRouter>, container);
+        await Promise.resolve();
+      });
+    };
+    const filtered = () => container.querySelector('[data-testid="filtered"]').textContent;
+    const click = (id) => act(() => Simulate.click(container.querySelector(`[data-testid="${id}"]`)));
+
+    it('filters by missing health document and expired ID card', async () => {
+      await load(['driver.read', 'driver.sensitive.read']);
+      click('filter-health-none');
+      expect(filtered()).toBe('000002');
+      click('reset');
+      click('filter-idcard-expired');
+      expect(filtered()).toBe('000001');
+    });
+
+    it('ignores those filters without driver.sensitive.read', async () => {
+      await load(['driver.read']);
+      click('filter-health-none');
+      expect(filtered()).toBe('000001,000002');
+    });
   });
 
   it('does not expose export controls without driver.export permission', async () => {

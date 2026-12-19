@@ -139,8 +139,13 @@ export function normalizeDriver(
     PROFILEIMAGE_NAME: source.PROFILEIMAGE_NAME ?? null
   } : {};
 
-  // File references only; the Backend omits them for users without driver.sensitive.read.
+  // Registry list fields. The Backend omits RFID, IDCARD_EXP and document file
+  // references for users without driver.sensitive.read.
   const documentReferences = includeDocumentReferences ? {
+    RFID: source.RFID ?? null,
+    IDCARD_EXP: source.IDCARD_EXP ?? null,
+    TEL: source.TEL ?? null,
+    PROFILEIMAGE_NAME: source.PROFILEIMAGE_NAME ?? null,
     IDCARD_NAME: source.IDCARD_NAME ?? null,
     DRIVINGLICENSE_NAME: source.DRIVINGLICENSE_NAME ?? null,
     HEALTHCHECKUP_NAME: source.HEALTHCHECKUP_NAME ?? null,

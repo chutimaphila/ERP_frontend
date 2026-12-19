@@ -16,12 +16,24 @@ jest.mock('react-router-dom', () => {
   return { Link: RouterLink };
 });
 jest.mock('./FilterBar', () => () => null);
+jest.mock('./DriverPhoto', () => ({ reference }) => (
+  <img className="driver-photo" alt="" data-reference={reference || ''} />
+));
+jest.mock('./DriverRfidDialog', () => ({ driver }) => (
+  driver ? <div className="rfid-dialog">{`RFID ${driver.RFID}`}</div> : null
+));
+jest.mock('./DriverQrDialog', () => ({ code }) => (
+  code ? <div className="qr-dialog">{`QR ${code}`}</div> : null
+));
 jest.mock('src/services/driverService', () => ({
   buildFullName: (driver) => driver.FULL_NAME
 }));
 jest.mock('src/utils/expiryDate', () => ({
-  evaluateLicense: () => ({ code: 'VALID' }),
-  ExpiryBadge: () => 'Valid'
+  // Only the synthetic past date counts as expired.
+  evaluateExpiryDate: (value) => ({
+    alertLevel: value === '2000-01-01' ? 'EXPIRED' : 'NONE', dateText: value
+  }),
+  ExpiryBadge: ({ status }) => status.dateText
 }));
 jest.mock('react-feather', () => ({ Download: () => null, Eye: () => null }));
 jest.mock('@material-ui/core', () => {
@@ -101,6 +113,9 @@ describe('Driver Registry responsive results', () => {
     M_CUSTOMER: 'C001',
     CUSTOMER_SHORT_NAME: 'EXAMPLE',
     UDATE: '2026-11-21',
+    TEL: '080-000-0000',
+    RFID: '0001234567',
+    PROFILEIMAGE_NAME: 'synthetic-profile.jpg',
     vehicles: [
       { VH_CODE: 'VH001', VH_REGIS_PLATE: '70-1234', VH_REGIS_PROVINCE: 'Chonburi' },
       { VH_CODE: 'VH002', VH_REGIS_PLATE: '80-5678', VH_REGIS_PROVINCE: 'Rayong' }
@@ -157,11 +172,11 @@ describe('Driver Registry responsive results', () => {
       expect(headers.indexOf('เบอร์รถ')).toBe(headers.indexOf('รหัส / ชื่อพขร.') + 1);
 
       const cells = container.querySelector('tbody tr').querySelectorAll('td');
-      expect(Array.from(cells[2].querySelectorAll('.vehicle-item'))
+      expect(Array.from(cells[3].querySelectorAll('.vehicle-item'))
         .map((item) => item.textContent.trim())).toEqual(['VH001', 'VH002']);
-      expect(Array.from(cells[3].querySelectorAll('.registration-plate-text'))
+      expect(Array.from(cells[4].querySelectorAll('.registration-plate-text'))
         .map((item) => item.textContent.trim())).toEqual(['70-1234', '80-5678']);
-      expect(Array.from(cells[3].querySelectorAll('.registration-province'))
+      expect(Array.from(cells[4].querySelectorAll('.registration-province'))
         .map((item) => item.textContent.trim())).toEqual(['Chonburi', 'Rayong']);
     }
   );
@@ -187,11 +202,11 @@ describe('Driver Registry responsive results', () => {
     });
 
     const cells = container.querySelector('tbody tr').querySelectorAll('td');
-    expect(Array.from(cells[2].querySelectorAll('.vehicle-item'))
+    expect(Array.from(cells[3].querySelectorAll('.vehicle-item'))
       .map((item) => item.textContent.trim())).toEqual(['VH001', 'VH001', '-']);
-    expect(Array.from(cells[3].querySelectorAll('.registration-plate-text'))
+    expect(Array.from(cells[4].querySelectorAll('.registration-plate-text'))
       .map((item) => item.textContent.trim())).toEqual(['70-1234', '80-5678', '90-1111']);
-    expect(cells[3].querySelectorAll('.registration-province')).toHaveLength(2);
+    expect(cells[4].querySelectorAll('.registration-province')).toHaveLength(2);
     expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(/same key/i);
     consoleError.mockRestore();
   });
@@ -209,8 +224,8 @@ describe('Driver Registry responsive results', () => {
     });
 
     const cells = container.querySelector('tbody tr').querySelectorAll('td');
-    expect(cells[2].textContent).toBe('-');
     expect(cells[3].textContent).toBe('-');
+    expect(cells[4].textContent).toBe('-');
     expect(container.querySelector('.mobile-driver-card .registration-plate')).toBeNull();
   });
 
@@ -220,7 +235,7 @@ describe('Driver Registry responsive results', () => {
       ReactDOM.render(<Results {...props} drivers={[]} filteredDrivers={[]} />, container);
     });
 
-    expect(container.querySelector('tbody td').getAttribute('colspan')).toBe('10');
+    expect(container.querySelector('tbody td').getAttribute('colspan')).toBe('11');
   });
 
   it('hides document columns without driver.sensitive.read', () => {
@@ -232,6 +247,11 @@ describe('Driver Registry responsive results', () => {
     const headers = Array.from(container.querySelectorAll('thead tr td'))
       .map((cell) => cell.textContent.trim());
     expect(headers).not.toContain('เอกสารพนักงาน');
+    expect(headers).not.toContain('QRCode');
+    expect(headers).not.toContain('RFID');
+    expect(headers).toEqual(expect.arrayContaining(['รูป', 'เอกสารใกล้หมดอายุ']));
+    expect(container.querySelector('button[aria-label^="QR Code"]')).toBeNull();
+    expect(container.querySelector('.mobile-driver-card').textContent).not.toContain('0001234567');
     expect(container.querySelector('button[aria-label^="ดูบัตรประชาชน"]')).toBeNull();
   });
 
@@ -255,13 +275,21 @@ describe('Driver Registry responsive results', () => {
       );
     });
 
+    const table = container.querySelector('.desktop-table');
     const headers = Array.from(container.querySelectorAll('thead tr td'))
       .map((cell) => cell.textContent.trim());
-    expect(headers.slice(-6)).toEqual([
+    expect(headers.slice(1)).toEqual([
+      'รูป', 'รหัส / ชื่อพขร.', 'QRCode', 'RFID', 'เบอร์รถ', 'ทะเบียนรถ', 'บริษัทวิ่งงาน',
+      'เบอร์ติดต่อ', 'เอกสารใกล้หมดอายุ', 'ตรวจสุขภาพล่าสุด',
       'เอกสารพนักงาน', 'เอกสารบัตรปชช.', 'เอกสารใบขับขี่', 'เอกสารใบตรวจสุขภาพ',
-      'เอกสารประวัติอาชญากรรม', 'จัดการ'
+      'เอกสารประวัติอาชญากรรม', 'รายละเอียด', 'อัปเดตล่าสุด'
     ]);
-    const table = container.querySelector('.desktop-table');
+    act(() => Simulate.click(table.querySelector('button[aria-label="RFID 0001234567"]')));
+    expect(container.querySelector('.rfid-dialog').textContent).toBe('RFID 0001234567');
+    act(() => Simulate.click(
+      table.querySelector('button[aria-label="QR Code รหัสพนักงาน 000123"]')
+    ));
+    expect(container.querySelector('.qr-dialog').textContent).toBe('QR 000123');
     act(() => Simulate.click(table.querySelector('button[aria-label="ดูบัตรประชาชน 000123"]')));
     act(() => Simulate.click(
       table.querySelector('button[aria-label="ออกเอกสารประวัติผู้ประจำรถ 000123"]')
@@ -291,5 +319,21 @@ describe('Driver Registry responsive results', () => {
     act(() => Simulate.change(checkbox, { target: { checked: true } }));
 
     expect(props.onSelectOne).toHaveBeenCalledWith('000123');
+  });
+
+  it('lists expiring documents with their names, or shows normal in green', () => {
+    const expiringDriver = { ...driver, DRIVER_LC_EXP: '2000-01-01', IDCARD_EXP: '2000-01-01' };
+    container = document.createElement('div');
+    act(() => {
+      ReactDOM.render(
+        <Results {...props} drivers={[expiringDriver, { ...driver, CODE: 'second' }]} filteredDrivers={[expiringDriver, { ...driver, CODE: 'second' }]} />,
+        container
+      );
+    });
+    const rows = container.querySelectorAll('tbody tr');
+    expect(rows[0].querySelectorAll('td')[7].textContent)
+      .toBe('ใบขับขี่2000-01-01บัตรประชาชน2000-01-01');
+    expect(rows[1].querySelectorAll('td')[7].textContent).toBe('ปกติ');
+    expect(rows[0].querySelector('.driver-photo').dataset.reference).toBe('synthetic-profile.jpg');
   });
 });
