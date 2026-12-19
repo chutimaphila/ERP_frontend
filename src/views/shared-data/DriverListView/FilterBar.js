@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import {
   Box,
   Button,
+  Grid,
   InputAdornment,
   ListSubheader,
   MenuItem,
@@ -22,72 +23,19 @@ import {
 import { filterCustomerOptions } from './driverRegistryUtils';
 
 const useStyles = makeStyles((theme) => ({
+  // Grid spacing pads items, so the fields stay apart where flex gap does not render.
   root: {
     width: '100%',
     padding: theme.spacing(2),
-    display: 'flex',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    columnGap: theme.spacing(2),
-    rowGap: theme.spacing(2),
-    boxSizing: 'border-box',
-    [theme.breakpoints.down('sm')]: { rowGap: 0 }
-  },
-
-  // Search
-  queryField: {
-    width: '100%',
-    maxWidth: '100%'
-  },
-
-  queryGroup: {
-    width: 320,
-    flex: '0 1 320px',
-    minWidth: 260,
-    maxWidth: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    boxSizing: 'border-box',
-
-    [theme.breakpoints.down('sm')]: {
-      width: '100%',
-      flex: '1 1 100%',
-      minWidth: 0,
-      marginBottom: theme.spacing(2)
-    }
+    boxSizing: 'border-box'
   },
 
   searchHint: {
+    display: 'block',
     marginTop: theme.spacing(0.75),
     color: theme.palette.text.secondary,
     fontSize: theme.typography.pxToRem(11),
     lineHeight: 1.5
-  },
-
-  // Filters
-  filterField: {
-    flex: '1 1 190px',
-    width: '100%',
-    minWidth: 190,
-    maxWidth: 'none',
-    marginLeft: 0,
-    boxSizing: 'border-box',
-
-    '& .MuiFormControl-root': {
-      width: '100%'
-    },
-
-    [theme.breakpoints.down('md')]: {
-      flex: '1 1 calc(50% - 16px)'
-    },
-
-    [theme.breakpoints.down('sm')]: {
-      flex: '1 1 100%',
-      minWidth: 0,
-      width: '100%',
-      marginTop: 0,
-      marginBottom: theme.spacing(2)
-    }
   },
 
   factorySearchHeader: {
@@ -114,7 +62,7 @@ const useStyles = makeStyles((theme) => ({
 
     marginLeft: -theme.spacing(2),
     marginRight: -theme.spacing(2),
-    marginTop: theme.spacing(1),
+    marginTop: theme.spacing(2),
 
     padding: theme.spacing(1.5, 2),
     boxSizing: 'border-box',
@@ -184,6 +132,7 @@ function FilterBar({
   sortDirection,
   canSort,
   onSort,
+  canReadSensitive,
   ...rest
 }) {
   const classes = useStyles();
@@ -197,7 +146,37 @@ function FilterBar({
   const hasActiveFilter = Boolean(filters.query && filters.query.trim())
     || filters.factory !== 'ALL'
     || filters.posit !== 'ALL'
-    || filters.licenseStatus !== 'ALL';
+    || filters.licenseStatus !== 'ALL'
+    || (canReadSensitive && (filters.idCardStatus !== 'ALL'
+      || filters.healthDocument !== 'ALL'
+      || filters.criminalDocument !== 'ALL'));
+
+  const filterItem = {
+    xs: 12, sm: 6, md: 4, lg: canReadSensitive ? 2 : 4
+  };
+  const renderSelect = (field, label, options) => (
+    <Grid item {...filterItem}>
+      <TextField
+        select
+        fullWidth
+        size="small"
+        variant="outlined"
+        label={label}
+        value={filters[field]}
+        onChange={(e) => onChangeFilter(field, e.target.value)}
+      >
+        {options.map(([value, text]) => <MenuItem key={value} value={value}>{text}</MenuItem>)}
+      </TextField>
+    </Grid>
+  );
+  const expiryOptions = (all) => [
+    ['ALL', all],
+    ['EXPIRED', 'หมดอายุแล้ว'],
+    ['EXPIRING_SOON', 'ใกล้หมดอายุ (≤ 30 วัน)'],
+    ['VALID', 'ปกติ'],
+    ['MISSING', 'ไม่มีข้อมูล']
+  ];
+  const documentOptions = (all) => [['ALL', all], ['HAS', 'มี'], ['NONE', 'ไม่มี']];
 
   const handleResetAll = () => {
     setFactorySearch('');
@@ -206,65 +185,15 @@ function FilterBar({
 
   return (
     <Box className={clsx(classes.root, className)} {...rest}>
-      {/* Search */}
-      <Box className={classes.queryGroup}>
-        <TextField
-          className={classes.queryField}
-          size="small"
-          variant="outlined"
-          value={filters.query}
-          onChange={(e) => onChangeFilter('query', e.target.value)}
-          placeholder="ค้นหาพนักงาน..."
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SvgIcon fontSize="small" color="action">
-                  <SearchIcon />
-                </SvgIcon>
-              </InputAdornment>
-            )
-          }}
-        />
-
-        <Typography className={classes.searchHint} variant="caption">
-          ค้นหาโดยกรอกชื่อ / เลขทะเบียนรถ / ลูกค้า (อักษรย่อ)
-        </Typography>
-      </Box>
-
-      {/* Customer / Factory Filter */}
-      <TextField
-        select
-        fullWidth
-        size="small"
-        variant="outlined"
-        label="ลูกค้า / โรงงาน"
-        className={classes.filterField}
-        value={filters.factory}
-        onChange={(e) => onChangeFilter('factory', e.target.value)}
-        SelectProps={{
-          autoFocus: false,
-          MenuProps: {
-            PaperProps: {
-              className: classes.menuPaper
-            },
-            onExited: () => setFactorySearch('')
-          }
-        }}
-      >
-        <ListSubheader
-          className={classes.factorySearchHeader}
-          disableSticky
-          onClick={(e) => e.stopPropagation()}
-        >
+      <Grid container spacing={2}>
+        <Grid item xs={12}>
           <TextField
-            size="small"
             fullWidth
+            size="small"
             variant="outlined"
-            placeholder="พิมพ์ค้นหาโรงงาน..."
-            value={factorySearch}
-            onChange={(e) => setFactorySearch(e.target.value)}
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
+            value={filters.query}
+            onChange={(e) => onChangeFilter('query', e.target.value)}
+            placeholder="ค้นหาพนักงาน..."
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -275,63 +204,87 @@ function FilterBar({
               )
             }}
           />
-        </ListSubheader>
+          <Typography className={classes.searchHint} variant="caption">
+            ค้นหาโดยกรอกชื่อ / เลขทะเบียนรถ / ลูกค้า (อักษรย่อ)
+          </Typography>
+        </Grid>
 
-        <MenuItem value="ALL">ทุกโรงงาน / ลูกค้า</MenuItem>
+        <Grid item {...filterItem}>
+          <TextField
+            select
+            fullWidth
+            size="small"
+            variant="outlined"
+            label="ลูกค้า / โรงงาน"
+            value={filters.factory}
+            onChange={(e) => onChangeFilter('factory', e.target.value)}
+            SelectProps={{
+              autoFocus: false,
+              MenuProps: {
+                PaperProps: {
+                  className: classes.menuPaper
+                },
+                onExited: () => setFactorySearch('')
+              }
+            }}
+          >
+            <ListSubheader
+              className={classes.factorySearchHeader}
+              disableSticky
+              onClick={(e) => e.stopPropagation()}
+            >
+              <TextField
+                size="small"
+                fullWidth
+                variant="outlined"
+                placeholder="พิมพ์ค้นหาโรงงาน..."
+                value={factorySearch}
+                onChange={(e) => setFactorySearch(e.target.value)}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SvgIcon fontSize="small" color="action">
+                        <SearchIcon />
+                      </SvgIcon>
+                    </InputAdornment>
+                  )
+                }}
+              />
+            </ListSubheader>
 
-        {filteredFactories.length === 0 ? (
-          <MenuItem disabled>ไม่พบโรงงานที่ค้นหา</MenuItem>
-        ) : (
-          filteredFactories.map((customer) => (
-            <MenuItem key={customer.code} value={customer.code}>
-              {customer.displayLabel}
-            </MenuItem>
-          ))
+            <MenuItem value="ALL">ทุกโรงงาน / ลูกค้า</MenuItem>
+
+            {filteredFactories.length === 0 ? (
+              <MenuItem disabled>ไม่พบโรงงานที่ค้นหา</MenuItem>
+            ) : (
+              filteredFactories.map((customer) => (
+                <MenuItem key={customer.code} value={customer.code}>
+                  {customer.displayLabel}
+                </MenuItem>
+              ))
+            )}
+          </TextField>
+        </Grid>
+
+        {renderSelect('posit', 'ประเภทคนขับ (POSIT)', [
+          ['ALL', 'ทุกประเภทคนขับ'],
+          ['Driver', 'Driver (พนักงานขับรถประจำ)'],
+          ['Driver Subcontract', 'Driver Subcontract (รถร่วม)'],
+          ['Driver Addon', 'Driver Addon (คนขับเสริม)']
+        ])}
+        {renderSelect('licenseStatus', 'สถานะใบขับขี่', expiryOptions('ทุกสถานะใบขับขี่'))}
+        {canReadSensitive && renderSelect(
+          'idCardStatus', 'สถานะบัตรปชช.', expiryOptions('ทุกสถานะบัตรปชช.')
         )}
-      </TextField>
-
-      {/* Driver Type Filter */}
-      <TextField
-        select
-        fullWidth
-        size="small"
-        variant="outlined"
-        label="ประเภทคนขับ (POSIT)"
-        className={classes.filterField}
-        value={filters.posit}
-        onChange={(e) => onChangeFilter('posit', e.target.value)}
-      >
-        <MenuItem value="ALL">ทุกประเภทคนขับ</MenuItem>
-        <MenuItem value="Driver">
-          Driver (พนักงานขับรถประจำ)
-        </MenuItem>
-        <MenuItem value="Driver Subcontract">
-          Driver Subcontract (รถร่วม)
-        </MenuItem>
-        <MenuItem value="Driver Addon">
-          Driver Addon (คนขับเสริม)
-        </MenuItem>
-      </TextField>
-
-      {/* License Status Filter */}
-      <TextField
-        select
-        fullWidth
-        size="small"
-        variant="outlined"
-        label="สถานะใบขับขี่"
-        className={classes.filterField}
-        value={filters.licenseStatus}
-        onChange={(e) => onChangeFilter('licenseStatus', e.target.value)}
-      >
-        <MenuItem value="ALL">ทุกสถานะใบขับขี่</MenuItem>
-        <MenuItem value="EXPIRED">หมดอายุแล้ว</MenuItem>
-        <MenuItem value="EXPIRING_SOON">
-          ใกล้หมดอายุ (≤ 30 วัน)
-        </MenuItem>
-        <MenuItem value="VALID">ปกติ</MenuItem>
-        <MenuItem value="MISSING">ไม่มีข้อมูล</MenuItem>
-      </TextField>
+        {canReadSensitive && renderSelect(
+          'healthDocument', 'เอกสารตรวจสุขภาพ', documentOptions('ทั้งหมด')
+        )}
+        {canReadSensitive && renderSelect(
+          'criminalDocument', 'ประวัติอาชญากรรม', documentOptions('ทั้งหมด')
+        )}
+      </Grid>
 
       {/* Summary Section */}
       <Box className={classes.filterSummaryGroup}>
@@ -404,7 +357,10 @@ FilterBar.propTypes = {
     query: PropTypes.string,
     factory: PropTypes.string,
     posit: PropTypes.string,
-    licenseStatus: PropTypes.string
+    licenseStatus: PropTypes.string,
+    idCardStatus: PropTypes.string,
+    healthDocument: PropTypes.string,
+    criminalDocument: PropTypes.string
   }).isRequired,
   factories: PropTypes.arrayOf(PropTypes.shape({
     code: PropTypes.string.isRequired,
@@ -419,14 +375,16 @@ FilterBar.propTypes = {
   sortKey: PropTypes.oneOf(['employee', 'vehicle']),
   sortDirection: PropTypes.oneOf(['asc', 'desc']),
   canSort: PropTypes.bool,
-  onSort: PropTypes.func
+  onSort: PropTypes.func,
+  canReadSensitive: PropTypes.bool
 };
 
 FilterBar.defaultProps = {
   sortKey: 'vehicle',
   sortDirection: 'asc',
   canSort: false,
-  onSort: () => {}
+  onSort: () => {},
+  canReadSensitive: false
 };
 
 export default FilterBar;

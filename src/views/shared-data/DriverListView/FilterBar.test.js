@@ -50,4 +50,21 @@ describe('Driver Information sort buttons', () => {
     expect(button('เรียงข้อมูลตามเบอร์รถ').disabled).toBe(true);
     expect(button('เรียงข้อมูลตามรหัสพนักงาน').disabled).toBe(true);
   });
+
+  it('shows ID card and document filters only with driver.sensitive.read', () => {
+    const labels = () => Array.from(container.querySelectorAll('label'))
+      .map((label) => label.textContent.replace(/\s*\*$/, ''));
+    renderBar({});
+    expect(labels()).not.toContain('สถานะบัตรปชช.');
+    ReactDOM.unmountComponentAtNode(container);
+    renderBar({
+      canReadSensitive: true,
+      filters: {
+        ...baseProps.filters, idCardStatus: 'ALL', healthDocument: 'ALL', criminalDocument: 'ALL'
+      }
+    });
+    expect(labels()).toEqual(expect.arrayContaining([
+      'สถานะใบขับขี่', 'สถานะบัตรปชช.', 'เอกสารตรวจสุขภาพ', 'ประวัติอาชญากรรม'
+    ]));
+  });
 });
