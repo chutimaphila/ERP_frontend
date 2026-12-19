@@ -4,6 +4,15 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import Results from './Results';
 
+// Menu itself is covered in RecordActionMenu.test.js; here it records what the row click offers.
+jest.mock('src/components/RecordActionMenu', () => ({
+  ...jest.requireActual('src/components/RecordActionMenu'),
+  __esModule: true,
+  default: (props) => {
+    global.mockRecordMenu = props;
+    return null;
+  }
+}));
 jest.mock('react-router-dom', () => {
   const PropTypesForRouter = jest.requireActual('prop-types');
   const RouterLink = ({ children, to, ...props }) => (
@@ -73,7 +82,7 @@ jest.mock('@material-ui/core', () => {
     ),
     TableHead: element('thead'),
     TablePagination: () => null,
-    TableRow: element('tr'),
+    TableRow: ({ children, className, onClick }) => ReactForMaterial.createElement('tr', { className, onClick }, children),
     Tooltip: ({ children }) => children,
     Typography: element('span'),
     makeStyles: () => () => ({
@@ -229,13 +238,54 @@ describe('Driver Registry responsive results', () => {
     expect(container.querySelector('.mobile-driver-card .registration-plate')).toBeNull();
   });
 
+  it('opens the view/edit/delete menu on a row click but not on controls inside the row', () => {
+    container = document.createElement('div');
+    const onView = jest.fn();
+    const onEdit = jest.fn();
+    const onDelete = jest.fn();
+    act(() => {
+      ReactDOM.render(
+        <Results
+          {...props}
+          canEdit
+          canDelete
+          onView={onView}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />,
+        container
+      );
+    });
+    const row = container.querySelector('tbody tr');
+    act(() => Simulate.click(row.querySelector('input[type="checkbox"]'), { clientX: 5, clientY: 5 }));
+    expect(global.mockRecordMenu.position).toBeFalsy();
+    const updatedCell = Array.from(row.querySelectorAll('td')).pop();
+    act(() => Simulate.click(updatedCell, { clientX: 40, clientY: 60 }));
+    expect(global.mockRecordMenu.position).toEqual({ top: 60, left: 40 });
+    global.mockRecordMenu.onView();
+    global.mockRecordMenu.onEdit();
+    global.mockRecordMenu.onDelete();
+    expect(onView).toHaveBeenCalledWith(driver);
+    expect(onEdit).toHaveBeenCalledWith(driver);
+    expect(onDelete).toHaveBeenCalledWith(driver);
+  });
+
+  it('offers only view without edit or delete permission', () => {
+    container = document.createElement('div');
+    act(() => { ReactDOM.render(<Results {...props} />, container); });
+    const lastCell = Array.from(container.querySelectorAll('tbody tr td')).pop();
+    act(() => Simulate.click(lastCell, { clientX: 1, clientY: 1 }));
+    expect(global.mockRecordMenu.onEdit).toBeUndefined();
+    expect(global.mockRecordMenu.onDelete).toBeUndefined();
+  });
+
   it('updates the desktop empty-state column span for the added column', () => {
     container = document.createElement('div');
     act(() => {
       ReactDOM.render(<Results {...props} drivers={[]} filteredDrivers={[]} />, container);
     });
 
-    expect(container.querySelector('tbody td').getAttribute('colspan')).toBe('11');
+    expect(container.querySelector('tbody td').getAttribute('colspan')).toBe('10');
   });
 
   it('shows company employee columns and links to the employee detail page', () => {
@@ -261,15 +311,17 @@ describe('Driver Registry responsive results', () => {
     expect(headers.slice(1, 9)).toEqual([
       'รูป', 'รหัส / ชื่อพนง.', 'QRCode', 'RFID', 'แผนก', 'ตำแหน่ง', 'เบอร์ติดต่อ', 'วันที่เริ่มงาน'
     ]);
-    expect(headers.slice(-2)).toEqual(['รายละเอียด', 'อัปเดตล่าสุด']);
-    expect(headers).toHaveLength(16);
+    expect(headers.slice(-2)).toEqual(['เอกสารประวัติอาชญากรรม', 'อัปเดตล่าสุด']);
+    expect(headers).not.toContain('รายละเอียด');
+    expect(headers).toHaveLength(15);
     expect(headers).not.toContain('เบอร์รถ');
     expect(headers).not.toContain('บริษัทวิ่งงาน');
     const row = container.querySelector('tbody tr').textContent;
     expect(row).toContain('Finance');
     expect(row).toContain('Accountant');
     expect(row).toContain('15/01/2020');
-    expect(container.querySelector('tbody a').getAttribute('href'))
+    expect(container.querySelector('tbody a')).toBeNull();
+    expect(container.querySelector('.mobile-driver-card a').getAttribute('href'))
       .toBe('/app/master-data/employees/driver-route-code');
     expect(container.querySelector('.mobile-driver-card').textContent).toContain('Finance');
   });
@@ -318,7 +370,7 @@ describe('Driver Registry responsive results', () => {
       'รูป', 'รหัส / ชื่อพขร.', 'QRCode', 'RFID', 'เบอร์รถ', 'ทะเบียนรถ', 'บริษัทวิ่งงาน',
       'เบอร์ติดต่อ', 'เอกสารใกล้หมดอายุ', 'ตรวจสุขภาพล่าสุด',
       'เอกสารพนักงาน', 'เอกสารบัตรปชช.', 'เอกสารใบขับขี่', 'เอกสารใบตรวจสุขภาพ',
-      'เอกสารประวัติอาชญากรรม', 'รายละเอียด', 'อัปเดตล่าสุด'
+      'เอกสารประวัติอาชญากรรม', 'อัปเดตล่าสุด'
     ]);
     act(() => Simulate.click(table.querySelector('button[aria-label="RFID 0001234567"]')));
     expect(container.querySelector('.rfid-dialog').textContent).toBe('RFID 0001234567');

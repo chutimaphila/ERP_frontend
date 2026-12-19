@@ -6,6 +6,11 @@ import { MemoryRouter, Route } from 'react-router-dom';
 import { deleteVehicle, fetchVehicleDetail } from 'src/services/vehicleService';
 import VehicleDetailView, { formatVehicleAddress } from './index';
 
+jest.mock('notistack', () => ({
+  useSnackbar: () => ({
+    enqueueSnackbar: (...args) => (global.mockEnqueueSnackbar || (() => {}))(...args)
+  })
+}));
 jest.mock('src/services/vehicleService', () => ({ deleteVehicle: jest.fn(), fetchVehicleDetail: jest.fn() }));
 jest.mock('src/context/NavigationPreviewContext', () => ({
   useNavigationPreview: () => global.mockVehicleDetailProfile

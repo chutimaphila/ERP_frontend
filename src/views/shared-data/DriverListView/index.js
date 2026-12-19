@@ -6,6 +6,8 @@ import {
   Box, Container, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import { useSnackbar } from 'notistack';
+import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import { useHistory } from 'react-router-dom';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
@@ -96,11 +98,15 @@ function DriverListView({ registry: registryId }) {
     user, profileReady, refreshPermissions, getCurrentProfile, getProfileRevision
   } = useDriverPermissionFreshness();
   const history = useHistory();
-  const showRegistration = !isEmployee && profileReady
-    && ['Admin', 'AdminHR', 'AdminIT'].includes(user?.role);
-  const canCreate = showRegistration && user.permissions?.includes('driver.create');
+  const showRegistration = profileReady && ['Admin', 'AdminHR', 'AdminIT'].includes(user?.role);
+  const canCreate = showRegistration && user.permissions?.includes(`${registryId}.create`);
   const canExport = profileReady && canExportDriverInformation(user);
   const canReadSensitive = profileReady && canReadSensitiveDriverInformation(user);
+  // Same rules as the detail page: edit needs sensitive read plus <registry>.update.
+  const canEditRecord = canReadSensitive && Boolean(user.permissions?.includes(`${registryId}.update`));
+  const canDeleteRecord = profileReady && Boolean(user?.permissions?.includes(`${registryId}.delete`));
+  const [resigning, setResigning] = useState(null);
+  const { enqueueSnackbar } = useSnackbar();
 
   const [drivers, setDrivers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -429,7 +435,8 @@ function DriverListView({ registry: registryId }) {
           onOpenExport={handleOpenExport}
           isSyncing={isSyncing}
           showRegistration={showRegistration}
-          onCreate={canCreate ? () => history.push('/app/master-data/drivers/new') : undefined}
+          onCreate={canCreate ? () => history.push(`${registry.basePath}/new`) : undefined}
+          createLabel={registry.createLabel}
           showExport={canExport}
         />
 
@@ -481,9 +488,32 @@ function DriverListView({ registry: registryId }) {
               documentLoading={documentLoading}
               onOpenDocument={handleOpenDocument}
               onOpenHistory={handleOpenHistory}
+              canEdit={canEditRecord}
+              canDelete={canDeleteRecord}
+              onView={(record) => history.push(`${registry.basePath}/${encodeURIComponent(record.CODE)}`)}
+              onEdit={(record) => history.push(`${registry.basePath}/${encodeURIComponent(record.CODE)}/edit`)}
+              onDelete={setResigning}
             />
           )}
         </Box>
+
+        {resigning && (
+          <DriverWriteDialog
+            key={resigning.CODE}
+            action="resign"
+            registry={registryId}
+            driver={resigning}
+            refreshPermissions={refreshPermissions}
+            onClose={() => setResigning(null)}
+            onSaved={() => {
+              const { CODE: code, EMPLOYEE_CODE: employeeCode } = resigning;
+              setResigning(null);
+              setDrivers((list) => list.filter((item) => item.CODE !== code));
+              setSelectedIds((ids) => ids.filter((id) => id !== employeeCode));
+              enqueueSnackbar('ลบข้อมูลสำเร็จ', { variant: 'success' });
+            }}
+          />
+        )}
 
         {canExport && (
         <ExportReportModal

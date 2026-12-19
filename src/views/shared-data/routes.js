@@ -6,9 +6,11 @@ import EmployeePermissionGuard from 'src/components/EmployeePermissionGuard';
 const DriverListView = lazy(() => import('./DriverListView'));
 const DriverDetailView = lazy(() => import('./DriverDetailView'));
 
-// The company employee registry reuses the driver pages in read-only mode.
+// The company employee registry reuses the driver pages; employee.* permissions gate writes.
 const EmployeeListView = () => <DriverListView registry="employee" />;
 const EmployeeDetailView = () => <DriverDetailView registry="employee" />;
+const DriverCreateView = lazy(() => import('./DriverCreateView'));
+const EmployeeCreateView = () => <DriverCreateView registry="employee" />;
 
 function LegacySafetyRedirect({ location }) {
   const destination = {
@@ -105,7 +107,7 @@ const sharedDataRoutes = [
   {
     exact: true,
     path: '/app/master-data/drivers/new',
-    component: lazy(() => import('./DriverCreateView'))
+    component: DriverCreateView
   },
   {
     exact: true,
@@ -122,6 +124,18 @@ const sharedDataRoutes = [
     path: '/app/master-data/employees',
     guard: EmployeePermissionGuard,
     component: EmployeeListView
+  },
+  {
+    exact: true,
+    path: '/app/master-data/employees/new',
+    guard: EmployeePermissionGuard,
+    component: EmployeeCreateView
+  },
+  {
+    exact: true,
+    path: '/app/master-data/employees/:code/edit',
+    guard: EmployeePermissionGuard,
+    component: lazy(() => import('./DriverDetailView').then((module) => ({ default: module.EmployeeEditView })))
   },
   {
     exact: true,

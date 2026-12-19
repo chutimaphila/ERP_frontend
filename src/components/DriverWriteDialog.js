@@ -42,10 +42,18 @@ const optionalFields = [
   ['M_CUSTOMER', 'รหัสบริษัทที่วิ่งประจำ', 5]
 ];
 const positions = ['Driver', 'Driver Subcontract', 'Driver Addon', 'Driver Standy'];
-const titles = { create: 'ลงทะเบียนพนักงานขับรถใหม่', update: 'แก้ไขข้อมูลพนักงานขับรถ', resign: 'ปิดสถานะพนักงานขับรถ' };
-const permissions = { create: 'driver.create', update: 'driver.update', resign: 'driver.delete' };
+const REASON_MAX_LENGTH = 100;
+const titles = {
+  driver: { create: 'ลงทะเบียนพนักงานขับรถใหม่', update: 'แก้ไขข้อมูลพนักงานขับรถ', resign: 'ลบพนักงานขับรถ' },
+  employee: { create: 'ลงทะเบียนพนักงานบริษัทใหม่', update: 'แก้ไขข้อมูลพนักงานบริษัท', resign: 'ลบพนักงานบริษัท' }
+};
 
-export default function DriverWriteDialog({ action, driver, refreshPermissions, onClose, onSaved, documentActions }) {
+export default function DriverWriteDialog({
+  action, driver, refreshPermissions, onClose, onSaved, documentActions, registry
+}) {
+  const isEmployee = registry === 'employee';
+  const permission = `${registry}.${action === 'resign' ? 'delete' : action}`;
+  const [reason, setReason] = useState('');
   const [changes, setChanges] = useState({});
   const [files, setFiles] = useState({});
   const [busy, setBusy] = useState(false);
@@ -58,13 +66,16 @@ export default function DriverWriteDialog({ action, driver, refreshPermissions, 
     setError('');
     try {
       const profile = await refreshPermissions();
-      if (!profile || !profile.permissions.includes(permissions[action])) throw new Error('ไม่มีสิทธิ์บันทึกรายการนี้');
+      if (!profile || !profile.permissions.includes(permission)) throw new Error('ไม่มีสิทธิ์บันทึกรายการนี้');
+      if (resign && !reason.trim()) throw new Error('กรุณาระบุเหตุผล');
       const fieldsToSave = {};
       Object.entries(changes).forEach(([name, value]) => {
         if (!driver || value !== (driver[name] || '')) fieldsToSave[name] = value.trim() || null;
       });
       if (action === 'update' && !Object.keys(fieldsToSave).length) { onClose(); return; }
-      await writeDriver(action, driver && driver.CODE, fieldsToSave, profile.csrfToken, files);
+      await writeDriver(action, driver && driver.CODE, fieldsToSave, profile.csrfToken, files, {
+        registry, reason: reason.trim()
+      });
       onSaved();
     } catch (requestError) {
       const response = requestError.response && requestError.response.data;
@@ -78,7 +89,7 @@ export default function DriverWriteDialog({ action, driver, refreshPermissions, 
                   <TextField fullWidth variant="outlined" size="small" label={label}
                     required={!name.startsWith('DRIVER_LC_') && !optionalFields.some(([key]) => key === name)}
                     disabled={busy || (action === 'update' && ['EMPLOYEE_CODE', 'EMPLOYEE_TYPE'].includes(name))}
-                    select={name === 'POSIT'}
+                    select={name === 'POSIT' && !isEmployee}
                     type={length ? 'text' : 'date'}
                     InputLabelProps={{ shrink: true }}
                     inputProps={length ? { maxLength: length } : {}}
@@ -88,7 +99,7 @@ export default function DriverWriteDialog({ action, driver, refreshPermissions, 
                       setChanges((current) => ({ ...current, [name]: value }));
                     }}
                   >
-                    {name === 'POSIT' && positions.map((position) => <MenuItem key={position} value={position}>{position}</MenuItem>)}
+                    {name === 'POSIT' && !isEmployee && positions.map((position) => <MenuItem key={position} value={position}>{position}</MenuItem>)}
                   </TextField>
                 </Grid>
   );
@@ -152,15 +163,30 @@ export default function DriverWriteDialog({ action, driver, refreshPermissions, 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth={resign ? 'xs' : 'md'}>
       <form onSubmit={submit}>
-        <DialogTitle>{titles[action]}</DialogTitle>
+        <DialogTitle>{titles[registry][action]}</DialogTitle>
         <DialogContent dividers>
           {error && <Alert severity="error">{error}</Alert>}
-          <Typography>ยืนยันปิดสถานะ {driver.FULL_NAME} ({driver.EMPLOYEE_CODE}) และย้ายข้อมูลไปทะเบียนพนักงานลาออก?</Typography>
+          <Typography paragraph>
+            {`ลบ ${driver.FULL_NAME || '-'} (${driver.EMPLOYEE_CODE || '-'}) ออกจากรายการ ข้อมูลจะถูกย้ายไปเก็บในประวัติพนักงานที่ออกแล้ว`}
+          </Typography>
+          <TextField
+            fullWidth
+            required
+            multiline
+            rows={3}
+            variant="outlined"
+            label="เหตุผล"
+            value={reason}
+            disabled={busy}
+            onChange={(event) => setReason(event.target.value)}
+            inputProps={{ maxLength: REASON_MAX_LENGTH, 'aria-label': 'Resign reason' }}
+            helperText={`${reason.length}/${REASON_MAX_LENGTH} ตัวอักษร`}
+          />
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose} disabled={busy}>ยกเลิก</Button>
           <Button type="submit" variant="contained" color={resign ? 'secondary' : 'primary'} disabled={busy}>
-            {busy ? 'กำลังบันทึก…' : resign ? 'ยืนยันปิดสถานะ' : action === 'create' ? 'ลงทะเบียน' : 'บันทึก'}
+            {busy ? 'กำลังบันทึก…' : resign ? 'ยืนยันลบ' : action === 'create' ? 'ลงทะเบียน' : 'บันทึก'}
           </Button>
         </DialogActions>
       </form>
@@ -174,5 +200,8 @@ DriverWriteDialog.propTypes = {
   driver: PropTypes.object,
   refreshPermissions: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
-  onSaved: PropTypes.func.isRequired
+  onSaved: PropTypes.func.isRequired,
+  registry: PropTypes.oneOf(['driver', 'employee'])
 };
+
+DriverWriteDialog.defaultProps = { registry: 'driver' };

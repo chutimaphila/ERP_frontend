@@ -40,6 +40,7 @@ import {
 } from 'react-feather';
 import InfoField from 'src/components/InfoField';
 import DriverWriteDialog from 'src/components/DriverWriteDialog';
+import { useSnackbar } from 'notistack';
 import DocumentPreview from 'src/components/DocumentPreview';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
@@ -327,6 +328,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
   const isEmployee = config.id === 'employee';
   const canReadRegistry = isEmployee ? canReadEmployeeInformation : canReadDriverInformation;
   const history = useHistory();
+  const { enqueueSnackbar } = useSnackbar();
   const isMountedRef = useIsMountedRef();
   const { code } = useParams();
   const {
@@ -651,10 +653,16 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
   ));
 
   const detailPath = `${config.basePath}/${encodeURIComponent(code)}`;
-  // The company employee registry is read-only.
-  const mayEdit = !isEmployee && canReadSensitive && user.permissions.includes('driver.update');
-  const mayResign = false;
-  if (editing && !mayEdit) return <Alert severity="error">ไม่มีสิทธิ์แก้ไขข้อมูลพนักงานขับรถ</Alert>;
+  // Permissions follow the registry: driver.* for drivers, employee.* for company employees.
+  const registryId = isEmployee ? 'employee' : 'driver';
+  const handleResigned = () => {
+    enqueueSnackbar('ลบข้อมูลสำเร็จ', { variant: 'success' });
+    history.replace(config.basePath);
+  };
+  const editTitle = `แก้ไข${config.title}`;
+  const mayEdit = canReadSensitive && user.permissions.includes(`${registryId}.update`);
+  const mayResign = !editing && user.permissions.includes(`${registryId}.delete`);
+  if (editing && !mayEdit) return <Alert severity="error">{`ไม่มีสิทธิ์${editTitle}`}</Alert>;
   return (
     <Page className={classes.root} title={`รายละเอียด${config.title.replace(/^ข้อมูล/, '')} - ${fullNameTh}`}>
       <Container maxWidth="xl">
@@ -672,18 +680,18 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
           </Typography>
         </Box>
         {mayResign && writeAction === 'resign' && (
-          <DriverWriteDialog key={code} action="resign" driver={driver} refreshPermissions={refreshPermissions}
-            onClose={() => setWriteAction('')} onSaved={() => history.replace('/app/master-data/drivers')} />
+          <DriverWriteDialog key={code} action="resign" registry={registryId} driver={driver} refreshPermissions={refreshPermissions}
+            onClose={() => setWriteAction('')} onSaved={handleResigned} />
         )}
         <Card className={classes.profileCard}>
           <CardHeader
             className={classes.profileCardHeader}
             avatar={<AssignmentIndOutlinedIcon color="primary" />}
-            title={editing ? 'แก้ไขข้อมูลพนักงานขับรถ' : config.title}
+            title={editing ? editTitle : config.title}
             action={!editing && (mayEdit || mayResign) && (
               <Box display="flex" flexWrap="wrap">
                 {mayEdit && <Button variant="contained" color="primary" onClick={() => history.push(`${detailPath}/edit`)}>แก้ไขข้อมูล</Button>}
-                {mayResign && <Box ml={1}><Button style={{ backgroundColor: '#fff' }} variant="outlined" color="primary" onClick={() => setWriteAction('resign')}>ปิดสถานะพนักงาน</Button></Box>}
+                {mayResign && <Box ml={1}><Button style={{ backgroundColor: '#fff' }} variant="outlined" color="primary" onClick={() => setWriteAction('resign')} aria-label="Resign employee">ลบพนักงาน</Button></Box>}
               </Box>
             )}
           />
@@ -762,7 +770,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
 
         {editing ? (
           <Box mt={3}>
-            <DriverWriteDialog key={code} action="update" driver={driver} refreshPermissions={refreshPermissions}
+            <DriverWriteDialog key={code} action="update" registry={registryId} driver={driver} refreshPermissions={refreshPermissions}
               onClose={() => history.replace(detailPath)} onSaved={() => history.replace(detailPath)}
               documentActions={(
                 <Grid item xs={12}><Card><CardHeader title="เอกสารพนักงาน" /><Divider /><CardContent>
@@ -972,6 +980,10 @@ DriverDetailView.propTypes = {
 
 export function DriverEditView() {
   return <DriverDetailView editing />;
+}
+
+export function EmployeeEditView() {
+  return <DriverDetailView registry="employee" editing />;
 }
 
 export default DriverDetailView;

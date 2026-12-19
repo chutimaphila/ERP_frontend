@@ -29,6 +29,9 @@ import LocalHospitalOutlinedIcon from '@material-ui/icons/LocalHospitalOutlined'
 import { Download as DownloadIcon, Eye as EyeIcon } from 'react-feather';
 import { ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
+import RecordActionMenu, {
+  isInteractiveClick, menuPosition, recordActionHint
+} from 'src/components/RecordActionMenu';
 import { buildFullName } from '../../../services/driverService';
 import DriverPhoto from './DriverPhoto';
 import DriverQrDialog from './DriverQrDialog';
@@ -87,6 +90,7 @@ const useStyles = makeStyles((theme) => ({
   mobileList: {
     padding: theme.spacing(1.5)
   },
+  clickableRow: { cursor: 'pointer' },
   mobileDriverCard: {
     marginBottom: theme.spacing(1.5)
   },
@@ -216,9 +220,20 @@ function Results({
   documentLoading,
   onOpenDocument,
   onOpenHistory,
+  canEdit,
+  canDelete,
+  onView,
+  onEdit,
+  onDelete,
   ...rest
 }) {
   const classes = useStyles();
+  const [menu, setMenu] = useState(null);
+  const rowHint = recordActionHint({ canEdit, canDelete });
+  const openMenu = (event, driver) => {
+    if (!driver.CODE || isInteractiveClick(event)) return;
+    setMenu({ driver, position: menuPosition(event) });
+  };
   const [page, setPage] = useState(0);
   const [limit, setLimit] = useState(10);
   const [qrCode, setQrCode] = useState(null);
@@ -227,7 +242,7 @@ function Results({
   const isEmployee = config.id === 'employee';
   const detailPath = (driver) => `${config.basePath}/${driver.CODE}`;
   // Employees have no vehicle or customer, so they show department, position and start date.
-  let emptyColSpan = isEmployee ? 9 : 11;
+  let emptyColSpan = isEmployee ? 8 : 10;
   if (canReadSensitive) emptyColSpan += 7;
   const renderRegistrationPlate = (vehicle) => (
     <Box className={classes.registrationPlate}>
@@ -409,7 +424,6 @@ function Results({
                     </span>
                   </TableCell>
                 ))}
-                <TableCell align="center">รายละเอียด</TableCell>
                 <TableCell>อัปเดตล่าสุด</TableCell>
               </TableRow>
             </TableHead>
@@ -436,115 +450,105 @@ function Results({
                   const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
 
                   return (
-                    <TableRow
-                      hover
-                      key={driver.CODE}
-                      selected={isSelected}
-                    >
-                      <TableCell padding="checkbox">
-                        <Checkbox
-                          color="primary"
-                          checked={isSelected}
-                          onChange={() => onSelectOne(driver.EMPLOYEE_CODE)}
-                        />
-                      </TableCell>
-
-                      <TableCell>
-                        <DriverPhoto
-                          className={classes.photo}
-                          reference={driver.PROFILEIMAGE_NAME}
-                          registry={config.id}
-                          name={fullName}
-                        />
-                      </TableCell>
-
-                      <TableCell>
-                        <Typography
-                          variant="subtitle2"
-                          color="textPrimary"
-                          noWrap
-                        >
-                          {fullName}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          color="textSecondary"
-                          noWrap
-                        >
-                          รหัส:
-                          {' '}
-                          {driver.EMPLOYEE_CODE}
-                          {driver.POSIT ? ` (${driver.POSIT})` : ''}
-                        </Typography>
-                      </TableCell>
-
-                      {canReadSensitive && (
-                        <TableCell align="center">{renderQrButton(driver)}</TableCell>
-                      )}
-                      {canReadSensitive && <TableCell align="center">{renderRfid(driver)}</TableCell>}
-
-                      {isEmployee ? (
-                        <>
-                          <TableCell>{driver.DEPT || '-'}</TableCell>
-                          <TableCell>{driver.POSIT || '-'}</TableCell>
-                          <TableCell className={classes.nowrap}>{driver.TEL || '-'}</TableCell>
-                          <TableCell className={classes.nowrap}>
-                            {displayDate(driver.REGISTOR)}
-                          </TableCell>
-                        </>
-                      ) : (
-                        <>
-                          <TableCell className={classes.vehicleCodeColumn}>
-                            {renderVehicleValues(vehicles, (vehicle) => (
-                              <Typography
-                                className={classes.vehicleCode}
-                                variant="body2"
-                                component="div"
-                              >
-                                {vehicle.VH_CODE || '-'}
-                              </Typography>
-                            ))}
-                          </TableCell>
-
-                          <TableCell className={classes.registrationPlateColumn}>
-                            {renderVehicleValues(vehicles, renderRegistrationPlate)}
-                          </TableCell>
-
-                          <TableCell>{customerName}</TableCell>
-
-                          <TableCell className={classes.nowrap}>{driver.TEL || '-'}</TableCell>
-
-                          <TableCell>{renderExpiringDocuments(driver)}</TableCell>
-
-                          <TableCell>{displayDate(driver.HEALTHCHECKUP_DATE)}</TableCell>
-                        </>
-                      )}
-
-                      {canReadSensitive && DRIVER_DOCUMENT_COLUMNS.map((column) => (
-                        <TableCell align="center" key={column.type}>
-                          {renderDocumentButton(driver, column)}
+                    <Tooltip title={rowHint} placement="top-start" enterDelay={400} key={driver.CODE}>
+                      <TableRow
+                        hover
+                        selected={isSelected}
+                        className={classes.clickableRow}
+                        onClick={(event) => openMenu(event, driver)}
+                      >
+                        <TableCell padding="checkbox">
+                          <Checkbox
+                            color="primary"
+                            checked={isSelected}
+                            onChange={() => onSelectOne(driver.EMPLOYEE_CODE)}
+                          />
                         </TableCell>
-                      ))}
 
-                      <TableCell align="center">
-                        <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
-                          <IconButton
-                            component={RouterLink}
-                            to={detailPath(driver)}
-                            size="small"
-                            disabled={!driver.CODE}
+                        <TableCell>
+                          <DriverPhoto
+                            className={classes.photo}
+                            reference={driver.PROFILEIMAGE_NAME}
+                            registry={config.id}
+                            name={fullName}
+                          />
+                        </TableCell>
+
+                        <TableCell>
+                          <Typography
+                            variant="subtitle2"
+                            color="textPrimary"
+                            noWrap
                           >
-                            <EyeIcon size={24} />
-                          </IconButton>
-                        </Tooltip>
-                      </TableCell>
+                            {fullName}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="textSecondary"
+                            noWrap
+                          >
+                            รหัส:
+                            {' '}
+                            {driver.EMPLOYEE_CODE}
+                            {driver.POSIT ? ` (${driver.POSIT})` : ''}
+                          </Typography>
+                        </TableCell>
 
-                      <TableCell>
-                        <Typography variant="caption" color="textSecondary">
-                          {displayDate(driver.UDATE)}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
+                        {canReadSensitive && (
+                        <TableCell align="center">{renderQrButton(driver)}</TableCell>
+                        )}
+                        {canReadSensitive && <TableCell align="center">{renderRfid(driver)}</TableCell>}
+
+                        {isEmployee ? (
+                          <>
+                            <TableCell>{driver.DEPT || '-'}</TableCell>
+                            <TableCell>{driver.POSIT || '-'}</TableCell>
+                            <TableCell className={classes.nowrap}>{driver.TEL || '-'}</TableCell>
+                            <TableCell className={classes.nowrap}>
+                              {displayDate(driver.REGISTOR)}
+                            </TableCell>
+                          </>
+                        ) : (
+                          <>
+                            <TableCell className={classes.vehicleCodeColumn}>
+                              {renderVehicleValues(vehicles, (vehicle) => (
+                                <Typography
+                                  className={classes.vehicleCode}
+                                  variant="body2"
+                                  component="div"
+                                >
+                                  {vehicle.VH_CODE || '-'}
+                                </Typography>
+                              ))}
+                            </TableCell>
+
+                            <TableCell className={classes.registrationPlateColumn}>
+                              {renderVehicleValues(vehicles, renderRegistrationPlate)}
+                            </TableCell>
+
+                            <TableCell>{customerName}</TableCell>
+
+                            <TableCell className={classes.nowrap}>{driver.TEL || '-'}</TableCell>
+
+                            <TableCell>{renderExpiringDocuments(driver)}</TableCell>
+
+                            <TableCell>{displayDate(driver.HEALTHCHECKUP_DATE)}</TableCell>
+                          </>
+                        )}
+
+                        {canReadSensitive && DRIVER_DOCUMENT_COLUMNS.map((column) => (
+                          <TableCell align="center" key={column.type}>
+                            {renderDocumentButton(driver, column)}
+                          </TableCell>
+                        ))}
+
+                        <TableCell>
+                          <Typography variant="caption" color="textSecondary">
+                            {displayDate(driver.UDATE)}
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    </Tooltip>
                   );
                 })
               )}
@@ -619,7 +623,11 @@ function Results({
             ];
 
             return (
-              <Card className={classes.mobileDriverCard} key={driver.CODE}>
+              <Card
+                className={classes.mobileDriverCard}
+                key={driver.CODE}
+                onClick={(event) => openMenu(event, driver)}
+              >
                 <Box className={classes.mobileDriverHeader}>
                   <Checkbox
                     color="primary"
@@ -699,6 +707,13 @@ function Results({
       {canReadSensitive && (
         <DriverRfidDialog driver={rfidDriver} onClose={() => setRfidDriver(null)} />
       )}
+      <RecordActionMenu
+        position={menu && menu.position}
+        onClose={() => setMenu(null)}
+        onView={() => onView(menu.driver)}
+        onEdit={canEdit ? () => onEdit(menu.driver) : undefined}
+        onDelete={canDelete ? () => onDelete(menu.driver) : undefined}
+      />
     </Card>
   );
 }
@@ -724,7 +739,12 @@ Results.propTypes = {
   canReadSensitive: PropTypes.bool,
   documentLoading: PropTypes.string,
   onOpenDocument: PropTypes.func,
-  onOpenHistory: PropTypes.func
+  onOpenHistory: PropTypes.func,
+  canEdit: PropTypes.bool,
+  canDelete: PropTypes.bool,
+  onView: PropTypes.func,
+  onEdit: PropTypes.func,
+  onDelete: PropTypes.func
 };
 
 export default Results;
