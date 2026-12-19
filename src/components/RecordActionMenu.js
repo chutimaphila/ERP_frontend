@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   ListItemIcon, ListItemText, Menu, MenuItem, Tooltip
@@ -12,6 +12,14 @@ import DeleteOutlineOutlinedIcon from '@material-ui/icons/DeleteOutlineOutlined'
 /** Hover hint for a clickable row, listing only the actions the user may take. */
 export function recordActionHint({ canEdit, canDelete }) {
   return `คลิกเพื่อดู${canEdit ? '/แก้ไข' : ''}${canDelete ? '/ลบ' : ''}`;
+}
+
+/**
+ * True when the event landed on a control inside the row (checkbox, document button, link).
+ * Disabled buttons get no pointer events, so their wrapper carries data-row-control.
+ */
+export function isInteractiveClick(event) {
+  return Boolean(event.target.closest && event.target.closest('button, a, input, label, [role="button"], [data-row-control]'));
 }
 
 /** Tooltip text at a readable size (the MUI default is 10px). */
@@ -38,8 +46,12 @@ export function CursorTooltip({ title, children }) {
       };
     }
   });
+  const [open, setOpen] = useState(false);
+  // Hidden over row controls (QR, RFID, documents) so their own tooltip is not stacked on it.
+  const [overControl, setOverControl] = useState(false);
   const follow = (event) => {
     point.current = { x: event.clientX, y: event.clientY };
+    setOverControl(isInteractiveClick(event));
     if (popperRef.current) popperRef.current.scheduleUpdate();
     if (children.props.onMouseMove) children.props.onMouseMove(event);
   };
@@ -48,6 +60,9 @@ export function CursorTooltip({ title, children }) {
       title={<TooltipText>{title}</TooltipText>}
       placement="bottom-start"
       enterDelay={300}
+      open={open && !overControl}
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
       PopperProps={{
         anchorEl: anchor.current,
         popperRef,
@@ -64,11 +79,6 @@ CursorTooltip.propTypes = {
   title: PropTypes.string.isRequired,
   children: PropTypes.element.isRequired
 };
-
-/** True when the click landed on a control inside the row (checkbox, document button, link). */
-export function isInteractiveClick(event) {
-  return Boolean(event.target.closest && event.target.closest('button, a, input, label, [role="button"]'));
-}
 
 /** Menu position from a row click: { top, left } in viewport pixels. */
 export function menuPosition(event) {
