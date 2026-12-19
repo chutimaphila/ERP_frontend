@@ -3,12 +3,14 @@ import PropTypes from 'prop-types';
 import { useHistory, useParams } from 'react-router-dom';
 import {
   Box, Button, Card, CardContent, CardHeader, CircularProgress,
-  Container, Divider, Grid, Typography, makeStyles
+  Container, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+  Divider, Grid, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import {
   ArrowLeft as BackIcon,
-  Edit2 as EditIcon
+  Edit2 as EditIcon,
+  Trash2 as DeleteIcon
 } from 'react-feather';
 import VerifiedUserOutlinedIcon from '@material-ui/icons/VerifiedUserOutlined';
 import SecurityOutlinedIcon from '@material-ui/icons/SecurityOutlined';
@@ -22,7 +24,7 @@ import InfoField from 'src/components/InfoField';
 import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
-import { fetchVehicleDetail } from 'src/services/vehicleService';
+import { deleteVehicle, fetchVehicleDetail } from 'src/services/vehicleService';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
 
@@ -138,6 +140,12 @@ const useStyles = makeStyles((theme) => ({
   docHint: { color: theme.palette.text.secondary, marginTop: theme.spacing(0.5) },
   ownerAddress: { whiteSpace: 'pre-line', overflowWrap: 'anywhere' },
   error: { marginBottom: theme.spacing(2) },
+  headerActions: { display: 'flex', flexWrap: 'wrap' },
+  deleteButton: {
+    marginRight: theme.spacing(1),
+    color: theme.palette.error.main,
+    borderColor: theme.palette.error.main
+  },
   contentGrid: { marginTop: theme.spacing(2) }
 }));
 
@@ -189,9 +197,13 @@ function VehicleDetailView() {
   const { actualUser, profileReady } = useNavigationPreview();
   const canRead = profileReady && hasPermission(actualUser && actualUser.permissions, 'vehicle.read');
   const canEdit = canRead && hasPermission(actualUser.permissions, 'vehicle.update');
+  const canDelete = canRead && hasPermission(actualUser.permissions, 'vehicle.delete');
   const [vehicle, setVehicle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const loadVehicle = useCallback(() => {
     if (!profileReady) return undefined;
@@ -220,6 +232,31 @@ function VehicleDetailView() {
   useEffect(() => loadVehicle(), [loadVehicle]);
 
   const goBack = () => history.push('/app/master-data/vehicles');
+
+  const closeConfirm = () => {
+    if (deleting) return;
+    setConfirmOpen(false);
+    setDeleteError('');
+  };
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteVehicle({ id: vehicle.ID, csrfToken: actualUser && actualUser.csrfToken });
+      history.replace('/app/master-data/vehicles');
+    } catch (requestError) {
+      const status = requestError.response && requestError.response.status;
+      const messages = {
+        401: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
+        403: 'บัญชีนี้ไม่มีสิทธิ์ลบข้อมูลยานพาหนะ',
+        404: 'ไม่พบข้อมูลยานพาหนะนี้ อาจถูกลบไปแล้ว',
+        409: 'ลบไม่ได้ เพราะยังไม่มีวันที่จดทะเบียน หรือข้อมูลชนกับข้อมูลสำรองเดิม'
+      };
+      setDeleteError(messages[status] || requestError.message || 'ลบข้อมูลยานพาหนะไม่สำเร็จ');
+      setDeleting(false);
+    }
+  };
   const formatDate = (value, preserveTime = false) => (
     value ? formatDateToAD(value, { preserveTime }) : '-'
   );
@@ -250,16 +287,31 @@ function VehicleDetailView() {
                 className={classes.cardHeader}
                 avatar={<VehicleIcon color="primary" />}
                 title="ข้อมูลยานพาหนะ"
-                action={canEdit && (
-                  <Button
-                    color="primary"
-                    variant="contained"
-                    startIcon={<EditIcon size={16} />}
-                    onClick={() => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`)}
-                    aria-label="Edit vehicle"
-                  >
-                    แก้ไขข้อมูล
-                  </Button>
+                action={(canEdit || canDelete) && (
+                  <Box className={classes.headerActions}>
+                    {canDelete && (
+                      <Button
+                        className={classes.deleteButton}
+                        variant="outlined"
+                        startIcon={<DeleteIcon size={16} />}
+                        onClick={() => setConfirmOpen(true)}
+                        aria-label="Delete vehicle"
+                      >
+                        ลบข้อมูล
+                      </Button>
+                    )}
+                    {canEdit && (
+                      <Button
+                        color="primary"
+                        variant="contained"
+                        startIcon={<EditIcon size={16} />}
+                        onClick={() => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`)}
+                        aria-label="Edit vehicle"
+                      >
+                        แก้ไขข้อมูล
+                      </Button>
+                    )}
+                  </Box>
                 )}
               />
               <Divider />
@@ -388,6 +440,28 @@ function VehicleDetailView() {
                 </Card>
               </Grid>
             </Grid>
+
+            <Dialog open={confirmOpen} onClose={closeConfirm} aria-labelledby="delete-vehicle-title">
+              <DialogTitle id="delete-vehicle-title">ยืนยันการลบยานพาหนะ</DialogTitle>
+              <DialogContent>
+                <DialogContentText>
+                  {`ลบเบอร์รถ ${vehicle.VH_CODE || '-'} ทะเบียน ${vehicle.VH_REGIS_PLATE || '-'} ข้อมูลจะถูกย้ายไปเก็บในข้อมูลสำรองและไม่แสดงในรายการอีก`}
+                </DialogContentText>
+                {deleteError && <Alert severity="error">{deleteError}</Alert>}
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={closeConfirm} disabled={deleting}>ยกเลิก</Button>
+                <Button
+                  className={classes.deleteButton}
+                  variant="outlined"
+                  onClick={confirmDelete}
+                  disabled={deleting}
+                  aria-label="Confirm delete vehicle"
+                >
+                  {deleting ? 'กำลังลบ...' : 'ยืนยันลบ'}
+                </Button>
+              </DialogActions>
+            </Dialog>
           </>
         )}
       </Container>
