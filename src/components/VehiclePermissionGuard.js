@@ -12,7 +12,7 @@ import AccessDeniedView from 'src/views/pages/AccessDeniedView';
 const accessDeniedMessage = 'Your ERP account does not have permission to open Vehicle Inspection.';
 const profileUnavailableMessage = 'Account permissions could not be verified. Please sign in again.';
 
-export default function VehiclePermissionGuard({ children }) {
+export default function VehiclePermissionGuard({ children, canAccess, deniedMessage }) {
   const user = useCurrentAppUser();
   const localProfile = useLocalAccountProfile();
   const erpAuth = useStandaloneErpAuth();
@@ -36,11 +36,21 @@ export default function VehiclePermissionGuard({ children }) {
     }
   }
 
-  if (!canReadVehicleInspection(user)) {
-    return <AccessDeniedView message={accessDeniedMessage} />;
+  if (!canAccess(user)) {
+    return <AccessDeniedView message={deniedMessage} />;
   }
 
   return children;
 }
 
-VehiclePermissionGuard.propTypes = { children: PropTypes.node.isRequired };
+VehiclePermissionGuard.propTypes = {
+  children: PropTypes.node.isRequired,
+  // Other permission-gated pages reuse this guard with their own check.
+  canAccess: PropTypes.func,
+  deniedMessage: PropTypes.string
+};
+
+VehiclePermissionGuard.defaultProps = {
+  canAccess: canReadVehicleInspection,
+  deniedMessage: accessDeniedMessage
+};

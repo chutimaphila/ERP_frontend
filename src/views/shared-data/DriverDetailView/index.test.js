@@ -296,14 +296,14 @@ describe('DriverDetailView approved data presentation', () => {
     jest.restoreAllMocks();
   });
 
-  const renderResolved = async (driver) => {
+  const renderResolved = async (driver, props = {}) => {
     let resolveRequest;
     getDriverByCode.mockReturnValue(new Promise((resolve) => {
       resolveRequest = resolve;
     }));
 
     await act(async () => {
-      ReactDOM.render(<DriverDetailView />, container);
+      ReactDOM.render(<DriverDetailView {...props} />, container);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
@@ -320,6 +320,29 @@ describe('DriverDetailView approved data presentation', () => {
     expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล']);
     act(() => Simulate.click(buttons[0]));
     expect(mockHistoryPush).toHaveBeenCalledWith(`/app/master-data/drivers/${mockCode}/edit`);
+  });
+
+  it('shows a read-only company employee without customer or linked vehicles', async () => {
+    mockPermissions = ['employee.read', 'driver.sensitive.read', 'driver.update'];
+    getDriverProfileImage.mockResolvedValue(new Blob(['synthetic image'], { type: 'image/png' }));
+    await renderResolved({ ...fixture, POSIT: 'Staff' }, { registry: 'employee' });
+
+    expect(getDriverByCode).toHaveBeenCalledWith(mockCode, 'employee');
+    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME', 'employee');
+    expect(container.textContent).toContain('ข้อมูลพนักงานบริษัท');
+    expect(container.textContent).not.toContain('ลูกค้า / หน่วยงาน');
+    expect(container.textContent).not.toContain('ยานพาหนะที่เชื่อมโยง');
+    expect(container.textContent).not.toContain('แก้ไขข้อมูล');
+    expect(container.textContent).toContain('ข้อมูลบัตรประจำตัวประชาชน');
+  });
+
+  it('denies the company employee detail without employee.read', async () => {
+    mockRefreshPermissions.mockResolvedValue({ permissions: ['driver.read'] });
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView registry="employee" />, container);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(getDriverByCode).not.toHaveBeenCalled();
   });
 
   it.each(['2560-04-01', '2017-04-01'])(
@@ -529,7 +552,7 @@ describe('DriverDetailView approved data presentation', () => {
     getDriverProfileImage.mockResolvedValue(new Blob(['synthetic image'], { type: 'image/png' }));
     await renderResolved(fixture);
 
-    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME');
+    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME', 'driver');
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     const profileImage = container.querySelector('img[src="blob:synthetic-file"]');
     expect(profileImage).toBeTruthy();
@@ -584,7 +607,7 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).not.toContain('SENTINEL_CRIMINALRECORD_NAME');
     expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
     expect(getDriverHealthCheckDocument).not.toHaveBeenCalled();
-    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME');
+    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME', 'driver');
   });
 
   it('shows only bank fields to a reader with driver.bank.read', async () => {

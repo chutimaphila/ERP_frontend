@@ -1,4 +1,5 @@
 export const DRIVER_READ_PERMISSION = 'driver.read';
+export const EMPLOYEE_READ_PERMISSION = 'employee.read';
 export const VEHICLE_READ_PERMISSION = 'vehicle.read';
 export const DRIVER_EXPORT_PERMISSION = 'driver.export';
 export const DRIVER_SENSITIVE_READ_PERMISSION = 'driver.sensitive.read';
@@ -17,6 +18,11 @@ export function hasPermission(permissions, permission) {
 
 export const canReadDriverInformation = (user) => (
   hasPermission(user && user.permissions, DRIVER_READ_PERMISSION)
+);
+
+// Company employee registry: Admin, AdminHR, AdminIT and Managing Director (Backend policy).
+export const canReadEmployeeInformation = (user) => (
+  hasPermission(user && user.permissions, EMPLOYEE_READ_PERMISSION)
 );
 
 export const canReadVehicleInspection = (user) => (

@@ -50,4 +50,46 @@ describe('Driver Information sort buttons', () => {
     expect(button('เรียงข้อมูลตามเบอร์รถ').disabled).toBe(true);
     expect(button('เรียงข้อมูลตามรหัสพนักงาน').disabled).toBe(true);
   });
+
+  it('filters company employees by department and position without driver-only controls', () => {
+    const onChangeFilter = jest.fn();
+    renderBar({
+      registry: 'employee',
+      departments: ['Finance'],
+      positions: ['Accountant'],
+      sortKey: 'employee',
+      onChangeFilter,
+      filters: { ...baseProps.filters, department: 'ALL' }
+    });
+    const labels = Array.from(container.querySelectorAll('label')).map((label) => label.textContent);
+    expect(labels).toEqual(['แผนก', 'ตำแหน่ง']);
+    expect(button('เรียงข้อมูลตามเบอร์รถ')).toBeUndefined();
+    expect(button('เรียงข้อมูลตามรหัสพนักงาน')).toBeTruthy();
+    expect(button('ล้างตัวกรอง').disabled).toBe(true);
+
+    ReactDOM.unmountComponentAtNode(container);
+    renderBar({
+      registry: 'employee',
+      departments: ['Finance'],
+      filters: { ...baseProps.filters, department: 'Finance' }
+    });
+    expect(button('ล้างตัวกรอง').disabled).toBe(false);
+  });
+
+  it('shows ID card and document filters only with driver.sensitive.read', () => {
+    const labels = () => Array.from(container.querySelectorAll('label'))
+      .map((label) => label.textContent.replace(/\s*\*$/, ''));
+    renderBar({});
+    expect(labels()).not.toContain('สถานะบัตรปชช.');
+    ReactDOM.unmountComponentAtNode(container);
+    renderBar({
+      canReadSensitive: true,
+      filters: {
+        ...baseProps.filters, idCardStatus: 'ALL', healthDocument: 'ALL', criminalDocument: 'ALL'
+      }
+    });
+    expect(labels()).toEqual(expect.arrayContaining([
+      'สถานะใบขับขี่', 'สถานะบัตรปชช.', 'เอกสารตรวจสุขภาพ', 'ประวัติอาชญากรรม'
+    ]));
+  });
 });
