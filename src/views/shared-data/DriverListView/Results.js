@@ -659,7 +659,7 @@ function Results({
                       {driver.POSIT ? ` (${driver.POSIT})` : ''}
                     </Typography>
                   </Box>
-                  <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
+                  <Tooltip title={<TooltipText>ดูรายละเอียดฉบับเต็ม / Export PDF</TooltipText>}>
                     <IconButton
                       component={RouterLink}
                       to={detailPath(driver)}
