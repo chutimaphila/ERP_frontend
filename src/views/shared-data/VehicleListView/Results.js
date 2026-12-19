@@ -147,14 +147,14 @@ function VehicleActions({
   return (
     <Box display="flex" justifyContent="flex-end" className="vehicle-actions">
       {canEdit && (
-        <Tooltip title="Edit vehicle">
+        <Tooltip title={<TooltipText>Edit vehicle</TooltipText>}>
           <IconButton size="small" onClick={() => onEdit(vehicle)} aria-label="Edit vehicle">
             <EditIcon size={24} />
           </IconButton>
         </Tooltip>
       )}
       {hasAuthenticatedProfile && (
-        <Tooltip title="View vehicle details">
+        <Tooltip title={<TooltipText>View vehicle details</TooltipText>}>
           <IconButton size="small" onClick={() => onView(vehicle)} aria-label="View vehicle details">
             <EyeIcon size={24} />
           </IconButton>
