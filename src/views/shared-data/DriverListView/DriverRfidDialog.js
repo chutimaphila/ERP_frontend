@@ -13,13 +13,13 @@ import {
 import { useSnackbar } from 'notistack';
 import { writeDriver } from 'src/services/driverService';
 
-const RFID_PATTERN = /^[0-9A-Za-z]{1,20}$/;
+const RFID_PATTERN = /^[0-9A-Za-z]{1,10}$/;
 const ERRORS = {
   401: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
   403: 'ไม่มีสิทธิ์แก้ไข RFID',
   404: 'ไม่พบพนักงานคนนี้แล้ว',
   409: 'เลข RFID นี้เป็นของพนักงานคนอื่นอยู่แล้ว',
-  422: 'เลข RFID ต้องเป็นตัวอักษรหรือตัวเลข ไม่เกิน 20 ตัว'
+  422: 'เลข RFID ต้องเป็นตัวอักษรหรือตัวเลข ไม่เกิน 10 ตัว'
 };
 
 /**
@@ -76,10 +76,10 @@ function DriverRfidDialog({
             fullWidth
             variant="outlined"
             label="เลข RFID"
-            helperText="แตะบัตรที่เครื่องอ่าน หรือพิมพ์เลข (ตัวอักษร/ตัวเลข ไม่เกิน 20 ตัว)"
+            helperText="แตะบัตรที่เครื่องอ่าน หรือพิมพ์เลข (ตัวอักษร/ตัวเลข ไม่เกิน 10 ตัว)"
             value={value}
             disabled={busy}
-            inputProps={{ maxLength: 20, 'aria-label': 'RFID number' }}
+            inputProps={{ maxLength: 10, 'aria-label': 'RFID number' }}
             onChange={(event) => setValue(event.target.value.trim())}
             onKeyDown={(event) => {
               // Card readers type the number and press Enter.
