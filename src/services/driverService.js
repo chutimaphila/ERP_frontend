@@ -372,12 +372,15 @@ export default {
   buildDriverAddress
 };
 
-export async function writeDriver(action, code, fields, csrfToken, files = {}) {
-  if (!['create', 'update'].includes(action) || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
+// registry 'driver' -> /api/driver/*, 'employee' -> /api/employee/* (non-driver positions).
+export async function writeDriver(action, code, fields, csrfToken, files = {}, { registry = 'driver', reason } = {}) {
+  if (!['create', 'update', 'resign'].includes(action) || !['driver', 'employee'].includes(registry)
+    || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
     throw new Error('ไม่สามารถยืนยันสิทธิ์การบันทึกได้');
   }
   let payload = action === 'create' ? { fields } : { code };
   if (action === 'update') payload.fields = fields;
+  if (action === 'resign') payload.reason = reason;
   const config = { headers: { [AUTH_CSRF_HEADER]: csrfToken }, withCredentials: true };
   const attachments = Object.entries(files).filter(([, file]) => Boolean(file));
   if (action === 'create' && attachments.length) {
@@ -388,8 +391,8 @@ export async function writeDriver(action, code, fields, csrfToken, files = {}) {
     config.headers['Content-Type'] = 'multipart/form-data';
   }
   const response = action === 'update'
-    ? await safetyClient.patch('/api/driver/update', payload, config)
-    : await safetyClient.post(`/api/driver/${action}`, payload, config);
+    ? await safetyClient.patch(`/api/${registry}/update`, payload, config)
+    : await safetyClient.post(`/api/${registry}/${action}`, payload, config);
   if (response.data?.status !== 'success' || !response.data?.data?.code) {
     throw new Error('บันทึกข้อมูลไม่สำเร็จ');
   }

@@ -3,8 +3,7 @@ import PropTypes from 'prop-types';
 import { useHistory, useParams } from 'react-router-dom';
 import {
   Box, Button, Card, CardContent, CardHeader, CircularProgress,
-  Container, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-  Divider, Grid, Typography, makeStyles
+  Container, Divider, Grid, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import {
@@ -24,9 +23,11 @@ import InfoField from 'src/components/InfoField';
 import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
-import { deleteVehicle, fetchVehicleDetail } from 'src/services/vehicleService';
+import { useSnackbar } from 'notistack';
+import { fetchVehicleDetail } from 'src/services/vehicleService';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
+import VehicleDeleteDialog from '../VehicleDeleteDialog';
 
 
 const useStyles = makeStyles((theme) => ({
@@ -202,8 +203,7 @@ function VehicleDetailView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
+  const { enqueueSnackbar } = useSnackbar();
 
   const loadVehicle = useCallback(() => {
     if (!profileReady) return undefined;
@@ -232,30 +232,9 @@ function VehicleDetailView() {
   useEffect(() => loadVehicle(), [loadVehicle]);
 
   const goBack = () => history.push('/app/master-data/vehicles');
-
-  const closeConfirm = () => {
-    if (deleting) return;
-    setConfirmOpen(false);
-    setDeleteError('');
-  };
-
-  const confirmDelete = async () => {
-    setDeleting(true);
-    setDeleteError('');
-    try {
-      await deleteVehicle({ id: vehicle.ID, csrfToken: actualUser && actualUser.csrfToken });
-      history.replace('/app/master-data/vehicles');
-    } catch (requestError) {
-      const status = requestError.response && requestError.response.status;
-      const messages = {
-        401: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
-        403: 'บัญชีนี้ไม่มีสิทธิ์ลบข้อมูลยานพาหนะ',
-        404: 'ไม่พบข้อมูลยานพาหนะนี้ อาจถูกลบไปแล้ว',
-        409: 'ลบไม่ได้ เพราะยังไม่มีวันที่จดทะเบียน หรือข้อมูลชนกับข้อมูลสำรองเดิม'
-      };
-      setDeleteError(messages[status] || requestError.message || 'ลบข้อมูลยานพาหนะไม่สำเร็จ');
-      setDeleting(false);
-    }
+  const handleDeleted = () => {
+    enqueueSnackbar('ลบข้อมูลยานพาหนะสำเร็จ', { variant: 'success' });
+    history.replace('/app/master-data/vehicles');
   };
   const formatDate = (value, preserveTime = false) => (
     value ? formatDateToAD(value, { preserveTime }) : '-'
@@ -441,27 +420,14 @@ function VehicleDetailView() {
               </Grid>
             </Grid>
 
-            <Dialog open={confirmOpen} onClose={closeConfirm} aria-labelledby="delete-vehicle-title">
-              <DialogTitle id="delete-vehicle-title">ยืนยันการลบยานพาหนะ</DialogTitle>
-              <DialogContent>
-                <DialogContentText>
-                  {`ลบเบอร์รถ ${vehicle.VH_CODE || '-'} ทะเบียน ${vehicle.VH_REGIS_PLATE || '-'} ข้อมูลจะถูกย้ายไปเก็บในข้อมูลสำรองและไม่แสดงในรายการอีก`}
-                </DialogContentText>
-                {deleteError && <Alert severity="error">{deleteError}</Alert>}
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={closeConfirm} disabled={deleting}>ยกเลิก</Button>
-                <Button
-                  className={classes.deleteButton}
-                  variant="outlined"
-                  onClick={confirmDelete}
-                  disabled={deleting}
-                  aria-label="Confirm delete vehicle"
-                >
-                  {deleting ? 'กำลังลบ...' : 'ยืนยันลบ'}
-                </Button>
-              </DialogActions>
-            </Dialog>
+            {confirmOpen && (
+              <VehicleDeleteDialog
+                vehicle={vehicle}
+                csrfToken={actualUser && actualUser.csrfToken}
+                onClose={() => setConfirmOpen(false)}
+                onDeleted={handleDeleted}
+              />
+            )}
           </>
         )}
       </Container>

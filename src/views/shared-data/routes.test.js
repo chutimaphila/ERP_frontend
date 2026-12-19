@@ -57,13 +57,15 @@ describe('Driver Information routes', () => {
       '/app/master-data/drivers/:code/edit',
       '/app/master-data/drivers/:code',
       '/app/master-data/employees',
+      '/app/master-data/employees/new',
+      '/app/master-data/employees/:code/edit',
       '/app/master-data/employees/:code'
     ]);
   });
 
   it('guards the company employee pages with the employee permission guard', () => {
     const employeeRoutes = sharedDataRoutes.filter(({ path }) => path.startsWith('/app/master-data/employees'));
-    expect(employeeRoutes).toHaveLength(2);
+    expect(employeeRoutes).toHaveLength(4);
     expect(employeeRoutes.every(({ guard }) => guard === EmployeePermissionGuard)).toBe(true);
   });
 
