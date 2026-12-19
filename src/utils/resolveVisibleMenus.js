@@ -1,6 +1,7 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
 import {
-  canAcknowledgeVehicleInspection, canManageOpAccess, canReadConduct, canReadTrips, canReadVehicleInspection,
+  canAcknowledgeVehicleInspection, canManageOpAccess, canReadConduct, canReadEmployeeInformation,
+  canReadTrips, canReadVehicleInspection,
   canReceiveVehicleRegistration, canWriteVehicleInspection
 } from './permissions';
 
@@ -37,6 +38,7 @@ export default function resolveVisibleMenus(
 ) {
   // Items shown by permission alone, even when the user's role has no menu section.
   const permissionGated = {
+    'employee-information': !profileLoading && canReadEmployeeInformation(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
     'conduct-score': !profileLoading && canReadConduct(user),

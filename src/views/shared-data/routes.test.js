@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom';
 import {
   MemoryRouter, Route, Switch, useLocation
 } from 'react-router-dom';
+import EmployeePermissionGuard from 'src/components/EmployeePermissionGuard';
 import sharedDataRoutes from './routes';
 
 function LocationProbe() {
@@ -54,8 +55,16 @@ describe('Driver Information routes', () => {
       '/app/master-data/drivers',
       '/app/master-data/drivers/new',
       '/app/master-data/drivers/:code/edit',
-      '/app/master-data/drivers/:code'
+      '/app/master-data/drivers/:code',
+      '/app/master-data/employees',
+      '/app/master-data/employees/:code'
     ]);
+  });
+
+  it('guards the company employee pages with the employee permission guard', () => {
+    const employeeRoutes = sharedDataRoutes.filter(({ path }) => path.startsWith('/app/master-data/employees'));
+    expect(employeeRoutes).toHaveLength(2);
+    expect(employeeRoutes.every(({ guard }) => guard === EmployeePermissionGuard)).toBe(true);
   });
 
   it('redirects the legacy list URL and preserves search and hash', () => {

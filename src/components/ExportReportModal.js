@@ -399,17 +399,29 @@ export function ReportColumnDialog({
   );
 }
 
-function ExportReportModal({ canReadSensitive = false, ...props }) {
+// Company employees have no customer or vehicle, so those groups are left out.
+const EMPLOYEE_EXCLUDED_GROUPS = ['ลูกค้า', 'ยานพาหนะ'];
+
+function ExportReportModal({
+  canReadSensitive = false,
+  title = 'ส่งออกรายงานพนักงานขับรถ',
+  employeeRegistry = false,
+  ...props
+}) {
   const permittedColumns = useMemo(() => getPermittedDriverExportColumns(
     DRIVER_EXPORT_COLUMNS, canReadSensitive
-  ), [canReadSensitive]);
+  ).filter((column) => !employeeRegistry || !EMPLOYEE_EXCLUDED_GROUPS.includes(column.group)),
+  [canReadSensitive, employeeRegistry]);
+  const groups = employeeRegistry
+    ? DRIVER_EXPORT_GROUPS.filter((group) => !EMPLOYEE_EXCLUDED_GROUPS.includes(group))
+    : DRIVER_EXPORT_GROUPS;
   return (
     <ReportColumnDialog
       {...props}
       permittedColumns={permittedColumns}
-      groups={DRIVER_EXPORT_GROUPS}
-      title="ส่งออกรายงานพนักงานขับรถ"
-      subtitle="ส่งออกรายงานพนักงานขับรถ"
+      groups={groups}
+      title={title}
+      subtitle={title}
       selectedLabel="ส่งออกเฉพาะรายชื่อที่เลือก"
       unit="คน"
     />
@@ -437,7 +449,9 @@ ExportReportModal.propTypes = {
   selectedCount: PropTypes.number.isRequired,
   filteredCount: PropTypes.number.isRequired,
   onConfirmExport: PropTypes.func.isRequired,
-  canReadSensitive: PropTypes.bool
+  canReadSensitive: PropTypes.bool,
+  title: PropTypes.string,
+  employeeRegistry: PropTypes.bool
 };
 
 export default ExportReportModal;

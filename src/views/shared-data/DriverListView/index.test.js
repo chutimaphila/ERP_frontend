@@ -242,7 +242,7 @@ describe('Driver Registry refresh behavior', () => {
 
     expect(fetchDriversApi).toHaveBeenCalledTimes(2);
     expect(fetchDriversApi).toHaveBeenLastCalledWith({
-      keyword: '', page: 1, limit: 1000, includeDocumentReferences: true
+      keyword: '', page: 1, limit: 1000, includeDocumentReferences: true, registry: 'driver'
     });
     expect(container.querySelector('[data-testid="drivers"]').textContent).toBe('000123');
     expect(container.querySelector('[data-testid="query"]').textContent).toBe('VH001');
@@ -318,12 +318,12 @@ describe('Driver Registry refresh behavior', () => {
 
     it('opens the document in a new tab after a fresh sensitive check', async () => {
       expect(fetchDriversApi).toHaveBeenCalledWith({
-        keyword: '', page: 1, limit: 1000, includeDocumentReferences: true
+        keyword: '', page: 1, limit: 1000, includeDocumentReferences: true, registry: 'driver'
       });
       await clickOpen();
       expect(window.open).toHaveBeenCalledWith('', '_blank');
       expect(tab.opener).toBeNull();
-      expect(getDriverEmployeeDocument).toHaveBeenCalledWith('synthetic-id.pdf', 'idcard');
+      expect(getDriverEmployeeDocument).toHaveBeenCalledWith('synthetic-id.pdf', 'idcard', 'driver');
       expect(tab.location.href).toBe('blob:synthetic');
       expect(tab.close).not.toHaveBeenCalled();
 
@@ -462,7 +462,7 @@ describe('Driver Registry refresh behavior', () => {
       await Promise.resolve();
     });
     expect(fetchDriversApi).toHaveBeenCalledWith({
-      keyword: '', page: 1, limit: 1000, includeExportDetails: true
+      keyword: '', page: 1, limit: 1000, includeExportDetails: true, registry: 'driver'
     });
 
     mockPermissions = ['driver.read', 'driver.export'];

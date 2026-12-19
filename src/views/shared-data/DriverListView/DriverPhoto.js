@@ -8,7 +8,9 @@ const useStyles = makeStyles({ img: { objectPosition: 'center top' } });
 
 // shortcut: one image request per visible row, no cache;
 // add a shared cache if large pages feel slow.
-function DriverPhoto({ reference, name, className }) {
+function DriverPhoto({
+  reference, registry, name, className
+}) {
   const classes = useStyles();
   const [url, setUrl] = useState(null);
 
@@ -17,7 +19,7 @@ function DriverPhoto({ reference, name, className }) {
     if (!reference) return undefined;
     let active = true;
     let objectUrl = null;
-    getDriverProfileImage(reference)
+    getDriverProfileImage(reference, registry)
       .then((blob) => {
         if (!active) return;
         objectUrl = URL.createObjectURL(blob);
@@ -29,7 +31,7 @@ function DriverPhoto({ reference, name, className }) {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [reference]);
+  }, [reference, registry]);
 
   return (
     <Avatar
@@ -43,10 +45,13 @@ function DriverPhoto({ reference, name, className }) {
 
 DriverPhoto.propTypes = {
   reference: PropTypes.string,
+  registry: PropTypes.oneOf(['driver', 'employee']),
   name: PropTypes.string,
   className: PropTypes.string
 };
 
-DriverPhoto.defaultProps = { reference: null, name: '', className: undefined };
+DriverPhoto.defaultProps = {
+  reference: null, registry: 'driver', name: '', className: undefined
+};
 
 export default DriverPhoto;

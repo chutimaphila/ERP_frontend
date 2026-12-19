@@ -122,6 +122,9 @@ const useStyles = makeStyles((theme) => ({
 
 function FilterBar({
   className,
+  registry,
+  departments,
+  positions,
   filters,
   factories,
   selectedCount,
@@ -143,8 +146,10 @@ function FilterBar({
     [factories, factorySearch]
   );
 
+  const isEmployee = registry === 'employee';
   const hasActiveFilter = Boolean(filters.query && filters.query.trim())
     || filters.factory !== 'ALL'
+    || filters.department !== 'ALL'
     || filters.posit !== 'ALL'
     || filters.licenseStatus !== 'ALL'
     || (canReadSensitive && (filters.idCardStatus !== 'ALL'
@@ -205,10 +210,20 @@ function FilterBar({
             }}
           />
           <Typography className={classes.searchHint} variant="caption">
-            ค้นหาโดยกรอกชื่อ / เลขทะเบียนรถ / ลูกค้า (อักษรย่อ)
+            {isEmployee
+              ? 'ค้นหาโดยกรอกชื่อ / รหัสพนักงาน'
+              : 'ค้นหาโดยกรอกชื่อ / เลขทะเบียนรถ / ลูกค้า (อักษรย่อ)'}
           </Typography>
         </Grid>
 
+        {isEmployee && renderSelect('department', 'แผนก', [
+          ['ALL', 'ทุกแผนก'], ...departments.map((value) => [value, value])
+        ])}
+        {isEmployee && renderSelect('posit', 'ตำแหน่ง', [
+          ['ALL', 'ทุกตำแหน่ง'], ...positions.map((value) => [value, value])
+        ])}
+
+        {!isEmployee && (
         <Grid item {...filterItem}>
           <TextField
             select
@@ -267,14 +282,15 @@ function FilterBar({
             )}
           </TextField>
         </Grid>
+        )}
 
-        {renderSelect('posit', 'ประเภทคนขับ (POSIT)', [
+        {!isEmployee && renderSelect('posit', 'ประเภทคนขับ (POSIT)', [
           ['ALL', 'ทุกประเภทคนขับ'],
           ['Driver', 'Driver (พนักงานขับรถประจำ)'],
           ['Driver Subcontract', 'Driver Subcontract (รถร่วม)'],
           ['Driver Addon', 'Driver Addon (คนขับเสริม)']
         ])}
-        {renderSelect('licenseStatus', 'สถานะใบขับขี่', expiryOptions('ทุกสถานะใบขับขี่'))}
+        {!isEmployee && renderSelect('licenseStatus', 'สถานะใบขับขี่', expiryOptions('ทุกสถานะใบขับขี่'))}
         {canReadSensitive && renderSelect(
           'idCardStatus', 'สถานะบัตรปชช.', expiryOptions('ทุกสถานะบัตรปชช.')
         )}
@@ -319,7 +335,7 @@ function FilterBar({
 
           {[
             ['employee', 'เรียงข้อมูลตามรหัสพนักงาน', 'employee code'],
-            ['vehicle', 'เรียงข้อมูลตามเบอร์รถ', 'vehicle number']
+            ...(isEmployee ? [] : [['vehicle', 'เรียงข้อมูลตามเบอร์รถ', 'vehicle number']])
           ].map(([key, label, name]) => {
             const active = sortKey === key;
             const next = active && sortDirection === 'asc' ? 'descending' : 'ascending';
@@ -353,9 +369,13 @@ function FilterBar({
 
 FilterBar.propTypes = {
   className: PropTypes.string,
+  registry: PropTypes.oneOf(['driver', 'employee']),
+  departments: PropTypes.arrayOf(PropTypes.string),
+  positions: PropTypes.arrayOf(PropTypes.string),
   filters: PropTypes.shape({
     query: PropTypes.string,
     factory: PropTypes.string,
+    department: PropTypes.string,
     posit: PropTypes.string,
     licenseStatus: PropTypes.string,
     idCardStatus: PropTypes.string,
@@ -380,6 +400,9 @@ FilterBar.propTypes = {
 };
 
 FilterBar.defaultProps = {
+  registry: 'driver',
+  departments: [],
+  positions: [],
   sortKey: 'vehicle',
   sortDirection: 'asc',
   canSort: false,

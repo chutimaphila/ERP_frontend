@@ -118,6 +118,7 @@ describe('normalizeDriver approved contract', () => {
       IDCARD_EXP: '2030-01-01',
       TEL: '080-000-0000',
       PROFILEIMAGE_NAME: 'synthetic-profile.jpg',
+      DEPT: 'Finance',
       IDENNO: '1234567890123'
     };
     expect(normalizeDriver(input).IDCARD_NAME).toBeUndefined();
@@ -129,7 +130,8 @@ describe('normalizeDriver approved contract', () => {
       RFID: '0001234567',
       IDCARD_EXP: '2030-01-01',
       TEL: '080-000-0000',
-      PROFILEIMAGE_NAME: 'synthetic-profile.jpg'
+      PROFILEIMAGE_NAME: 'synthetic-profile.jpg',
+      DEPT: 'Finance'
     });
     expect(normalizeDriver(input, { includeDocumentReferences: true }).IDENNO).toBeUndefined();
   });

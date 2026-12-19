@@ -36,6 +36,20 @@ describe('Driver binary file service', () => {
     });
   });
 
+  it('sends company employee files to the employee registry endpoints', async () => {
+    const pdf = new Blob(['%PDF synthetic'], { type: 'application/pdf' });
+    global.driverBinaryMockGet.mockResolvedValue({
+      data: pdf, status: 200, headers: { 'content-type': 'application/pdf' }
+    });
+    await getDriverEmployeeDocument('id.pdf', 'idcard', 'employee');
+    await getDriverHealthCheckDocument('health.pdf', 'employee');
+    expect(global.driverBinaryMockGet.mock.calls.map(([path, options]) => [path, options.params]))
+      .toEqual([
+        ['/api/employee/id-card-document', { idcard: 'id.pdf' }],
+        ['/api/employee/health-check-document', { healthcheck_file: 'health.pdf' }]
+      ]);
+  });
+
   it('accepts the health document only as a PDF blob', async () => {
     const pdf = new Blob(['%PDF synthetic'], { type: 'application/pdf' });
     global.driverBinaryMockGet.mockResolvedValue({
