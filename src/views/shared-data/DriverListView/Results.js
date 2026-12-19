@@ -35,6 +35,7 @@ import DriverQrDialog from './DriverQrDialog';
 import DriverRfidDialog from './DriverRfidDialog';
 import FilterBar from './FilterBar';
 import { DRIVER_DOCUMENT_COLUMNS, getExpiringDriverDocuments } from './driverRegistryUtils';
+import REGISTRIES from './registries';
 
 const DOCUMENT_ICONS = {
   history: <DownloadIcon size={24} />,
@@ -195,6 +196,9 @@ const displayDate = (value) => formatDateToAD(value, { preserveTime: true });
 
 function Results({
   className,
+  registry,
+  departments,
+  positions,
   drivers,
   filteredDrivers,
   factories,
@@ -219,6 +223,12 @@ function Results({
   const [limit, setLimit] = useState(10);
   const [qrCode, setQrCode] = useState(null);
   const [rfidDriver, setRfidDriver] = useState(null);
+  const config = REGISTRIES[registry] || REGISTRIES.driver;
+  const isEmployee = config.id === 'employee';
+  const detailPath = (driver) => `${config.basePath}/${driver.CODE}`;
+  // Employees have no vehicle or customer, so they show department, position and start date.
+  let emptyColSpan = isEmployee ? 9 : 11;
+  if (canReadSensitive) emptyColSpan += 7;
   const renderRegistrationPlate = (vehicle) => (
     <Box className={classes.registrationPlate}>
       <Typography className={classes.registrationPlateText} variant="body2" component="div">
@@ -338,6 +348,9 @@ function Results({
   return (
     <Card className={clsx(classes.root, className)} {...rest}>
       <FilterBar
+        registry={config.id}
+        departments={departments}
+        positions={positions}
         filters={filters}
         factories={factories}
         selectedCount={selectedIds.length}
@@ -367,15 +380,26 @@ function Results({
                   />
                 </TableCell>
                 <TableCell>รูป</TableCell>
-                <TableCell>รหัส / ชื่อพขร.</TableCell>
+                <TableCell>{config.nameHeader}</TableCell>
                 {canReadSensitive && <TableCell align="center">QRCode</TableCell>}
                 {canReadSensitive && <TableCell align="center">RFID</TableCell>}
-                <TableCell className={classes.vehicleCodeColumn}>เบอร์รถ</TableCell>
-                <TableCell className={classes.registrationPlateColumn}>ทะเบียนรถ</TableCell>
-                <TableCell>บริษัทวิ่งงาน</TableCell>
-                <TableCell>เบอร์ติดต่อ</TableCell>
-                <TableCell>เอกสารใกล้หมดอายุ</TableCell>
-                <TableCell>ตรวจสุขภาพล่าสุด</TableCell>
+                {isEmployee ? (
+                  <>
+                    <TableCell>แผนก</TableCell>
+                    <TableCell>ตำแหน่ง</TableCell>
+                    <TableCell>เบอร์ติดต่อ</TableCell>
+                    <TableCell>วันที่เริ่มงาน</TableCell>
+                  </>
+                ) : (
+                  <>
+                    <TableCell className={classes.vehicleCodeColumn}>เบอร์รถ</TableCell>
+                    <TableCell className={classes.registrationPlateColumn}>ทะเบียนรถ</TableCell>
+                    <TableCell>บริษัทวิ่งงาน</TableCell>
+                    <TableCell>เบอร์ติดต่อ</TableCell>
+                    <TableCell>เอกสารใกล้หมดอายุ</TableCell>
+                    <TableCell>ตรวจสุขภาพล่าสุด</TableCell>
+                  </>
+                )}
                 {canReadSensitive && DRIVER_DOCUMENT_COLUMNS.map((column) => (
                   <TableCell align="center" key={column.type}>
                     {/* Two unbreakable lines so narrow columns never split a word. */}
@@ -393,10 +417,10 @@ function Results({
             <TableBody>
               {paginatedDrivers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={canReadSensitive ? 18 : 11} align="center">
+                  <TableCell colSpan={emptyColSpan} align="center">
                     <Box py={4}>
                       <Typography variant="body2" color="textSecondary">
-                        ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่เลือก
+                        {config.emptyText}
                       </Typography>
                     </Box>
                   </TableCell>
@@ -429,6 +453,7 @@ function Results({
                         <DriverPhoto
                           className={classes.photo}
                           reference={driver.PROFILEIMAGE_NAME}
+                          registry={config.id}
                           name={fullName}
                         />
                       </TableCell>
@@ -458,29 +483,42 @@ function Results({
                       )}
                       {canReadSensitive && <TableCell align="center">{renderRfid(driver)}</TableCell>}
 
-                      <TableCell className={classes.vehicleCodeColumn}>
-                        {renderVehicleValues(vehicles, (vehicle) => (
-                          <Typography
-                            className={classes.vehicleCode}
-                            variant="body2"
-                            component="div"
-                          >
-                            {vehicle.VH_CODE || '-'}
-                          </Typography>
-                        ))}
-                      </TableCell>
+                      {isEmployee ? (
+                        <>
+                          <TableCell>{driver.DEPT || '-'}</TableCell>
+                          <TableCell>{driver.POSIT || '-'}</TableCell>
+                          <TableCell className={classes.nowrap}>{driver.TEL || '-'}</TableCell>
+                          <TableCell className={classes.nowrap}>
+                            {displayDate(driver.REGISTOR)}
+                          </TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell className={classes.vehicleCodeColumn}>
+                            {renderVehicleValues(vehicles, (vehicle) => (
+                              <Typography
+                                className={classes.vehicleCode}
+                                variant="body2"
+                                component="div"
+                              >
+                                {vehicle.VH_CODE || '-'}
+                              </Typography>
+                            ))}
+                          </TableCell>
 
-                      <TableCell className={classes.registrationPlateColumn}>
-                        {renderVehicleValues(vehicles, renderRegistrationPlate)}
-                      </TableCell>
+                          <TableCell className={classes.registrationPlateColumn}>
+                            {renderVehicleValues(vehicles, renderRegistrationPlate)}
+                          </TableCell>
 
-                      <TableCell>{customerName}</TableCell>
+                          <TableCell>{customerName}</TableCell>
 
-                      <TableCell className={classes.nowrap}>{driver.TEL || '-'}</TableCell>
+                          <TableCell className={classes.nowrap}>{driver.TEL || '-'}</TableCell>
 
-                      <TableCell>{renderExpiringDocuments(driver)}</TableCell>
+                          <TableCell>{renderExpiringDocuments(driver)}</TableCell>
 
-                      <TableCell>{displayDate(driver.HEALTHCHECKUP_DATE)}</TableCell>
+                          <TableCell>{displayDate(driver.HEALTHCHECKUP_DATE)}</TableCell>
+                        </>
+                      )}
 
                       {canReadSensitive && DRIVER_DOCUMENT_COLUMNS.map((column) => (
                         <TableCell align="center" key={column.type}>
@@ -492,7 +530,7 @@ function Results({
                         <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
                           <IconButton
                             component={RouterLink}
-                            to={`/app/master-data/drivers/${driver.CODE}`}
+                            to={detailPath(driver)}
                             size="small"
                             disabled={!driver.CODE}
                           >
@@ -518,7 +556,7 @@ function Results({
       <Hidden mdUp>
         <Box className={classes.mobileList}>
           <Box display="flex" justifyContent="space-between" alignItems="center" px={1} mb={1}>
-            <Typography variant="subtitle2">รายการพนักงานขับรถ</Typography>
+            <Typography variant="subtitle2">{config.listLabel}</Typography>
             <Box display="flex" alignItems="center">
               <Typography variant="caption" color="textSecondary">เลือกทั้งหมด</Typography>
               <Checkbox
@@ -533,7 +571,7 @@ function Results({
           {paginatedDrivers.length === 0 ? (
             <Box py={4} textAlign="center">
               <Typography variant="body2" color="textSecondary">
-                ไม่พบข้อมูลพนักงานขับรถตามเงื่อนไขที่เลือก
+                {config.emptyText}
               </Typography>
             </Box>
           ) : paginatedDrivers.map((driver) => {
@@ -561,11 +599,18 @@ function Results({
                 ['QRCode', renderQrButton(driver)],
                 ['RFID', renderRfid(driver)]
               ] : []),
-              ['เบอร์รถ / ทะเบียนรถ', vehicleDetails],
-              ['บริษัทวิ่งงาน', customerName],
-              ['เบอร์ติดต่อ', driver.TEL || '-'],
-              ['เอกสารใกล้หมดอายุ', renderExpiringDocuments(driver)],
-              ['ตรวจสุขภาพล่าสุด', displayDate(driver.HEALTHCHECKUP_DATE)],
+              ...(isEmployee ? [
+                ['แผนก', driver.DEPT || '-'],
+                ['ตำแหน่ง', driver.POSIT || '-'],
+                ['เบอร์ติดต่อ', driver.TEL || '-'],
+                ['วันที่เริ่มงาน', displayDate(driver.REGISTOR)]
+              ] : [
+                ['เบอร์รถ / ทะเบียนรถ', vehicleDetails],
+                ['บริษัทวิ่งงาน', customerName],
+                ['เบอร์ติดต่อ', driver.TEL || '-'],
+                ['เอกสารใกล้หมดอายุ', renderExpiringDocuments(driver)],
+                ['ตรวจสุขภาพล่าสุด', displayDate(driver.HEALTHCHECKUP_DATE)]
+              ]),
               ...(canReadSensitive ? DRIVER_DOCUMENT_COLUMNS.map((column) => [
                 column.label,
                 renderDocumentButton(driver, column)
@@ -588,6 +633,7 @@ function Results({
                     <DriverPhoto
                       className={classes.photo}
                       reference={driver.PROFILEIMAGE_NAME}
+                      registry={config.id}
                       name={fullName}
                     />
                   </Box>
@@ -605,7 +651,7 @@ function Results({
                   <Tooltip title="ดูรายละเอียดฉบับเต็ม / Export PDF">
                     <IconButton
                       component={RouterLink}
-                      to={`/app/master-data/drivers/${driver.CODE}`}
+                      to={detailPath(driver)}
                       size="small"
                       disabled={!driver.CODE}
                       aria-label={`ดูรายละเอียดพนักงาน ${driver.EMPLOYEE_CODE}`}
@@ -659,6 +705,9 @@ function Results({
 
 Results.propTypes = {
   className: PropTypes.string,
+  registry: PropTypes.oneOf(['driver', 'employee']),
+  departments: PropTypes.arrayOf(PropTypes.string),
+  positions: PropTypes.arrayOf(PropTypes.string),
   drivers: PropTypes.array.isRequired,
   filteredDrivers: PropTypes.array.isRequired,
   factories: PropTypes.array.isRequired,

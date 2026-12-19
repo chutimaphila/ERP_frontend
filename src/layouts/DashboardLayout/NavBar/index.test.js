@@ -118,7 +118,11 @@ describe('ERP navigation rendering', () => {
   });
 
   it('shows all configured sections and menu entries to AdminIT', () => {
-    useNavigationProfile.mockReturnValue({ user: { role: 'AdminIT' }, profileReady: true });
+    // employee-information is gated by employee.read, which AdminIT holds in the backend policy
+    useNavigationProfile.mockReturnValue({
+      user: { role: 'AdminIT', permissions: ['employee.read'] },
+      profileReady: true
+    });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     const navigationPaths = Array.from(container.querySelectorAll('a'))
       .map((link) => link.getAttribute('href'))
@@ -217,7 +221,8 @@ describe('ERP navigation rendering', () => {
       AdminHR: 2,
       'Managing Director': 3,
       Safety: 2,
-      AdminIT: 16
+      // a role preview carries no permissions, so employee information stays hidden
+      AdminIT: 15
     };
     useNavigationProfile.mockReturnValue({
       user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },

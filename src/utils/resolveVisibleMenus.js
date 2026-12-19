@@ -1,5 +1,7 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
-import { canManageOpAccess, canReadConduct, canReadTrips } from './permissions';
+import {
+  canManageOpAccess, canReadConduct, canReadEmployeeInformation, canReadTrips
+} from './permissions';
 
 function hasValidRole(role) {
   return typeof role === 'string' && role.length > 0 && role.trim() === role;
@@ -34,6 +36,7 @@ export default function resolveVisibleMenus(
 ) {
   // Items shown by permission alone, even when the user's role has no menu section.
   const permissionGated = {
+    'employee-information': !profileLoading && canReadEmployeeInformation(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
     'conduct-score': !profileLoading && canReadConduct(user),

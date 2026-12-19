@@ -54,9 +54,17 @@ describe('resolveVisibleMenus', () => {
 
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
-      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions: ['trip.read', 'conduct.read', 'op_access.manage'] });
+      const permissions = ['trip.read', 'conduct.read', 'op_access.manage', 'employee.read'];
+      const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);
     });
+  });
+
+  it('shows Employee Information only with employee.read', () => {
+    const ids = (permissions) => resolveVisibleMenus(allSections, { role: 'Managing Director', permissions })
+      .flatMap((section) => section.items.map((item) => item.id));
+    expect(ids(['employee.read'])).toContain('employee-information');
+    expect(ids([])).not.toContain('employee-information');
   });
 
   it('automatically exposes future sections and items to AdminIT from navigation configuration', () => {

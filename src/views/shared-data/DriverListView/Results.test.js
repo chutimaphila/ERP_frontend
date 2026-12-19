@@ -238,6 +238,42 @@ describe('Driver Registry responsive results', () => {
     expect(container.querySelector('tbody td').getAttribute('colspan')).toBe('11');
   });
 
+  it('shows company employee columns and links to the employee detail page', () => {
+    const employee = {
+      ...driver, POSIT: 'Accountant', DEPT: 'Finance', REGISTOR: '2020-01-15', vehicles: []
+    };
+    container = document.createElement('div');
+    act(() => {
+      ReactDOM.render(
+        <Results
+          {...props}
+          registry="employee"
+          canReadSensitive
+          drivers={[employee]}
+          filteredDrivers={[employee]}
+        />,
+        container
+      );
+    });
+
+    const headers = Array.from(container.querySelectorAll('thead tr td'))
+      .map((cell) => cell.textContent.trim());
+    expect(headers.slice(1, 9)).toEqual([
+      'รูป', 'รหัส / ชื่อพนง.', 'QRCode', 'RFID', 'แผนก', 'ตำแหน่ง', 'เบอร์ติดต่อ', 'วันที่เริ่มงาน'
+    ]);
+    expect(headers.slice(-2)).toEqual(['รายละเอียด', 'อัปเดตล่าสุด']);
+    expect(headers).toHaveLength(16);
+    expect(headers).not.toContain('เบอร์รถ');
+    expect(headers).not.toContain('บริษัทวิ่งงาน');
+    const row = container.querySelector('tbody tr').textContent;
+    expect(row).toContain('Finance');
+    expect(row).toContain('Accountant');
+    expect(row).toContain('15/01/2020');
+    expect(container.querySelector('tbody a').getAttribute('href'))
+      .toBe('/app/master-data/employees/driver-route-code');
+    expect(container.querySelector('.mobile-driver-card').textContent).toContain('Finance');
+  });
+
   it('hides document columns without driver.sensitive.read', () => {
     container = document.createElement('div');
     act(() => {

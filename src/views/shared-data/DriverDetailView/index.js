@@ -58,8 +58,10 @@ import { formatDateToAD } from 'src/utils/dateConverter';
 import {
   canReadDriverBankInformation,
   canReadDriverInformation,
+  canReadEmployeeInformation,
   canReadSensitiveDriverInformation
 } from 'src/utils/permissions';
+import REGISTRIES from '../DriverListView/registries';
 
 const vehicleKeys = new WeakMap();
 let nextVehicleKey = 0;
@@ -319,8 +321,11 @@ function formatDriverDate(value) {
   return formatDateToAD(value);
 }
 
-function DriverDetailView({ editing = false }) {
+function DriverDetailView({ editing = false, registry = 'driver' }) {
   const classes = useStyles();
+  const config = REGISTRIES[registry] || REGISTRIES.driver;
+  const isEmployee = config.id === 'employee';
+  const canReadRegistry = isEmployee ? canReadEmployeeInformation : canReadDriverInformation;
   const history = useHistory();
   const isMountedRef = useIsMountedRef();
   const { code } = useParams();
@@ -365,7 +370,7 @@ function DriverDetailView({ editing = false }) {
     let requestProfileRevision = null;
     try {
       const freshProfile = await refreshPermissions();
-      if (!freshProfile || !canReadDriverInformation(freshProfile)) {
+      if (!freshProfile || !canReadRegistry(freshProfile)) {
         if (isMountedRef.current && activeCode.current === requestedCode) {
           setLoading(false);
           setErrorMessage(freshProfile
@@ -378,13 +383,13 @@ function DriverDetailView({ editing = false }) {
       canReadSensitiveRef.current = freshCanReadSensitive;
       setPermissionsVerified(true);
       requestProfileRevision = getProfileRevision();
-      const data = await getDriverByCode(requestedCode);
+      const data = await getDriverByCode(requestedCode, config.id);
       const latestProfile = getCurrentProfile();
       if (
         isMountedRef.current
         && activeCode.current === requestedCode
         && latestProfile
-        && canReadDriverInformation(latestProfile)
+        && canReadRegistry(latestProfile)
         && getProfileRevision() === requestProfileRevision
       ) {
         const nextDriver = canReadSensitiveDriverInformation(latestProfile)
@@ -398,7 +403,7 @@ function DriverDetailView({ editing = false }) {
         isMountedRef.current
         && activeCode.current === requestedCode
         && latestProfile
-        && canReadDriverInformation(latestProfile)
+        && canReadRegistry(latestProfile)
         && (requestProfileRevision === null
           || getProfileRevision() === requestProfileRevision)
       ) {
@@ -412,7 +417,10 @@ function DriverDetailView({ editing = false }) {
           || getProfileRevision() === requestProfileRevision)
       ) setLoading(false);
     }
-  }, [code, getCurrentProfile, getProfileRevision, isMountedRef, profileReady, refreshPermissions]);
+  }, [
+    code, config.id, canReadRegistry, getCurrentProfile, getProfileRevision, isMountedRef,
+    profileReady, refreshPermissions
+  ]);
   const profileImageReference = driver && driver.PROFILEIMAGE_NAME;
 
   useEffect(() => {
@@ -463,7 +471,7 @@ function DriverDetailView({ editing = false }) {
       return () => { cancelled = true; };
     }
 
-    getDriverProfileImage(profileImageReference).then((blob) => {
+    getDriverProfileImage(profileImageReference, config.id).then((blob) => {
       if (cancelled) return;
       imageUrl = URL.createObjectURL(blob);
       setImageState({ code, url: imageUrl, loading: false });
@@ -475,7 +483,7 @@ function DriverDetailView({ editing = false }) {
       cancelled = true;
       if (imageUrl) URL.revokeObjectURL(imageUrl);
     };
-  }, [code, profileImageReference]);
+  }, [code, config.id, profileImageReference]);
 
   useEffect(() => () => {
     if (viewerUrl.current) URL.revokeObjectURL(viewerUrl.current);
@@ -501,21 +509,22 @@ function DriverDetailView({ editing = false }) {
     try {
       const freshProfile = await refreshPermissions();
       if (!isMountedRef.current || activeCode.current !== code || documentRequest.current !== requestId) return;
-      if (!canReadDriverInformation(freshProfile) || !canReadSensitiveDriverInformation(freshProfile)) {
+      if (!canReadRegistry(freshProfile) || !canReadSensitiveDriverInformation(freshProfile)) {
         setPermissionsVerified(false);
         return;
       }
       verified = true;
       profileRevision = getProfileRevision();
       const blob = type === 'health'
-        ? await getDriverHealthCheckDocument(currentDriver.HEALTHCHECKUP_NAME)
+        ? await getDriverHealthCheckDocument(currentDriver.HEALTHCHECKUP_NAME, config.id)
         : await getDriverEmployeeDocument(
           {
             criminalrecord: currentDriver.CRIMINALRECORD_NAME,
             drivinglicense: currentDriver.DRIVINGLICENSE_NAME,
             idcard: currentDriver.IDCARD_NAME
           }[type],
-          type
+          type,
+          config.id
         );
       if (
         !isMountedRef.current || documentRequest.current !== requestId || activeCode.current !== code
@@ -570,11 +579,11 @@ function DriverDetailView({ editing = false }) {
     setViewer({ url: '', mimeType: '', title: '' });
   };
 
-  const handleBack = () => history.push('/app/master-data/drivers');
+  const handleBack = () => history.push(config.basePath);
 
   if (loading) {
     return (
-      <Page className={classes.root} title="รายละเอียดพนักงานขับรถ">
+      <Page className={classes.root} title={`รายละเอียด${config.title.replace(/^ข้อมูล/, '')}`}>
         <Container maxWidth="xl">
           <Box display="flex" justifyContent="center" py={8}><CircularProgress /></Box>
         </Container>
@@ -594,7 +603,7 @@ function DriverDetailView({ editing = false }) {
 
   if (errorMessage || !driver) {
     return (
-      <Page className={classes.root} title="รายละเอียดพนักงานขับรถ">
+      <Page className={classes.root} title={`รายละเอียด${config.title.replace(/^ข้อมูล/, '')}`}>
         <Container maxWidth="xl">
           <Button
             startIcon={<BackIcon size={16} />}
@@ -603,7 +612,7 @@ function DriverDetailView({ editing = false }) {
           >
             กลับหน้ารายชื่อ
           </Button>
-          <Alert severity="error">{errorMessage || 'ไม่พบข้อมูลพนักงานขับรถ'}</Alert>
+          <Alert severity="error">{errorMessage || `ไม่พบ${config.title}`}</Alert>
         </Container>
       </Page>
     );
@@ -641,12 +650,13 @@ function DriverDetailView({ editing = false }) {
     </TableRow>
   ));
 
-  const detailPath = `/app/master-data/drivers/${encodeURIComponent(code)}`;
-  const mayEdit = canReadSensitive && user.permissions.includes('driver.update');
+  const detailPath = `${config.basePath}/${encodeURIComponent(code)}`;
+  // The company employee registry is read-only.
+  const mayEdit = !isEmployee && canReadSensitive && user.permissions.includes('driver.update');
   const mayResign = false;
   if (editing && !mayEdit) return <Alert severity="error">ไม่มีสิทธิ์แก้ไขข้อมูลพนักงานขับรถ</Alert>;
   return (
-    <Page className={classes.root} title={`รายละเอียดพนักงานขับรถ - ${fullNameTh}`}>
+    <Page className={classes.root} title={`รายละเอียด${config.title.replace(/^ข้อมูล/, '')} - ${fullNameTh}`}>
       <Container maxWidth="xl">
         <Box className={classes.breadcrumb}>
           <Button
@@ -654,7 +664,7 @@ function DriverDetailView({ editing = false }) {
             startIcon={<BackIcon size={16} />}
             onClick={handleBack}
           >
-            ทะเบียนพนักงานขับรถ
+            {isEmployee ? config.title : 'ทะเบียนพนักงานขับรถ'}
           </Button>
           <ChevronRightIcon fontSize="small" color="disabled" />
           <Typography className={classes.breadcrumbCurrent} variant="body2">
@@ -669,7 +679,7 @@ function DriverDetailView({ editing = false }) {
           <CardHeader
             className={classes.profileCardHeader}
             avatar={<AssignmentIndOutlinedIcon color="primary" />}
-            title={editing ? 'แก้ไขข้อมูลพนักงานขับรถ' : 'ข้อมูลพนักงานขับรถ'}
+            title={editing ? 'แก้ไขข้อมูลพนักงานขับรถ' : config.title}
             action={!editing && (mayEdit || mayResign) && (
               <Box display="flex" flexWrap="wrap">
                 {mayEdit && <Button variant="contained" color="primary" onClick={() => history.push(`${detailPath}/edit`)}>แก้ไขข้อมูล</Button>}
@@ -728,7 +738,8 @@ function DriverDetailView({ editing = false }) {
                 </Grid>
               </Box>
             </Box>
-            <Divider />
+            {!isEmployee && <Divider />}
+            {!isEmployee && (
             <Box className={classes.profileFooter}>
               <Box className={classes.profileCustomer}>
                 <Box className={classes.profileCustomerIcon}>
@@ -745,6 +756,7 @@ function DriverDetailView({ editing = false }) {
                 </Box>
               </Box>
             </Box>
+            )}
           </CardContent>
         </Card>
 
@@ -853,6 +865,7 @@ function DriverDetailView({ editing = false }) {
               </Card>
             </Grid>
 
+            {!isEmployee && (
             <Grid item xs={12}>
               <Card className={classes.card}>
                 <CardHeader
@@ -934,6 +947,7 @@ function DriverDetailView({ editing = false }) {
                 </CardContent>
               </Card>
             </Grid>
+            )}
           </Grid>
         </Box>
 
@@ -951,7 +965,10 @@ function DriverDetailView({ editing = false }) {
   );
 }
 
-DriverDetailView.propTypes = { editing: PropTypes.bool };
+DriverDetailView.propTypes = {
+  editing: PropTypes.bool,
+  registry: PropTypes.oneOf(['driver', 'employee'])
+};
 
 export function DriverEditView() {
   return <DriverDetailView editing />;

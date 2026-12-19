@@ -1,4 +1,6 @@
 export const DRIVER_READ_PERMISSION = 'driver.read';
+export const EMPLOYEE_READ_PERMISSION = 'employee.read';
+export const VEHICLE_INSPECTION_READ_PERMISSION = 'vehicle_inspection.read';
 export const DRIVER_EXPORT_PERMISSION = 'driver.export';
 export const DRIVER_SENSITIVE_READ_PERMISSION = 'driver.sensitive.read';
 export const DRIVER_BANK_READ_PERMISSION = 'driver.bank.read';
@@ -14,6 +16,15 @@ export const canReadDriverInformation = (user) => (
   hasPermission(user && user.permissions, DRIVER_READ_PERMISSION)
 );
 
+// Company employee registry: Admin, AdminHR, AdminIT and Managing Director (Backend policy).
+export const canReadEmployeeInformation = (user) => (
+  hasPermission(user && user.permissions, EMPLOYEE_READ_PERMISSION)
+);
+
+// Default check of VehiclePermissionGuard, shared with the employee guard.
+export const canReadVehicleInspection = (user) => (
+  hasPermission(user && user.permissions, VEHICLE_INSPECTION_READ_PERMISSION)
+);
 export const canExportDriverInformation = (user) => (
   hasPermission(user && user.permissions, DRIVER_EXPORT_PERMISSION)
 );

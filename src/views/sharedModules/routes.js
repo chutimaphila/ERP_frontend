@@ -4,7 +4,9 @@ import { sharedModuleItems } from 'src/config/navigation/sharedModules';
 const ModulePlaceholderPage = lazy(() => import('./ModulePlaceholderPage'));
 
 const sharedModuleRoutes = sharedModuleItems
-  .filter((module) => !['driver-information', 'vehicle-information'].includes(module.id))
+  .filter((module) => ![
+    'employee-information', 'driver-information', 'vehicle-information'
+  ].includes(module.id))
   .map((module) => ({
     exact: true,
     path: module.path,
