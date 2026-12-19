@@ -493,6 +493,10 @@ function DriverListView({ registry: registryId }) {
               onView={(record) => history.push(`${registry.basePath}/${encodeURIComponent(record.CODE)}`)}
               onEdit={(record) => history.push(`${registry.basePath}/${encodeURIComponent(record.CODE)}/edit`)}
               onDelete={setResigning}
+              refreshPermissions={refreshPermissions}
+              onRfidSaved={(code, rfid) => setDrivers((list) => list.map((item) => (
+                item.CODE === code ? { ...item, RFID: rfid } : item
+              )))}
             />
           )}
         </Box>

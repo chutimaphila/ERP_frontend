@@ -225,6 +225,8 @@ function Results({
   onView,
   onEdit,
   onDelete,
+  refreshPermissions,
+  onRfidSaved,
   ...rest
 }) {
   const classes = useStyles();
@@ -293,14 +295,15 @@ function Results({
 
   const renderRfid = (driver) => {
     const rfid = String(driver.RFID || '').trim();
+    const emptyHint = canEdit ? 'เพิ่ม RFID' : 'ไม่มี RFID ในระบบ';
     return (
-      <Tooltip title={rfid ? `RFID ${rfid}` : 'ไม่มี RFID ในระบบ'}>
+      <Tooltip title={rfid ? `RFID ${rfid}` : emptyHint}>
         <span>
           <IconButton
             size="small"
             color="primary"
-            aria-label={rfid ? `RFID ${rfid}` : `ไม่มี RFID ${driver.EMPLOYEE_CODE}`}
-            disabled={!rfid}
+            aria-label={rfid ? `RFID ${rfid}` : `${canEdit ? 'เพิ่ม' : 'ไม่มี'} RFID ${driver.EMPLOYEE_CODE}`}
+            disabled={!rfid && !canEdit}
             onClick={() => setRfidDriver(driver)}
           >
             <FingerprintOutlinedIcon />
@@ -705,7 +708,17 @@ function Results({
 
       {canReadSensitive && <DriverQrDialog code={qrCode} onClose={() => setQrCode(null)} />}
       {canReadSensitive && (
-        <DriverRfidDialog driver={rfidDriver} onClose={() => setRfidDriver(null)} />
+        <DriverRfidDialog
+          driver={rfidDriver}
+          registry={config.id}
+          canEdit={canEdit}
+          refreshPermissions={refreshPermissions}
+          onClose={() => setRfidDriver(null)}
+          onSaved={(code, rfid) => {
+            setRfidDriver(null);
+            onRfidSaved(code, rfid);
+          }}
+        />
       )}
       <RecordActionMenu
         position={menu && menu.position}
@@ -744,7 +757,9 @@ Results.propTypes = {
   canDelete: PropTypes.bool,
   onView: PropTypes.func,
   onEdit: PropTypes.func,
-  onDelete: PropTypes.func
+  onDelete: PropTypes.func,
+  refreshPermissions: PropTypes.func,
+  onRfidSaved: PropTypes.func
 };
 
 export default Results;
