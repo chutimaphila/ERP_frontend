@@ -159,7 +159,7 @@ export function VehicleForm({ creating = false }) {
   const { actualUser, profileReady } = useNavigationPreview();
   const canEdit = profileReady && hasPermission(actualUser && actualUser.permissions,
     creating ? 'vehicle.create' : 'vehicle.update')
-    && (creating ? actualUser.role === 'AdminIT' : hasPermission(actualUser.permissions, 'vehicle.read'));
+    && (creating || hasPermission(actualUser.permissions, 'vehicle.read'));
   const [files, setFiles] = useState({});
   const [vehicle, setVehicle] = useState(null);
   const [values, setValues] = useState({});
