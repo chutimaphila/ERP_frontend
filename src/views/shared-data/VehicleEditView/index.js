@@ -25,6 +25,7 @@ import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import {
   createVehicle, fetchVehicleDetail, fetchVehicleCustomers, fetchVehicleFilters, fetchVehicleTypes, updateVehicle
 } from 'src/services/vehicleService';
+import DocumentUploadButton from 'src/components/DocumentUploadButton';
 import { fetchDrivers } from 'src/services/driverService';
 import { hasPermission } from 'src/utils/permissions';
 
@@ -286,6 +287,10 @@ export function VehicleForm({ creating = false }) {
     });
     return changes;
   }, [values, vehicle]);
+
+  const markDocumentUploaded = (type) => setVehicle((current) => ({
+    ...current, DOCUMENTS: { ...(current.DOCUMENTS || {}), [type]: true }
+  }));
 
   const save = async (event) => {
     event.preventDefault();
@@ -566,6 +571,16 @@ export function VehicleForm({ creating = false }) {
                                 onClick={() => setFiles((current) => ({ ...current, [section.document]: null }))}>
                                 ยกเลิกไฟล์
                               </Button>
+                            )}
+                            {!creating && (
+                              <DocumentUploadButton
+                                registry="vehicle"
+                                locator={vehicle.ID}
+                                type={section.document}
+                                hasFile={Boolean(available)}
+                                getCsrfToken={async () => actualUser && actualUser.csrfToken}
+                                onUploaded={markDocumentUploaded}
+                              />
                             )}
                             {available && (
                               <Button
