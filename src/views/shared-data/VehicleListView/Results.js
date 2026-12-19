@@ -186,10 +186,10 @@ function VehicleResults({
   const columnWidths = canViewDocuments
     ? [['select', '60px'], ['company', '200px'], ['driver', '180px'], ['plate', '230px'],
       ['owner', '240px'], ['tax', '140px'], ['act', '140px'], ['insurance', '140px'],
-      ['updated', '110px'], ...VEHICLE_DOCUMENT_COLUMNS.map(({ type }) => [`document-${type}`, '100px']),
-      ['actions', '96px']]
-    : [['select', '4%'], ['company', '13%'], ['driver', '12%'], ['plate', '15%'], ['owner', '16%'],
-      ['tax', '9%'], ['act', '9%'], ['insurance', '9%'], ['updated', '7%'], ['actions', '6%']];
+      ...VEHICLE_DOCUMENT_COLUMNS.map(({ type }) => [`document-${type}`, '100px']),
+      ['actions', '120px'], ['updated', '110px']]
+    : [['select', '4%'], ['company', '13%'], ['driver', '12%'], ['plate', '15%'], ['owner', '15%'],
+      ['tax', '9%'], ['act', '9%'], ['insurance', '9%'], ['actions', '7%'], ['updated', '7%']];
   const tableMinWidth = canViewDocuments
     ? columnWidths.reduce((sum, [, width]) => sum + parseInt(width, 10), 0)
     : undefined;
@@ -292,14 +292,14 @@ function VehicleResults({
                   <br />
                   ประกัน
                 </TableCell>
-                <TableCell className={classes.updatedCell}>อัปเดตล่าสุด</TableCell>
                 {documentColumns.map((column) => (
                   <TableCell key={column.type} align="center">
                     <span className={classes.documentHeaderLine}>เอกสาร</span>
                     <span className={classes.documentHeaderLine}>{column.label}</span>
                   </TableCell>
                 ))}
-                <TableCell align="right">จัดการ</TableCell>
+                <TableCell align="center">แก้ไข / รายละเอียด</TableCell>
+                <TableCell className={classes.updatedCell}>อัปเดตล่าสุด</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -344,15 +344,15 @@ function VehicleResults({
                   <TableCell className={classes.expiryCell}>
                     <ExpiryBadge status={evaluateExpiryDate(vehicle.INRC_EXP_DATE)} />
                   </TableCell>
-                  <TableCell className={classes.updatedCell}>
-                    <UpdatedAt value={vehicle.UDATE} />
-                  </TableCell>
                   {documentColumns.map((column) => (
                     <TableCell key={column.type} align="center">
                       {renderDocumentButton(vehicle, column)}
                     </TableCell>
                   ))}
-                  <TableCell align="right" className={classes.actions}>{renderActions(vehicle)}</TableCell>
+                  <TableCell align="center" className={classes.actions}>{renderActions(vehicle)}</TableCell>
+                  <TableCell className={classes.updatedCell}>
+                    <UpdatedAt value={vehicle.UDATE} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

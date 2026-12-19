@@ -133,6 +133,7 @@ describe('Vehicle Information results', () => {
       'เบอร์รถ /บริษัทที่วิ่งงาน', 'ชื่อ พขร.', 'ทะเบียนรถ / GPS', 'เจ้าของ / ประเภทรถ'
     ]);
     expect(headers).toContain('วันหมดอายุป้ายทะเบียนภาษี');
+    expect(headers.slice(-2)).toEqual(['แก้ไข / รายละเอียด', 'อัปเดตล่าสุด']);
     expect(container.textContent).toContain('VH-04');
     expect(container.textContent).toContain('AB 123');
     expect(container.textContent).toContain('Chonburi');
@@ -144,8 +145,8 @@ describe('Vehicle Information results', () => {
     expect(cells[2].textContent).toContain('Example Driver');
     expect(cells[3].textContent).toContain('GPS: -');
     expect(cells[4].textContent).toContain('Example Owner');
-    expect(cells[8].textContent).toContain('01/12/2026');
-    expect(cells[8].textContent).toContain('10:20:00');
+    expect(cells[9].textContent).toContain('01/12/2026');
+    expect(cells[9].textContent).toContain('10:20:00');
     expect(container.textContent).not.toContain('Read API');
     expect(container.textContent).not.toContain('RAW_CUSTOMER_CODE_MUST_NOT_RENDER');
     expect(container.querySelector('tbody tr').textContent).toContain('-');
@@ -220,8 +221,11 @@ describe('Vehicle Information results', () => {
     const headers = Array.from(container.querySelectorAll('thead tr:first-child td')).map((cell) => cell.textContent.trim());
     expect(headers).toHaveLength(14);
     // Columns keep a readable width; the wrapper scrolls sideways instead.
-    expect(container.querySelector('table').style.minWidth).toBe('1936px');
-    expect(headers.slice(9, 13)).toEqual(['เอกสารทะเบียนรถ', 'เอกสารประกันภัย', 'เอกสารพ.ร.บ.', 'เอกสารภาษี']);
+    expect(container.querySelector('table').style.minWidth).toBe('1960px');
+    expect(headers.slice(8)).toEqual([
+      'เอกสารทะเบียนรถ', 'เอกสารประกันภัย', 'เอกสารพ.ร.บ.', 'เอกสารภาษี',
+      'แก้ไข / รายละเอียด', 'อัปเดตล่าสุด'
+    ]);
     // Table cells and mobile card rows each render one button per document.
     expect(container.querySelectorAll('[aria-label="ดูเอกสารทะเบียนรถ VH-04"]')).toHaveLength(2);
     const missing = container.querySelector('[aria-label="ไม่มีเอกสารประกันภัยในระบบ VH-04"]');
