@@ -30,7 +30,7 @@ import { Download as DownloadIcon, Eye as EyeIcon } from 'react-feather';
 import { ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import RecordActionMenu, {
-  isInteractiveClick, menuPosition, recordActionHint
+  CursorTooltip, isInteractiveClick, menuPosition, recordActionHint, TooltipText
 } from 'src/components/RecordActionMenu';
 import { buildFullName } from '../../../services/driverService';
 import DriverPhoto from './DriverPhoto';
@@ -297,7 +297,7 @@ function Results({
     const rfid = String(driver.RFID || '').trim();
     const emptyHint = canEdit ? 'เพิ่ม RFID' : 'ไม่มี RFID ในระบบ';
     return (
-      <Tooltip title={rfid ? `RFID ${rfid}` : emptyHint}>
+      <Tooltip title={<TooltipText>{rfid ? `RFID ${rfid}` : emptyHint}</TooltipText>}>
         <span>
           <IconButton
             size="small"
@@ -453,7 +453,7 @@ function Results({
                   const vehicles = Array.isArray(driver.vehicles) ? driver.vehicles : [];
 
                   return (
-                    <Tooltip title={rowHint} placement="top-start" enterDelay={400} key={driver.CODE}>
+                    <CursorTooltip title={rowHint} key={driver.CODE}>
                       <TableRow
                         hover
                         selected={isSelected}
@@ -551,7 +551,7 @@ function Results({
                           </Typography>
                         </TableCell>
                       </TableRow>
-                    </Tooltip>
+                    </CursorTooltip>
                   );
                 })
               )}
