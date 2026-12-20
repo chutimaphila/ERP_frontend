@@ -11,8 +11,8 @@ describe('Department Modules navigation configuration', () => {
       'SAFETY',
       'MANAGING DIRECTOR'
     ]);
-    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 5, 4, 1, 3]);
-    expect(departmentModuleItems).toHaveLength(14);
+    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 4, 4, 1, 3]);
+    expect(departmentModuleItems).toHaveLength(13);
     expect(departmentModuleItems.find(({ id }) => id === 'trip-summary')).toMatchObject({
       title: 'สรุปเที่ยววิ่ง',
       path: '/app/operation-control/summary',

@@ -37,15 +37,18 @@ export default function resolveVisibleMenus(
   { profileLoading = false } = {}
 ) {
   // Items shown by permission alone, even when the user's role has no menu section.
+  // Operation only acknowledges plan notices (notification menu); it skips Maintenance pages.
+  const maintenanceViewer = canReadVehicleInspection(user)
+    && (canWriteVehicleInspection(user) || !canAcknowledgeVehicleInspection(user));
   const permissionGated = {
     'employee-information': !profileLoading && canReadEmployeeInformation(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
     'conduct-score': !profileLoading && canReadConduct(user),
     'op-access': !profileLoading && canManageOpAccess(user),
-    'vehicle-inspection': !profileLoading && canReadVehicleInspection(user),
-    'vehicle-inspection-history': !profileLoading && canReadVehicleInspection(user),
-    'vehicle-inspection-corrections': !profileLoading && canReadVehicleInspection(user),
+    'vehicle-inspection': !profileLoading && maintenanceViewer,
+    'vehicle-inspection-history': !profileLoading && maintenanceViewer,
+    'vehicle-inspection-corrections': !profileLoading && maintenanceViewer,
     'vehicle-inspection-registrations': !profileLoading
       && (canWriteVehicleInspection(user) || canReceiveVehicleRegistration(user)),
     'vehicle-inspection-plan-notice': !profileLoading && canAcknowledgeVehicleInspection(user),

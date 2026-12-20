@@ -132,8 +132,8 @@ function InspectionCorrectionsView() {
       today, roundTitle: round.title, formatDate: formatThaiInspectionDate
     });
     const picked = CORRECTION_EXPORT_COLUMNS.filter((column) => columns.includes(column.key));
-    const sheet = [picked.map((column) => column.label)]
-      .concat(rows.map((row) => picked.map((column) => row[column.key])));
+    const sheet = [['ลำดับ', ...picked.map((column) => column.label)]]
+      .concat(rows.map((row, index) => [index + 1, ...picked.map((column) => row[column.key])]));
     downloadWorkbook(await workbookBlob(sheet, 'รายการแก้ไข'), `รายการแก้ไข_${round.year}_ครั้งที่${round.roundNumber}.xlsx`);
   };
 

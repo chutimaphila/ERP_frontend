@@ -130,8 +130,8 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
 
-    expect(new Set(navigationPaths)).toHaveProperty('size', 19);
-    expect(navigationPaths).toHaveLength(38);
+    expect(new Set(navigationPaths)).toHaveProperty('size', 18);
+    expect(navigationPaths).toHaveLength(36);
     [
       'MASTER DATA', 'KPI MANAGEMENT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
@@ -216,7 +216,7 @@ describe('ERP navigation rendering', () => {
   it('matches each supported preview role to its configured menu count', () => {
     const expectedMenuCounts = {
       Account: 3,
-      Operation: 5,
+      Operation: 4,
       Marketing: 3,
       Maintenance: 3,
       Admin: 3,
@@ -225,7 +225,7 @@ describe('ERP navigation rendering', () => {
       Safety: 3,
       // a role preview carries no permissions, so permission-gated items
       // (vehicle inspection, employee information) stay hidden
-      AdminIT: 15
+      AdminIT: 14
     };
     useNavigationProfile.mockReturnValue({
       user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },

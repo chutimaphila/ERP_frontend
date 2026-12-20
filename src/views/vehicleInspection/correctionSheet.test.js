@@ -3,7 +3,7 @@ import {
   buildCorrectionSheets, findingsText
 } from './correctionSheet';
 import { drawF003, drawF008 } from './inspectionPdf';
-import { companyLabel } from './historyUtils';
+import { companyLabel, historyExportRows } from './historyUtils';
 import { sortAppointmentsForDayList } from './planUtils';
 
 /** Canvas stand-in that records the drawn text (jsdom has no canvas). */
@@ -120,6 +120,32 @@ describe('signatures', () => {
     const signed = { width: 300, height: 100 };
     drawF008(sheets, create, null, { checker: signed, approver: signed });
     expect(images).toHaveLength(2);
+  });
+});
+
+describe('historyExportRows', () => {
+  it('gives one row per vehicle with the result and the dates that apply', () => {
+    const rows = historyExportRows([
+      entry({ id: 1 }),
+      entry({
+        id: 2,
+        status: 'PENDING_CORRECTION',
+        reinspectionDate: '2026-12-20',
+        failedItems: [{ itemNo: 3, description: 'ไม่เย็น' }]
+      }),
+      entry({
+        id: 3,
+        status: 'PENDING_CORRECTION',
+        failedItems: [{ itemNo: 3, description: '' }],
+        latestCorrection: { status: 'PASSED', inspectionDate: '2026-12-09' }
+      })
+    ], { roundTitle: 'รอบ 1', formatDate: (value) => `d:${value}` });
+    expect(rows.map((row) => row.result)).toEqual(['ผ่าน', 'ไม่ผ่าน (รอแก้ไข)', 'แก้ไขแล้ว']);
+    expect(rows[0]).toMatchObject({
+      findings: '', dueDate: '', fixedOn: '', company: 'Factory A'
+    });
+    expect(rows[1]).toMatchObject({ findings: 'ระบบแอร์ (ไม่เย็น)', dueDate: 'd:2026-12-20' });
+    expect(rows[2]).toMatchObject({ dueDate: '', fixedOn: 'd:2026-12-09' });
   });
 });
 

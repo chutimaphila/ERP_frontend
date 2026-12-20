@@ -9,7 +9,6 @@ import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined'
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutlined';
 import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined';
-import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import ReportProblemOutlinedIcon from '@material-ui/icons/ReportProblemOutlined';
 import StarBorderOutlinedIcon from '@material-ui/icons/StarBorderOutlined';
 
@@ -41,12 +40,6 @@ const departmentModuleSections = [
         title: 'จัดการเที่ยววิ่ง',
         path: '/app/operation-control/trips',
         icon: DirectionsBusOutlinedIcon
-      },
-      {
-        id: 'driver-status',
-        title: 'จัดการพนักงานขับรถ',
-        path: '/app/operation-control/driver-status',
-        icon: PersonOutlineOutlinedIcon
       },
       {
         id: 'trip-summary',

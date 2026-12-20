@@ -1,3 +1,5 @@
+import { findingsText } from './correctionSheet';
+
 export const OUTCOMES = [
   { value: 'passed', label: 'ผ่าน' },
   { value: 'pending', label: 'ไม่ผ่าน (รอแก้ไข)' },
@@ -60,4 +62,37 @@ export function roundCards(rounds, factoryEntries) {
 export function companyLabel(shortName, fullName, code) {
   const names = [...new Set([shortName, fullName].filter(Boolean))];
   return names.join(' · ') || code || 'ไม่ระบุบริษัท';
+}
+
+/** The Excel columns of the history export (ReportColumnDialog shape). */
+export const HISTORY_EXPORT_COLUMNS = [
+  ['plate', 'ทะเบียน', 'ข้อมูลรถ'], ['vehicleCode', 'เบอร์รถ', 'ข้อมูลรถ'],
+  ['formType', 'ประเภทรถ', 'ข้อมูลรถ'], ['company', 'บริษัทที่วิ่งงาน', 'ข้อมูลรถ'],
+  ['round', 'รอบการตรวจ', 'ผลการตรวจ'], ['inspectedOn', 'วันที่ตรวจ', 'ผลการตรวจ'],
+  ['inspector', 'ผู้ตรวจ', 'ผลการตรวจ'], ['result', 'ผลตรวจ', 'ผลการตรวจ'],
+  ['findings', 'รายการที่ต้องแก้ไข', 'การแก้ไข'], ['dueDate', 'วันนัดตรวจใหม่', 'การแก้ไข'],
+  ['fixedOn', 'วันที่แก้ไขแล้ว', 'การแก้ไข']
+].map(([key, label, group]) => ({
+  key, label, group, defaultChecked: true
+}));
+
+/** One row per first inspection (findings=1); formatDate turns YYYY-MM-DD into display text. */
+export function historyExportRows(entries, { roundTitle, formatDate }) {
+  return entries.map((entry) => {
+    const result = entryOutcome(entry);
+    const fixedBy = result === 'fixed' ? entry.latestCorrection : null;
+    return {
+      plate: entry.registrationPlate,
+      vehicleCode: entry.vehicleCode || '',
+      formType: entry.formType,
+      company: companyLabel(entry.customerShortName, entry.customerFactory, entry.customerCode),
+      round: roundTitle,
+      inspectedOn: formatDate(entry.inspectionDate),
+      inspector: entry.recordedBy || '',
+      result: OUTCOMES.find((item) => item.value === result).label,
+      findings: result === 'passed' ? '' : findingsText(entry),
+      dueDate: result === 'pending' && entry.reinspectionDate ? formatDate(entry.reinspectionDate) : '',
+      fixedOn: fixedBy ? formatDate(fixedBy.inspectionDate) : ''
+    };
+  });
 }

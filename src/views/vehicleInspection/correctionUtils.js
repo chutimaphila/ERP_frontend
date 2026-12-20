@@ -137,7 +137,7 @@ export function correctionProblems(latest, answers, reinspectionDate, today) {
 /** The Excel columns of the correction export (ReportColumnDialog shape). */
 export const CORRECTION_EXPORT_COLUMNS = [
   ['plate', 'ทะเบียน', 'ข้อมูลรถ'], ['vehicleCode', 'เบอร์รถ', 'ข้อมูลรถ'], ['formType', 'ประเภทรถ', 'ข้อมูลรถ'],
-  ['factory', 'โรงงาน', 'ข้อมูลรถ'], ['round', 'รอบการตรวจ', 'ข้อมูลรถ'],
+  ['factory', 'บริษัทที่วิ่งงาน', 'ข้อมูลรถ'], ['round', 'รอบการตรวจ', 'ข้อมูลรถ'],
   ['item', 'รายการ', 'รายการแก้ไข'], ['problem', 'ปัญหาที่พบ', 'รายการแก้ไข'], ['inspectedOn', 'วันที่ตรวจพบ', 'รายการแก้ไข'],
   ['inspector', 'ผู้ตรวจ', 'รายการแก้ไข'], ['status', 'สถานะ', 'การแก้ไข'], ['dueDate', 'วันนัดตรวจ', 'การแก้ไข'],
   ['fixedOn', 'วันที่แก้ไขแล้ว', 'การแก้ไข'], ['reinspector', 'ผู้ตรวจซ้ำ', 'การแก้ไข'], ['attempts', 'จำนวนครั้งที่ตรวจซ้ำ', 'การแก้ไข']

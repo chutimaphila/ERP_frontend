@@ -1,5 +1,3 @@
-import ExcelJS from 'exceljs';
-import { XLSX_MIME } from 'src/utils/xlsxExport';
 import { INSPECTION_CHECKLIST_ITEMS } from './inspectionChecklist';
 import { THAI_MONTH_NAMES, formatThaiInspectionDate } from './vehicleInspectionDateUtils';
 import { VEHICLE_GROUP_LABELS } from './planUtils';
@@ -63,34 +61,4 @@ export function buildCorrectionSheets(entries, round, vehicleGroup) {
       };
     })
     .sort((a, b) => a.date.localeCompare(b.date) || a.factory.localeCompare(b.factory, 'th'));
-}
-
-/** One worksheet per F-MA-008 sheet; header lines, then the table. */
-export async function correctionWorkbookBlob(sheets) {
-  const workbook = new ExcelJS.Workbook();
-  const used = new Set();
-  sheets.forEach((sheet) => {
-    let name = `${sheet.date} ${sheet.factory}`.replace(/[\\/?*[\]:]/g, ' ').slice(0, 28);
-    while (used.has(name)) name = `${name.slice(0, 26)}_${used.size}`;
-    used.add(name);
-    const ws = workbook.addWorksheet(name);
-    ws.addRow([sheet.title]).font = { bold: true, size: 14 };
-    ws.addRow([`ตรวจประจำเดือน ${sheet.monthText}`, '', '', '', `ครั้งที่ ${sheet.roundNumber}`]);
-    ws.addRow([`วันที่เข้าตรวจ ${sheet.dateText}`, '', '', '', `โรงงาน ${sheet.factory}`]);
-    const header = ws.addRow(['ลำดับที่', 'ทะเบียน', 'No.', ...FORM_TYPES, 'ผ่าน', 'ไม่ผ่าน', 'รายการที่ต้องแก้ไข', 'กำหนดเข้าตรวจใหม่']);
-    header.font = { bold: true };
-    sheet.rows.forEach((row) => {
-      ws.addRow([
-        row.no, row.plate, row.vehicleCode, ...FORM_TYPES.map((type) => (row.formType === type ? '/' : '')),
-        row.passed ? '/' : '', row.passed ? '' : '/',
-        row.fixed ? `${row.findings} (แก้ไขแล้ว)` : row.findings, row.reinspectionDate
-      ]);
-    });
-    [8, 14, 10, 8, 9, 8, 7, 8, 60, 18].forEach((width, index) => {
-      ws.getColumn(index + 1).width = width;
-    });
-    ws.getColumn(9).alignment = { wrapText: true, vertical: 'top' };
-  });
-  const buffer = await workbook.xlsx.writeBuffer();
-  return new Blob([buffer], { type: XLSX_MIME });
 }

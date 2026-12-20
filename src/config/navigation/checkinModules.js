@@ -1,6 +1,6 @@
 import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 
-// Employee check-in: open to every role holding checkin.use (gated in resolveVisibleMenus).
+// Employee check-in: Admin, AdminHR and AdminIT hold checkin.use (gated in resolveVisibleMenus).
 const checkinModuleSections = [
   {
     id: 'checkin',

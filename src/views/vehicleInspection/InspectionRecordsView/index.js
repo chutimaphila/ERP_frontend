@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useHistory } from 'react-router-dom';
 import {
   Box, Button, Card, CardActionArea, CardContent, CircularProgress, Container, Dialog,
+  MenuItem,
   DialogActions, DialogContent, DialogTitle, Grid, InputAdornment, LinearProgress, TextField,
   Typography, makeStyles
 } from '@material-ui/core';
@@ -15,6 +16,7 @@ import { fetchBookingCustomers } from 'src/services/vehicleService';
 import { searchInspections } from 'src/services/vehicleInspectionRecordService';
 import { listInspectionRounds } from '../inspectionRoundService';
 import { factoryCards, roundCards } from '../historyUtils';
+import { THAI_MONTH_NAMES } from '../vehicleInspectionDateUtils';
 import usePageStyles from '../pageStyles';
 
 const useStyles = makeStyles((theme) => ({
@@ -65,6 +67,8 @@ function RoundPickerDialog({
   const history = useHistory();
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [year, setYear] = useState('');
+  const [month, setMonth] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -73,6 +77,14 @@ function RoundPickerDialog({
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [card.code, rounds]);
+
+  // roundCards is newest first, so the latest round stays on top whatever is filtered
+  const years = [...new Set((items || []).map(({ round }) => round.year))];
+  const months = [...new Set((items || []).filter(({ round }) => !year || round.year === year)
+    .map(({ round }) => round.month))].sort((a, b) => a - b);
+  const shown = (items || []).filter(({ round }) => (!year || round.year === year)
+    && (!month || round.month === month));
+  const field = { fullWidth: true, variant: 'outlined', size: 'small' };
 
   const open = (id) => history.push(
     `/app/vehicle-inspection/history/factories/${encodeURIComponent(card.code)}/rounds/${id}`
@@ -89,7 +101,40 @@ function RoundPickerDialog({
         )}
         {failed && <Alert severity="error">โหลดรอบการตรวจไม่สำเร็จ กรุณาลองใหม่</Alert>}
         {items && items.length === 0 && <Alert severity="info">ยังไม่มีรอบตรวจ</Alert>}
-        {(items || []).map(({ round, summary }) => (
+        {items && items.length > 0 && (
+          <Grid container spacing={1} className={classes.round}>
+            <Grid item xs={6}>
+              <TextField
+                {...field}
+                select
+                label="ปี"
+                value={year}
+                onChange={(event) => { setYear(event.target.value); setMonth(''); }}
+              >
+                <MenuItem value="">ทุกปี</MenuItem>
+                {years.map((value) => <MenuItem key={value} value={value}>{value}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid item xs={6}>
+              <TextField
+                {...field}
+                select
+                label="เดือน"
+                value={month}
+                onChange={(event) => setMonth(event.target.value)}
+              >
+                <MenuItem value="">ทุกเดือน</MenuItem>
+                {months.map((value) => (
+                  <MenuItem key={value} value={value}>{THAI_MONTH_NAMES[value - 1]}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+          </Grid>
+        )}
+        {items && items.length > 0 && shown.length === 0 && (
+          <Alert severity="info">ไม่พบรอบตรวจตามเดือนและปีที่เลือก</Alert>
+        )}
+        {shown.map(({ round, summary }) => (
           <Card variant="outlined" key={round.id} className={classes.round}>
             <CardActionArea onClick={() => open(round.id)}>
               <CardContent>

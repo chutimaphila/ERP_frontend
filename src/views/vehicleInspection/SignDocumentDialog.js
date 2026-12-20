@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
@@ -8,11 +8,21 @@ import { Alert } from '@material-ui/lab';
 import CloseIcon from '@material-ui/icons/Close';
 import DocumentScannerDialog from 'src/components/DocumentScanner/DocumentScannerDialog';
 import HandwrittenSignatureDialog from 'src/components/HandwrittenSignatureDialog';
+import useCurrentAppUser from 'src/auth/useCurrentAppUser';
+import {
+  canAcknowledgeVehicleInspection, canApproveVehicleRegistration, canWriteVehicleInspection
+} from 'src/utils/permissions';
 import { getUserSignature } from 'src/services/userSignatureService';
 import { DOCUMENTS, loadImage, savePdf } from './inspectionPdf';
 
 // same layout as the driver history document window (DriverHistoryDocumentDialog)
 const useStyles = makeStyles((theme) => ({
+  root: {
+    position: 'fixed',
+    width: 'auto',
+    height: 'auto',
+    zIndex: theme.zIndex.modal + 10
+  },
   paper: {
     width: '100%', maxWidth: '100%', height: '100%', maxHeight: '100%', margin: 0, borderRadius: 0
   },
@@ -86,7 +96,15 @@ function SignDocumentDialog({
   type, data, fileName, onClose
 }) {
   const classes = useStyles();
-  const { title, draw, slots } = DOCUMENTS[type];
+  const { title, draw, slots: allSlots } = DOCUMENTS[type];
+  const user = useCurrentAppUser();
+  // a person signs only their own box; the backend permissions decide which one that is
+  const maySign = {
+    checker: canWriteVehicleInspection(user),
+    acknowledger: canAcknowledgeVehicleInspection(user),
+    approver: canApproveVehicleRegistration(user)
+  };
+  const slots = allSlots.filter((slot) => maySign[slot.key]);
   const [signatures, setSignatures] = useState({});
   const [signing, setSigning] = useState('');
   const [scanning, setScanning] = useState('');
@@ -95,7 +113,24 @@ function SignDocumentDialog({
   const [logo, setLogo] = useState(undefined);
   const [pages, setPages] = useState(null);
   const [error, setError] = useState('');
+  const [bounds, setBounds] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  // keep the window inside the page content, beside the sidebar, like the driver history window
+  useLayoutEffect(() => {
+    const main = document.querySelector('[data-dashboard-main-content]');
+    if (!main) return undefined;
+    const update = () => {
+      const rect = main.getBoundingClientRect();
+      setBounds({
+        left: Math.max(0, rect.left),
+        right: Math.max(0, window.innerWidth - rect.right)
+      });
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -151,7 +186,10 @@ function SignDocumentDialog({
       open
       onClose={onClose}
       maxWidth={false}
-      classes={{ paper: classes.paper }}
+      style={{
+        top: 0, bottom: 0, left: 0, right: 0, ...bounds
+      }}
+      classes={{ root: classes.root, paper: classes.paper }}
       aria-labelledby="sign-document-title"
     >
       <DialogTitle id="sign-document-title" disableTypography>
@@ -200,6 +238,9 @@ function SignDocumentDialog({
               <Box mt={1}>
                 <Alert severity="info">{`เอกสารมี ${pages.length} หน้า ลายเซ็นจะใส่เหมือนกันทุกหน้า`}</Alert>
               </Box>
+            )}
+            {slots.length === 0 && (
+              <Box mt={1}><Alert severity="info">บัญชีนี้ไม่มีช่องลายเซ็นในเอกสารนี้</Alert></Box>
             )}
             {slots.map((slot) => {
               const image = signatures[slot.key];

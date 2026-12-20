@@ -12,7 +12,8 @@ import { formatThaiInspectionDate } from './vehicleInspectionDateUtils';
 const PAGE = {
   width: 794, height: 1123, margin: 38, scale: 2
 };
-const FONT = '"Sarabun", "Leelawadee UI", "Noto Sans Thai", "Thonburi", Tahoma, sans-serif';
+const FONT = '"Sarabun", "Leelawadee UI", "Noto Sans Thai", "Sukhumvit Set", "Thonburi", '
+  + 'Tahoma, sans-serif';
 const LINE = 14;
 const BOTTOM = PAGE.height - PAGE.margin;
 
@@ -81,6 +82,16 @@ function createDocument(createCanvas) {
     font(cell.size, cell.bold);
     return wrap(ctx, cell.text, width - 8);
   };
+  // fonts differ in width between devices: shrink text until it fits the box
+  const fitSize = (cell, size, fits) => {
+    let fitted = size;
+    font(fitted, cell.bold);
+    while (fitted > 7 && !fits()) {
+      fitted -= 0.5;
+      font(fitted, cell.bold);
+    }
+    return fitted;
+  };
   const box = (x, y, width, height, cell = {}) => {
     if (cell.fill) {
       ctx.fillStyle = cell.fill;
@@ -88,18 +99,28 @@ function createDocument(createCanvas) {
     }
     ctx.strokeRect(x, y, width, height);
     if (cell.vertical) {
+      const size = fitSize(
+        cell, cell.size || 10, () => ctx.measureText(cell.text).width <= height - 6
+      );
       ctx.save();
       ctx.translate(x + width / 2, y + height / 2);
       ctx.rotate(-Math.PI / 2);
-      text(cell.text, 0, 0, { size: cell.size || 10, align: 'center' });
+      text(cell.text, 0, 0, { size, align: 'center' });
       ctx.restore();
       return;
     }
-    const lines = cellLines(cell, width);
+    const base = cell.size || 11;
+    const size = fitSize(cell, base, () => {
+      const lineCount = wrap(ctx, cell.text, width - 8).length;
+      return lineCount * LINE + 6 <= height;
+    });
+    const lines = wrap(ctx, cell.text, width - 8);
     const align = cell.align || 'center';
     const anchor = align === 'left' ? x + 4 : x + width / 2;
     const top = y + (height - (lines.length - 1) * LINE) / 2;
-    lines.forEach((line, index) => text(line, anchor, top + index * LINE, { ...cell, align }));
+    lines.forEach((line, index) => {
+      text(line, anchor, top + index * LINE, { ...cell, size, align });
+    });
   };
   const rowHeight = (cells, widths, min) => Math.max(
     min, ...cells.map((cell, index) => cellLines(cell, widths[index]).length * LINE + 6)
@@ -200,16 +221,19 @@ export function drawF008(sheets, createCanvas, image, signatures = {}) {
       doc.row(cells, F008_WIDTHS, y, height);
       y += height;
     });
-    if (y + 130 > BOTTOM) y = f008Header(doc, sheet, image);
+    if (y + 150 > BOTTOM) y = f008Header(doc, sheet, image);
     const x = PAGE.width - PAGE.margin - 390 - 62;
+    // each row is as tall as its longest label, so a wider font never spills out of the box
+    let top = y + 16;
     [
-      { top: 16, height: 56, labels: ['', '', ''] },
-      { top: 72, height: 20, labels: ['ผู้ตรวจสอบ', 'ผู้รับทราบ', 'ผู้อนุมัติ'] },
-      { top: 92, height: 22, labels: ['Maintenance', 'OP', 'หัวหน้าแผนก Maintenance'] }
-    ].forEach(({ top, height, labels }) => {
-      labels.forEach((label, index) => {
-        doc.box(x + index * 130, y + top, 130, height, { text: label });
-      });
+      { min: 56, labels: ['', '', ''] },
+      { min: 20, labels: ['ผู้ตรวจสอบ', 'ผู้รับทราบ', 'ผู้อนุมัติ'] },
+      { min: 22, labels: ['Maintenance', 'OP', 'หัวหน้าแผนก Maintenance'] }
+    ].forEach(({ min, labels }) => {
+      const cells = labels.map((label) => ({ text: label }));
+      const height = doc.rowHeight(cells, [130, 130, 130], min);
+      cells.forEach((cell, index) => doc.box(x + index * 130, top, 130, height, cell));
+      top += height;
     });
     [signatures.checker, signatures.acknowledger, signatures.approver]
       .forEach((signed, index) => doc.signature(signed, x + index * 130 + 4, y + 18, 122, 52));

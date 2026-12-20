@@ -6,6 +6,9 @@ import { getUserSignature } from 'src/services/userSignatureService';
 import SignDocumentDialog from './SignDocumentDialog';
 import { savePdf } from './inspectionPdf';
 
+jest.mock('src/auth/useCurrentAppUser', () => () => ({
+  permissions: ['vehicle_inspection.write', 'vehicle_inspection.registration_approve']
+}));
 jest.mock('src/services/userSignatureService', () => ({ getUserSignature: jest.fn() }));
 jest.mock('src/components/HandwrittenSignatureDialog', () => () => null);
 jest.mock('src/components/DocumentScanner/DocumentScannerDialog', () => () => null);
