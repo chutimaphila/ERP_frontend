@@ -370,7 +370,7 @@ function VehicleDetailView() {
                   <Divider />
                   <CardContent>
                     <Grid container spacing={1}>
-                      <InfoField label="วันที่ตรวจสภาพรถ" value={formatDate(vehicle.VH_CHECKUP_DATE)} />
+                      <InfoField label="วันที่ตรวจสภาพก่อนต่อภาษี (ตรอ.)" value={formatDate(vehicle.VH_CHECKUP_DATE)} />
                       <InfoField label="วันหมดอายุภาษีรถ" value={<ExpiryBadge status={evaluateExpiryDate(vehicle.TAX_EXP_DATE)} />} />
                       <InfoField label="วันที่ยื่นชำระภาษี" value={formatDate(vehicle.TAX_PAY_DATE)} />
                       <InfoField label="เลขที่อ้างอิง" value={vehicle.TAX_REF_NO} />
@@ -404,7 +404,7 @@ function VehicleDetailView() {
                   <CardContent>
                     {vehicle.VH_MIDYEAR_CHECKUP_DATE ? (
                       <Grid container spacing={1}>
-                        <InfoField label="วันที่ตรวจสภาพ" value={formatDate(vehicle.VH_MIDYEAR_CHECKUP_DATE)} />
+                        <InfoField label="วันที่ตรวจสภาพกลางปี" value={formatDate(vehicle.VH_MIDYEAR_CHECKUP_DATE)} />
                       </Grid>
                     ) : (
                       <Typography color="textSecondary" align="center" variant="body2">
