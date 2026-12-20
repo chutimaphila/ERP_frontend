@@ -151,7 +151,7 @@ function InspectionDetailView() {
                   className={classes.action}
                   color="primary"
                   variant="contained"
-                  onClick={() => history.push(`/app/vehicle-inspection/history/${record.inspectionId}/correction`)}
+                  onClick={() => history.push(`/app/vehicle-inspection/corrections/${record.inspectionId}`)}
                 >
                   บันทึกรายการแก้ไข
                 </Button>

@@ -1,18 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import PropTypes from 'prop-types';
 import { useHistory, useParams } from 'react-router-dom';
 import { Box, Typography } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import InspectionWorkflowView from '../InspectionWorkflowView';
-import { loadInspectionDetail, toWorkflowVehicle } from '../inspectionHistoryService';
+import { loadInspectionDetail } from '../inspectionHistoryService';
 import useInspectionSession from '../useInspectionSession';
 
-/**
- * /history/:inspectionId/edit edits a saved entry; /history/:inspectionId/correction records a
- * correction entry for the same vehicle and round (linked to the round's first inspection).
- */
-function InspectionEntryEditView({ mode }) {
+/** /history/:inspectionId/edit edits a saved entry (CorrectionDialog records corrections). */
+function InspectionEntryEditView() {
   const history = useHistory();
   const { inspectionId } = useParams();
   const { canWrite } = useInspectionSession();
@@ -46,25 +42,13 @@ function InspectionEntryEditView({ mode }) {
   }
 
   const { round, entry } = state.detail;
-  if (mode === 'edit') {
-    return (
-      <InspectionWorkflowView
-        initialRound={round}
-        onBackToRounds={() => history.goBack()}
-        editInspection={entry}
-      />
-    );
-  }
   return (
     <InspectionWorkflowView
       initialRound={round}
       onBackToRounds={() => history.goBack()}
-      parentInspectionId={entry.parentId === null ? entry.id : entry.parentId}
-      initialVehicle={toWorkflowVehicle(entry)}
+      editInspection={entry}
     />
   );
 }
-
-InspectionEntryEditView.propTypes = { mode: PropTypes.oneOf(['edit', 'correction']).isRequired };
 
 export default InspectionEntryEditView;

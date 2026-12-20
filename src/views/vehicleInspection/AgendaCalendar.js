@@ -109,7 +109,7 @@ function CorrectionEvent({ item, overdue, canWrite }) {
               size="small"
               variant="contained"
               color="primary"
-              onClick={() => history.push(`/app/vehicle-inspection/history/${item.id}/correction`)}
+              onClick={() => history.push(`/app/vehicle-inspection/corrections/${item.id}`)}
             >
               บันทึกรายการแก้ไข
             </Button>

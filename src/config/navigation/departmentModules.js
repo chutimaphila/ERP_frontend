@@ -80,7 +80,7 @@ const departmentModuleSections = [
       },
       {
         id: 'vehicle-inspection-corrections',
-        title: 'รายงานรายการแก้ไข',
+        title: 'รายการแก้ไข',
         path: '/app/vehicle-inspection/corrections',
         icon: BuildOutlinedIcon
       },

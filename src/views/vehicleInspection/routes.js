@@ -1,4 +1,4 @@
-import React, { lazy } from 'react';
+import { lazy } from 'react';
 import VehiclePermissionGuard from 'src/components/VehiclePermissionGuard';
 
 const isDevelopment = process.env.NODE_ENV === 'development';
@@ -44,6 +44,13 @@ const vehicleInspectionRoutes = [
     component: lazy(() => import('./InspectionCorrectionsView'))
   },
   {
+    // opens the re-check window of one vehicle (any entry id of it)
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/corrections/:inspectionId',
+    component: lazy(() => import('./InspectionCorrectionsView'))
+  },
+  {
     // open to every signed-in role (the /app AuthGuard); it lists only the user's own inboxes
     exact: true,
     path: '/app/notifications',
@@ -77,13 +84,7 @@ const vehicleInspectionRoutes = [
     exact: true,
     guard: VehiclePermissionGuard,
     path: '/app/vehicle-inspection/history/:inspectionId/edit',
-    component: (props) => <InspectionEntryEditView {...props} mode="edit" />
-  },
-  {
-    exact: true,
-    guard: VehiclePermissionGuard,
-    path: '/app/vehicle-inspection/history/:inspectionId/correction',
-    component: (props) => <InspectionEntryEditView {...props} mode="correction" />
+    component: InspectionEntryEditView
   },
   {
     exact: true,
