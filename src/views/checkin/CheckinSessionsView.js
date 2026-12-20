@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogTitle, Grid, LinearProgress, MenuItem, Radio, RadioGroup, TextField,
-  Typography,
+  Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, CircularProgress, Dialog,
+  DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid, InputAdornment, LinearProgress,
+  MenuItem, Radio, RadioGroup, TextField, Typography,
   makeStyles
 } from '@material-ui/core';
 import { Alert, Autocomplete } from '@material-ui/lab';
@@ -12,6 +12,7 @@ import BusinessOutlinedIcon from '@material-ui/icons/BusinessOutlined';
 import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
 import PeopleAltOutlinedIcon from '@material-ui/icons/PeopleAltOutlined';
+import SearchOutlinedIcon from '@material-ui/icons/SearchOutlined';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import Label from 'src/components/Label';
@@ -20,7 +21,9 @@ import {
 } from 'src/services/checkinService';
 import useInspectionSession from 'src/views/vehicleInspection/useInspectionSession';
 import { formatThaiInspectionDate, getBangkokDateString } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
-import { AUDIENCE_LABELS, describeAudience } from './checkinLabels';
+import {
+  AUDIENCE_LABELS, DRIVER_TYPE_OPTIONS, NO_FACTORY_CODE, NO_FACTORY_LABEL, describeAudience
+} from './checkinLabels';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -86,6 +89,14 @@ const useStyles = makeStyles((theme) => ({
     color: theme.palette.text.secondary
   },
   fieldRow: { marginTop: theme.spacing(2) },
+  typeRow: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    marginTop: theme.spacing(2),
+    '& > *:not(:last-child)': { marginRight: theme.spacing(2) }
+  },
+  typeLabel: { fontWeight: 600, marginRight: theme.spacing(1) },
   audienceGroup: {
     display: 'flex',
     flexDirection: 'row',
@@ -149,16 +160,32 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const AUDIENCE_OPTIONS = [
-  { value: 'driver', icon: LocalShippingOutlinedIcon, hint: 'เลือกโรงงานได้' },
+  { value: 'driver', icon: LocalShippingOutlinedIcon, hint: 'เลือก KPN / SUB และโรงงานได้' },
   { value: 'staff', icon: BusinessOutlinedIcon, hint: 'พนักงานออฟฟิศทั้งหมด' },
-  { value: 'all', icon: PeopleAltOutlinedIcon, hint: 'ทั้งสองกลุ่ม' }
+  { value: 'all', icon: PeopleAltOutlinedIcon, hint: 'ทุกคนในฐานข้อมูล' }
 ];
 
 /** Search text for the factory picker: code, short and full name. */
-const factoryText = (factory) => `${factory.code} ${factory.shortName || ''} ${factory.fullName || ''}`.toLowerCase();
+const factoryText = (factory) => (factory.code === NO_FACTORY_CODE
+  ? NO_FACTORY_LABEL
+  : `${factory.code} ${factory.shortName || ''} ${factory.fullName || ''}`).toLowerCase();
+
+const factoryName = (factory) => (factory.code === NO_FACTORY_CODE
+  ? NO_FACTORY_LABEL : factory.shortName || factory.code);
+
+/** Drivers of the chosen types in one factory; older API responses only have driverCount. */
+const driversOf = (factory, types) => (factory.driverCounts
+  ? types.reduce((sum, type) => sum + (factory.driverCounts[type] || 0), 0)
+  : factory.driverCount);
 
 const EMPTY_FORM = {
-  title: '', sessionDate: '', location: '', remarks: '', audience: 'driver', factories: []
+  title: '',
+  sessionDate: '',
+  location: '',
+  remarks: '',
+  audience: 'driver',
+  driverTypes: DRIVER_TYPE_OPTIONS.map((option) => option.value),
+  factories: []
 };
 
 function CheckinSessionsView() {
@@ -201,9 +228,16 @@ function CheckinSessionsView() {
   };
 
   const update = (field) => (event) => setForm({ ...form, [field]: event.target.value });
-  const includesDrivers = form.audience !== 'staff';
+  const driversOnly = form.audience === 'driver';
   const driverEstimate = (form.factories.length ? form.factories : (factories || []))
-    .reduce((sum, factory) => sum + factory.driverCount, 0);
+    .reduce((sum, factory) => sum + driversOf(factory, form.driverTypes), 0);
+  const toggleType = (type) => {
+    const types = form.driverTypes.includes(type)
+      ? form.driverTypes.filter((item) => item !== type)
+      : DRIVER_TYPE_OPTIONS.map((option) => option.value)
+        .filter((item) => item === type || form.driverTypes.includes(item));
+    if (types.length) setForm({ ...form, driverTypes: types });
+  };
 
   const handleCreate = async (event) => {
     event.preventDefault();
@@ -217,7 +251,8 @@ function CheckinSessionsView() {
         location: form.location || null,
         remarks: form.remarks || null,
         audience: form.audience,
-        customerCodes: includesDrivers ? form.factories.map((factory) => factory.code) : []
+        customerCodes: driversOnly ? form.factories.map((factory) => factory.code) : [],
+        driverTypes: driversOnly ? form.driverTypes : EMPTY_FORM.driverTypes
       }, csrfToken);
       history.push(`/app/checkin/${created.id}`);
     } catch (error) {
@@ -299,9 +334,16 @@ function CheckinSessionsView() {
             className={classes.search}
             size="small"
             variant="outlined"
-            label="ค้นหาหัวข้อ / สถานที่ / ผู้สร้าง"
+            placeholder="ค้นหาหัวข้อ / สถานที่ / ผู้สร้าง"
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchOutlinedIcon fontSize="small" color="action" />
+                </InputAdornment>
+              )
+            }}
           />
           <TextField
             className={classes.filter}
@@ -401,7 +443,31 @@ function CheckinSessionsView() {
               })}
             </RadioGroup>
 
-            {includesDrivers && (
+            {driversOnly && (
+              <Box className={classes.typeRow}>
+                <Typography variant="body2" className={classes.typeLabel}>ประเภท พขร.</Typography>
+                {DRIVER_TYPE_OPTIONS.map((option) => {
+                  const checked = form.driverTypes.includes(option.value);
+                  return (
+                    <FormControlLabel
+                      key={option.value}
+                      control={(
+                        <Checkbox
+                          color="primary"
+                          checked={checked}
+                          // at least one type stays chosen
+                          disabled={checked && form.driverTypes.length === 1}
+                          onChange={() => toggleType(option.value)}
+                        />
+                      )}
+                      label={`${option.label} (${option.hint})`}
+                    />
+                  );
+                })}
+              </Box>
+            )}
+
+            {driversOnly && (
               <Box className={classes.fieldRow}>
                 <Autocomplete
                   multiple
@@ -412,7 +478,7 @@ function CheckinSessionsView() {
                   options={factories || []}
                   value={form.factories}
                   onChange={(event, value) => setForm({ ...form, factories: value })}
-                  getOptionLabel={(factory) => factory.shortName || factory.code}
+                  getOptionLabel={factoryName}
                   getOptionSelected={(option, value) => option.code === value.code}
                   filterOptions={(options, { inputValue }) => {
                     const term = inputValue.trim().toLowerCase();
@@ -427,25 +493,29 @@ function CheckinSessionsView() {
                       size="small"
                       color="primary"
                       variant="outlined"
-                      label={factory.shortName || factory.code}
+                      label={factoryName(factory)}
                     />
                   ))}
                   renderOption={(factory) => (
                     <Box className={classes.factoryOption}>
                       <Box className={classes.factoryText}>
                         <Typography className={classes.factoryShort}>
-                          {factory.shortName || factory.code}
-                          <span className={classes.factoryCode}>{factory.code}</span>
+                          {factoryName(factory)}
+                          {factory.code !== NO_FACTORY_CODE && (
+                            <span className={classes.factoryCode}>{factory.code}</span>
+                          )}
                         </Typography>
                         <Typography
                           variant="caption"
                           color="textSecondary"
                           className={classes.factoryFull}
                         >
-                          {factory.fullName || '-'}
+                          {factory.code === NO_FACTORY_CODE
+                            ? 'พขร. ที่ไม่มีบริษัทวิ่งงานประจำ'
+                            : factory.fullName || '-'}
                         </Typography>
                       </Box>
-                      <Chip size="small" label={`${factory.driverCount} คน`} />
+                      <Chip size="small" label={`${driversOf(factory, form.driverTypes)} คน`} />
                     </Box>
                   )}
                   renderInput={(params) => (
@@ -460,11 +530,21 @@ function CheckinSessionsView() {
                 <Box className={classes.estimate}>
                   <PeopleAltOutlinedIcon fontSize="small" />
                   <Typography variant="body2">
-                    {`จะดึง พขร. ประมาณ ${driverEstimate} คน`}
-                    {form.factories.length ? ` จาก ${form.factories.length} โรงงาน` : ' จากทุกโรงงาน'}
-                    {form.audience === 'all' ? ' + พนักงานบริษัททั้งหมด' : ''}
+                    {`จะดึง พขร. ${form.driverTypes.length === 1 ? `${form.driverTypes[0]} ` : ''}`}
+                    {`ประมาณ ${driverEstimate} คน`}
+                    {form.factories.length ? ` จาก ${form.factories.length} รายการที่เลือก` : ' จากทุกโรงงาน'}
                   </Typography>
                 </Box>
+              </Box>
+            )}
+
+            {form.audience === 'all' && (
+              <Box className={classes.estimate}>
+                <PeopleAltOutlinedIcon fontSize="small" />
+                <Typography variant="body2">
+                  ดึงทุกคนในฐานข้อมูล: พนักงานบริษัท และ พขร. ทุกประเภท ทุกโรงงาน
+                  รวม พขร. ที่ไม่มีโรงงานประจำ
+                </Typography>
               </Box>
             )}
 

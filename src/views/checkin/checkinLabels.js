@@ -6,12 +6,27 @@ export const AUDIENCE_LABELS = {
   all: 'พนักงานบริษัท + พขร.'
 };
 
-/** "พขร. · CL075, CL037" or "พขร. · ทุกโรงงาน" */
+/** Driver EMPLOYEE_TYPE choices: own drivers and subcontract drivers. */
+export const DRIVER_TYPE_OPTIONS = [
+  { value: 'KPN', label: 'KPN', hint: 'พขร. บริษัท' },
+  { value: 'SUB', label: 'SUB', hint: 'พขร. รถร่วม' }
+];
+
+/** The ERP's factory code for drivers without a regular factory. */
+export const NO_FACTORY_CODE = '-';
+export const NO_FACTORY_LABEL = 'ไม่มีโรงงานประจำ';
+
+export const factoryLabel = (code) => (code === NO_FACTORY_CODE ? NO_FACTORY_LABEL : code);
+
+/** "พขร. KPN · CL075, ไม่มีโรงงานประจำ", "พขร. · ทุกโรงงาน" or "พนักงานบริษัท + พขร. · ทุกคน" */
 export function describeAudience(session) {
   const label = AUDIENCE_LABELS[session.audience] || session.audience;
   if (session.audience === 'staff') return label;
-  const codes = Array.isArray(session.customerCodes) ? session.customerCodes : [];
-  return `${label} · ${codes.length ? codes.join(', ') : 'ทุกโรงงาน'}`;
+  const codes = Array.isArray(session.customerCodes) ? session.customerCodes.map(factoryLabel) : [];
+  if (session.audience === 'all' && !codes.length) return `${label} · ทุกคน`;
+  const types = Array.isArray(session.driverTypes) && session.driverTypes.length
+    ? ` ${session.driverTypes.join('/')}` : '';
+  return `${label}${types} · ${codes.length ? codes.join(', ') : 'ทุกโรงงาน'}`;
 }
 
 /** Backend datetimes are Bangkok local "YYYY-MM-DD HH:MM:SS"; show HH:MM:SS, no timezone math. */
