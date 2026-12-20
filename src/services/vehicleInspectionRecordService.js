@@ -136,6 +136,9 @@ export const deleteAppointment = (id, csrfToken) => post(
 /** Open-round appointments of the caller's factories, plus pendingCount for the menu badge. */
 export const getNotices = () => get('/api/vehicle-inspection/notices');
 
+/** {corrections, appointments} for the notification calendar (scoped by the server). */
+export const getAgenda = () => get('/api/vehicle-inspection/agenda');
+
 export const acknowledgeNotice = (appointmentId, csrfToken) => post(
   '/api/vehicle-inspection/notices/acknowledge', { appointmentId }, csrfToken
 );

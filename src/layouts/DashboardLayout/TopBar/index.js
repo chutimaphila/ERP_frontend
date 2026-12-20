@@ -14,6 +14,7 @@ import {
 import { Menu as MenuIcon } from 'react-feather';
 import RolePreviewControl from 'src/components/navigation/RolePreviewControl';
 import Account from './Account';
+import NotificationBell from './NotificationBell';
 import { DASHBOARD_TOPBAR_HEIGHT } from '../layoutConstants';
 
 const useStyles = makeStyles((theme) => ({
@@ -67,7 +68,10 @@ function TopBar({
           flexGrow={1}
         />
         <RolePreviewControl />
-        <Box ml={2}>
+        <Box ml={1}>
+          <NotificationBell />
+        </Box>
+        <Box ml={1}>
           <Account />
         </Box>
       </Toolbar>

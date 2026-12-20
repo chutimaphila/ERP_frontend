@@ -8,11 +8,11 @@ import PlanNoticeBadge, { RegistrationNoticeBadge } from 'src/views/vehicleInspe
 const notificationModuleSections = [
   {
     id: 'notifications',
-    title: 'ศูนย์การแจ้งเตือน',
+    title: 'NOTIFICATIONS',
     items: [
       {
         id: 'notification-center',
-        title: 'ภาพรวมการแจ้งเตือน',
+        title: 'การแจ้งเตือนของฉัน',
         path: '/app/notifications',
         icon: NotificationsNoneOutlinedIcon
       },

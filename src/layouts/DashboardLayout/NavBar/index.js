@@ -91,10 +91,11 @@ function NavBar({
   const { user, profileReady } = useNavigationProfile();
   const { effectiveUser, isPreviewActive } = useNavigationPreview();
   const navigationUser = isPreviewActive ? effectiveUser : user;
-  const allNavigationSections = getSidebarNavigationSections(
-    notificationModuleSections.concat(checkinModuleSections, sharedModuleSections),
+  // order: notifications, the role's own sections, check-in, then master data / KPI
+  const allNavigationSections = notificationModuleSections.concat(
     departmentModuleSections,
-    profileReady && navigationUser?.role === 'AdminIT'
+    checkinModuleSections,
+    getSidebarNavigationSections(sharedModuleSections, [], profileReady && navigationUser?.role === 'AdminIT')
   );
   const navigationSections = resolveVisibleMenus(allNavigationSections, navigationUser, {
     profileLoading: !profileReady

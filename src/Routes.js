@@ -17,7 +17,7 @@ const routesConfig = [
     exact: true,
     guard: AuthGuard,
     path: '/',
-    component: () => <Redirect to="/app/master-data/drivers" />
+    component: () => <Redirect to="/app/notifications" />
   },
   {
     exact: true,
@@ -54,7 +54,7 @@ const routesConfig = [
       {
         exact: true,
         path: '/app',
-        component: () => <Redirect to="/app/master-data/drivers" />
+        component: () => <Redirect to="/app/notifications" />
       },
       {
         exact: true,

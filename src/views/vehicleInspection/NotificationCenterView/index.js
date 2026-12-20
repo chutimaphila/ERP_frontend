@@ -1,19 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Card, CardActionArea, CardContent, Chip, Typography, makeStyles
+  Box, Card, CardActionArea, CardContent, Chip, CircularProgress, Typography, makeStyles
 } from '@material-ui/core';
+import Alert from '@material-ui/lab/Alert';
 import NotificationsNoneOutlinedIcon from '@material-ui/icons/NotificationsNoneOutlined';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
-import { canAcknowledgeVehicleInspection, canReceiveVehicleRegistration } from 'src/utils/permissions';
-import { loadPlanNoticeCount, loadRegistrationNoticeCount } from '../PlanNoticeBadge';
+import {
+  canAcknowledgeVehicleInspection, canReceiveVehicleRegistration, canWriteVehicleInspection
+} from 'src/utils/permissions';
+import { acknowledgeNotice, getAgenda } from 'src/services/vehicleInspectionRecordService';
+import AgendaCalendar from '../AgendaCalendar';
+import { PLAN_NOTICE_CHANGED_EVENT, loadPlanNoticeCount, loadRegistrationNoticeCount } from '../PlanNoticeBadge';
+import useInspectionSession from '../useInspectionSession';
+import { getBangkokDateString } from '../vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
   header: { marginBottom: theme.spacing(3) },
-  card: { marginBottom: theme.spacing(1.5) }
+  card: { marginBottom: theme.spacing(1.5) },
+  calendar: { marginBottom: theme.spacing(3) }
 }));
 
 // One inbox per notification kind; each shows only to users holding its permission.
@@ -39,7 +47,11 @@ export const NOTIFICATION_INBOXES = [
   }
 ];
 
-/** /app/notifications: every signed-in role lands here and sees only its own inboxes. */
+/**
+ * /app/notifications ("การแจ้งเตือนของฉัน"): every signed-in role lands here.
+ * Maintenance/AdminIT and
+ * Operation get the appointment calendar on top; every role sees its own inboxes below.
+ */
 function NotificationCenterView() {
   const classes = useStyles();
   const history = useHistory();
@@ -47,6 +59,40 @@ function NotificationCenterView() {
   const inboxes = NOTIFICATION_INBOXES.filter((inbox) => inbox.allowed(user));
   const [counts, setCounts] = useState({});
   const inboxKey = inboxes.map((inbox) => inbox.id).join();
+  const { csrfToken } = useInspectionSession();
+  const canWrite = canWriteVehicleInspection(user);
+  const canAcknowledge = canAcknowledgeVehicleInspection(user);
+  const showCalendar = canWrite || canAcknowledge;
+  const [agenda, setAgenda] = useState(null);
+  const [agendaError, setAgendaError] = useState('');
+  const [acknowledgingId, setAcknowledgingId] = useState(null);
+
+  const loadAgenda = useCallback(async () => {
+    setAgendaError('');
+    try {
+      setAgenda(await getAgenda());
+    } catch (error) {
+      setAgendaError('โหลดนัดหมายไม่สำเร็จ กรุณาลองใหม่');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (showCalendar) loadAgenda();
+  }, [showCalendar, loadAgenda]);
+
+  const acknowledge = async (appointment) => {
+    setAcknowledgingId(appointment.id);
+    setAgendaError('');
+    try {
+      await acknowledgeNotice(appointment.id, csrfToken);
+      window.dispatchEvent(new Event(PLAN_NOTICE_CHANGED_EVENT));
+      await loadAgenda();
+    } catch (error) {
+      setAgendaError('รับทราบไม่สำเร็จ กรุณาลองใหม่');
+    } finally {
+      setAcknowledgingId(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -65,16 +111,34 @@ function NotificationCenterView() {
   };
 
   return (
-    <Page className={classes.root} title="ศูนย์การแจ้งเตือน">
+    <Page className={classes.root} title="การแจ้งเตือนของฉัน">
       <Box px={{ xs: 1, sm: 3 }}>
         <SectionHeader
           className={classes.header}
           eyebrow="NOTIFICATIONS"
-          title="ศูนย์การแจ้งเตือน"
-          description="เรื่องที่รอคุณดำเนินการจากระบบต่าง ๆ"
+          title="การแจ้งเตือนของฉัน"
+          description="นัดหมายและเรื่องที่รอคุณดำเนินการ"
           icon={<NotificationsNoneOutlinedIcon />}
         />
-        {inboxes.length === 0 && (
+        {showCalendar && (
+          <Box className={classes.calendar}>
+            {agendaError && <Box mb={1.5}><Alert severity="error" role="alert">{agendaError}</Alert></Box>}
+            {!agenda && !agendaError && (
+              <Box display="flex" justifyContent="center" p={3}><CircularProgress aria-label="กำลังโหลดนัดหมาย" /></Box>
+            )}
+            {agenda && (
+              <AgendaCalendar
+                agenda={agenda}
+                today={getBangkokDateString()}
+                canWrite={canWrite}
+                canAcknowledge={canAcknowledge}
+                acknowledgingId={acknowledgingId}
+                onAcknowledge={acknowledge}
+              />
+            )}
+          </Box>
+        )}
+        {inboxes.length === 0 && !showCalendar && (
           <Typography color="textSecondary">ยังไม่มีการแจ้งเตือนสำหรับบัญชีของคุณ</Typography>
         )}
         {inboxes.map((inbox) => (
