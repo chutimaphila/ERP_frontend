@@ -1,9 +1,19 @@
 import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box, Card, CardContent, CardHeader, Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField, Typography
+  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField,
+  Typography
 } from '@material-ui/core';
-import { User, Briefcase, CreditCard, MapPin, Truck, Upload } from 'react-feather';
+import WorkOutlineIcon from '@material-ui/icons/WorkOutline';
+import PersonOutlineIcon from '@material-ui/icons/PersonOutline';
+import HomeOutlinedIcon from '@material-ui/icons/HomeOutlined';
+import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
+import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
+import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
+import CloudUploadOutlinedIcon from '@material-ui/icons/CloudUploadOutlined';
+import PersonAddOutlinedIcon from '@material-ui/icons/PersonAddOutlined';
+import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
+import FormStepDialog from 'src/components/FormStepDialog';
 import { Alert } from '@material-ui/lab';
 import { writeDriver } from 'src/services/driverService';
 import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
@@ -44,6 +54,13 @@ const optionalFields = [
 ];
 const positions = ['Driver', 'Driver Subcontract', 'Driver Addon', 'Driver Standy'];
 const REASON_MAX_LENGTH = 100;
+const DOCUMENT_TYPES = {
+  profile: 'รูปพนักงาน (JPG)',
+  idcard: 'สำเนาบัตรประชาชน',
+  drivinglicense: 'ใบขับขี่',
+  healthcheckup: 'ใบตรวจสุขภาพ',
+  criminalrecord: 'ประวัติอาชญากรรม'
+};
 const titles = {
   driver: { create: 'ลงทะเบียนพนักงานขับรถใหม่', update: 'แก้ไขข้อมูลพนักงานขับรถ', resign: 'ลบพนักงานขับรถ' },
   employee: { create: 'ลงทะเบียนพนักงานบริษัทใหม่', update: 'แก้ไขข้อมูลพนักงานบริษัท', resign: 'ลบพนักงานบริษัท' }
@@ -62,7 +79,7 @@ export default function DriverWriteDialog({
   const [error, setError] = useState('');
   const resign = action === 'resign';
   const submit = async (event) => {
-    event.preventDefault();
+    if (event && event.preventDefault) event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError('');
@@ -105,84 +122,124 @@ export default function DriverWriteDialog({
     }
   };
   const visibleFields = fields.concat(optionalFields);
+  const isRequired = (name) => !name.startsWith('DRIVER_LC_') && !optionalFields.some(([key]) => key === name);
+  const valueOf = (name) => changes[name] ?? (driver && driver[name]) ?? '';
   const renderField = ([name, label, length]) => (
-                <Grid item xs={12} sm={6} key={name}>
-                  <TextField fullWidth variant="outlined" size="small" label={label}
-                    required={!name.startsWith('DRIVER_LC_') && !optionalFields.some(([key]) => key === name)}
-                    disabled={busy || (action === 'update' && ['EMPLOYEE_CODE', 'EMPLOYEE_TYPE'].includes(name))}
-                    select={name === 'POSIT' && !isEmployee}
-                    type={length ? 'text' : 'date'}
-                    InputLabelProps={{ shrink: true }}
-                    inputProps={length ? { maxLength: length } : {}}
-                    value={changes[name] ?? (driver && driver[name]) ?? ''}
-                    onChange={(event) => {
-                      const { value } = event.target;
-                      setChanges((current) => ({ ...current, [name]: value }));
-                    }}
-                  >
-                    {name === 'POSIT' && !isEmployee && positions.map((position) => <MenuItem key={position} value={position}>{position}</MenuItem>)}
-                  </TextField>
-                </Grid>
+    <Grid item xs={12} sm={name === 'ADDRESS' ? 12 : 6} key={name}>
+      <TextField
+        fullWidth
+        variant="outlined"
+        size="small"
+        label={label}
+        required={isRequired(name)}
+        disabled={busy || (action === 'update' && ['EMPLOYEE_CODE', 'EMPLOYEE_TYPE'].includes(name))}
+        select={name === 'POSIT' && !isEmployee}
+        type={length ? 'text' : 'date'}
+        InputLabelProps={{ shrink: true }}
+        inputProps={length ? { maxLength: length } : {}}
+        value={valueOf(name)}
+        onChange={(event) => {
+          const { value } = event.target;
+          setChanges((current) => ({ ...current, [name]: value }));
+        }}
+      >
+        {name === 'POSIT' && !isEmployee && positions.map((position) => (
+          <MenuItem key={position} value={position}>{position}</MenuItem>
+        ))}
+      </TextField>
+    </Grid>
   );
   if (!resign) {
+    // Steps follow how HR fills the form: job, person, address, licence, then bank and files.
     const groups = [
-      ['ข้อมูลการจ้างงาน', Briefcase, ['EMPLOYEE_TYPE', 'DEPT', 'POSIT', 'REGISTOR', 'M_CUSTOMER']],
-      ['ข้อมูลส่วนบุคคล', User, ['TITLE_NAME', 'FNAME', 'LNAME', 'EnglishTitlename', 'EnglishFirstname', 'EnglishLastname', 'BDATE', 'IDENNO', 'IDCARD_EXP']],
-      ['ที่อยู่และช่องทางติดต่อ', MapPin, ['TEL', 'ADDRESS', 'DISTRICTS', 'AMPHURES', 'PROVINCES', 'ZIPCODE']],
-      ['ใบขับขี่และสุขภาพ', Truck, ['DRIVER_LC_NO', 'DRIVER_LC_TYPE', 'DRIVER_LC_ISSUE', 'DRIVER_LC_ISSUE_LOCA', 'DRIVER_LC_EXP', 'HEALTHCHECKUP_DATE']],
-      ['ข้อมูลธนาคาร', CreditCard, ['BANK_NAME', 'BANK_ACCOUNT', 'BANK_OWNER']]
+      ['ข้อมูลการจ้างงาน', WorkOutlineIcon, ['EMPLOYEE_TYPE', 'DEPT', 'POSIT', 'REGISTOR', 'M_CUSTOMER'],
+        action === 'create' ? 'ระบบจะออกรหัสพนักงานตามประเภทเมื่อบันทึกสำเร็จ' : ''],
+      ['ข้อมูลส่วนตัว', PersonOutlineIcon, ['TITLE_NAME', 'FNAME', 'LNAME', 'EnglishTitlename', 'EnglishFirstname', 'EnglishLastname', 'BDATE', 'IDENNO', 'IDCARD_EXP'], ''],
+      ['ที่อยู่และการติดต่อ', HomeOutlinedIcon, ['TEL', 'ADDRESS', 'PROVINCES', 'AMPHURES', 'DISTRICTS', 'ZIPCODE'], ''],
+      ['ใบขับขี่และสุขภาพ', DriveEtaOutlinedIcon, ['DRIVER_LC_NO', 'DRIVER_LC_TYPE', 'DRIVER_LC_ISSUE', 'DRIVER_LC_ISSUE_LOCA', 'DRIVER_LC_EXP', 'HEALTHCHECKUP_DATE'], ''],
+      ['ธนาคารและเอกสาร', AccountBalanceOutlinedIcon, ['BANK_NAME', 'BANK_ACCOUNT', 'BANK_OWNER'], '']
     ];
-    return (
-      <form onSubmit={submit}>
-        {action === 'create' && <Typography color="textSecondary" paragraph>ระบบจะออกรหัสพนักงานตามประเภทเมื่อบันทึกสำเร็จ</Typography>}
-        <Grid container spacing={3}>
-          {groups.map(([title, Icon, names]) => (
-            <Grid item xs={12} md={title === 'ข้อมูลการจ้างงาน' ? 12 : 6} key={title}>
-              <Card>
-                <CardHeader title={title} avatar={<Box bgcolor="#E7F3F7" color="primary.main" p={1.5} borderRadius={10}><Icon size={24} /></Box>} />
-                <CardContent><Grid container spacing={2}>{names.map((name) => renderField(visibleFields.find(([key]) => key === name)))}</Grid></CardContent>
-              </Card>
+    const missing = (index) => groups[index][2]
+      .filter((name) => isRequired(name) && !String(valueOf(name)).trim())
+      .map((name) => visibleFields.find(([key]) => key === name)[1]);
+    const documentPickers = (
+      <Box mt={3}>
+        <Typography variant="subtitle1" gutterBottom>เอกสารพนักงาน</Typography>
+        <Grid container spacing={2}>
+          {Object.entries(DOCUMENT_TYPES).map(([type, label]) => (
+            <Grid item xs={12} sm={6} key={type}>
+              <Box border={1} borderColor="divider" borderRadius={8} p={1.5} display="flex" alignItems="center">
+                <DescriptionOutlinedIcon color={files[type] ? 'primary' : 'disabled'} />
+                <Box ml={1.5} flexGrow={1} minWidth={0}>
+                  <Typography variant="body2">{label}</Typography>
+                  <Typography variant="caption" color="textSecondary" noWrap component="p">
+                    {files[type] ? files[type].name : 'ยังไม่ได้เลือกไฟล์'}
+                  </Typography>
+                </Box>
+                {files[type] ? (
+                  <Button size="small" disabled={busy} onClick={() => setFiles((current) => ({ ...current, [type]: null }))}>
+                    ยกเลิก
+                  </Button>
+                ) : (
+                  <Button component="label" size="small" variant="outlined" color="primary" startIcon={<CloudUploadOutlinedIcon />} disabled={busy}>
+                    เลือกไฟล์
+                    <input
+                      hidden
+                      type="file"
+                      accept={type === 'profile' ? 'image/jpeg' : 'application/pdf,image/jpeg,image/png'}
+                      onChange={(event) => {
+                        const input = event.target;
+                        const file = input.files[0];
+                        input.value = '';
+                        if (!file) return;
+                        const allowed = type === 'profile' ? ['image/jpeg'] : ['image/jpeg', 'image/png', 'application/pdf'];
+                        if (!file.size || file.size > 10485760 || !allowed.includes(file.type)) {
+                          setError(type === 'profile' ? 'รูปพนักงานต้องเป็น JPG ขนาดไม่เกิน 10 MB' : 'เอกสารต้องเป็น PDF, JPG หรือ PNG ขนาดไม่เกิน 10 MB');
+                          return;
+                        }
+                        setError('');
+                        setFiles((current) => ({ ...current, [type]: file }));
+                      }}
+                    />
+                  </Button>
+                )}
+              </Box>
             </Grid>
           ))}
-          {action === 'create' ? <Grid item xs={12}>
-            <Card>
-              <CardHeader title="เอกสารพนักงาน" avatar={<Box p={1.5} bgcolor="#E7F3F7" color="primary.main" borderRadius={10}><Upload size={24} /></Box>} />
-              <CardContent><Grid container spacing={2}>
-                {Object.entries({ profile: 'รูปพนักงาน (JPG)', idcard: 'สำเนาบัตรประชาชน', drivinglicense: 'ใบขับขี่', healthcheckup: 'ใบตรวจสุขภาพ', criminalrecord: 'ประวัติอาชญากรรม' }).map(([type, label]) => (
-                  <Grid item xs={12} sm={6} key={type}>
-                    <Typography variant="subtitle2">{label}</Typography>
-                    <Button component="label" variant="outlined" color="primary" startIcon={<Upload size={16} />} disabled={busy}>
-                      {files[type] ? files[type].name : type === 'profile' ? 'เลือกรูป JPG' : 'เลือก PDF หรือ JPG'}
-                      <input hidden type="file" accept={type === 'profile' ? 'image/jpeg' : 'application/pdf,image/jpeg'}
-                        onChange={(event) => {
-                          const file = event.target.files[0];
-                          event.target.value = '';
-                          if (!file) return;
-                          if (!file.size || file.size > 10485760 || !(type === 'profile' ? ['image/jpeg'] : ['image/jpeg', 'application/pdf']).includes(file.type)) {
-                            setError('กรุณาเลือกชนิดไฟล์ตามที่ระบุ ขนาดไม่เกิน 10 MiB');
-                            return;
-                          }
-                          setError('');
-                          setFiles((current) => ({ ...current, [type]: file }));
-                        }} />
-                    </Button>
-                    {files[type] && <Button disabled={busy} onClick={() => setFiles((current) => ({ ...current, [type]: null }))}>ยกเลิกไฟล์</Button>}
-                  </Grid>
-                ))}
-              </Grid></CardContent>
-            </Card>
-          </Grid> : documentActions}
         </Grid>
-        {error && <Alert severity="error">{error}</Alert>}
-        <Box mt={3} display="flex" justifyContent="flex-end">
-          <Button onClick={onClose} disabled={busy}>ยกเลิก</Button>
-          <Button type="submit" color="primary" variant="contained" disabled={busy}>{busy ? 'กำลังบันทึก…' : action === 'update' ? 'บันทึกการแก้ไข' : 'ลงทะเบียน'}</Button>
-        </Box>
-      </form>
+      </Box>
+    );
+    const steps = groups.map(([label, icon, names, hint], index) => ({
+      label,
+      icon,
+      hint,
+      content: (
+        <>
+          <Grid container spacing={2}>
+            {names.map((name) => renderField(visibleFields.find(([key]) => key === name)))}
+          </Grid>
+          {index === groups.length - 1 && (action === 'create' ? documentPickers : documentActions)}
+        </>
+      )
+    }));
+    return (
+      <FormStepDialog
+        title={titles[registry][action]}
+        subtitle={action === 'update' && driver ? `${driver.FULL_NAME || '-'} · รหัส ${driver.EMPLOYEE_CODE || '-'}` : ''}
+        icon={action === 'create' ? PersonAddOutlinedIcon : EditOutlinedIcon}
+        steps={steps}
+        editing={action === 'update'}
+        busy={busy}
+        error={error}
+        missing={missing}
+        submitLabel={action === 'update' ? 'บันทึกการแก้ไข' : 'ลงทะเบียน'}
+        onClose={onClose}
+        onSubmit={submit}
+      />
     );
   }
   return (
-    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth={resign ? 'xs' : 'md'}>
+    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="xs">
       <form onSubmit={submit}>
         <DialogTitle>{titles[registry][action]}</DialogTitle>
         <DialogContent dividers>
@@ -206,8 +263,8 @@ export default function DriverWriteDialog({
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose} disabled={busy}>ยกเลิก</Button>
-          <Button type="submit" variant="contained" color={resign ? 'secondary' : 'primary'} disabled={busy}>
-            {busy ? 'กำลังบันทึก…' : resign ? 'ยืนยันลบ' : action === 'create' ? 'ลงทะเบียน' : 'บันทึก'}
+          <Button type="submit" variant="contained" color="secondary" disabled={busy}>
+            {busy ? 'กำลังบันทึก…' : 'ยืนยันลบ'}
           </Button>
         </DialogActions>
       </form>

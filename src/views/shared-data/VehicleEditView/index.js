@@ -4,28 +4,29 @@ import React, {
 import PropTypes from 'prop-types';
 import { useHistory, useParams } from 'react-router-dom';
 import {
-  Box, Button, Card, CardContent, CardHeader, CircularProgress,
-  Container, Divider, Grid, Popper, TextField, Typography, makeStyles
+  Box, Button, Dialog, DialogActions, DialogContent, Grid, Popper, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert, Autocomplete } from '@material-ui/lab';
 import DirectionsCarOutlinedIcon from '@material-ui/icons/DirectionsCarOutlined';
 import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import LocalTaxiOutlinedIcon from '@material-ui/icons/LocalTaxiOutlined';
-import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import VerifiedUserOutlinedIcon from '@material-ui/icons/VerifiedUserOutlined';
 import SecurityOutlinedIcon from '@material-ui/icons/SecurityOutlined';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import BusinessOutlinedIcon from '@material-ui/icons/BusinessOutlined';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
-import { ArrowLeft as BackIcon, Save as SaveIcon } from 'react-feather';
+import PeopleOutlineIcon from '@material-ui/icons/PeopleOutline';
+import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
+import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import { SAFETY_API_BASE_URL, SAFETY_API_CONFIGURATION_ERROR } from 'src/config';
 import { formatDateToAD } from 'src/utils/dateConverter';
-import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import {
   createVehicle, fetchVehicleDetail, fetchVehicleCustomers, fetchVehicleFilters, fetchVehicleTypes, updateVehicle
 } from 'src/services/vehicleService';
 import DocumentUploadButton from 'src/components/DocumentUploadButton';
+import FormStepDialog from 'src/components/FormStepDialog';
+import VehicleDetailView from '../VehicleDetailView';
 import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
 import { fetchDrivers } from 'src/services/driverService';
 import { hasPermission } from 'src/utils/permissions';
@@ -79,6 +80,22 @@ const SECTIONS = [
   { title: 'บริษัทที่วิ่งประจำ', icon: BusinessOutlinedIcon, fields: [] },
   { title: 'คนขับประจำรถ', icon: PersonOutlineOutlinedIcon, fields: [] },
   { title: 'เจ้าของรถ', icon: PersonOutlineOutlinedIcon, fields: ['OWNER_NAME', 'OWNER_TEL', 'OWNER_ADDRESS', 'OWNER_DISTRICTS', 'OWNER_AMPHURES', 'OWNER_PROVINCES', 'OWNER_ZIPCODE'] }
+];
+
+// Steps follow the paperwork order: registration, insurance, tax, then people.
+const STEPS = [
+  {
+    label: 'ข้อมูลรถ', icon: DirectionsCarOutlinedIcon, sections: ['ข้อมูลยานพาหนะ'], hint: 'เริ่มจากข้อมูลตามเล่มทะเบียนรถ'
+  },
+  {
+    label: 'ประกันภัยและ พ.ร.บ.', icon: VerifiedUserOutlinedIcon, sections: ['ประกันภัยรถยนต์', 'ประกันภัยภาคบังคับ (พ.ร.บ.)']
+  },
+  {
+    label: 'ภาษีและตรวจสภาพ', icon: LocalTaxiOutlinedIcon, sections: ['ข้อมูลชำระภาษี', 'การตรวจสภาพรถกลางปี']
+  },
+  {
+    label: 'ลูกค้า คนขับ และเจ้าของ', icon: PeopleOutlineIcon, sections: ['บริษัทที่วิ่งประจำ', 'คนขับประจำรถ', 'เจ้าของรถ']
+  }
 ];
 
 const BottomPopper = (props) => <Popper {...props} placement="bottom-start" />;
@@ -295,7 +312,7 @@ export function VehicleForm({ creating = false }) {
   }));
 
   const save = async (event) => {
-    event.preventDefault();
+    if (event && event.preventDefault) event.preventDefault();
     if (!canEdit || saving || Object.keys(changedFields).length === 0) return;
     setSaving(true);
     setError('');
@@ -416,228 +433,233 @@ export function VehicleForm({ creating = false }) {
     ? `แก้ไขข้อมูลยานพาหนะ ${vehicle.VH_CODE || vehicle.ID}`
     : 'แก้ไขข้อมูลยานพาหนะ';
 
-  return (
-    <Page className={classes.root} title={pageTitle}>
-      <Container maxWidth="xl">
-        <Box className={classes.breadcrumb}>
-          <Button
-            className={classes.breadcrumbButton}
-            startIcon={<BackIcon size={16} />}
-            onClick={backToDetail}
-          >
-            หน้าข้อมูลยานพาหนะ
-          </Button>
-          <ChevronRightIcon fontSize="small" color="disabled" />
-          <Typography className={classes.breadcrumbCurrent} variant="body2">{creating ? 'ลงทะเบียน' : 'แก้ไขข้อมูล'}</Typography>
-        </Box>
-
-        {error && <Alert className={classes.error} severity="error">{error}</Alert>}
-        {loading || !profileReady ? (
-          <Box display="flex" justifyContent="center" py={8}><CircularProgress /></Box>
-        ) : null}
-        {!loading && profileReady && vehicle && canEdit && (
-          <form onSubmit={save}>
-            <Typography variant="h3" gutterBottom>{pageTitle}</Typography>
-            <Typography variant="body2" color="textSecondary">
-              {[vehicle.VH_REGIS_PLATE, vehicle.VH_REGIS_PROVINCE].filter(Boolean).join(' ')}
-            </Typography>
-            <Grid container spacing={3} className={classes.groups}>
-              {SECTIONS.map((section) => {
-                const Icon = section.icon;
-                const available = vehicle.DOCUMENTS && vehicle.DOCUMENTS[section.document];
-                return (
-                  <Grid item xs={12} md={['ข้อมูลยานพาหนะ', 'ข้อมูลชำระภาษี', 'การตรวจสภาพรถกลางปี', 'เจ้าของรถ'].includes(section.title) ? 12 : 6} key={section.title}>
-                    <Card className={classes.groupCard}>
-                      <CardHeader
-                        className={classes.cardHeader}
-                        avatar={<Box className={classes.sectionIcon}><Icon /></Box>}
-                        title={section.title}
-                      />
-                      <Divider />
-                      <CardContent className={classes.profileContent}>
-                        <Grid container spacing={3}>
-                          {section.document === 'registration' && ['VH_REGIS_PROVINCE', 'VH_REGIS_PLATE'].map((name, index) => (
-                            <Grid item xs={12} sm={6} key={name}>
-                              <TextField
-                                fullWidth
-                                variant="outlined"
-                                size="small"
-                                label={index === 0 ? 'จังหวัด' : 'เลขทะเบียนรถ'}
-                                value={(creating ? values[name] : vehicle[name]) || ''}
-                                required={creating}
-                                disabled={saving}
-                                inputProps={{ maxLength: 50 }}
-                                onChange={(event) => changeField(name, event.target.value)}
-                                InputProps={{ readOnly: !creating }}
-                                InputLabelProps={{ shrink: true }}
-                              />
-                            </Grid>
-                          ))}
-                          {section.fields.map((name) => (
-                            renderField(EDITABLE_FIELDS.find((field) => field.name === name))
-                          ))}
-                          {section.title === 'บริษัทที่วิ่งประจำ' && (
-                            <Grid item xs={12}>
-                              <Autocomplete
-                                options={customers}
-                                value={selectedCustomer}
-                                PopperComponent={BottomPopper}
-                                getOptionLabel={(item) => (
-                                  [item.SHORT_NAME, item.FULL_NAME].filter(Boolean).join(' · ')
-                                    || item.CODE
-                                )}
-                                getOptionSelected={(option, selected) => (
-                                  option.CODE === selected.CODE
-                                )}
-                                disabled={saving || customersLoading || Boolean(customerError)}
-                                onChange={(event, selected) => (
-                                  changeField('M_CUSTOMER', selected ? selected.CODE : '')
-                                )}
-                                renderInput={(params) => (
-                                  <TextField
-                                    {...params}
-                                    label="บริษัทที่วิ่งประจำ"
-                                    variant="outlined"
-                                    size="small"
-                                    error={Boolean(customerError)}
-                                    helperText={customerError}
-                                  />
-                                )}
-                              />
-                            </Grid>
-                          )}
-                          {section.title === 'คนขับประจำรถ' && (
-                            <Grid item xs={12}>
-                              <Autocomplete
-                                options={driverOptions}
-                                value={selectedDriver}
-                                PopperComponent={BottomPopper}
-                                getOptionLabel={(option) => option.FULL_NAME || option.EMPLOYEE_CODE || ''}
-                                getOptionSelected={(option, selected) => (
-                                  option.EMPLOYEE_CODE === selected.EMPLOYEE_CODE
-                                )}
-                                filterOptions={(options) => options}
-                                loading={driversLoading}
-                                loadingText="กำลังค้นหา…"
-                                noOptionsText="ไม่พบพนักงานขับรถ"
-                                disabled={saving || !canReadDrivers}
-                                onInputChange={(event, value, reason) => { if (reason === 'input') setDriverQuery(value); }}
-                                onChange={(event, selected) => setValues((current) => ({
-                                  ...current,
-                                  DRIVER_NAME: selected ? selected.FULL_NAME : '',
-                                  DRIVER_CODE_OLD: selected ? selected.EMPLOYEE_CODE : ''
-                                }))}
-                                renderOption={(option) => (
-                                  <span>
-                                    {option.FULL_NAME}
-                                    {' '}
-                                    ·
-                                    {' '}
-                                    {option.EMPLOYEE_CODE}
-                                  </span>
-                                )}
-                                renderInput={(params) => (
-                                  <TextField
-                                    {...params}
-                                    label="ชื่อพขร."
-                                    variant="outlined"
-                                    size="small"
-                                    error={Boolean(driverError)}
-                                    helperText={driverError || (!canReadDrivers ? 'ไม่มีสิทธิ์ค้นหาพนักงานขับรถ' : 'ค้นหาด้วยชื่อหรือรหัสพนักงาน')}
-                                  />
-                                )}
-                              />
-                            </Grid>
-                          )}
-                        </Grid>
-                        {section.document && (
-                          <Box className={classes.documentRow}>
-                            <Box display="flex" alignItems="center">
-                              <DescriptionOutlinedIcon color="primary" />
-                              <Box ml={1.5}>
-                                <Typography variant="body2">{creating && files[section.document] ? 'เลือกเอกสารแล้ว' : available ? 'มีเอกสารในระบบ' : 'ยังไม่มีเอกสาร'}</Typography>
-                              </Box>
-                            </Box>
-                            {creating && (
-                              <Button component="label" variant="outlined" size="small" disabled={saving}>
-                                {files[section.document] ? files[section.document].name : 'เลือกไฟล์ PDF, JPG หรือ PNG'}
-                                <input hidden type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => {
-                                  const file = event.target.files[0];
-                                  if (!file) return;
-                                  if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)
-                                    || !file.size || file.size > 10 * 1024 * 1024) {
-                                    event.target.value = '';
-                                    setError('เลือกไฟล์ PDF, JPG หรือ PNG ขนาดไม่เกิน 10 MB');
-                                    setFiles((current) => ({ ...current, [section.document]: null }));
-                                    return;
-                                  }
-                                  setError('');
-                                  setFiles((current) => ({ ...current, [section.document]: file }));
-                                }} />
-                              </Button>
-                            )}
-                            {creating && files[section.document] && (
-                              <Button size="small" disabled={saving}
-                                onClick={() => setFiles((current) => ({ ...current, [section.document]: null }))}>
-                                ยกเลิกไฟล์
-                              </Button>
-                            )}
-                            {!creating && (
-                              <DocumentUploadButton
-                                registry="vehicle"
-                                locator={vehicle.ID}
-                                type={section.document}
-                                hasFile={Boolean(available)}
-                                getCsrfToken={async () => actualUser && actualUser.csrfToken}
-                                onUploaded={markDocumentUploaded}
-                              />
-                            )}
-                            {available && (
-                              <Button
-                                variant="outlined"
-                                color="primary"
-                                size="small"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                disabled={Boolean(SAFETY_API_CONFIGURATION_ERROR)}
-                                href={SAFETY_API_CONFIGURATION_ERROR ? undefined : `${SAFETY_API_BASE_URL}/api/vehicle/document?id=${vehicle.ID}&type=${section.document}`}
-                              >
-                                ดูเอกสาร
-                              </Button>
-                            )}
-                          </Box>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </Grid>
-                );
-              })}
+  const renderSection = (section, withHeading) => {
+    const Icon = section.icon;
+    const available = vehicle.DOCUMENTS && vehicle.DOCUMENTS[section.document];
+    return (
+      <Box key={section.title} mb={3}>
+        {withHeading && (
+          <Box display="flex" alignItems="center" mb={1.5}>
+            <Icon color="action" fontSize="small" />
+            <Box ml={1}><Typography variant="subtitle1">{section.title}</Typography></Box>
+          </Box>
+        )}
+        <Grid container spacing={3}>
+          {section.document === 'registration' && ['VH_REGIS_PROVINCE', 'VH_REGIS_PLATE'].map((name, index) => (
+            <Grid item xs={12} sm={6} key={name}>
+              <TextField
+                fullWidth
+                variant="outlined"
+                size="small"
+                label={index === 0 ? 'จังหวัด' : 'เลขทะเบียนรถ'}
+                value={(creating ? values[name] : vehicle[name]) || ''}
+                required={creating}
+                disabled={saving}
+                inputProps={{ maxLength: 50 }}
+                onChange={(event) => changeField(name, event.target.value)}
+                InputProps={{ readOnly: !creating }}
+                InputLabelProps={{ shrink: true }}
+              />
             </Grid>
-
-            <Box className={classes.formActions}>
-              <Button onClick={backToDetail} disabled={saving}>{creating ? 'ยกเลิก' : 'ยกเลิกการแก้ไข'}</Button>
-              <Button
-                type="submit"
-                variant="contained"
-                color="primary"
-                startIcon={<SaveIcon size={16} />}
-                disabled={saving || Object.keys(changedFields).length === 0}
-              >
-                {saving ? 'กำลังบันทึก…' : creating ? 'ลงทะเบียนยานพาหนะ' : 'บันทึกข้อมูล'}
-              </Button>
+          ))}
+          {section.fields.map((name) => (
+            renderField(EDITABLE_FIELDS.find((field) => field.name === name))
+          ))}
+          {section.title === 'บริษัทที่วิ่งประจำ' && (
+            <Grid item xs={12}>
+              <Autocomplete
+                options={customers}
+                value={selectedCustomer}
+                PopperComponent={BottomPopper}
+                getOptionLabel={(item) => (
+                  [item.SHORT_NAME, item.FULL_NAME].filter(Boolean).join(' · ')
+                    || item.CODE
+                )}
+                getOptionSelected={(option, selected) => (
+                  option.CODE === selected.CODE
+                )}
+                disabled={saving || customersLoading || Boolean(customerError)}
+                onChange={(event, selected) => (
+                  changeField('M_CUSTOMER', selected ? selected.CODE : '')
+                )}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="บริษัทที่วิ่งประจำ"
+                    variant="outlined"
+                    size="small"
+                    error={Boolean(customerError)}
+                    helperText={customerError}
+                  />
+                )}
+              />
+            </Grid>
+          )}
+          {section.title === 'คนขับประจำรถ' && (
+            <Grid item xs={12}>
+              <Autocomplete
+                options={driverOptions}
+                value={selectedDriver}
+                PopperComponent={BottomPopper}
+                getOptionLabel={(option) => option.FULL_NAME || option.EMPLOYEE_CODE || ''}
+                getOptionSelected={(option, selected) => (
+                  option.EMPLOYEE_CODE === selected.EMPLOYEE_CODE
+                )}
+                filterOptions={(options) => options}
+                loading={driversLoading}
+                loadingText="กำลังค้นหา…"
+                noOptionsText="ไม่พบพนักงานขับรถ"
+                disabled={saving || !canReadDrivers}
+                onInputChange={(event, value, reason) => { if (reason === 'input') setDriverQuery(value); }}
+                onChange={(event, selected) => setValues((current) => ({
+                  ...current,
+                  DRIVER_NAME: selected ? selected.FULL_NAME : '',
+                  DRIVER_CODE_OLD: selected ? selected.EMPLOYEE_CODE : ''
+                }))}
+                renderOption={(option) => (
+                  <span>
+                    {option.FULL_NAME}
+                    {' '}
+                    ·
+                    {' '}
+                    {option.EMPLOYEE_CODE}
+                  </span>
+                )}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="ชื่อพขร."
+                    variant="outlined"
+                    size="small"
+                    error={Boolean(driverError)}
+                    helperText={driverError || (!canReadDrivers ? 'ไม่มีสิทธิ์ค้นหาพนักงานขับรถ' : 'ค้นหาด้วยชื่อหรือรหัสพนักงาน')}
+                  />
+                )}
+              />
+            </Grid>
+          )}
+        </Grid>
+        {section.document && (
+          <Box className={classes.documentRow}>
+            <Box display="flex" alignItems="center">
+              <DescriptionOutlinedIcon color="primary" />
+              <Box ml={1.5}>
+                <Typography variant="body2">{creating && files[section.document] ? 'เลือกเอกสารแล้ว' : available ? 'มีเอกสารในระบบ' : 'ยังไม่มีเอกสาร'}</Typography>
+              </Box>
             </Box>
-          </form>
+            {creating && (
+              <Button component="label" variant="outlined" size="small" disabled={saving}>
+                {files[section.document] ? files[section.document].name : 'เลือกไฟล์ PDF, JPG หรือ PNG'}
+                <input hidden type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => {
+                  const file = event.target.files[0];
+                  if (!file) return;
+                  if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)
+                    || !file.size || file.size > 10 * 1024 * 1024) {
+                    event.target.value = '';
+                    setError('เลือกไฟล์ PDF, JPG หรือ PNG ขนาดไม่เกิน 10 MB');
+                    setFiles((current) => ({ ...current, [section.document]: null }));
+                    return;
+                  }
+                  setError('');
+                  setFiles((current) => ({ ...current, [section.document]: file }));
+                }} />
+              </Button>
+            )}
+            {creating && files[section.document] && (
+              <Button size="small" disabled={saving}
+                onClick={() => setFiles((current) => ({ ...current, [section.document]: null }))}>
+                ยกเลิกไฟล์
+              </Button>
+            )}
+            {!creating && (
+              <DocumentUploadButton
+                registry="vehicle"
+                locator={vehicle.ID}
+                type={section.document}
+                hasFile={Boolean(available)}
+                getCsrfToken={async () => actualUser && actualUser.csrfToken}
+                onUploaded={markDocumentUploaded}
+              />
+            )}
+            {available && (
+              <Button
+                variant="outlined"
+                color="primary"
+                size="small"
+                target="_blank"
+                rel="noopener noreferrer"
+                disabled={Boolean(SAFETY_API_CONFIGURATION_ERROR)}
+                href={SAFETY_API_CONFIGURATION_ERROR ? undefined : `${SAFETY_API_BASE_URL}/api/vehicle/document?id=${vehicle.ID}&type=${section.document}`}
+              >
+                ดูเอกสาร
+              </Button>
+            )}
+          </Box>
         )}
-        {!loading && profileReady && !canEdit && (
-          <Alert severity="error">{creating ? 'ไม่มีสิทธิ์ลงทะเบียนยานพาหนะ' : 'ไม่มีสิทธิ์แก้ไขข้อมูลยานพาหนะ'}</Alert>
-        )}
-      </Container>
-    </Page>
+      </Box>
+    );
+  };
+
+  if (!profileReady || loading) return null;
+  // A failed load leaves no vehicle; a failed save keeps the form open with its error.
+  if (!canEdit || !vehicle) {
+    return (
+      <Dialog open onClose={backToDetail} maxWidth="xs" fullWidth>
+        <DialogContent>
+          <Alert className={classes.error} severity="error">
+            {error || (creating ? 'ไม่มีสิทธิ์ลงทะเบียนยานพาหนะ' : 'ไม่มีสิทธิ์แก้ไขข้อมูลยานพาหนะ')}
+          </Alert>
+        </DialogContent>
+        <DialogActions><Button onClick={backToDetail}>ปิด</Button></DialogActions>
+      </Dialog>
+    );
+  }
+
+  const missing = (index) => {
+    if (index !== 0) return [];
+    const empty = [];
+    if (creating && !String(values.VH_REGIS_PROVINCE || '').trim()) empty.push('จังหวัด');
+    if (creating && !String(values.VH_REGIS_PLATE || '').trim()) empty.push('เลขทะเบียนรถ');
+    EDITABLE_FIELDS.filter((field) => field.required && !String(values[field.name] || '').trim())
+      .forEach((field) => empty.push(field.label));
+    return empty;
+  };
+  const steps = STEPS.map((step) => ({
+    label: step.label,
+    icon: step.icon,
+    hint: step.hint,
+    content: step.sections.map((title) => renderSection(
+      SECTIONS.find((section) => section.title === title),
+      step.sections.length > 1
+    ))
+  }));
+
+  return (
+    <FormStepDialog
+      title={pageTitle}
+      subtitle={[vehicle.VH_REGIS_PLATE, vehicle.VH_REGIS_PROVINCE].filter(Boolean).join(' ')}
+      icon={creating ? AddCircleOutlineIcon : EditOutlinedIcon}
+      steps={steps}
+      editing={!creating}
+      busy={saving}
+      error={error}
+      missing={missing}
+      canSubmit={Object.keys(changedFields).length > 0}
+      submitLabel={creating ? 'ลงทะเบียนยานพาหนะ' : 'บันทึกข้อมูล'}
+      onClose={backToDetail}
+      onSubmit={save}
+    />
   );
 }
 
 VehicleForm.propTypes = { creating: PropTypes.bool };
 
+// /:id/edit opens the editor dialog over the vehicle detail page.
 export default function VehicleEditView() {
-  return <VehicleForm />;
+  return (
+    <>
+      <VehicleDetailView />
+      <VehicleForm />
+    </>
+  );
 }

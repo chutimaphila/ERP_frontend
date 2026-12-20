@@ -6,7 +6,7 @@ import { MemoryRouter, Route, useLocation } from 'react-router-dom';
 import {
   fetchVehicleDetail, fetchVehicleCustomers, fetchVehicleFilters, fetchVehicleTypes, updateVehicle
 } from 'src/services/vehicleService';
-import VehicleEditView from './index';
+import { VehicleForm } from './index';
 
 jest.mock('src/services/vehicleService', () => ({
   fetchVehicleDetail: jest.fn(),
@@ -47,6 +47,9 @@ jest.mock('@material-ui/core', () => {
     CardHeader: ({ title }) => ReactForMaterial.createElement('header', null, title),
     CircularProgress: () => ReactForMaterial.createElement('span', null, 'loading'),
     Container: layout('div'),
+    Dialog: layout('div'),
+    DialogActions: layout('div'),
+    DialogContent: layout('div'),
     Divider: () => ReactForMaterial.createElement('hr'),
     Grid: layout('div'),
     MenuItem: layout('option'),
@@ -79,6 +82,15 @@ jest.mock('@material-ui/core', () => {
   };
 });
 jest.mock('src/components/DocumentUploadButton', () => () => null);
+jest.mock('src/components/FormStepDialog', () => (props) => {
+  const ReactForDialog = jest.requireActual('react');
+  return ReactForDialog.createElement('form', { onSubmit: props.onSubmit },
+    props.title,
+    props.error,
+    props.steps.map((step) => ReactForDialog.createElement('section', { key: step.label }, step.content)),
+    ReactForDialog.createElement('button', { type: 'button', onClick: props.onClose }, 'ยกเลิก'));
+});
+
 jest.mock('@material-ui/icons/DirectionsCarOutlined', () => () => null);
 jest.mock('@material-ui/icons/DescriptionOutlined', () => () => null);
 jest.mock('@material-ui/icons/LocalTaxiOutlined', () => () => null);
@@ -127,7 +139,7 @@ describe('VehicleEditView', () => {
     await act(async () => {
       ReactDOM.render(
         <MemoryRouter initialEntries={['/app/master-data/vehicles/17/edit']}>
-          <Route path="/app/master-data/vehicles/:id/edit" component={VehicleEditView} />
+          <Route path="/app/master-data/vehicles/:id/edit" component={VehicleForm} />
           <LocationProbe />
         </MemoryRouter>,
         container
@@ -227,7 +239,7 @@ describe('VehicleEditView', () => {
       profileReady: true
     });
     const cancel = Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent === 'ยกเลิกการแก้ไข');
+      .find((button) => button.textContent === 'ยกเลิก');
     act(() => Simulate.click(cancel));
     expect(updateVehicle).not.toHaveBeenCalled();
     expect(container.querySelector('[data-testid="location"]').textContent)

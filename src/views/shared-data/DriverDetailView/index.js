@@ -42,6 +42,7 @@ import InfoField from 'src/components/InfoField';
 import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import DocumentPreview from 'src/components/DocumentPreview';
 import DocumentUploadButton from 'src/components/DocumentUploadButton';
+import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
@@ -773,51 +774,65 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
           </CardContent>
         </Card>
 
-        {editing ? (
-          <Box mt={3}>
-            <DriverWriteDialog key={code} action="update" registry={registryId} driver={driver} refreshPermissions={refreshPermissions}
-              onClose={() => history.replace(detailPath)} onSaved={() => history.replace(detailPath)}
-              documentActions={(
-                <Grid item xs={12}><Card><CardHeader title="เอกสารพนักงาน" /><Divider /><CardContent>
-                  <Box my={1} display="flex" alignItems="center" justifyContent="space-between">
-                    <Typography>รูปโปรไฟล์ (JPG)</Typography>
-                    <DocumentUploadButton
-                      registry={registryId}
-                      locator={driver.CODE}
-                      type="profile"
-                      imageOnly
-                      hasFile={Boolean(driver.PROFILEIMAGE_NAME)}
-                      getCsrfToken={uploadCsrfToken}
-                      onUploaded={loadDriverDetail}
-                    />
-                  </Box>
+        {editing && (
+          <DriverWriteDialog
+            key={code}
+            action="update"
+            registry={registryId}
+            driver={driver}
+            refreshPermissions={refreshPermissions}
+            onClose={() => history.replace(detailPath)}
+            onSaved={() => history.replace(detailPath)}
+            documentActions={(
+              <Box mt={3}>
+                <Typography variant="subtitle1" gutterBottom>เอกสารพนักงาน</Typography>
+                <Grid container spacing={2}>
                   {[
+                    [null, 'profile', 'รูปโปรไฟล์ (JPG)', Boolean(driver.PROFILEIMAGE_NAME)],
                     ['idcard', 'idcard', 'บัตรประชาชน', Boolean(driver.IDCARD_NAME)],
                     ['drivinglicense', 'drivinglicense', 'ใบขับขี่', documentMetadata.drivingLicense?.available],
                     ['health', 'healthcheckup', 'ใบตรวจสุขภาพ', healthDocumentAvailable],
                     ['criminalrecord', 'criminalrecord', 'ประวัติอาชญากรรม', documentMetadata.criminalRecord?.available]
                   ].map(([type, uploadType, title, available]) => (
-                    <Box key={type} my={1} display="flex" alignItems="center" justifyContent="space-between">
-                      <Typography>{title}</Typography>
-                      <Box display="flex" alignItems="flex-start">
-                        <Button type="button" variant="outlined" color="primary" disabled={available === false || Boolean(documentLoading)}
-                          onClick={() => handleDocument(type)}>{available === false ? 'ไม่มีเอกสาร' : 'ดูเอกสาร'}</Button>
-                        <DocumentUploadButton
-                          registry={registryId}
-                          locator={driver.CODE}
-                          type={uploadType}
-                          hasFile={available !== false}
-                          getCsrfToken={uploadCsrfToken}
-                          onUploaded={loadDriverDetail}
-                        />
+                    <Grid item xs={12} sm={6} key={uploadType}>
+                      <Box border={1} borderColor="divider" borderRadius={8} p={1.5}>
+                        <Box display="flex" alignItems="center">
+                          <DescriptionOutlinedIcon color={available === false ? 'disabled' : 'primary'} />
+                          <Box ml={1.5} flexGrow={1} minWidth={0}>
+                            <Typography variant="body2">{title}</Typography>
+                            <Typography variant="caption" color="textSecondary">
+                              {available === false ? 'ยังไม่มีเอกสาร' : 'มีเอกสารในระบบ'}
+                            </Typography>
+                          </Box>
+                          {type && (
+                            <Button
+                              size="small"
+                              color="primary"
+                              disabled={available === false || Boolean(documentLoading)}
+                              onClick={() => handleDocument(type)}
+                            >
+                              ดู
+                            </Button>
+                          )}
+                          <DocumentUploadButton
+                            registry={registryId}
+                            locator={driver.CODE}
+                            type={uploadType}
+                            imageOnly={uploadType === 'profile'}
+                            hasFile={available !== false}
+                            getCsrfToken={uploadCsrfToken}
+                            onUploaded={loadDriverDetail}
+                          />
+                        </Box>
+                        {type && documentErrors[type] && <Alert severity="error">{documentErrors[type]}</Alert>}
                       </Box>
-                      {documentErrors[type] && <Alert severity="error">{documentErrors[type]}</Alert>}
-                    </Box>
+                    </Grid>
                   ))}
-                </CardContent></Card></Grid>
-              )} />
-          </Box>
-        ) : (
+                </Grid>
+              </Box>
+            )}
+          />
+        )}
         <Box mt={3}>
           <Grid container spacing={3}>
             {canReadSensitive && <Grid item xs={12}>
@@ -985,8 +1000,6 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
             )}
           </Grid>
         </Box>
-
-        )}
         <Box mt={3}>
           <Typography variant="caption" color="textSecondary">
             อัปเดตข้อมูลล่าสุด:

@@ -4,7 +4,7 @@ import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 import { fetchVehicleCustomers, fetchVehicleFilters, fetchVehicleTypes } from 'src/services/vehicleService';
-import VehicleCreateView from './index';
+import { VehicleForm } from '../VehicleEditView';
 
 jest.mock('src/services/vehicleService', () => ({
   createVehicle: jest.fn(),
@@ -15,6 +15,14 @@ jest.mock('src/services/vehicleService', () => ({
 jest.mock('src/context/NavigationPreviewContext', () => ({
   useNavigationPreview: () => global.mockVehicleCreateProfile
 }));
+jest.mock('src/components/FormStepDialog', () => (props) => {
+  const ReactForDialog = jest.requireActual('react');
+  return ReactForDialog.createElement('form', { onSubmit: props.onSubmit },
+    props.title,
+    props.error,
+    props.steps.map((step) => ReactForDialog.createElement('section', { key: step.label }, step.content)),
+    ReactForDialog.createElement('button', { type: 'button', onClick: props.onClose }, 'ยกเลิก'));
+});
 jest.mock('src/components/Page', () => ({ children }) => (
   jest.requireActual('react').createElement('main', null, children)
 ));
@@ -37,14 +45,14 @@ describe('VehicleCreateView', () => {
     fetchVehicleTypes.mockResolvedValue(['BUS']);
     container = document.createElement('div');
     await act(async () => {
-      ReactDOM.render(<MemoryRouter><VehicleCreateView /></MemoryRouter>, container);
+      ReactDOM.render(<MemoryRouter><VehicleForm creating /></MemoryRouter>, container);
       await Promise.resolve();
     });
   }
 
   it('requires the Backend-provided vehicle.create permission before loading form options', async () => {
     await render({ actualUser: { role: 'Account', permissions: ['vehicle.read'] }, profileReady: true });
-    expect(container.textContent).toContain('ไม่มีสิทธิ์ลงทะเบียนยานพาหนะ');
+    expect(document.body.textContent).toContain('ไม่มีสิทธิ์ลงทะเบียนยานพาหนะ');
     expect(container.querySelector('form')).toBeNull();
     expect(fetchVehicleCustomers).not.toHaveBeenCalled();
   });
