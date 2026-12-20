@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Button, Typography } from '@material-ui/core';
-import { useSnackbar } from 'notistack';
 import { replaceDocument } from 'src/services/driverService';
+import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ERRORS = {
@@ -17,7 +17,7 @@ const ERRORS = {
 export default function DocumentUploadButton({
   registry, locator, type, hasFile, imageOnly, getCsrfToken, onUploaded
 }) {
-  const { enqueueSnackbar } = useSnackbar();
+  const { confirm, notify } = useActionFeedback();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const accepted = imageOnly ? ['image/jpeg'] : ['application/pdf', 'image/jpeg', 'image/png'];
@@ -31,17 +31,22 @@ export default function DocumentUploadButton({
       setError(imageOnly ? 'เลือกไฟล์ JPG ขนาดไม่เกิน 10 MB' : 'เลือกไฟล์ PDF, JPG หรือ PNG ขนาดไม่เกิน 10 MB');
       return;
     }
+    if (!(await confirm({
+      title: hasFile ? 'ยืนยันการเปลี่ยนเอกสาร' : 'ยืนยันการอัปโหลดเอกสาร',
+      message: hasFile ? `อัปโหลด ${file.name} แทนไฟล์เดิม ไฟล์เดิมจะถูกลบ` : `อัปโหลด ${file.name} ใช่ไหม`
+    }))) return;
     setBusy(true);
     setError('');
     try {
       const reference = await replaceDocument({
         registry, locator, type, file, csrfToken: await getCsrfToken()
       });
-      enqueueSnackbar('อัปโหลดเอกสารสำเร็จ', { variant: 'success' });
+      notify({ success: true, message: 'อัปโหลดเอกสารเรียบร้อยแล้ว' });
       onUploaded(type, reference);
     } catch (requestError) {
-      const status = requestError.response && requestError.response.status;
-      setError(ERRORS[status] || requestError.message || 'อัปโหลดเอกสารไม่สำเร็จ');
+      const message = describeSaveError(requestError, ERRORS);
+      setError(message);
+      notify({ success: false, title: 'อัปโหลดไม่สำเร็จ', message });
     } finally {
       setBusy(false);
     }

@@ -40,7 +40,6 @@ import {
 } from 'react-feather';
 import InfoField from 'src/components/InfoField';
 import DriverWriteDialog from 'src/components/DriverWriteDialog';
-import { useSnackbar } from 'notistack';
 import DocumentPreview from 'src/components/DocumentPreview';
 import DocumentUploadButton from 'src/components/DocumentUploadButton';
 import Page from 'src/components/Page';
@@ -329,7 +328,6 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
   const isEmployee = config.id === 'employee';
   const canReadRegistry = isEmployee ? canReadEmployeeInformation : canReadDriverInformation;
   const history = useHistory();
-  const { enqueueSnackbar } = useSnackbar();
   const isMountedRef = useIsMountedRef();
   const { code } = useParams();
   const {
@@ -657,7 +655,6 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
   // Permissions follow the registry: driver.* for drivers, employee.* for company employees.
   const registryId = isEmployee ? 'employee' : 'driver';
   const handleResigned = () => {
-    enqueueSnackbar('ลบข้อมูลสำเร็จ', { variant: 'success' });
     history.replace(config.basePath);
   };
   const editTitle = `แก้ไข${config.title}`;

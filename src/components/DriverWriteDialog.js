@@ -6,6 +6,7 @@ import {
 import { User, Briefcase, CreditCard, MapPin, Truck, Upload } from 'react-feather';
 import { Alert } from '@material-ui/lab';
 import { writeDriver } from 'src/services/driverService';
+import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
 
 const fields = [
   ['EMPLOYEE_CODE', 'รหัสพนักงาน', 6],
@@ -52,6 +53,7 @@ export default function DriverWriteDialog({
   action, driver, refreshPermissions, onClose, onSaved, documentActions, registry
 }) {
   const isEmployee = registry === 'employee';
+  const { confirm, notify } = useActionFeedback();
   const permission = `${registry}.${action === 'resign' ? 'delete' : action}`;
   const [reason, setReason] = useState('');
   const [changes, setChanges] = useState({});
@@ -73,13 +75,32 @@ export default function DriverWriteDialog({
         if (!driver || value !== (driver[name] || '')) fieldsToSave[name] = value.trim() || null;
       });
       if (action === 'update' && !Object.keys(fieldsToSave).length) { onClose(); return; }
+      // Resign is already confirmed by this dialog (with its reason); create and update ask here.
+      if (!resign && !(await confirm({
+        title: action === 'create' ? 'ยืนยันการเพิ่มข้อมูล' : 'ยืนยันการแก้ไขข้อมูล',
+        message: action === 'create'
+          ? 'ต้องการบันทึกพนักงานใหม่ใช่ไหม'
+          : `ต้องการบันทึกการแก้ไข ${Object.keys(fieldsToSave).length} รายการใช่ไหม`
+      }))) {
+        setBusy(false);
+        return;
+      }
       await writeDriver(action, driver && driver.CODE, fieldsToSave, profile.csrfToken, files, {
         registry, reason: reason.trim()
       });
+      notify({
+        success: true,
+        message: {
+          create: 'เพิ่มข้อมูลพนักงานเรียบร้อยแล้ว',
+          update: 'บันทึกการแก้ไขข้อมูลพนักงานเรียบร้อยแล้ว',
+          resign: 'ลบข้อมูลพนักงานและเก็บประวัติเรียบร้อยแล้ว'
+        }[action]
+      });
       onSaved();
     } catch (requestError) {
-      const response = requestError.response && requestError.response.data;
-      setError((response && response.message) || requestError.message || 'บันทึกข้อมูลไม่สำเร็จ');
+      const message = describeSaveError(requestError);
+      setError(message);
+      notify({ success: false, message });
       setBusy(false);
     }
   };

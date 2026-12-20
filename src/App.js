@@ -4,6 +4,7 @@ import { create } from 'jss';
 import rtl from 'jss-rtl';
 import MomentUtils from '@date-io/moment';
 import { SnackbarProvider } from 'notistack';
+import { ActionFeedbackProvider } from 'src/components/ActionFeedback';
 import {
   createStyles,
   jssPreset,
@@ -56,13 +57,15 @@ function App() {
       <StylesProvider jss={jss}>
         <MuiPickersUtilsProvider utils={MomentUtils}>
           <SnackbarProvider maxSnack={1}>
-            <BrowserRouter basename={APP_BASE_PATH}>
-              <Auth>
-                <ScrollReset />
-                <GoogleAnalytics />
-                <Routes />
-              </Auth>
-            </BrowserRouter>
+            <ActionFeedbackProvider>
+              <BrowserRouter basename={APP_BASE_PATH}>
+                <Auth>
+                  <ScrollReset />
+                  <GoogleAnalytics />
+                  <Routes />
+                </Auth>
+              </BrowserRouter>
+            </ActionFeedbackProvider>
           </SnackbarProvider>
         </MuiPickersUtilsProvider>
       </StylesProvider>

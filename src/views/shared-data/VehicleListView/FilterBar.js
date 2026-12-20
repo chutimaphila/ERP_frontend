@@ -16,24 +16,14 @@ const EXPIRY_OPTIONS = [
 const useStyles = makeStyles((theme) => ({
   root: {
     padding: theme.spacing(2),
+    // Same layout as the employee and driver registries: full-width search, then the filters.
     display: 'grid',
-    gridTemplateColumns: 'minmax(260px, 0.9fr) minmax(0, 2.1fr)',
+    gridTemplateColumns: 'minmax(0, 1fr)',
     alignItems: 'start',
-    columnGap: theme.spacing(3),
     rowGap: theme.spacing(2),
     border: 0,
     boxShadow: 'none',
     boxSizing: 'border-box',
-
-    [theme.breakpoints.down('lg')]: {
-      gridTemplateColumns: 'minmax(220px, 0.8fr) minmax(0, 2fr)',
-      columnGap: theme.spacing(2),
-    },
-
-    [theme.breakpoints.down('sm')]: {
-      gridTemplateColumns: 'minmax(0, 1fr)',
-      rowGap: theme.spacing(2),
-    },
   },
 
   group: {
@@ -65,14 +55,9 @@ const useStyles = makeStyles((theme) => ({
 
   queryGroup: {
     width: '100%',
-    maxWidth: 360,
     minWidth: 0,
     display: 'flex',
     flexDirection: 'column',
-
-    [theme.breakpoints.down('sm')]: {
-      maxWidth: 'none',
-    },
   },
 
   queryHint: {
@@ -85,23 +70,24 @@ const useStyles = makeStyles((theme) => ({
   // Filters
   filterGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    // 6 per row from lg, 3 on md, 2 on sm, 1 on xs (matches Grid lg=2 md=4 sm=6 xs=12).
+    gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
     columnGap: theme.spacing(2),
-    rowGap: theme.spacing(2.5),
+    rowGap: theme.spacing(2),
     alignItems: 'start',
     width: '100%',
     minWidth: 0,
 
     [theme.breakpoints.down('md')]: {
-      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-      columnGap: theme.spacing(2),
-      rowGap: theme.spacing(2),
+      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
     },
 
     [theme.breakpoints.down('sm')]: {
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    },
+
+    [theme.breakpoints.down('xs')]: {
       gridTemplateColumns: 'minmax(0, 1fr)',
-      columnGap: 0,
-      rowGap: theme.spacing(2),
     },
   },
 
@@ -110,7 +96,6 @@ const useStyles = makeStyles((theme) => ({
     width: '100%',
     maxWidth: 'none',
     margin: 0,
-    paddingTop: theme.spacing(1),
     boxSizing: 'border-box',
 
     // Force Material-UI controls to fill the grid column
