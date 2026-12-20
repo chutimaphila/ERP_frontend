@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import sharedModuleSections from 'src/config/navigation/sharedModules';
 import departmentModuleSections from 'src/config/navigation/departmentModules';
+import checkinModuleSections from 'src/config/navigation/checkinModules';
 import menuVisibilityPolicy, { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
 import resolveVisibleMenus from './resolveVisibleMenus';
 
@@ -65,6 +66,17 @@ describe('resolveVisibleMenus', () => {
       .flatMap((section) => section.items.map((item) => item.id));
     expect(ids(['employee.read'])).toContain('employee-information');
     expect(ids([])).not.toContain('employee-information');
+  });
+
+  it('shows employee check-in to any role holding checkin.use', () => {
+    const sections = checkinModuleSections.concat(allSections);
+    const items = (user) => {
+      const section = resolveVisibleMenus(sections, user).find(({ id }) => id === 'checkin');
+      return section ? section.items.map(({ id }) => id) : [];
+    };
+    expect(items({ role: 'Safety', permissions: ['checkin.use'] })).toEqual(['employee-checkin']);
+    expect(items({ role: 'Account', permissions: [] })).toEqual([]);
+    expect(items(null)).toEqual([]);
   });
 
   it('automatically exposes future sections and items to AdminIT from navigation configuration', () => {

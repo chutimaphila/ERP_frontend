@@ -1,6 +1,9 @@
 export const DRIVER_READ_PERMISSION = 'driver.read';
 export const EMPLOYEE_READ_PERMISSION = 'employee.read';
 export const VEHICLE_INSPECTION_READ_PERMISSION = 'vehicle_inspection.read';
+export const VEHICLE_INSPECTION_WRITE_PERMISSION = 'vehicle_inspection.write';
+export const VEHICLE_REGISTRATION_RECEIVE_PERMISSION = 'vehicle_inspection.registration_receive';
+export const CHECKIN_USE_PERMISSION = 'checkin.use';
 export const DRIVER_EXPORT_PERMISSION = 'driver.export';
 export const DRIVER_SENSITIVE_READ_PERMISSION = 'driver.sensitive.read';
 export const DRIVER_BANK_READ_PERMISSION = 'driver.bank.read';
@@ -24,6 +27,15 @@ export const canReadEmployeeInformation = (user) => (
 // Default check of VehiclePermissionGuard, shared with the employee guard.
 export const canReadVehicleInspection = (user) => (
   hasPermission(user && user.permissions, VEHICLE_INSPECTION_READ_PERMISSION)
+);
+export const canWriteVehicleInspection = (user) => (
+  hasPermission(user && user.permissions, VEHICLE_INSPECTION_WRITE_PERMISSION)
+);
+export const canReceiveVehicleRegistration = (user) => (
+  hasPermission(user && user.permissions, VEHICLE_REGISTRATION_RECEIVE_PERMISSION)
+);
+export const canUseCheckin = (user) => (
+  hasPermission(user && user.permissions, CHECKIN_USE_PERMISSION)
 );
 export const canExportDriverInformation = (user) => (
   hasPermission(user && user.permissions, DRIVER_EXPORT_PERMISSION)

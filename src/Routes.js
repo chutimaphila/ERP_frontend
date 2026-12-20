@@ -9,6 +9,7 @@ import GuestGuard from 'src/components/GuestGuard';
 import sharedDataRoutes from 'src/views/shared-data/routes';
 import sharedModuleRoutes from 'src/views/sharedModules/routes';
 import departmentModuleRoutes from 'src/views/departmentModules/routes';
+import checkinRoutes from 'src/views/checkin/routes';
 
 const routesConfig = [
   {
@@ -62,6 +63,7 @@ const routesConfig = [
       ...sharedDataRoutes,
       ...sharedModuleRoutes,
       ...departmentModuleRoutes,
+      ...checkinRoutes,
       {
         component: () => <Redirect to="/404" />
       }

@@ -20,6 +20,7 @@ import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import Logo from 'src/components/Logo';
 import sharedModuleSections from 'src/config/navigation/sharedModules';
 import departmentModuleSections from 'src/config/navigation/departmentModules';
+import checkinModuleSections from 'src/config/navigation/checkinModules';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import resolveVisibleMenus from 'src/utils/resolveVisibleMenus';
@@ -90,7 +91,7 @@ function NavBar({
   const { effectiveUser, isPreviewActive } = useNavigationPreview();
   const navigationUser = isPreviewActive ? effectiveUser : user;
   const allNavigationSections = getSidebarNavigationSections(
-    sharedModuleSections,
+    checkinModuleSections.concat(sharedModuleSections),
     departmentModuleSections,
     profileReady && navigationUser?.role === 'AdminIT'
   );
