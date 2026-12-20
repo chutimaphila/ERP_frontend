@@ -1,0 +1,89 @@
+/* global afterEach, beforeEach, describe, expect, it, jest */
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { act, Simulate } from 'react-dom/test-utils';
+import { Router } from 'react-router-dom';
+import { createMemoryHistory } from 'history';
+import { createSession, listFactories, listSessions } from 'src/services/checkinService';
+import CheckinSessionsView from './CheckinSessionsView';
+
+jest.mock('src/components/Page', () => {
+  const ReactForPage = jest.requireActual('react');
+  // eslint-disable-next-line react/prop-types
+  return ({ children }) => ReactForPage.createElement('div', null, children);
+});
+jest.mock('src/auth/developmentAuth', () => ({
+  productionErpAuthEnabled: true, localMsalAuthEnabled: false, developmentAuthEnabled: false
+}));
+jest.mock('src/auth/useCurrentAppUser', () => () => ({ permissions: ['checkin.use'] }));
+jest.mock('src/context/StandaloneErpAuthContext', () => ({
+  useStandaloneErpAuth: () => ({ user: { csrfToken: 'b'.repeat(64) } })
+}));
+jest.mock('src/context/LocalAccountProfileContext', () => ({
+  useLocalAccountProfile: () => ({ profile: null })
+}));
+jest.mock('src/services/checkinService', () => ({
+  ...jest.requireActual('src/services/checkinService'),
+  listSessions: jest.fn(),
+  listFactories: jest.fn(),
+  createSession: jest.fn()
+}));
+
+let container;
+let history;
+const button = (label) => Array.from(document.querySelectorAll('button'))
+  .find((element) => element.textContent.includes(label));
+
+beforeEach(async () => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  history = createMemoryHistory({ initialEntries: ['/app/checkin'] });
+  listSessions.mockResolvedValue([{
+    id: 3,
+    title: 'อบรมขับขี่ปลอดภัย',
+    sessionDate: '2026-12-18',
+    location: 'ห้องประชุม 1',
+    audience: 'driver',
+    customerCodes: [],
+    status: 'open',
+    createdByName: 'Tester',
+    createdByMe: true,
+    total: 40,
+    checked: 10
+  }]);
+  listFactories.mockResolvedValue([{
+    code: 'CL075', shortName: 'ALPHA', fullName: 'Alpha Co', driverCount: 42
+  }]);
+  createSession.mockResolvedValue({ id: 9, total: 42 });
+  await act(async () => {
+    ReactDOM.render(<Router history={history}><CheckinSessionsView /></Router>, container);
+  });
+});
+afterEach(() => {
+  ReactDOM.unmountComponentAtNode(container);
+  container.remove();
+  jest.clearAllMocks();
+});
+
+describe('CheckinSessionsView', () => {
+  it('lists rounds with their progress', () => {
+    expect(container.textContent).toContain('อบรมขับขี่ปลอดภัย');
+    expect(container.textContent).toContain('เช็คแล้ว 10/40');
+    expect(container.textContent).toContain('พนักงานขับรถ (พขร.) · ทุกโรงงาน');
+  });
+
+  it('creates a driver round for every factory and opens it', async () => {
+    await act(async () => { Simulate.click(button('สร้างรอบเช็คชื่อ')); });
+    expect(listFactories).toHaveBeenCalled();
+    expect(document.body.textContent).toContain('ประมาณ 42 คน');
+
+    const title = document.querySelector('form input[maxlength="255"]');
+    await act(async () => { Simulate.change(title, { target: { value: 'ประชุมเช้า' } }); });
+    await act(async () => { Simulate.submit(title.closest('form')); });
+
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'ประชุมเช้า', audience: 'driver', customerCodes: [], location: null
+    }), 'b'.repeat(64));
+    expect(history.location.pathname).toBe('/app/checkin/9');
+  });
+});
