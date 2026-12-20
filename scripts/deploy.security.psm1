@@ -227,7 +227,7 @@ function Join-ValidatedRemoteDirectory {
         [Parameter(Mandatory = $true)][string]$RelativePath
     )
 
-    if ($RemoteRoot -cne $script:ExpectedRemoteRoot -or $RelativePath -notin @('static', 'static/css', 'static/images', 'static/images/products', 'static/js', 'static/media', 'static/factory-logos')) {
+    if ($RemoteRoot -cne $script:ExpectedRemoteRoot -or $RelativePath -notin @('static', 'static/css', 'static/images', 'static/images/products', 'static/js', 'static/media', 'static/factory-logos', 'data')) {
         throw 'Remote directory is outside the fixed static asset allowlist.'
     }
     return '/' + $RelativePath
