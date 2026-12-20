@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Card, CardActionArea, CardContent, CircularProgress, Container, Grid, InputAdornment,
-  LinearProgress, TextField, Typography, makeStyles
+  Box, Button, Card, CardActionArea, CardContent, CircularProgress, Container, Dialog,
+  DialogActions, DialogContent, DialogTitle, Grid, InputAdornment, LinearProgress, TextField,
+  Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
@@ -13,7 +14,7 @@ import SectionHeader from 'src/components/SectionHeader';
 import { fetchBookingCustomers } from 'src/services/vehicleService';
 import { searchInspections } from 'src/services/vehicleInspectionRecordService';
 import { listInspectionRounds } from '../inspectionRoundService';
-import { factoryCards } from '../historyUtils';
+import { factoryCards, roundCards } from '../historyUtils';
 import usePageStyles from '../pageStyles';
 
 const useStyles = makeStyles((theme) => ({
@@ -27,7 +28,8 @@ const useStyles = makeStyles((theme) => ({
   content: { height: '100%', display: 'flex', flexDirection: 'column' },
   fullName: { flexGrow: 1, margin: theme.spacing(0.5, 0, 2), wordBreak: 'break-word' },
   bar: { height: 8, borderRadius: 4, marginTop: theme.spacing(0.5) },
-  counts: { marginTop: theme.spacing(0.75) }
+  counts: { marginTop: theme.spacing(0.75) },
+  round: { marginBottom: theme.spacing(1.5), borderRadius: 12 }
 }));
 
 /** Progress line of one summary: checked vehicles and how many passed or were fixed. */
@@ -53,25 +55,87 @@ SummaryLine.propTypes = {
   summary: PropTypes.object.isRequired, classes: PropTypes.object.isRequired
 };
 
-/** "ประวัติการตรวจเช็ค" level 1: every factory the user sees, with the latest round's progress. */
+/**
+ * Rounds in which this company has results; picking one opens its vehicles.
+ * rounds: listInspectionRounds().
+ */
+function RoundPickerDialog({
+  card, rounds, onClose, classes
+}) {
+  const history = useHistory();
+  const [items, setItems] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    searchInspections({ customerCode: card.code, firstOnly: true, findings: true })
+      .then((entries) => { if (active) setItems(roundCards(rounds, entries)); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [card.code, rounds]);
+
+  const open = (id) => history.push(
+    `/app/vehicle-inspection/history/factories/${encodeURIComponent(card.code)}/rounds/${id}`
+  );
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>{`${card.shortName} · เลือกรอบการตรวจ`}</DialogTitle>
+      <DialogContent>
+        {!items && !failed && (
+          <Box display="flex" justifyContent="center" p={2}>
+            <CircularProgress aria-label="กำลังโหลดรอบการตรวจ" />
+          </Box>
+        )}
+        {failed && <Alert severity="error">โหลดรอบการตรวจไม่สำเร็จ กรุณาลองใหม่</Alert>}
+        {items && items.length === 0 && <Alert severity="info">ยังไม่มีรอบตรวจ</Alert>}
+        {(items || []).map(({ round, summary }) => (
+          <Card variant="outlined" key={round.id} className={classes.round}>
+            <CardActionArea onClick={() => open(round.id)}>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>{round.title}</Typography>
+                <SummaryLine summary={summary} classes={classes} />
+              </CardContent>
+            </CardActionArea>
+          </Card>
+        ))}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>ปิด</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+RoundPickerDialog.propTypes = {
+  card: PropTypes.object.isRequired,
+  rounds: PropTypes.array.isRequired,
+  onClose: PropTypes.func.isRequired,
+  classes: PropTypes.object.isRequired
+};
+
+/** "ประวัติการตรวจเช็ค": every company the user sees, with the latest round's progress. */
 function InspectionRecordsView() {
   const classes = useStyles();
   const page = usePageStyles();
-  const history = useHistory();
-  const [state, setState] = useState({ status: 'loading', cards: [], round: null });
+  const [state, setState] = useState({ status: 'loading', cards: [], rounds: [] });
+  const [picked, setPicked] = useState(null);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
     let active = true;
     Promise.all([fetchBookingCustomers(), listInspectionRounds()])
       .then(async ([customers, rounds]) => {
-        const latest = rounds.length ? rounds.reduce((a, b) => (b.id > a.id ? b : a)) : null;
+        const latest = rounds.length ? rounds[rounds.length - 1] : null;
         const entries = latest
           ? await searchInspections({ roundId: latest.id, firstOnly: true, findings: true })
           : [];
-        if (active) setState({ status: 'ready', cards: factoryCards(customers, entries), round: latest });
+        if (!active) return;
+        setState({
+          status: 'ready', cards: factoryCards(customers, entries), rounds, round: latest
+        });
       })
-      .catch(() => { if (active) setState({ status: 'error', cards: [], round: null }); });
+      .catch(() => { if (active) setState({ status: 'error', cards: [], rounds: [] }); });
     return () => { active = false; };
   }, []);
 
@@ -113,7 +177,7 @@ function InspectionRecordsView() {
               <Card className={classes.card}>
                 <CardActionArea
                   className={classes.action}
-                  onClick={() => history.push(`/app/vehicle-inspection/history/factories/${encodeURIComponent(card.code)}`)}
+                  onClick={() => setPicked(card)}
                 >
                   <CardContent className={classes.content}>
                     <Typography variant="h4">{card.shortName}</Typography>
@@ -126,6 +190,14 @@ function InspectionRecordsView() {
           ))}
         </Grid>
       </Container>
+      {picked && (
+        <RoundPickerDialog
+          card={picked}
+          rounds={state.rounds}
+          onClose={() => setPicked(null)}
+          classes={classes}
+        />
+      )}
     </Page>
   );
 }

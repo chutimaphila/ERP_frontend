@@ -11,16 +11,18 @@ const itemLabel = (itemNo) => {
   return item ? item.label : `ข้อ ${itemNo}`;
 };
 
-/** "รายการที่ต้องแก้ไข": failed items (with the inspector's note) and Additions. */
-export function findingsText(entry) {
+/** "รายการที่ต้องแก้ไข": failed items (with the inspector's note), then Additions. */
+export function findingsList(entry) {
   const items = (entry.failedItems || []).map((item) => (
     item.description ? `${itemLabel(item.itemNo)} (${item.description})` : itemLabel(item.itemNo)
   ));
   const additions = (entry.additions || []).map((addition) => (
     addition.description ? `${addition.name} (${addition.description})` : addition.name
   ));
-  return [...items, ...additions].join(', ');
+  return [...items, ...additions];
 }
+
+export const findingsText = (entry) => findingsList(entry).join(', ');
 
 /**
  * F-MA-008 "สรุปบันทึกการตรวจรถ…": one sheet per factory and inspection date of a round, every

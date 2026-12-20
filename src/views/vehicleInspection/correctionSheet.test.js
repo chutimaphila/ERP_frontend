@@ -106,6 +106,23 @@ describe('F-MA-003 inspection sheet', () => {
   });
 });
 
+describe('signatures', () => {
+  it('places each signed box on the sheet, and none when unsigned', () => {
+    const images = [];
+    const context = new Proxy({
+      measureText: () => ({ width: 10 }),
+      drawImage: (image) => images.push(image)
+    }, { get: (target, key) => (key in target ? target[key] : () => {}) });
+    const sheets = buildCorrectionSheets([entry({})], { month: 12, year: 2026, roundNumber: 1 }, 'subcontract');
+    const create = () => ({ getContext: () => context });
+    drawF008(sheets, create, null);
+    expect(images).toHaveLength(0);
+    const signed = { width: 300, height: 100 };
+    drawF008(sheets, create, null, { checker: signed, approver: signed });
+    expect(images).toHaveLength(2);
+  });
+});
+
 describe('companyLabel', () => {
   it('shows short and full name, the code only without names', () => {
     expect(companyLabel('KMCT', 'KMCT Co., Ltd.', 'CL001')).toBe('KMCT · KMCT Co., Ltd.');

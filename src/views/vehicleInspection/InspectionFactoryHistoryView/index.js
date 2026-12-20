@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import {
-  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Container, Grid,
+  Box, Button, Card, CardContent, Chip, CircularProgress, Container, Grid,
   InputAdornment, MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
@@ -18,15 +18,12 @@ import { VEHICLE_GROUP_LABELS } from '../planUtils';
 import {
   buildCorrectionSheets, correctionWorkbookBlob
 } from '../correctionSheet';
-import { downloadF003Pdf, downloadF008Pdf } from '../inspectionPdf';
+import SignDocumentDialog from '../SignDocumentDialog';
 import usePageStyles from '../pageStyles';
-import { OUTCOMES, entryOutcome, roundCards } from '../historyUtils';
-import { SummaryLine } from '../InspectionRecordsView';
+import { OUTCOMES, entryOutcome } from '../historyUtils';
 
 const useStyles = makeStyles((theme) => ({
   card: { marginBottom: theme.spacing(1.5), borderRadius: 12 },
-  bar: { height: 8, borderRadius: 4, marginTop: theme.spacing(0.5) },
-  counts: { marginTop: theme.spacing(0.75) },
   row: {
     display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap'
   },
@@ -43,9 +40,8 @@ const factoryLabel = (entries, code) => {
 };
 
 /**
- * "ประวัติการตรวจเช็ค" levels 2 and 3. /history/factories/:code lists the factory's rounds;
- * /history/factories/:code/rounds/:roundId lists its vehicles in that round, with a status
- * filter, F-MA-008 (factory) and F-MA-003 (per vehicle) documents.
+ * "ประวัติการตรวจเช็ค" of one company in one round (picked on the company list): its vehicles with
+ * a status filter, F-MA-008 (company) and F-MA-003 (per vehicle) documents.
  */
 function InspectionFactoryHistoryView() {
   const classes = useStyles();
@@ -53,33 +49,31 @@ function InspectionFactoryHistoryView() {
   const history = useHistory();
   const params = useParams();
   const code = decodeURIComponent(params.code);
-  const roundId = params.roundId ? Number(params.roundId) : null;
+  const roundId = Number(params.roundId);
   const [state, setState] = useState({ status: 'loading', rounds: [], entries: [] });
   const [outcome, setOutcome] = useState('');
   const [query, setQuery] = useState('');
   const [vehicleGroup, setVehicleGroup] = useState('subcontract');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [signing, setSigning] = useState(null);
 
   useEffect(() => {
     let active = true;
     setState({ status: 'loading', rounds: [], entries: [] });
-    const filters = roundId ? { roundId, customerCode: code } : { customerCode: code };
     Promise.all([
-      listInspectionRounds(), searchInspections({ ...filters, firstOnly: true, findings: true })
+      listInspectionRounds(),
+      searchInspections({
+        roundId, customerCode: code, firstOnly: true, findings: true
+      })
     ])
       .then(([rounds, entries]) => { if (active) setState({ status: 'ready', rounds, entries }); })
       .catch(() => { if (active) setState({ status: 'error', rounds: [], entries: [] }); });
     return () => { active = false; };
   }, [code, roundId]);
 
-  const base = `/app/vehicle-inspection/history/factories/${encodeURIComponent(code)}`;
   const factory = factoryLabel(state.entries, code);
-  const round = roundId ? state.rounds.find((item) => item.id === roundId) : null;
-  const cards = useMemo(
-    () => roundCards(state.rounds, state.entries),
-    [state.rounds, state.entries]
-  );
+  const round = state.rounds.find((item) => item.id === roundId);
   const text = query.trim().toLowerCase();
   const vehicles = state.entries
     .filter((entry) => (!outcome || entryOutcome(entry) === outcome)
@@ -100,9 +94,11 @@ function InspectionFactoryHistoryView() {
   };
   const sheets = () => buildCorrectionSheets(state.entries, round, vehicleGroup);
   const printVehicle = (entry) => run(`vehicle-${entry.id}`, async () => {
-    await downloadF003Pdf(
-      await getInspection(entry.id), `F-MA-003_${entry.registrationPlate}_${entry.inspectionDate}.pdf`
-    );
+    setSigning({
+      type: 'f003',
+      data: await getInspection(entry.id),
+      fileName: `F-MA-003_${entry.registrationPlate}_${entry.inspectionDate}.pdf`
+    });
   });
 
   const loading = state.status === 'loading' && (
@@ -116,15 +112,15 @@ function InspectionFactoryHistoryView() {
         <SectionHeader
           eyebrow="VEHICLE INSPECTION / HISTORY"
           title={round ? `${factory} · ${round.title}` : factory}
-          description={round ? 'ผลตรวจรายคันในรอบนี้' : 'เลือกรอบการตรวจเพื่อดูรายละเอียด'}
+          description="ผลตรวจรายคันในรอบนี้"
           icon={<HistoryOutlinedIcon />}
           actions={(
             <Button
               variant="outlined"
               startIcon={<ArrowBackIcon />}
-              onClick={() => history.push(roundId ? base : '/app/vehicle-inspection/history')}
+              onClick={() => history.push('/app/vehicle-inspection/history')}
             >
-              {roundId ? 'กลับรายการรอบ' : 'กลับรายการบริษัท'}
+              กลับรายการบริษัท
             </Button>
           )}
         />
@@ -132,26 +128,7 @@ function InspectionFactoryHistoryView() {
         {failed}
         {error && <Box mb={2}><Alert severity="error" role="alert">{error}</Alert></Box>}
 
-        {!roundId && state.status === 'ready' && (
-          <>
-            {cards.length === 0 && <Alert severity="info">บริษัทนี้ยังไม่มีผลตรวจ</Alert>}
-            {cards.map(({ round: item, summary }) => (
-              <Card className={classes.card} key={item.id}>
-                <CardActionArea onClick={() => history.push(`${base}/rounds/${item.id}`)}>
-                  <CardContent>
-                    <Box className={classes.row}>
-                      <Typography variant="h6">{item.title}</Typography>
-                      <Chip size="small" label={`ตรวจแล้ว ${summary.total} คัน`} />
-                    </Box>
-                    <SummaryLine summary={summary} classes={classes} />
-                  </CardContent>
-                </CardActionArea>
-              </Card>
-            ))}
-          </>
-        )}
-
-        {roundId && state.status === 'ready' && (
+        {state.status === 'ready' && (
           <>
             <Card className={page.filters}>
               <Grid container spacing={2}>
@@ -177,10 +154,12 @@ function InspectionFactoryHistoryView() {
               <Box className={page.toolbar}>
                 <Button
                   variant="outlined"
-                  disabled={!round || state.entries.length === 0 || busy === 'pdf'}
-                  onClick={() => run('pdf', () => downloadF008Pdf(
-                    sheets(), `F-MA-008_${code}_${round.year}_ครั้งที่${round.roundNumber}.pdf`
-                  ))}
+                  disabled={!round || state.entries.length === 0}
+                  onClick={() => setSigning({
+                    type: 'f008',
+                    data: sheets(),
+                    fileName: `F-MA-008_${code}_${round.year}_ครั้งที่${round.roundNumber}.pdf`
+                  })}
                 >
                   ดาวน์โหลด F-MA-008 PDF
                 </Button>
@@ -238,6 +217,14 @@ function InspectionFactoryHistoryView() {
           </>
         )}
       </Container>
+      {signing && (
+        <SignDocumentDialog
+          type={signing.type}
+          data={signing.data}
+          fileName={signing.fileName}
+          onClose={() => setSigning(null)}
+        />
+      )}
     </Page>
   );
 }

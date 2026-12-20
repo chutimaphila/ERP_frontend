@@ -83,12 +83,6 @@ const vehicleInspectionRoutes = [
   {
     exact: true,
     guard: VehiclePermissionGuard,
-    path: '/app/vehicle-inspection/history/factories/:code',
-    component: lazy(() => import('./InspectionFactoryHistoryView'))
-  },
-  {
-    exact: true,
-    guard: VehiclePermissionGuard,
     path: '/app/vehicle-inspection/history/factories/:code/rounds/:roundId',
     component: lazy(() => import('./InspectionFactoryHistoryView'))
   },

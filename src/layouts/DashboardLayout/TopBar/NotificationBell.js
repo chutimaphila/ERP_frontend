@@ -121,7 +121,7 @@ function NotificationBell() {
         aria-label={total ? `การแจ้งเตือน ${total} รายการ` : 'การแจ้งเตือน'}
         onClick={() => history.push('/app/notifications')}
       >
-        <Badge badgeContent={total} color="error" max={99}>
+        <Badge variant="dot" invisible={!total} color="error">
           <NotificationsActiveOutlinedIcon />
         </Badge>
       </IconButton>

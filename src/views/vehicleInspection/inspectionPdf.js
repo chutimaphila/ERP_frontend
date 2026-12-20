@@ -129,13 +129,21 @@ function createDocument(createCanvas) {
       ctx.drawImage(image, right - 90, PAGE.margin - 8, 90, (90 * image.height) / image.width);
     } else text('K-PATT', right, PAGE.margin + 8, { size: 16, bold: true, align: 'right' });
   };
+  // a signature image fitted into the given area, keeping its shape
+  const signature = (image, x, y, width, height) => {
+    if (!image) return;
+    const scale = Math.min(width / image.width, height / image.height);
+    const w = image.width * scale;
+    const h = image.height * scale;
+    ctx.drawImage(image, x + (width - w) / 2, y + (height - h) / 2, w, h);
+  };
   return {
-    pages, addPage, text, box, row, rowHeight, checkbox, rule, logo
+    pages, addPage, text, box, row, rowHeight, checkbox, rule, logo, signature
   };
 }
 
 const HEAD = { bold: true, fill: '#f1f5f9' };
-const F008_WIDTHS = [42, 84, 46, 24, 24, 24, 24, 24, 336, 90];
+const F008_WIDTHS = [42, 84, 46, 24, 24, 24, 30, 30, 324, 90];
 
 function f008Header(doc, sheet, image) {
   const { margin } = PAGE;
@@ -152,25 +160,28 @@ function f008Header(doc, sheet, image) {
     doc.box(x, y, width, 76, { ...HEAD, text: label });
     x += width;
   };
-  const group = (label, subs) => {
-    doc.box(x, y, subs.length * 24, 20, { ...HEAD, text: label, size: 9 });
+  const group = (label, subs, width) => {
+    doc.box(x, y, subs.length * width, 20, { ...HEAD, text: label, size: 9 });
     subs.forEach((sub) => {
-      doc.box(x, y + 20, 24, 56, { text: sub, vertical: true });
-      x += 24;
+      doc.box(x, y + 20, width, 56, { text: sub, vertical: true });
+      x += width;
     });
   };
   column('ลำดับที่', 42);
   column('ทะเบียน', 84);
   column('No.', 46);
-  group('ประเภทรถ', ['BUS', 'MINIBUS', 'VAN']);
-  group('ผลการตรวจ', ['ผ่าน', 'ไม่ผ่าน']);
-  column('รายการที่ต้องแก้ไข', 336);
+  group('ประเภทรถ', ['BUS', 'MINIBUS', 'VAN'], 24);
+  group('ผลการตรวจ', ['ผ่าน', 'ไม่ผ่าน'], 30);
+  column('รายการที่ต้องแก้ไข', 324);
   column('กำหนดเข้าตรวจใหม่', 90);
   return y + 76;
 }
 
-/** F-MA-008 pages for buildCorrectionSheets() output; each factory and date starts a new page. */
-export function drawF008(sheets, createCanvas, image) {
+/**
+ * F-MA-008 pages for buildCorrectionSheets() output; each factory and date starts a new page.
+ * signatures: { checker?, acknowledger?, approver? } as loaded images, put on every sheet.
+ */
+export function drawF008(sheets, createCanvas, image, signatures = {}) {
   const doc = createDocument(createCanvas);
   const tick = (on) => ({ text: on ? '/' : '', size: 14 });
   sheets.forEach((sheet) => {
@@ -200,6 +211,8 @@ export function drawF008(sheets, createCanvas, image) {
         doc.box(x + index * 130, y + top, 130, height, { text: label });
       });
     });
+    [signatures.checker, signatures.acknowledger, signatures.approver]
+      .forEach((signed, index) => doc.signature(signed, x + index * 130 + 4, y + 18, 122, 52));
     doc.text('F-MA-008', PAGE.width - PAGE.margin, y + 24, { align: 'right' });
   });
   return doc.pages;
@@ -223,7 +236,7 @@ const F003_HEADER = ['ที่', 'รายการ', 'ผ่าน', 'ไม�
  * F-MA-003 Rev.05 of one entry (GET /inspection). Driver name and licence type are not recorded,
  * so they stay blank lines.
  */
-export function drawF003(entry, createCanvas, image) {
+export function drawF003(entry, createCanvas, image, signatures = {}) {
   const doc = createDocument(createCanvas);
   const { margin } = PAGE;
   doc.addPage();
@@ -299,8 +312,12 @@ export function drawF003(entry, createCanvas, image) {
     doc.text(due, margin + 300, y + 22, { size: 12 });
   }
   if (entry.remarks) doc.text(`หมายเหตุ: ${entry.remarks}`, margin, y + 46);
-  [[margin + 60, 'ผู้ตรวจ', entry.recordedBy || ''], [480, 'ผู้รับทราบ/อนุมัติ', '']]
-    .forEach(([x, label, name]) => {
+  [
+    [margin + 60, 'ผู้ตรวจ', entry.recordedBy || '', signatures.checker],
+    [480, 'ผู้รับทราบ/อนุมัติ', '', signatures.approver]
+  ]
+    .forEach(([x, label, name, signed]) => {
+      doc.signature(signed, x + 20, y + 52, 170, 36);
       doc.rule(x, x + 210, y + 90);
       doc.text(name, x + 105, y + 104, { align: 'center' });
       doc.text(label, x + 105, y + 120, { bold: true, align: 'center' });
@@ -309,21 +326,20 @@ export function drawF003(entry, createCanvas, image) {
   return doc.pages;
 }
 
-const loadLogo = () => new Promise((resolve) => {
+/** Resolves to the loaded image, or null. asset: the source is a file under public/. */
+export const loadImage = (source, asset = true) => new Promise((resolve) => {
   const image = new Image();
   image.onload = () => resolve(image);
   image.onerror = () => resolve(null);
-  image.src = getPublicAssetPath('static/K-PATT-logo.svg');
+  image.src = asset ? getPublicAssetPath(source) : source;
 });
 
-async function download(draw, data, fileName) {
-  const image = await loadLogo();
-  if (document.fonts) await document.fonts.ready;
+/** pages: A4 page images as JPEG data URLs. */
+export async function savePdf(pages, fileName) {
   const pdf = await PDFDocument.create();
-  const canvases = draw(data, () => document.createElement('canvas'), image);
-  for (let index = 0; index < canvases.length; index += 1) {
+  for (let index = 0; index < pages.length; index += 1) {
     // eslint-disable-next-line no-await-in-loop
-    const jpeg = await pdf.embedJpg(canvases[index].toDataURL('image/jpeg', 0.92));
+    const jpeg = await pdf.embedJpg(pages[index]);
     pdf.addPage([595.28, 841.89]).drawImage(jpeg, {
       x: 0, y: 0, width: 595.28, height: 841.89
     });
@@ -331,5 +347,20 @@ async function download(draw, data, fileName) {
   downloadBlob(new Blob([await pdf.save()], { type: 'application/pdf' }), fileName);
 }
 
-export const downloadF008Pdf = (sheets, fileName) => download(drawF008, sheets, fileName);
-export const downloadF003Pdf = (entry, fileName) => download(drawF003, entry, fileName);
+/** The two forms and their signature boxes, for SignDocumentDialog. */
+export const DOCUMENTS = {
+  f003: {
+    title: 'F-MA-003',
+    draw: drawF003,
+    slots: [{ key: 'checker', label: 'ผู้ตรวจ' }, { key: 'approver', label: 'ผู้รับทราบ/อนุมัติ' }]
+  },
+  f008: {
+    title: 'F-MA-008',
+    draw: drawF008,
+    slots: [
+      { key: 'checker', label: 'ผู้ตรวจสอบ (Maintenance)' },
+      { key: 'acknowledger', label: 'ผู้รับทราบ (OP)' },
+      { key: 'approver', label: 'ผู้อนุมัติ (หัวหน้าแผนก Maintenance)' }
+    ]
+  }
+};

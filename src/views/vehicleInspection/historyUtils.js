@@ -53,7 +53,7 @@ export function roundCards(rounds, factoryEntries) {
       round, summary: summarize(firsts.filter((entry) => entry.roundId === round.id))
     }))
     .filter((card) => card.summary.total > 0)
-    .sort((a, b) => b.round.id - a.round.id);
+    .reverse();
 }
 
 /** Short and full name of the company a vehicle runs for; the code only when no name exists. */

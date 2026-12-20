@@ -19,9 +19,9 @@ import { listInspectionRounds } from '../inspectionRoundService';
 import { formatThaiInspectionDate, getBangkokDateString } from '../vehicleInspectionDateUtils';
 import { VEHICLE_GROUP_LABELS } from '../planUtils';
 import {
-  buildCorrectionSheets, correctionWorkbookBlob, findingsText
+  buildCorrectionSheets, findingsList
 } from '../correctionSheet';
-import { downloadF008Pdf } from '../inspectionPdf';
+import SignDocumentDialog from '../SignDocumentDialog';
 import { companyLabel } from '../historyUtils';
 import usePageStyles from '../pageStyles';
 import {
@@ -36,7 +36,10 @@ const useStyles = makeStyles((theme) => ({
   card: { marginBottom: theme.spacing(1.5), borderRadius: 12 },
   overdueCard: { borderLeft: '4px solid #e53935' },
   plate: { fontWeight: 700 },
-  chip: { marginRight: theme.spacing(1), marginTop: theme.spacing(0.5) },
+  findings: { margin: theme.spacing(0.5, 0), paddingLeft: theme.spacing(2.5) },
+  pdfExport: { textAlign: 'center' },
+  chips: { display: 'flex', marginTop: theme.spacing(1) },
+  chip: { flex: '1 1 0', '& + &': { marginLeft: theme.spacing(1) } },
   overdueChip: { backgroundColor: '#ffcdd2', color: '#b71c1c' },
   waitingChip: { backgroundColor: '#fff3cd', color: '#8a6100' },
   fixedChip: { backgroundColor: '#c8e6c9', color: '#1b5e20' },
@@ -65,8 +68,8 @@ function InspectionCorrectionsView() {
     customerCode: '', query: '', vehicleGroup: 'subcontract'
   });
   const [error, setError] = useState('');
-  const [exporting, setExporting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [signing, setSigning] = useState(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -121,26 +124,9 @@ function InspectionCorrectionsView() {
   const exportSheets = () => buildCorrectionSheets(
     firsts.filter(inFactory), round, filters.vehicleGroup
   );
-  const exportFma008 = async () => {
-    setExporting(true);
-    try {
-      downloadWorkbook(await correctionWorkbookBlob(exportSheets()), `F-MA-008_${round.year}_ครั้งที่${round.roundNumber}.xlsx`);
-    } catch (exportError) {
-      setError('สร้างไฟล์ Excel ไม่สำเร็จ');
-    } finally {
-      setExporting(false);
-    }
-  };
-  const exportPdf = async () => {
-    setExporting(true);
-    try {
-      await downloadF008Pdf(exportSheets(), `F-MA-008_${round.year}_ครั้งที่${round.roundNumber}.pdf`);
-    } catch (exportError) {
-      setError('สร้างไฟล์ PDF ไม่สำเร็จ');
-    } finally {
-      setExporting(false);
-    }
-  };
+  const exportPdf = () => setSigning({
+    data: exportSheets(), fileName: `F-MA-008_${round.year}_ครั้งที่${round.roundNumber}.pdf`
+  });
   const exportList = async ({ columns }) => {
     const rows = correctionExportRows(shown.map(({ entry }) => entry), entries || [], {
       today, roundTitle: round.title, formatDate: formatThaiInspectionDate
@@ -235,16 +221,26 @@ function InspectionCorrectionsView() {
                   </TextField>
                 </Grid>
               </Grid>
-              <Box className={page.toolbar}>
-                <Button variant="contained" color="primary" disabled={!entries || shown.length === 0} onClick={() => setExportOpen(true)}>
-                  ส่งออก Excel
-                </Button>
-                <Button variant="outlined" disabled={!canExport || exporting} onClick={exportPdf}>
-                  ดาวน์โหลด F-MA-008 PDF
-                </Button>
-                <Button variant="outlined" disabled={!canExport || exporting} onClick={exportFma008}>
-                  F-MA-008 Excel
-                </Button>
+              <Box mt={2}>
+                <Grid container spacing={1}>
+                  <Grid item xs={6}>
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      color="primary"
+                      disabled={!entries || shown.length === 0}
+                      onClick={() => setExportOpen(true)}
+                    >
+                      ส่งออก Excel
+                    </Button>
+                  </Grid>
+                  <Grid item xs={6} className={classes.pdfExport}>
+                    <Button fullWidth variant="outlined" disabled={!canExport} onClick={exportPdf}>
+                      ส่งออก PDF
+                    </Button>
+                    <Typography variant="caption" color="textSecondary" component="p">F-MA-008</Typography>
+                  </Grid>
+                </Grid>
               </Box>
             </Card>
             <Tabs className={classes.tabs} value={tab} onChange={(event, value) => setTab(value)} indicatorColor="primary" textColor="primary" variant="fullWidth">
@@ -265,30 +261,42 @@ function InspectionCorrectionsView() {
                   {entry.registrationPlate}
                   {entry.vehicleCode && ` · ${entry.vehicleCode}`}
                 </Typography>
-                <Typography variant="body2" color="textSecondary">{`ตรวจพบ ${formatThaiInspectionDate(entry.inspectionDate)}`}</Typography>
+                <Typography variant="body2" color="textSecondary">{`ตรวจเมื่อ ${formatThaiInspectionDate(entry.inspectionDate)}`}</Typography>
               </Box>
               <Typography variant="body2" color="textSecondary">
                 {companyLabel(entry.customerShortName, entry.customerFactory, entry.customerCode)}
               </Typography>
-              <Typography variant="body2">{findingsText(entry)}</Typography>
-              <Chip className={`${classes.chip} ${chipClass[state.state]}`} size="small" label={correctionStateLabel(state)} />
-              {state.dueDate && (
-                <Chip className={classes.chip} size="small" variant="outlined" label={`นัดตรวจ ${formatThaiInspectionDate(state.dueDate)}`} />
-              )}
-              {state.fixedOn && (
-                <Chip className={classes.chip} size="small" variant="outlined" label={`แก้ไขเมื่อ ${formatThaiInspectionDate(state.fixedOn)}`} />
-              )}
-              <Box className={page.actions}>
-                <Button onClick={() => history.push(`/app/vehicle-inspection/history/${entry.id}`)}>
-                  ดูรายละเอียด
-                </Button>
-                {canWrite && state.state !== 'fixed' && (
+              <ul className={classes.findings}>
+                {findingsList(entry).map((finding) => (
+                  <Typography component="li" variant="body2" key={finding}>{finding}</Typography>
+                ))}
+              </ul>
+              <Box className={classes.chips}>
+                <Chip className={`${classes.chip} ${chipClass[state.state]}`} size="small" label={correctionStateLabel(state)} />
+                {state.dueDate && (
+                  <Chip className={classes.chip} size="small" variant="outlined" label={`นัดตรวจ ${formatThaiInspectionDate(state.dueDate)}`} />
+                )}
+                {state.fixedOn && (
+                  <Chip className={classes.chip} size="small" variant="outlined" label={`แก้ไขเมื่อ ${formatThaiInspectionDate(state.fixedOn)}`} />
+                )}
+              </Box>
+              <Box mt={1.5}>
+                {canWrite && state.state !== 'fixed' ? (
                   <Button
+                    fullWidth
                     variant="contained"
                     color="primary"
                     onClick={() => history.push(`/app/vehicle-inspection/corrections/${entry.id}`)}
                   >
-                    บันทึกรายการแก้ไข
+                    ตรวจใหม่
+                  </Button>
+                ) : (
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    onClick={() => history.push(`/app/vehicle-inspection/history/${entry.id}`)}
+                  >
+                    ดูรายละเอียด
                   </Button>
                 )}
               </Box>
@@ -302,6 +310,14 @@ function InspectionCorrectionsView() {
           inspectionId={Number(inspectionId)}
           onClose={closeDialog}
           onSaved={onSaved}
+        />
+      )}
+      {signing && (
+        <SignDocumentDialog
+          type="f008"
+          data={signing.data}
+          fileName={signing.fileName}
+          onClose={() => setSigning(null)}
         />
       )}
       {round && (
