@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, MenuItem, TextField,
+  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Tab, Tabs,
   Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
@@ -17,20 +17,31 @@ import useInspectionSession from '../useInspectionSession';
 const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
   header: { marginBottom: theme.spacing(2) },
-  filter: { minWidth: 200, marginBottom: theme.spacing(2) },
-  card: { marginBottom: theme.spacing(1.5) },
+  tabs: { borderBottom: `1px solid ${theme.palette.divider}`, marginBottom: theme.spacing(2) },
+  card: { marginBottom: theme.spacing(1.5), borderRadius: 12 },
   chip: { marginRight: theme.spacing(1), marginTop: theme.spacing(0.5) }
 }));
 
-export const DECISION_LABELS = {
-  pending: 'รอพิจารณา', accepted: 'รับเข้าทำงาน', rejected: 'ไม่รับ'
-};
 export const RESULT_LABELS = { PASSED: 'ผ่าน', PENDING_CORRECTION: 'ไม่ผ่าน' };
 
-export function registrationStage(registration) {
-  if (registration.decision !== 'accepted') return DECISION_LABELS[registration.decision];
-  return registration.hrReceivedAt ? 'HR บันทึกเข้าระบบแล้ว' : 'รับเข้าทำงาน · รอ HR บันทึก';
+export const REGISTRATION_TABS = [
+  { value: 'fixing', label: 'รอแก้ไข' },
+  { value: 'approval', label: 'รอหัวหน้ายืนยัน' },
+  { value: 'hr', label: 'รอ HR ยืนยัน' },
+  { value: 'done', label: 'ยืนยันแล้ว' },
+  { value: 'rejected', label: 'ไม่รับ' }
+];
+
+/** Where a registration is: failed checks wait for a fix, passed ones for a Supervisor, then HR. */
+export function registrationTab(registration) {
+  if (registration.decision === 'rejected') return 'rejected';
+  if (registration.decision === 'accepted') return registration.hrReceivedAt ? 'done' : 'hr';
+  return registration.result === 'PASSED' ? 'approval' : 'fixing';
 }
+
+export const registrationStage = (registration) => (
+  REGISTRATION_TABS.find((tab) => tab.value === registrationTab(registration)).label
+);
 
 /**
  * "ลงทะเบียนรถร่วมใหม่": waiting list of subcontract vehicles checked before they are taken on.
@@ -39,10 +50,10 @@ export function registrationStage(registration) {
 function RegistrationsView({ waitingForHr }) {
   const classes = useStyles();
   const history = useHistory();
-  const { canWrite } = useInspectionSession();
+  const { canWrite, canApprove } = useInspectionSession();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
-  const [decision, setDecision] = useState(waitingForHr ? '' : 'pending');
+  const [tab, setTab] = useState(canApprove ? 'approval' : 'fixing');
 
   useEffect(() => {
     listRegistrations(waitingForHr)
@@ -50,7 +61,8 @@ function RegistrationsView({ waitingForHr }) {
       .catch(() => { setRows([]); setError('โหลดรายการลงทะเบียนไม่สำเร็จ กรุณาลองใหม่'); });
   }, [waitingForHr]);
 
-  const visible = (rows || []).filter((row) => !decision || row.decision === decision);
+  const visible = (rows || []).filter((row) => waitingForHr || registrationTab(row) === tab);
+  const count = (value) => (rows || []).filter((row) => registrationTab(row) === value).length;
 
   return (
     <Page className={classes.root} title={waitingForHr ? 'รถร่วมใหม่รอบันทึก' : 'ลงทะเบียนรถร่วมใหม่'}>
@@ -61,7 +73,7 @@ function RegistrationsView({ waitingForHr }) {
           title={waitingForHr ? 'รถร่วมใหม่รอบันทึก' : 'ลงทะเบียนรถร่วมใหม่'}
           description={waitingForHr
             ? 'รถร่วมที่ Maintenance รับเข้าทำงานแล้ว กรอกเข้าระบบข้อมูลรถ แล้วกดยืนยันในรายการ'
-            : 'ตรวจรถร่วมก่อนรับเข้าทำงาน เมื่อรับแล้วส่งให้ AdminHR บันทึกเข้าระบบ'}
+            : 'ตรวจรถร่วมก่อนรับเข้าทำงาน หัวหน้ายืนยันแล้วส่งให้ AdminHR บันทึกเข้าระบบ'}
           icon={<LocalShippingOutlinedIcon />}
           actions={canWrite && !waitingForHr && (
             <Button
@@ -70,27 +82,28 @@ function RegistrationsView({ waitingForHr }) {
               startIcon={<AddIcon />}
               onClick={() => history.push('/app/vehicle-inspection/registrations/new')}
             >
-              ตรวจรถร่วมใหม่
+              ลงทะเบียนรถร่วมใหม่
             </Button>
           )}
         />
         {!waitingForHr && (
-        <TextField
-          className={classes.filter}
-          select
-          label="สถานะ"
-          value={decision}
-          onChange={(event) => setDecision(event.target.value)}
-        >
-          <MenuItem value="">ทั้งหมด</MenuItem>
-          {Object.entries(DECISION_LABELS).map(([value, label]) => (
-            <MenuItem key={value} value={value}>{label}</MenuItem>
-          ))}
-        </TextField>
+          <Tabs
+            className={classes.tabs}
+            value={tab}
+            onChange={(event, value) => setTab(value)}
+            indicatorColor="primary"
+            textColor="primary"
+            variant="scrollable"
+            scrollButtons="auto"
+          >
+            {REGISTRATION_TABS.map((item) => (
+              <Tab key={item.value} value={item.value} label={`${item.label} (${rows ? count(item.value) : '-'})`} />
+            ))}
+          </Tabs>
         )}
         {error && <Box mb={2}><Alert severity="error" role="alert">{error}</Alert></Box>}
         {!rows && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลด" /></Box>}
-        {rows && visible.length === 0 && !error && <Typography color="textSecondary">ไม่มีรายการ</Typography>}
+        {rows && visible.length === 0 && !error && <Typography color="textSecondary">ไม่มีรายการในแท็บนี้</Typography>}
         {visible.map((row) => (
           <Card className={classes.card} key={row.id}>
             <CardActionArea onClick={() => history.push(`/app/vehicle-inspection/registrations/${row.id}`)}>

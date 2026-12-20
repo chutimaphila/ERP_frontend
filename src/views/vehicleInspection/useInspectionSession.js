@@ -2,7 +2,9 @@ import { localMsalAuthEnabled, productionErpAuthEnabled } from 'src/auth/develop
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
-import { canReceiveVehicleRegistration, canWriteVehicleInspection } from 'src/utils/permissions';
+import {
+  canApproveVehicleRegistration, canReceiveVehicleRegistration, canWriteVehicleInspection
+} from 'src/utils/permissions';
 
 /**
  * CSRF token for POSTs and whether the user may change inspection data.
@@ -18,6 +20,7 @@ export default function useInspectionSession() {
   return {
     csrfToken: sessionUser && typeof sessionUser.csrfToken === 'string' ? sessionUser.csrfToken : null,
     canWrite: canWriteVehicleInspection(user),
-    canReceive: canReceiveVehicleRegistration(user)
+    canReceive: canReceiveVehicleRegistration(user),
+    canApprove: canApproveVehicleRegistration(user)
   };
 }

@@ -9,7 +9,7 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import {
-  canAcknowledgeVehicleInspection, canReceiveVehicleRegistration, canWriteVehicleInspection
+  canAcknowledgeVehicleInspection, canWriteVehicleInspection, showsRegistrationNotice
 } from 'src/utils/permissions';
 import { acknowledgeNotice, getAgenda } from 'src/services/vehicleInspectionRecordService';
 import AgendaCalendar from '../AgendaCalendar';
@@ -41,7 +41,7 @@ export const NOTIFICATION_INBOXES = [
     title: 'รถร่วมใหม่รอบันทึก',
     description: 'รถร่วมที่ Maintenance รับเข้าทำงานแล้ว รอกรอกเข้าระบบข้อมูลรถ',
     path: '/app/notifications/vehicle-registrations',
-    allowed: canReceiveVehicleRegistration,
+    allowed: showsRegistrationNotice,
     load: loadRegistrationNoticeCount,
     unit: 'คันที่รอบันทึก'
   }

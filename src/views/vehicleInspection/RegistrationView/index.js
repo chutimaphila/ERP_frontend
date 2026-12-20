@@ -73,16 +73,26 @@ export const toItemsBody = (results) => INSPECTION_CHECKLIST_ITEMS.map((item) =>
     : { itemNo: item.id, result: 'PASS' };
 });
 
+// Draft of an unsaved new registration: kept while the user moves between pages, gone on refresh
+// (same rule as the inspection workflow draft).
+let newRegistrationDraft = null;
+
 /** /registrations/new and /registrations/:id: new subcontract vehicle check and decision. */
 function RegistrationView() {
   const classes = useStyles();
   const history = useHistory();
   const { registrationId } = useParams();
   const isNew = registrationId === 'new';
-  const { csrfToken, canWrite, canReceive } = useInspectionSession();
+  const {
+    csrfToken, canWrite, canReceive, canApprove
+  } = useInspectionSession();
   const [record, setRecord] = useState(null);
-  const [fields, setFields] = useState(emptyFields);
-  const [results, setResults] = useState(createEmptyChecklistResults);
+  const [fields, setFields] = useState(() => (
+    isNew && newRegistrationDraft ? newRegistrationDraft.fields : emptyFields()
+  ));
+  const [results, setResults] = useState(() => (
+    isNew && newRegistrationDraft ? newRegistrationDraft.results : createEmptyChecklistResults()
+  ));
   const [expanded, setExpanded] = useState(() => new Set([INSPECTION_CHECKLIST_GROUPS[0].id]));
   const [showErrors, setShowErrors] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -108,7 +118,12 @@ function RegistrationView() {
       .catch((error) => setLoadError(error.status === 404 ? 'ไม่พบรายการนี้' : 'โหลดรายการไม่สำเร็จ กรุณาลองใหม่'));
   }, [isNew, registrationId]);
 
+  useEffect(() => {
+    if (isNew) newRegistrationDraft = { fields, results };
+  }, [isNew, fields, results]);
+
   const editable = canWrite && (isNew || (record && record.decision === 'pending'));
+  const pending = Boolean(record && record.decision === 'pending');
   const backToList = () => history.push('/app/vehicle-inspection/registrations');
 
   const run = async (action, after) => {
@@ -118,8 +133,9 @@ function RegistrationView() {
       await action();
       after();
     } catch (error) {
-      if (error.code === 'CONFLICT') setActionError('รายการนี้ถูกพิจารณาไปแล้ว รีเฟรชหน้าเพื่อดูสถานะล่าสุด');
-      else if (error.status === 403) setActionError('บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้');
+      if (error.code === 'CONFLICT') {
+        setActionError('รายการนี้ถูกพิจารณาไปแล้ว หรือยังตรวจไม่ผ่านครบ 32 ข้อ รีเฟรชหน้าเพื่อดูสถานะล่าสุด');
+      } else if (error.status === 403) setActionError('บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้');
       else setActionError('บันทึกไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่');
       setConfirm(null);
     } finally {
@@ -145,7 +161,10 @@ function RegistrationView() {
       remarks: fields.remarks.trim() || null,
       items: toItemsBody(results)
     };
-    run(() => saveRegistration(body, csrfToken), backToList);
+    run(() => saveRegistration(body, csrfToken), () => {
+      if (isNew) newRegistrationDraft = null;
+      backToList();
+    });
   };
 
   const confirmActions = {
@@ -155,7 +174,7 @@ function RegistrationView() {
     receive: () => run(() => receiveRegistration(record.id, csrfToken), backToList)
   };
   const confirmTexts = {
-    accepted: 'รับรถคันนี้เข้าทำงาน? ระบบจะแจ้ง AdminHR ให้บันทึกรถเข้าระบบ และจะแก้ไขรายการนี้ไม่ได้อีก',
+    accepted: 'ยืนยันรับรถคันนี้? ระบบจะส่งให้ AdminHR บันทึกรถเข้าระบบ และจะแก้ไขรายการนี้ไม่ได้อีก',
     rejected: 'ไม่รับรถคันนี้? จะแก้ไขรายการนี้ไม่ได้อีก',
     delete: 'ลบรายการตรวจนี้?',
     receive: 'ยืนยันว่าบันทึกรถคันนี้เข้าระบบข้อมูลรถแล้ว?'
@@ -195,7 +214,7 @@ function RegistrationView() {
         <SectionHeader
           className={classes.header}
           eyebrow="VEHICLE INSPECTION / NEW SUBCONTRACT"
-          title={isNew ? 'ตรวจรถร่วมใหม่' : `รถร่วม ${record.registrationPlate}`}
+          title={isNew ? 'ลงทะเบียนรถร่วมใหม่' : `รถร่วม ${record.registrationPlate}`}
           description={record ? `${registrationStage(record)} · ผลตรวจ ${RESULT_LABELS[record.result]}` : 'กรอกข้อมูลรถและเช็คลิสต์ 32 ข้อ'}
           icon={<LocalShippingOutlinedIcon />}
           actions={(
@@ -208,6 +227,17 @@ function RegistrationView() {
             {record.decidedBy && ` · พิจารณาโดย ${record.decidedBy} เมื่อ ${formatThaiInspectionDateTime(record.decidedAt)}`}
             {record.hrReceivedBy && ` · HR บันทึกโดย ${record.hrReceivedBy} เมื่อ ${formatThaiInspectionDateTime(record.hrReceivedAt)}`}
           </Typography>
+        )}
+        {isNew && (
+          <Typography variant="caption" color="textSecondary" component="p" gutterBottom>
+            ระบบบันทึกแบบร่างอัตโนมัติ โดยจะหายไปเมื่อรีเฟรชหน้าจอ
+          </Typography>
+        )}
+        {pending && !canApprove && record.result === 'PASSED' && (
+          <Box mb={2}><Alert severity="info">ตรวจผ่านครบแล้ว รอหัวหน้า (Supervisor ขึ้นไป) ยืนยันก่อนส่งให้ AdminHR</Alert></Box>
+        )}
+        {pending && record.result !== 'PASSED' && (
+          <Box mb={2}><Alert severity="warning">ยังไม่ผ่านบางข้อ แก้ไขรถแล้วบันทึกผลตรวจใหม่ จึงจะส่งให้หัวหน้ายืนยันได้</Alert></Box>
         )}
         {actionError && !confirm && <Box mb={2}><Alert severity="error" role="alert">{actionError}</Alert></Box>}
         <form onSubmit={save}>
@@ -292,14 +322,22 @@ function RegistrationView() {
                 {isNew ? 'บันทึกผลตรวจ' : 'บันทึกการแก้ไข'}
               </Button>
             )}
-            {editable && !isNew && (
+            {canApprove && pending && (
               <>
-                <Button className={classes.button} variant="contained" color="primary" disabled={busy} onClick={() => setConfirm('accepted')}>
-                  รับเข้าทำงาน (แจ้ง AdminHR)
+                <Button
+                  className={classes.button}
+                  variant="contained"
+                  color="primary"
+                  disabled={busy || record.result !== 'PASSED'}
+                  onClick={() => setConfirm('accepted')}
+                >
+                  ยืนยัน (ส่ง AdminHR)
                 </Button>
                 <Button className={classes.button} variant="outlined" disabled={busy} onClick={() => setConfirm('rejected')}>ไม่รับ</Button>
-                <Button className={classes.button} variant="outlined" disabled={busy} onClick={() => setConfirm('delete')}>ลบ</Button>
               </>
+            )}
+            {editable && !isNew && (
+              <Button className={classes.button} variant="outlined" disabled={busy} onClick={() => setConfirm('delete')}>ลบ</Button>
             )}
             {canReceive && record && record.decision === 'accepted' && !record.hrReceivedAt && (
               <Button className={classes.button} variant="contained" color="primary" disabled={busy} onClick={() => setConfirm('receive')}>

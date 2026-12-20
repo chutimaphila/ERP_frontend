@@ -8,7 +8,7 @@ import NotificationsActiveOutlinedIcon from '@material-ui/icons/NotificationsAct
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import { getAgenda } from 'src/services/vehicleInspectionRecordService';
 import {
-  canAcknowledgeVehicleInspection, canReceiveVehicleRegistration, canWriteVehicleInspection
+  canAcknowledgeVehicleInspection, canWriteVehicleInspection, showsRegistrationNotice
 } from 'src/utils/permissions';
 import { countAlerts, describeAlerts } from 'src/views/vehicleInspection/agendaUtils';
 import { PLAN_NOTICE_CHANGED_EVENT, loadRegistrationNoticeCount } from 'src/views/vehicleInspection/PlanNoticeBadge';
@@ -53,7 +53,7 @@ async function loadAlerts(user, today) {
     total += counts.total;
     parts.push(...describeAlerts(counts));
   }
-  if (canReceiveVehicleRegistration(user)) {
+  if (showsRegistrationNotice(user)) {
     const waiting = await loadRegistrationNoticeCount();
     total += waiting;
     if (waiting) parts.push(`รถร่วมใหม่รอบันทึก ${waiting} คัน`);

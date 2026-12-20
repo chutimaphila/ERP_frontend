@@ -32,9 +32,11 @@ describe('registration checklist helpers', () => {
     expect(checklistError(failed)).toBe('ข้อ 7: ระบุประเภทและรายละเอียดปัญหา');
   });
 
-  it('labels the stage after a decision', () => {
-    expect(registrationStage({ decision: 'pending' })).toBe('รอพิจารณา');
-    expect(registrationStage({ decision: 'accepted', hrReceivedAt: null })).toBe('รับเข้าทำงาน · รอ HR บันทึก');
-    expect(registrationStage({ decision: 'accepted', hrReceivedAt: '2026-12-16 10:00:00' })).toBe('HR บันทึกเข้าระบบแล้ว');
+  it('labels the stage: fix, Supervisor, HR, done or rejected', () => {
+    expect(registrationStage({ decision: 'pending', result: 'PENDING_CORRECTION' })).toBe('รอแก้ไข');
+    expect(registrationStage({ decision: 'pending', result: 'PASSED' })).toBe('รอหัวหน้ายืนยัน');
+    expect(registrationStage({ decision: 'accepted', hrReceivedAt: null })).toBe('รอ HR ยืนยัน');
+    expect(registrationStage({ decision: 'accepted', hrReceivedAt: '2026-12-16 10:00:00' })).toBe('ยืนยันแล้ว');
+    expect(registrationStage({ decision: 'rejected', result: 'PASSED' })).toBe('ไม่รับ');
   });
 });

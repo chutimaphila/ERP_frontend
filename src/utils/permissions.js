@@ -9,6 +9,8 @@ export const VEHICLE_INSPECTION_READ_PERMISSION = 'vehicle_inspection.read';
 export const VEHICLE_INSPECTION_WRITE_PERMISSION = 'vehicle_inspection.write';
 export const VEHICLE_INSPECTION_ACKNOWLEDGE_PERMISSION = 'vehicle_inspection.acknowledge';
 export const VEHICLE_REGISTRATION_RECEIVE_PERMISSION = 'vehicle_inspection.registration_receive';
+// Backend grants it by position (Supervisor, Assist Manager, Manager) and to AdminIT.
+export const VEHICLE_REGISTRATION_APPROVE_PERMISSION = 'vehicle_inspection.registration_approve';
 export const CHECKIN_USE_PERMISSION = 'checkin.use';
 
 export function hasPermission(permissions, permission) {
@@ -37,6 +39,15 @@ export const canAcknowledgeVehicleInspection = (user) => (
 );
 export const canReceiveVehicleRegistration = (user) => (
   hasPermission(user && user.permissions, VEHICLE_REGISTRATION_RECEIVE_PERMISSION)
+);
+export const canApproveVehicleRegistration = (user) => (
+  hasPermission(user && user.permissions, VEHICLE_REGISTRATION_APPROVE_PERMISSION)
+);
+// Off until the new-subcontract registration flow is released: hides its notification menu,
+// inbox card and bell count. The registration page itself is unaffected.
+export const REGISTRATION_NOTICE_ENABLED = false;
+export const showsRegistrationNotice = (user) => (
+  REGISTRATION_NOTICE_ENABLED && canReceiveVehicleRegistration(user)
 );
 export const canUseCheckin = (user) => (
   hasPermission(user && user.permissions, CHECKIN_USE_PERMISSION)
