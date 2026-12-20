@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import {
-  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, InputAdornment, MenuItem,
-  TextField, Typography, makeStyles
+  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Container, Grid,
+  InputAdornment, MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
@@ -12,19 +12,18 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { getInspection, searchInspections } from 'src/services/vehicleInspectionRecordService';
 import { downloadWorkbook } from 'src/utils/xlsxExport';
-import { printHtml } from 'src/utils/tripSheetExport';
 import { listInspectionRounds } from '../inspectionRoundService';
 import { formatThaiInspectionDate } from '../vehicleInspectionDateUtils';
 import { VEHICLE_GROUP_LABELS } from '../planUtils';
 import {
-  buildCorrectionSheets, correctionSheetsHtml, correctionWorkbookBlob, inspectionSheetHtml
+  buildCorrectionSheets, correctionWorkbookBlob
 } from '../correctionSheet';
+import { downloadF003Pdf, downloadF008Pdf } from '../inspectionPdf';
+import usePageStyles from '../pageStyles';
 import { OUTCOMES, entryOutcome, roundCards } from '../historyUtils';
 import { SummaryLine } from '../InspectionRecordsView';
 
 const useStyles = makeStyles((theme) => ({
-  root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
-  header: { marginBottom: theme.spacing(2) },
   card: { marginBottom: theme.spacing(1.5), borderRadius: 12 },
   bar: { height: 8, borderRadius: 4, marginTop: theme.spacing(0.5) },
   counts: { marginTop: theme.spacing(0.75) },
@@ -32,14 +31,7 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap'
   },
   plate: { fontWeight: 700 },
-  filters: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', marginBottom: theme.spacing(1)
-  },
-  filter: {
-    minWidth: 160, flex: '1 1 160px', marginRight: theme.spacing(1), marginBottom: theme.spacing(1)
-  },
   chip: { marginRight: theme.spacing(1), marginBottom: theme.spacing(1) },
-  button: { marginRight: theme.spacing(1), marginBottom: theme.spacing(1) },
   passed: { backgroundColor: '#c8e6c9', color: '#1b5e20' },
   pending: { backgroundColor: '#ffcdd2', color: '#b71c1c' },
   fixed: { backgroundColor: '#e3f2fd', color: '#0d47a1' }
@@ -57,6 +49,7 @@ const factoryLabel = (entries, code) => {
  */
 function InspectionFactoryHistoryView() {
   const classes = useStyles();
+  const page = usePageStyles();
   const history = useHistory();
   const params = useParams();
   const code = decodeURIComponent(params.code);
@@ -107,7 +100,9 @@ function InspectionFactoryHistoryView() {
   };
   const sheets = () => buildCorrectionSheets(state.entries, round, vehicleGroup);
   const printVehicle = (entry) => run(`vehicle-${entry.id}`, async () => {
-    printHtml(inspectionSheetHtml(await getInspection(entry.id)));
+    await downloadF003Pdf(
+      await getInspection(entry.id), `F-MA-003_${entry.registrationPlate}_${entry.inspectionDate}.pdf`
+    );
   });
 
   const loading = state.status === 'loading' && (
@@ -116,10 +111,9 @@ function InspectionFactoryHistoryView() {
   const failed = state.status === 'error' && <Alert severity="error">โหลดประวัติไม่สำเร็จ กรุณาลองใหม่</Alert>;
 
   return (
-    <Page className={classes.root} title="ประวัติการตรวจเช็ค">
-      <Box px={{ xs: 1, sm: 3 }}>
+    <Page className={page.root} title="ประวัติการตรวจเช็ค">
+      <Container maxWidth="xl" disableGutters>
         <SectionHeader
-          className={classes.header}
           eyebrow="VEHICLE INSPECTION / HISTORY"
           title={round ? `${factory} · ${round.title}` : factory}
           description={round ? 'ผลตรวจรายคันในรอบนี้' : 'เลือกรอบการตรวจเพื่อดูรายละเอียด'}
@@ -130,7 +124,7 @@ function InspectionFactoryHistoryView() {
               startIcon={<ArrowBackIcon />}
               onClick={() => history.push(roundId ? base : '/app/vehicle-inspection/history')}
             >
-              {roundId ? 'กลับรายการรอบ' : 'กลับรายการโรงงาน'}
+              {roundId ? 'กลับรายการรอบ' : 'กลับรายการบริษัท'}
             </Button>
           )}
         />
@@ -140,7 +134,7 @@ function InspectionFactoryHistoryView() {
 
         {!roundId && state.status === 'ready' && (
           <>
-            {cards.length === 0 && <Alert severity="info">โรงงานนี้ยังไม่มีผลตรวจ</Alert>}
+            {cards.length === 0 && <Alert severity="info">บริษัทนี้ยังไม่มีผลตรวจ</Alert>}
             {cards.map(({ round: item, summary }) => (
               <Card className={classes.card} key={item.id}>
                 <CardActionArea onClick={() => history.push(`${base}/rounds/${item.id}`)}>
@@ -159,38 +153,48 @@ function InspectionFactoryHistoryView() {
 
         {roundId && state.status === 'ready' && (
           <>
-            <Box className={classes.filters}>
-              <TextField
-                className={classes.filter}
-                label="ค้นหาทะเบียน / เบอร์รถ"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
-              />
-              <TextField className={classes.filter} select label="หัวเอกสาร F-MA-008" value={vehicleGroup} onChange={(event) => setVehicleGroup(event.target.value)}>
-                {Object.entries(VEHICLE_GROUP_LABELS).map(([value, label]) => (
-                  <MenuItem key={value} value={value}>{`สรุปบันทึกการตรวจ${label}`}</MenuItem>
-                ))}
-              </TextField>
-              <Button
-                className={classes.button}
-                variant="outlined"
-                disabled={!round || state.entries.length === 0}
-                onClick={() => printHtml(correctionSheetsHtml(sheets()))}
-              >
-                F-MA-008 PDF
-              </Button>
-              <Button
-                className={classes.button}
-                variant="outlined"
-                disabled={!round || state.entries.length === 0 || busy === 'excel'}
-                onClick={() => run('excel', async () => downloadWorkbook(
-                  await correctionWorkbookBlob(sheets()), `F-MA-008_${code}_${round.year}_ครั้งที่${round.roundNumber}.xlsx`
-                ))}
-              >
-                F-MA-008 Excel
-              </Button>
-            </Box>
+            <Card className={page.filters}>
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={5}>
+                  <TextField
+                    fullWidth
+                    variant="outlined"
+                    size="small"
+                    label="ค้นหาทะเบียน / เบอร์รถ"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
+                  />
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField fullWidth variant="outlined" size="small" select label="หัวเอกสาร F-MA-008" value={vehicleGroup} onChange={(event) => setVehicleGroup(event.target.value)}>
+                    {Object.entries(VEHICLE_GROUP_LABELS).map(([value, label]) => (
+                      <MenuItem key={value} value={value} className={page.menuItem}>{`สรุปบันทึกการตรวจ${label}`}</MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+              </Grid>
+              <Box className={page.toolbar}>
+                <Button
+                  variant="outlined"
+                  disabled={!round || state.entries.length === 0 || busy === 'pdf'}
+                  onClick={() => run('pdf', () => downloadF008Pdf(
+                    sheets(), `F-MA-008_${code}_${round.year}_ครั้งที่${round.roundNumber}.pdf`
+                  ))}
+                >
+                  ดาวน์โหลด F-MA-008 PDF
+                </Button>
+                <Button
+                  variant="outlined"
+                  disabled={!round || state.entries.length === 0 || busy === 'excel'}
+                  onClick={() => run('excel', async () => downloadWorkbook(
+                    await correctionWorkbookBlob(sheets()), `F-MA-008_${code}_${round.year}_ครั้งที่${round.roundNumber}.xlsx`
+                  ))}
+                >
+                  F-MA-008 Excel
+                </Button>
+              </Box>
+            </Card>
             <Box>
               {[{ value: '', label: 'ทั้งหมด' }].concat(OUTCOMES).map((item) => (
                 <Chip
@@ -219,12 +223,12 @@ function InspectionFactoryHistoryView() {
                     <Typography variant="body2" color="textSecondary">
                       {`${entry.formType} · ตรวจ ${formatThaiInspectionDate(entry.inspectionDate)} · ผู้ตรวจ ${entry.recordedBy || '-'}`}
                     </Typography>
-                    <Box display="flex" justifyContent="flex-end" flexWrap="wrap" mt={1}>
-                      <Button className={classes.button} onClick={() => history.push(`/app/vehicle-inspection/history/${entry.id}`)}>
+                    <Box className={page.actions}>
+                      <Button onClick={() => history.push(`/app/vehicle-inspection/history/${entry.id}`)}>
                         ดูรายละเอียด
                       </Button>
-                      <Button className={classes.button} variant="outlined" disabled={busy === `vehicle-${entry.id}`} onClick={() => printVehicle(entry)}>
-                        F-MA-003 PDF
+                      <Button variant="outlined" disabled={busy === `vehicle-${entry.id}`} onClick={() => printVehicle(entry)}>
+                        ดาวน์โหลด F-MA-003 PDF
                       </Button>
                     </Box>
                   </CardContent>
@@ -233,7 +237,7 @@ function InspectionFactoryHistoryView() {
             })}
           </>
         )}
-      </Box>
+      </Container>
     </Page>
   );
 }

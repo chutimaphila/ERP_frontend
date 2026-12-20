@@ -1,8 +1,23 @@
 /* global describe, expect, it */
 import {
-  buildCorrectionSheets, correctionSheetsHtml, findingsText, inspectionSheetHtml
+  buildCorrectionSheets, findingsText
 } from './correctionSheet';
+import { drawF003, drawF008 } from './inspectionPdf';
+import { companyLabel } from './historyUtils';
 import { sortAppointmentsForDayList } from './planUtils';
+
+/** Canvas stand-in that records the drawn text (jsdom has no canvas). */
+function fakeCanvases() {
+  const texts = [];
+  const context = new Proxy({
+    // Thai vowels and tone marks above or below take no width
+    measureText: (value) => ({
+      width: String(value).replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length * 5.5
+    }),
+    fillText: (value) => texts.push(String(value))
+  }, { get: (target, key) => (key in target ? target[key] : () => {}) });
+  return { texts, create: () => ({ getContext: () => context }) };
+}
 
 const entry = (overrides) => ({
   id: 1,
@@ -46,9 +61,12 @@ describe('F-MA-008 correction sheet', () => {
     expect(sheets[0].rows[0]).toMatchObject({ passed: false, fixed: true, findings: 'ระบบแอร์ (ไม่เย็น), <ถังดับเพลิง>' });
     expect(sheets[0].rows[1]).toMatchObject({ passed: true, findings: '' });
 
-    const html = correctionSheetsHtml(sheets);
-    expect(html).toContain('&lt;ถังดับเพลิง&gt; (แก้ไขแล้ว)');
-    expect(html).toContain('F-MA-008');
+    const canvas = fakeCanvases();
+    expect(drawF008(sheets, canvas.create)).toHaveLength(2);
+    const drawn = canvas.texts.join('');
+    expect(drawn).toContain('<ถังดับเพลิง>');
+    expect(drawn).toContain('(แก้ไขแล้ว)');
+    expect(drawn).toContain('F-MA-008');
   });
 
   it('lists failed items before additions', () => {
@@ -58,13 +76,14 @@ describe('F-MA-008 correction sheet', () => {
 });
 
 describe('F-MA-003 inspection sheet', () => {
-  it('ticks each item, lists Additions and escapes text', () => {
+  it('ticks each item and lists Additions on one A4 page', () => {
     const items = Array.from({ length: 32 }, (_, index) => (index === 2
       ? {
-        itemNo: 3, result: 'FAIL', problemType: 'ชำรุด', description: '<ไฟ>'
+        itemNo: 3, result: 'FAIL', problemType: 'ชำรุด', description: 'ไฟ'
       }
       : { itemNo: index + 1, result: 'PASS' }));
-    const html = inspectionSheetHtml({
+    const canvas = fakeCanvases();
+    const pages = drawF003({
       registrationPlate: '30-1234',
       customerShortName: 'KMCT',
       formType: 'VAN',
@@ -75,14 +94,22 @@ describe('F-MA-003 inspection sheet', () => {
       recordedBy: 'Staff A',
       items,
       additions: [{ name: 'กระจก', description: 'ร้าว' }]
-    });
-    expect(html).toContain('F-MA-003 Rev.05');
-    expect(html).toContain('ชำรุด: &lt;ไฟ&gt;');
-    expect(html).toContain('กระจก — ร้าว');
-    expect(html).toContain('☑ Van');
-    expect(html).toContain('☑ ไม่ผ่าน');
-    expect(html).toContain('Staff A');
-    expect((html.match(/<td class="c">✓<\/td>/g) || []).length).toBe(32);
+    }, canvas.create);
+    const drawn = canvas.texts.join('|');
+    expect(pages).toHaveLength(1);
+    expect(drawn).toContain('F-MA-003 Rev.05');
+    expect(drawn).toContain('ชำรุด: ไฟ');
+    expect(drawn).toContain('กระจก — ร้าว');
+    expect(drawn).toContain('Staff A');
+    // 32 item ticks, plus the Van box and the "not passed" box
+    expect(canvas.texts.filter((value) => value === '✓')).toHaveLength(34);
+  });
+});
+
+describe('companyLabel', () => {
+  it('shows short and full name, the code only without names', () => {
+    expect(companyLabel('KMCT', 'KMCT Co., Ltd.', 'CL001')).toBe('KMCT · KMCT Co., Ltd.');
+    expect(companyLabel(null, null, 'CL001')).toBe('CL001');
   });
 });
 

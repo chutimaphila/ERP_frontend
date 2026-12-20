@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogTitle, Tab, Tabs, Typography, makeStyles
+  Box, Button, Card, Container, CardActionArea, CardContent, Chip, CircularProgress, Dialog,
+  DialogActions,
+  DialogContent, DialogTitle, Tab, Tabs,
+  Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import AddIcon from '@material-ui/icons/Add';
@@ -14,11 +16,12 @@ import { formatThaiInspectionDate, formatThaiInspectionDateTime } from '../vehic
 import { PLAN_NOTICE_CHANGED_EVENT } from '../PlanNoticeBadge';
 import { waitingForHr } from '../registrationNotices';
 import useInspectionSession from '../useInspectionSession';
+import usePageStyles from '../pageStyles';
 
 const useStyles = makeStyles((theme) => ({
-  root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
-  header: { marginBottom: theme.spacing(2) },
-  tabs: { borderBottom: `1px solid ${theme.palette.divider}`, marginBottom: theme.spacing(2) },
+  tabs: {
+    borderBottom: `1px solid ${theme.palette.divider}`, margin: theme.spacing(2, 0)
+  },
   card: { marginBottom: theme.spacing(1.5), borderRadius: 12 },
   chip: { marginRight: theme.spacing(1), marginTop: theme.spacing(0.5) }
 }));
@@ -47,6 +50,7 @@ export const registrationStage = (registration) => (
 /** "ลงทะเบียนรถร่วมใหม่": subcontract vehicles checked before they are taken on, by stage. */
 function RegistrationsView() {
   const classes = useStyles();
+  const page = usePageStyles();
   const history = useHistory();
   const { canWrite, canApprove } = useInspectionSession();
   const [rows, setRows] = useState(null);
@@ -63,10 +67,9 @@ function RegistrationsView() {
   const count = (value) => (rows || []).filter((row) => registrationTab(row) === value).length;
 
   return (
-    <Page className={classes.root} title="ลงทะเบียนรถร่วมใหม่">
-      <Box px={{ xs: 1, sm: 3 }}>
+    <Page className={page.root} title="ลงทะเบียนรถร่วมใหม่">
+      <Container maxWidth="xl" disableGutters>
         <SectionHeader
-          className={classes.header}
           eyebrow="VEHICLE INSPECTION / NEW SUBCONTRACT"
           title="ลงทะเบียนรถร่วมใหม่"
           description="ตรวจรถร่วมก่อนรับเข้าทำงาน หัวหน้ายืนยันแล้วส่งให้ AdminHR บันทึกเข้าระบบ"
@@ -125,7 +128,7 @@ function RegistrationsView() {
             </CardActionArea>
           </Card>
         ))}
-      </Box>
+      </Container>
     </Page>
   );
 }
@@ -138,6 +141,7 @@ const HR_TABS = [{ value: 'waiting', label: 'รอยืนยัน' }, { valu
  */
 export function HrRegistrationInboxView() {
   const classes = useStyles();
+  const page = usePageStyles();
   const history = useHistory();
   const { canReceive, csrfToken } = useInspectionSession();
   const [rows, setRows] = useState(null);
@@ -175,10 +179,9 @@ export function HrRegistrationInboxView() {
   };
 
   return (
-    <Page className={classes.root} title="รถร่วมใหม่รอบันทึก">
-      <Box px={{ xs: 1, sm: 3 }}>
+    <Page className={page.root} title="รถร่วมใหม่รอบันทึก">
+      <Container maxWidth="xl" disableGutters>
         <SectionHeader
-          className={classes.header}
           eyebrow="NOTIFICATIONS / NEW SUBCONTRACT"
           title="รถร่วมใหม่รอบันทึก"
           description="รถร่วมใหม่ที่ผ่านการตรวจและหัวหน้า Maintenance ยืนยันแล้ว กรอกเข้าระบบข้อมูลรถ แล้วกดยืนยัน"
@@ -220,20 +223,18 @@ export function HrRegistrationInboxView() {
                   label={`บันทึกเข้าระบบโดย ${row.hrReceivedBy || '-'} · ${formatThaiInspectionDateTime(row.hrReceivedAt)}`}
                 />
               )}
-              <Box display="flex" justifyContent="flex-end" flexWrap="wrap" mt={1}>
+              <Box className={page.actions}>
                 <Button onClick={() => history.push(`/app/vehicle-inspection/registrations/${row.id}`)}>ดูผลตรวจ</Button>
                 {canReceive && !row.hrReceivedAt && (
-                  <Box ml={1}>
-                    <Button variant="contained" color="primary" onClick={() => setConfirming(row)}>
-                      ยืนยันบันทึกเข้าระบบแล้ว
-                    </Button>
-                  </Box>
+                  <Button variant="contained" color="primary" onClick={() => setConfirming(row)}>
+                    ยืนยันบันทึกเข้าระบบแล้ว
+                  </Button>
                 )}
               </Box>
             </CardContent>
           </Card>
         ))}
-      </Box>
+      </Container>
       <Dialog open={Boolean(confirming)} onClose={() => !busy && setConfirming(null)} fullWidth maxWidth="xs">
         <DialogTitle>ยืนยันบันทึกเข้าระบบแล้ว</DialogTitle>
         <DialogContent>

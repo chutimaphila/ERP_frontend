@@ -55,3 +55,9 @@ export function roundCards(rounds, factoryEntries) {
     .filter((card) => card.summary.total > 0)
     .sort((a, b) => b.round.id - a.round.id);
 }
+
+/** Short and full name of the company a vehicle runs for; the code only when no name exists. */
+export function companyLabel(shortName, fullName, code) {
+  const names = [...new Set([shortName, fullName].filter(Boolean))];
+  return names.join(' · ') || code || 'ไม่ระบุบริษัท';
+}

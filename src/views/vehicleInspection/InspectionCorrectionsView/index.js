@@ -4,8 +4,8 @@ import React, {
 import { useHistory, useParams } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import {
-  Box, Button, Card, CardContent, Chip, CircularProgress, InputAdornment, MenuItem, Tab, Tabs,
-  TextField, Typography, makeStyles
+  Box, Button, Card, CardContent, Chip, CircularProgress, Container, Grid, InputAdornment, MenuItem,
+  Tab, Tabs, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
@@ -15,13 +15,15 @@ import SectionHeader from 'src/components/SectionHeader';
 import { ReportColumnDialog } from 'src/components/ExportReportModal';
 import { searchInspections } from 'src/services/vehicleInspectionRecordService';
 import { downloadWorkbook, workbookBlob } from 'src/utils/xlsxExport';
-import { printHtml } from 'src/utils/tripSheetExport';
 import { listInspectionRounds } from '../inspectionRoundService';
 import { formatThaiInspectionDate, getBangkokDateString } from '../vehicleInspectionDateUtils';
 import { VEHICLE_GROUP_LABELS } from '../planUtils';
 import {
-  buildCorrectionSheets, correctionSheetsHtml, correctionWorkbookBlob, findingsText
+  buildCorrectionSheets, correctionWorkbookBlob, findingsText
 } from '../correctionSheet';
+import { downloadF008Pdf } from '../inspectionPdf';
+import { companyLabel } from '../historyUtils';
+import usePageStyles from '../pageStyles';
 import {
   CORRECTION_EXPORT_COLUMNS, CORRECTION_TABS, correctionExportRows, correctionState,
   correctionStateLabel
@@ -30,15 +32,6 @@ import CorrectionDialog from '../CorrectionDialog';
 import useInspectionSession from '../useInspectionSession';
 
 const useStyles = makeStyles((theme) => ({
-  root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
-  header: { marginBottom: theme.spacing(2) },
-  filters: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', marginBottom: theme.spacing(1)
-  },
-  filter: {
-    minWidth: 160, flex: '1 1 160px', marginRight: theme.spacing(1), marginBottom: theme.spacing(1)
-  },
-  button: { marginRight: theme.spacing(1), marginBottom: theme.spacing(1) },
   tabs: { borderBottom: `1px solid ${theme.palette.divider}`, marginBottom: theme.spacing(2) },
   card: { marginBottom: theme.spacing(1.5), borderRadius: 12 },
   overdueCard: { borderLeft: '4px solid #e53935' },
@@ -47,9 +40,6 @@ const useStyles = makeStyles((theme) => ({
   overdueChip: { backgroundColor: '#ffcdd2', color: '#b71c1c' },
   waitingChip: { backgroundColor: '#fff3cd', color: '#8a6100' },
   fixedChip: { backgroundColor: '#c8e6c9', color: '#1b5e20' },
-  actions: {
-    display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: theme.spacing(1)
-  }
 }));
 
 const EXPORT_GROUPS = ['ข้อมูลรถ', 'รายการแก้ไข', 'การแก้ไข'];
@@ -61,6 +51,7 @@ const EXPORT_GROUPS = ['ข้อมูลรถ', 'รายการแก้�
  */
 function InspectionCorrectionsView() {
   const classes = useStyles();
+  const page = usePageStyles();
   const history = useHistory();
   const { inspectionId } = useParams();
   const snackbar = useSnackbar();
@@ -71,7 +62,7 @@ function InspectionCorrectionsView() {
   const [entries, setEntries] = useState(null);
   const [tab, setTab] = useState('waiting');
   const [filters, setFilters] = useState({
-    customerCode: '', query: '', dateFrom: '', dateTo: '', vehicleGroup: 'subcontract'
+    customerCode: '', query: '', vehicleGroup: 'subcontract'
   });
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -108,23 +99,18 @@ function InspectionCorrectionsView() {
   const factories = useMemo(() => {
     const byCode = new Map();
     firsts.forEach((entry) => {
-      const name = entry.customerShortName || entry.customerFactory || entry.customerCode;
+      const name = companyLabel(entry.customerShortName, entry.customerFactory, entry.customerCode);
       if (entry.customerCode) byCode.set(entry.customerCode, name);
     });
     return [...byCode.entries()];
   }, [firsts]);
   const inFactory = (entry) => !filters.customerCode || entry.customerCode === filters.customerCode;
   const query = filters.query.trim().toLowerCase();
-  const matches = (entry, state) => {
-    const date = state.state === 'fixed' ? state.fixedOn : state.dueDate;
-    return inFactory(entry)
-      && (!query || `${entry.registrationPlate} ${entry.vehicleCode || ''}`.toLowerCase().includes(query))
-      && (!filters.dateFrom || (date && date >= filters.dateFrom))
-      && (!filters.dateTo || (date && date <= filters.dateTo));
-  };
+  const matches = (entry) => inFactory(entry)
+    && (!query || `${entry.registrationPlate} ${entry.vehicleCode || ''}`.toLowerCase().includes(query));
   const corrections = firsts.filter((entry) => entry.status === 'PENDING_CORRECTION')
     .map((entry) => ({ entry, state: correctionState(entry, today) }))
-    .filter(({ entry, state }) => matches(entry, state));
+    .filter(({ entry }) => matches(entry));
   const counts = CORRECTION_TABS.reduce((all, item) => ({
     ...all, [item.value]: corrections.filter(({ state }) => state.state === item.value).length
   }), {});
@@ -141,6 +127,16 @@ function InspectionCorrectionsView() {
       downloadWorkbook(await correctionWorkbookBlob(exportSheets()), `F-MA-008_${round.year}_ครั้งที่${round.roundNumber}.xlsx`);
     } catch (exportError) {
       setError('สร้างไฟล์ Excel ไม่สำเร็จ');
+    } finally {
+      setExporting(false);
+    }
+  };
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      await downloadF008Pdf(exportSheets(), `F-MA-008_${round.year}_ครั้งที่${round.roundNumber}.pdf`);
+    } catch (exportError) {
+      setError('สร้างไฟล์ PDF ไม่สำเร็จ');
     } finally {
       setExporting(false);
     }
@@ -169,15 +165,15 @@ function InspectionCorrectionsView() {
 
   const setFilter = (key) => (event) => setFilters({ ...filters, [key]: event.target.value });
   const canExport = Boolean(round) && firsts.some(inFactory);
+  const field = { fullWidth: true, variant: 'outlined', size: 'small' };
   const chipClass = {
     overdue: classes.overdueChip, waiting: classes.waitingChip, fixed: classes.fixedChip
   };
 
   return (
-    <Page className={classes.root} title="รายการแก้ไข">
-      <Box px={{ xs: 1, sm: 3 }}>
+    <Page className={page.root} title="รายการแก้ไข">
+      <Container maxWidth="xl" disableGutters>
         <SectionHeader
-          className={classes.header}
           eyebrow="VEHICLE INSPECTION / CORRECTIONS"
           title="รายการแก้ไข"
           description="รถที่ตรวจไม่ผ่าน บันทึกผลการแก้ไข และส่งออกรายการ"
@@ -187,53 +183,70 @@ function InspectionCorrectionsView() {
         {rounds && rounds.length === 0 && !error && <Typography color="textSecondary">ยังไม่มีรอบการตรวจ</Typography>}
         {rounds && rounds.length > 0 && (
           <>
-            <Box className={classes.filters}>
-              <TextField className={classes.filter} select label="รอบการตรวจ" value={roundId} onChange={(event) => setRoundId(event.target.value)}>
-                {rounds.map((item) => (
-                  <MenuItem key={item.id} value={String(item.id)}>{item.title}</MenuItem>
-                ))}
-              </TextField>
-              <TextField className={classes.filter} select label="โรงงาน" value={filters.customerCode} onChange={setFilter('customerCode')}>
-                <MenuItem value="">ทุกโรงงาน</MenuItem>
-                {factories.map(([code, name]) => <MenuItem key={code} value={code}>{`${code} · ${name}`}</MenuItem>)}
-              </TextField>
-              <TextField
-                className={classes.filter}
-                label="ค้นหาทะเบียน / เบอร์รถ"
-                value={filters.query}
-                onChange={setFilter('query')}
-                InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
-              />
-            </Box>
-            <Box className={classes.filters}>
-              {['dateFrom', 'dateTo'].map((key) => (
-                <TextField
-                  key={key}
-                  className={classes.filter}
-                  type="date"
-                  label={key === 'dateFrom' ? 'วันนัด / วันที่แก้ไข ตั้งแต่' : 'ถึงวันที่'}
-                  value={filters[key]}
-                  onChange={setFilter(key)}
-                  InputLabelProps={{ shrink: true }}
-                />
-              ))}
-              <Button className={classes.button} variant="contained" color="primary" disabled={!entries || shown.length === 0} onClick={() => setExportOpen(true)}>
-                ส่งออก Excel
-              </Button>
-            </Box>
-            <Box className={classes.filters}>
-              <TextField className={classes.filter} select label="หัวเอกสาร F-MA-008" value={filters.vehicleGroup} onChange={setFilter('vehicleGroup')}>
-                {Object.entries(VEHICLE_GROUP_LABELS).map(([value, label]) => (
-                  <MenuItem key={value} value={value}>{`สรุปบันทึกการตรวจ${label}`}</MenuItem>
-                ))}
-              </TextField>
-              <Button className={classes.button} variant="outlined" disabled={!canExport} onClick={() => printHtml(correctionSheetsHtml(exportSheets()))}>
-                F-MA-008 PDF
-              </Button>
-              <Button className={classes.button} variant="outlined" disabled={!canExport || exporting} onClick={exportFma008}>
-                F-MA-008 Excel
-              </Button>
-            </Box>
+            <Card className={page.filters}>
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={4}>
+                  <TextField
+                    {...field}
+                    select
+                    label="รอบการตรวจ"
+                    value={roundId}
+                    onChange={(event) => setRoundId(event.target.value)}
+                  >
+                    {rounds.map((item) => (
+                      <MenuItem key={item.id} value={String(item.id)} className={page.menuItem}>
+                        {item.title}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField
+                    {...field}
+                    select
+                    label="บริษัทที่วิ่งงาน"
+                    value={filters.customerCode}
+                    onChange={setFilter('customerCode')}
+                  >
+                    <MenuItem value="">ทุกบริษัท</MenuItem>
+                    {factories.map(([code, name]) => (
+                      <MenuItem key={code} value={code} className={page.menuItem}>{name}</MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField
+                    {...field}
+                    label="ค้นหาทะเบียน / เบอร์รถ"
+                    value={filters.query}
+                    onChange={setFilter('query')}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>
+                      )
+                    }}
+                  />
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <TextField {...field} select label="หัวเอกสาร F-MA-008" value={filters.vehicleGroup} onChange={setFilter('vehicleGroup')}>
+                    {Object.entries(VEHICLE_GROUP_LABELS).map(([value, label]) => (
+                      <MenuItem key={value} value={value} className={page.menuItem}>{`สรุปบันทึกการตรวจ${label}`}</MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+              </Grid>
+              <Box className={page.toolbar}>
+                <Button variant="contained" color="primary" disabled={!entries || shown.length === 0} onClick={() => setExportOpen(true)}>
+                  ส่งออก Excel
+                </Button>
+                <Button variant="outlined" disabled={!canExport || exporting} onClick={exportPdf}>
+                  ดาวน์โหลด F-MA-008 PDF
+                </Button>
+                <Button variant="outlined" disabled={!canExport || exporting} onClick={exportFma008}>
+                  F-MA-008 Excel
+                </Button>
+              </Box>
+            </Card>
             <Tabs className={classes.tabs} value={tab} onChange={(event, value) => setTab(value)} indicatorColor="primary" textColor="primary" variant="fullWidth">
               {CORRECTION_TABS.map((item) => (
                 <Tab key={item.value} value={item.value} label={`${item.label} (${entries ? counts[item.value] : '-'})`} />
@@ -255,7 +268,7 @@ function InspectionCorrectionsView() {
                 <Typography variant="body2" color="textSecondary">{`ตรวจพบ ${formatThaiInspectionDate(entry.inspectionDate)}`}</Typography>
               </Box>
               <Typography variant="body2" color="textSecondary">
-                {entry.customerShortName || entry.customerFactory || entry.customerCode || 'ไม่ระบุโรงงาน'}
+                {companyLabel(entry.customerShortName, entry.customerFactory, entry.customerCode)}
               </Typography>
               <Typography variant="body2">{findingsText(entry)}</Typography>
               <Chip className={`${classes.chip} ${chipClass[state.state]}`} size="small" label={correctionStateLabel(state)} />
@@ -265,13 +278,12 @@ function InspectionCorrectionsView() {
               {state.fixedOn && (
                 <Chip className={classes.chip} size="small" variant="outlined" label={`แก้ไขเมื่อ ${formatThaiInspectionDate(state.fixedOn)}`} />
               )}
-              <Box className={classes.actions}>
-                <Button className={classes.button} onClick={() => history.push(`/app/vehicle-inspection/history/${entry.id}`)}>
+              <Box className={page.actions}>
+                <Button onClick={() => history.push(`/app/vehicle-inspection/history/${entry.id}`)}>
                   ดูรายละเอียด
                 </Button>
                 {canWrite && state.state !== 'fixed' && (
                   <Button
-                    className={classes.button}
                     variant="contained"
                     color="primary"
                     onClick={() => history.push(`/app/vehicle-inspection/corrections/${entry.id}`)}
@@ -283,7 +295,7 @@ function InspectionCorrectionsView() {
             </CardContent>
           </Card>
         ))}
-      </Box>
+      </Container>
       {canWrite && inspectionId && (
         <CorrectionDialog
           key={inspectionId}

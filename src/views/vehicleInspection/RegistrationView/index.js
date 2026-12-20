@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import {
-  Box, Button, Card, CardContent, CircularProgress,
+  Box, Button, Card, CardContent, CircularProgress, Container,
   Dialog, DialogActions, DialogContent, DialogTitle,
   MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
@@ -22,6 +22,7 @@ import { formatThaiInspectionDateTime, getBangkokDateString } from '../vehicleIn
 import { FORM_TYPES } from '../correctionSheet';
 import { RESULT_LABELS, registrationStage } from '../RegistrationsView';
 import useInspectionSession from '../useInspectionSession';
+import usePageStyles from '../pageStyles';
 
 const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
@@ -80,6 +81,7 @@ let newRegistrationDraft = null;
 /** /registrations/new and /registrations/:id: new subcontract vehicle check and decision. */
 function RegistrationView() {
   const classes = useStyles();
+  const page = usePageStyles();
   const history = useHistory();
   const { registrationId } = useParams();
   const isNew = registrationId === 'new';
@@ -210,8 +212,8 @@ function RegistrationView() {
   }
 
   return (
-    <Page className={classes.root} title="ลงทะเบียนรถร่วมใหม่">
-      <Box px={{ xs: 1, sm: 3 }}>
+    <Page className={page.root} title="ลงทะเบียนรถร่วมใหม่">
+      <Container maxWidth="md" disableGutters>
         <SectionHeader
           className={classes.header}
           eyebrow="VEHICLE INSPECTION / NEW SUBCONTRACT"
@@ -317,16 +319,15 @@ function RegistrationView() {
             ))}
           </Box>
 
-          <Box display="flex" flexWrap="wrap">
+          <Box className={page.toolbar}>
             {editable && (
-              <Button className={classes.button} type="submit" color="primary" variant="contained" disabled={busy}>
+              <Button type="submit" color="primary" variant="contained" disabled={busy}>
                 {isNew ? 'บันทึกผลตรวจ' : 'บันทึกการแก้ไข'}
               </Button>
             )}
             {canApprove && pending && (
               <>
                 <Button
-                  className={classes.button}
                   variant="contained"
                   color="primary"
                   disabled={busy || record.result !== 'PASSED'}
@@ -334,20 +335,20 @@ function RegistrationView() {
                 >
                   ยืนยัน (ส่ง AdminHR)
                 </Button>
-                <Button className={classes.button} variant="outlined" disabled={busy} onClick={() => setConfirm('rejected')}>ไม่รับ</Button>
+                <Button variant="outlined" disabled={busy} onClick={() => setConfirm('rejected')}>ไม่รับ</Button>
               </>
             )}
             {editable && !isNew && (
-              <Button className={classes.button} variant="outlined" disabled={busy} onClick={() => setConfirm('delete')}>ลบ</Button>
+              <Button variant="outlined" disabled={busy} onClick={() => setConfirm('delete')}>ลบ</Button>
             )}
             {canReceive && record && record.decision === 'accepted' && !record.hrReceivedAt && (
-              <Button className={classes.button} variant="contained" color="primary" disabled={busy} onClick={() => setConfirm('receive')}>
+              <Button variant="contained" color="primary" disabled={busy} onClick={() => setConfirm('receive')}>
                 บันทึกเข้าระบบข้อมูลรถแล้ว
               </Button>
             )}
           </Box>
         </form>
-      </Box>
+      </Container>
 
       <Dialog open={Boolean(confirm)} onClose={() => !busy && setConfirm(null)} fullWidth maxWidth="xs">
         <DialogTitle>ยืนยัน</DialogTitle>

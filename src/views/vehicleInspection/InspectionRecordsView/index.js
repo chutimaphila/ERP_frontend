@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Card, CardActionArea, CardContent, CircularProgress, Grid, InputAdornment, LinearProgress,
-  TextField, Typography, makeStyles
+  Box, Card, CardActionArea, CardContent, CircularProgress, Container, Grid, InputAdornment,
+  LinearProgress, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
@@ -14,11 +14,9 @@ import { fetchBookingCustomers } from 'src/services/vehicleService';
 import { searchInspections } from 'src/services/vehicleInspectionRecordService';
 import { listInspectionRounds } from '../inspectionRoundService';
 import { factoryCards } from '../historyUtils';
+import usePageStyles from '../pageStyles';
 
 const useStyles = makeStyles((theme) => ({
-  root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
-  header: { marginBottom: theme.spacing(2) },
-  search: { marginBottom: theme.spacing(1), maxWidth: 420, width: '100%' },
   card: {
     height: '100%',
     borderRadius: 12,
@@ -58,6 +56,7 @@ SummaryLine.propTypes = {
 /** "ประวัติการตรวจเช็ค" level 1: every factory the user sees, with the latest round's progress. */
 function InspectionRecordsView() {
   const classes = useStyles();
+  const page = usePageStyles();
   const history = useHistory();
   const [state, setState] = useState({ status: 'loading', cards: [], round: null });
   const [query, setQuery] = useState('');
@@ -82,25 +81,32 @@ function InspectionRecordsView() {
   }, [state.cards, query]);
 
   return (
-    <Page className={classes.root} title="ประวัติการตรวจเช็ค">
-      <Box px={{ xs: 1, sm: 3 }}>
+    <Page className={page.root} title="ประวัติการตรวจเช็ค">
+      <Container maxWidth="xl" disableGutters>
         <SectionHeader
-          className={classes.header}
           eyebrow="VEHICLE INSPECTION / HISTORY"
           title="ประวัติการตรวจเช็ค"
-          description={state.round ? `เลือกโรงงานเพื่อดูประวัติ · สรุปจาก${state.round.title}` : 'เลือกโรงงานเพื่อดูประวัติ'}
+          description={state.round ? `เลือกบริษัทเพื่อดูประวัติ · สรุปจาก${state.round.title}` : 'เลือกบริษัทเพื่อดูประวัติ'}
           icon={<HistoryOutlinedIcon />}
         />
-        <TextField
-          className={classes.search}
-          label="ค้นหาโรงงาน"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
-        />
-        {state.status === 'loading' && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลดโรงงาน" /></Box>}
-        {state.status === 'error' && <Alert severity="error">โหลดข้อมูลโรงงานไม่สำเร็จ กรุณาลองใหม่</Alert>}
-        {state.status === 'ready' && shown.length === 0 && <Alert severity="info">ไม่พบโรงงาน</Alert>}
+        <Card className={page.filters}>
+          <Grid container spacing={2}>
+            <Grid item xs={12} md={5}>
+              <TextField
+                fullWidth
+                variant="outlined"
+                size="small"
+                placeholder="ค้นหาบริษัทที่วิ่งงาน..."
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
+              />
+            </Grid>
+          </Grid>
+        </Card>
+        {state.status === 'loading' && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลดบริษัท" /></Box>}
+        {state.status === 'error' && <Alert severity="error">โหลดข้อมูลบริษัทไม่สำเร็จ กรุณาลองใหม่</Alert>}
+        {state.status === 'ready' && shown.length === 0 && <Alert severity="info">ไม่พบบริษัท</Alert>}
         <Grid container spacing={2}>
           {shown.map((card) => (
             <Grid item xs={12} sm={6} md={4} lg={3} key={card.code}>
@@ -119,7 +125,7 @@ function InspectionRecordsView() {
             </Grid>
           ))}
         </Grid>
-      </Box>
+      </Container>
     </Page>
   );
 }
