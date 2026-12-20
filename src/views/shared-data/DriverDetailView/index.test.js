@@ -55,6 +55,11 @@ const fixture = {
   FULL_NAME: 'นาย สมชาย ตัวอย่าง'
 };
 
+jest.mock('notistack', () => ({
+  useSnackbar: () => ({
+    enqueueSnackbar: (...args) => (global.mockEnqueueSnackbar || (() => {}))(...args)
+  })
+}));
 jest.mock('react-router-dom', () => ({
   useParams: () => ({ code: mockCode }),
   useHistory: () => ({ push: mockHistoryPush })
@@ -317,9 +322,24 @@ describe('DriverDetailView approved data presentation', () => {
     mockPermissions = ['driver.read', 'driver.sensitive.read', 'driver.update', 'driver.delete'];
     await renderResolved({ CODE: mockCode, EMPLOYEE_CODE: '000123', vehicles: [] });
     const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
-    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล']);
+    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล', 'ลบพนักงาน']);
     act(() => Simulate.click(buttons[0]));
     expect(mockHistoryPush).toHaveBeenCalledWith(`/app/master-data/drivers/${mockCode}/edit`);
+  });
+
+  it('gates company employee edit and delete on employee.* permissions', async () => {
+    mockPermissions = ['employee.read', 'driver.sensitive.read', 'employee.update', 'employee.delete'];
+    await renderResolved({ ...fixture, POSIT: 'Staff' }, { registry: 'employee' });
+    const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
+    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล', 'ลบพนักงาน']);
+    act(() => Simulate.click(buttons[0]));
+    expect(mockHistoryPush).toHaveBeenCalledWith(`/app/master-data/employees/${mockCode}/edit`);
+  });
+
+  it('hides delete without the registry delete permission', async () => {
+    mockPermissions = ['driver.read', 'driver.sensitive.read', 'driver.update', 'employee.delete'];
+    await renderResolved({ CODE: mockCode, EMPLOYEE_CODE: '000123', vehicles: [] });
+    expect(container.querySelector('[aria-label="Resign employee"]')).toBeNull();
   });
 
   it('shows a read-only company employee without customer or linked vehicles', async () => {

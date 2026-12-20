@@ -210,6 +210,25 @@ export async function updateVehicle({ id, fields, csrfToken }) {
   return response;
 }
 
+// Backend copies the row to vehicles_data_bk (with DDATE) and deletes it in one transaction.
+export async function deleteVehicle({ id, csrfToken }) {
+  const numericId = Number(id);
+  if (!Number.isSafeInteger(numericId) || numericId < 1) {
+    throw new Error('Invalid vehicle record.');
+  }
+  const token = validateCsrfToken(csrfToken);
+  const response = await client.delete('/api/vehicle/delete', {
+    data: { id: numericId },
+    withCredentials: true,
+    headers: {
+      'Content-Type': 'application/json',
+      [AUTH_CSRF_HEADER]: token
+    }
+  });
+  readEnvelope(response, (data) => data && Number(data.id) === numericId);
+  return numericId;
+}
+
 export async function createVehicle({ fields, files = {}, csrfToken }) {
   const token = validateCsrfToken(csrfToken);
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {

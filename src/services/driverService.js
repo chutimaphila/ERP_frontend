@@ -154,6 +154,11 @@ export function normalizeDriver(
   } : {};
 
   const exportDetails = includeExportDetails ? {
+    TITLE_NAME: source.TITLE_NAME ?? null,
+    DEPT: source.DEPT ?? null,
+    TEL: source.TEL ?? null,
+    RFID: source.RFID ?? null,
+    DRIVER_LC_ISSUE: source.DRIVER_LC_ISSUE ?? null,
     EnglishTitlename: source.EnglishTitlename ?? null,
     EnglishFirstname: source.EnglishFirstname ?? null,
     EnglishLastname: source.EnglishLastname ?? null,
@@ -372,12 +377,15 @@ export default {
   buildDriverAddress
 };
 
-export async function writeDriver(action, code, fields, csrfToken, files = {}) {
-  if (!['create', 'update'].includes(action) || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
+// registry 'driver' -> /api/driver/*, 'employee' -> /api/employee/* (non-driver positions).
+export async function writeDriver(action, code, fields, csrfToken, files = {}, { registry = 'driver', reason } = {}) {
+  if (!['create', 'update', 'resign'].includes(action) || !['driver', 'employee'].includes(registry)
+    || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
     throw new Error('ไม่สามารถยืนยันสิทธิ์การบันทึกได้');
   }
   let payload = action === 'create' ? { fields } : { code };
   if (action === 'update') payload.fields = fields;
+  if (action === 'resign') payload.reason = reason;
   const config = { headers: { [AUTH_CSRF_HEADER]: csrfToken }, withCredentials: true };
   const attachments = Object.entries(files).filter(([, file]) => Boolean(file));
   if (action === 'create' && attachments.length) {
@@ -388,9 +396,41 @@ export async function writeDriver(action, code, fields, csrfToken, files = {}) {
     config.headers['Content-Type'] = 'multipart/form-data';
   }
   const response = action === 'update'
-    ? await safetyClient.patch('/api/driver/update', payload, config)
-    : await safetyClient.post(`/api/driver/${action}`, payload, config);
+    ? await safetyClient.patch(`/api/${registry}/update`, payload, config)
+    : await safetyClient.post(`/api/${registry}/${action}`, payload, config);
   if (response.data?.status !== 'success' || !response.data?.data?.code) {
     throw new Error('บันทึกข้อมูลไม่สำเร็จ');
   }
+}
+
+/** Combo-box choices for the add/edit form: DEPT, POSIT, TITLE_NAME, BANK_NAME, EMPLOYEE_TYPE. */
+export async function fetchEmployeeOptions(registry = 'driver') {
+  if (!['driver', 'employee'].includes(registry)) throw new Error('Unknown registry');
+  const response = await safetyClient.get(`/api/${registry}/options`, { withCredentials: true });
+  if (response.data?.status !== 'success') throw new Error('โหลดรายการตัวเลือกไม่สำเร็จ');
+  return response.data.data || {};
+}
+
+/**
+ * Replace one stored document (or the profile photo) of a driver, company employee or vehicle.
+ * The backend deletes the previous file after the new one is saved.
+ */
+export async function replaceDocument({
+  registry, locator, type, file, csrfToken
+}) {
+  if (!['driver', 'employee', 'vehicle'].includes(registry) || !file || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
+    throw new Error('ไม่สามารถยืนยันสิทธิ์การอัปโหลดได้');
+  }
+  const payload = new FormData();
+  payload.append(registry === 'vehicle' ? 'id' : 'code', String(locator));
+  payload.append('type', type);
+  payload.append('file', file);
+  const response = await safetyClient.post(`/api/${registry}/document-replace`, payload, {
+    headers: { [AUTH_CSRF_HEADER]: csrfToken, 'Content-Type': 'multipart/form-data' },
+    withCredentials: true
+  });
+  if (response.data?.status !== 'success' || !response.data?.data?.reference) {
+    throw new Error('อัปโหลดเอกสารไม่สำเร็จ');
+  }
+  return response.data.data.reference;
 }

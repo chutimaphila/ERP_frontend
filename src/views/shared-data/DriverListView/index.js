@@ -6,6 +6,7 @@ import {
   Box, Container, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import { useHistory } from 'react-router-dom';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
@@ -87,7 +88,7 @@ const distinctValues = (list, field) => Array.from(new Set(list
   .map((item) => String(item[field] || '').trim())
   .filter(Boolean))).sort((left, right) => left.localeCompare(right, 'th'));
 
-function DriverListView({ registry: registryId }) {
+function DriverListView({ registry: registryId, creating }) {
   const registry = REGISTRIES[registryId];
   const isEmployee = registryId === 'employee';
   const classes = useStyles();
@@ -96,11 +97,14 @@ function DriverListView({ registry: registryId }) {
     user, profileReady, refreshPermissions, getCurrentProfile, getProfileRevision
   } = useDriverPermissionFreshness();
   const history = useHistory();
-  const showRegistration = !isEmployee && profileReady
-    && ['Admin', 'AdminHR', 'AdminIT'].includes(user?.role);
-  const canCreate = showRegistration && user.role === 'AdminIT' && user.permissions?.includes('driver.create');
+  const showRegistration = profileReady && ['Admin', 'AdminHR', 'AdminIT'].includes(user?.role);
+  const canCreate = showRegistration && user.permissions?.includes(`${registryId}.create`);
   const canExport = profileReady && canExportDriverInformation(user);
   const canReadSensitive = profileReady && canReadSensitiveDriverInformation(user);
+  // Same rules as the detail page: edit needs sensitive read plus <registry>.update.
+  const canEditRecord = canReadSensitive && Boolean(user.permissions?.includes(`${registryId}.update`));
+  const canDeleteRecord = profileReady && Boolean(user?.permissions?.includes(`${registryId}.delete`));
+  const [resigning, setResigning] = useState(null);
 
   const [drivers, setDrivers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -429,7 +433,8 @@ function DriverListView({ registry: registryId }) {
           onOpenExport={handleOpenExport}
           isSyncing={isSyncing}
           showRegistration={showRegistration}
-          onCreate={canCreate ? () => history.push('/app/master-data/drivers/new') : undefined}
+          onCreate={canCreate ? () => history.push(`${registry.basePath}/new`) : undefined}
+          createLabel={registry.createLabel}
           showExport={canExport}
         />
 
@@ -481,9 +486,45 @@ function DriverListView({ registry: registryId }) {
               documentLoading={documentLoading}
               onOpenDocument={handleOpenDocument}
               onOpenHistory={handleOpenHistory}
+              canEdit={canEditRecord}
+              canDelete={canDeleteRecord}
+              onView={(record) => history.push(`${registry.basePath}/${encodeURIComponent(record.CODE)}`)}
+              onEdit={(record) => history.push(`${registry.basePath}/${encodeURIComponent(record.CODE)}/edit`)}
+              onDelete={setResigning}
+              refreshPermissions={refreshPermissions}
+              onRfidSaved={(code, rfid) => setDrivers((list) => list.map((item) => (
+                item.CODE === code ? { ...item, RFID: rfid } : item
+              )))}
             />
           )}
         </Box>
+
+        {creating && canCreate && (
+          <DriverWriteDialog
+            action="create"
+            registry={registryId}
+            refreshPermissions={refreshPermissions}
+            onClose={() => history.push(registry.basePath)}
+            onSaved={() => history.replace(registry.basePath)}
+          />
+        )}
+
+        {resigning && (
+          <DriverWriteDialog
+            key={resigning.CODE}
+            action="resign"
+            registry={registryId}
+            driver={resigning}
+            refreshPermissions={refreshPermissions}
+            onClose={() => setResigning(null)}
+            onSaved={() => {
+              const { CODE: code, EMPLOYEE_CODE: employeeCode } = resigning;
+              setResigning(null);
+              setDrivers((list) => list.filter((item) => item.CODE !== code));
+              setSelectedIds((ids) => ids.filter((id) => id !== employeeCode));
+            }}
+          />
+        )}
 
         {canExport && (
         <ExportReportModal
@@ -512,9 +553,10 @@ function DriverListView({ registry: registryId }) {
 }
 
 DriverListView.propTypes = {
-  registry: PropTypes.oneOf(['driver', 'employee'])
+  registry: PropTypes.oneOf(['driver', 'employee']),
+  creating: PropTypes.bool
 };
 
-DriverListView.defaultProps = { registry: 'driver' };
+DriverListView.defaultProps = { registry: 'driver', creating: false };
 
 export default DriverListView;

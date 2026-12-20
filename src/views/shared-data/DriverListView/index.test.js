@@ -17,6 +17,11 @@ const mockRefreshPermissions = jest.fn();
 const mockGetCurrentProfile = () => ({ permissions: mockPermissions });
 const mockGetProfileRevision = () => mockProfileRevision;
 
+jest.mock('notistack', () => ({
+  useSnackbar: () => ({
+    enqueueSnackbar: (...args) => (global.mockEnqueueSnackbar || (() => {}))(...args)
+  })
+}));
 jest.mock('src/services/driverService', () => ({
   fetchDrivers: jest.fn(),
   getDriverByCode: jest.fn(),
