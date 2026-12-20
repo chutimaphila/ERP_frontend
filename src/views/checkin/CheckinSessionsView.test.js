@@ -52,7 +52,11 @@ beforeEach(async () => {
     checked: 10
   }]);
   listFactories.mockResolvedValue([{
-    code: 'CL075', shortName: 'ALPHA', fullName: 'Alpha Co', driverCount: 42
+    code: 'CL075',
+    shortName: 'ALPHA',
+    fullName: 'Alpha Co',
+    driverCount: 42,
+    driverCounts: { KPN: 12, SUB: 30 }
   }]);
   createSession.mockResolvedValue({ id: 9, total: 42 });
   await act(async () => {
@@ -82,8 +86,24 @@ describe('CheckinSessionsView', () => {
     await act(async () => { Simulate.submit(title.closest('form')); });
 
     expect(createSession).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'ประชุมเช้า', audience: 'driver', customerCodes: [], location: null
+      title: 'ประชุมเช้า', audience: 'driver', customerCodes: [], location: null, driverTypes: ['KPN', 'SUB']
     }), 'b'.repeat(64));
     expect(history.location.pathname).toBe('/app/checkin/9');
+  });
+
+  it('limits a driver round to KPN and keeps at least one type chosen', async () => {
+    await act(async () => { Simulate.click(button('สร้างรอบเช็คชื่อ')); });
+    const box = (type) => Array.from(document.querySelectorAll('input[type="checkbox"]'))
+      .find((input) => input.closest('label').textContent.startsWith(type));
+    await act(async () => { Simulate.change(box('SUB'), { target: { checked: false } }); });
+    expect(document.body.textContent).toContain('จะดึง พขร. KPN ประมาณ 12 คน');
+    expect(box('KPN').disabled).toBe(true);
+
+    const title = document.querySelector('form input[maxlength="255"]');
+    await act(async () => { Simulate.change(title, { target: { value: 'อบรม KPN' } }); });
+    await act(async () => { Simulate.submit(title.closest('form')); });
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({
+      audience: 'driver', driverTypes: ['KPN']
+    }), 'b'.repeat(64));
   });
 });

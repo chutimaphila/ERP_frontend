@@ -4,7 +4,7 @@ import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 const checkinModuleSections = [
   {
     id: 'checkin',
-    title: 'เช็คชื่อ',
+    title: 'CHECK-IN',
     items: [
       {
         id: 'employee-checkin',
