@@ -96,7 +96,17 @@ const useStyles = makeStyles((theme) => ({
     width: '100%',
     maxWidth: 'none',
     margin: 0,
+    // Room for the floating label, so the gap matches the employee and driver filters.
+    paddingTop: theme.spacing(1),
     boxSizing: 'border-box',
+
+    // Long labels stay on one line instead of overlapping the field.
+    '& .MuiInputLabel-outlined.MuiInputLabel-shrink': {
+      maxWidth: 'calc(133% - 32px)',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis'
+    },
 
     // Force Material-UI controls to fill the grid column
     '& .MuiFormControl-root': {

@@ -88,7 +88,7 @@ const distinctValues = (list, field) => Array.from(new Set(list
   .map((item) => String(item[field] || '').trim())
   .filter(Boolean))).sort((left, right) => left.localeCompare(right, 'th'));
 
-function DriverListView({ registry: registryId }) {
+function DriverListView({ registry: registryId, creating }) {
   const registry = REGISTRIES[registryId];
   const isEmployee = registryId === 'employee';
   const classes = useStyles();
@@ -499,6 +499,16 @@ function DriverListView({ registry: registryId }) {
           )}
         </Box>
 
+        {creating && canCreate && (
+          <DriverWriteDialog
+            action="create"
+            registry={registryId}
+            refreshPermissions={refreshPermissions}
+            onClose={() => history.push(registry.basePath)}
+            onSaved={() => history.replace(registry.basePath)}
+          />
+        )}
+
         {resigning && (
           <DriverWriteDialog
             key={resigning.CODE}
@@ -543,9 +553,10 @@ function DriverListView({ registry: registryId }) {
 }
 
 DriverListView.propTypes = {
-  registry: PropTypes.oneOf(['driver', 'employee'])
+  registry: PropTypes.oneOf(['driver', 'employee']),
+  creating: PropTypes.bool
 };
 
-DriverListView.defaultProps = { registry: 'driver' };
+DriverListView.defaultProps = { registry: 'driver', creating: false };
 
 export default DriverListView;
