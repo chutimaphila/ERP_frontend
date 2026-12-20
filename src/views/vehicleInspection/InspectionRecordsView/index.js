@@ -1,69 +1,85 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Card, CardActionArea, CardContent, Chip, CircularProgress, MenuItem, TextField, Typography,
-  makeStyles
+  Box, Card, CardActionArea, CardContent, CircularProgress, Grid, InputAdornment, LinearProgress,
+  TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
+import SearchIcon from '@material-ui/icons/Search';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
-import { fetchVehicleCustomers } from 'src/services/vehicleService';
+import { fetchBookingCustomers } from 'src/services/vehicleService';
 import { searchInspections } from 'src/services/vehicleInspectionRecordService';
-import { formatThaiInspectionDate, getBangkokDateString } from '../vehicleInspectionDateUtils';
-import { factoryName, toCustomerOption } from '../planUtils';
+import { listInspectionRounds } from '../inspectionRoundService';
+import { factoryCards } from '../historyUtils';
 
 const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
   header: { marginBottom: theme.spacing(2) },
-  filters: { display: 'flex', flexWrap: 'wrap', marginBottom: theme.spacing(1) },
-  filter: {
-    minWidth: 150, flex: '1 1 150px', marginRight: theme.spacing(1), marginBottom: theme.spacing(1)
+  search: { marginBottom: theme.spacing(1), maxWidth: 420, width: '100%' },
+  card: {
+    height: '100%',
+    borderRadius: 12,
+    transition: 'box-shadow .2s, transform .2s',
+    '&:hover': { boxShadow: theme.shadows[6], transform: 'translateY(-2px)' }
   },
-  card: { marginBottom: theme.spacing(1.5) },
-  chip: { marginRight: theme.spacing(1), marginTop: theme.spacing(0.5) }
+  action: { height: '100%', alignItems: 'stretch' },
+  content: { height: '100%', display: 'flex', flexDirection: 'column' },
+  fullName: { flexGrow: 1, margin: theme.spacing(0.5, 0, 2), wordBreak: 'break-word' },
+  bar: { height: 8, borderRadius: 4, marginTop: theme.spacing(0.5) },
+  counts: { marginTop: theme.spacing(0.75) }
 }));
 
-export const STATUS_LABELS = { PASSED: 'ผ่าน', PENDING_CORRECTION: 'รอแก้ไข' };
+/** Progress line of one summary: checked vehicles and how many passed or were fixed. */
+export function SummaryLine({ summary, classes }) {
+  const done = summary.passed + summary.fixed;
+  const percent = summary.total ? Math.round((done * 100) / summary.total) : 0;
+  return (
+    <>
+      <Typography variant="body2" color="textSecondary">
+        {summary.total ? `ผ่าน/แก้ไขแล้ว ${done}/${summary.total} คัน (${percent}%)` : 'ยังไม่มีผลตรวจในรอบนี้'}
+      </Typography>
+      <LinearProgress className={classes.bar} variant="determinate" value={percent} />
+      {summary.total > 0 && (
+        <Typography variant="caption" color="textSecondary" component="p" className={classes.counts}>
+          {`ผ่าน ${summary.passed} · รอแก้ไข ${summary.pending} · แก้ไขแล้ว ${summary.fixed}`}
+        </Typography>
+      )}
+    </>
+  );
+}
 
-/** "ประวัติการตรวจเช็ค": entries of one date range (today by default), newest day first. */
+SummaryLine.propTypes = {
+  summary: PropTypes.object.isRequired, classes: PropTypes.object.isRequired
+};
+
+/** "ประวัติการตรวจเช็ค" level 1: every factory the user sees, with the latest round's progress. */
 function InspectionRecordsView() {
   const classes = useStyles();
   const history = useHistory();
-  const today = getBangkokDateString();
-  const [filters, setFilters] = useState({
-    dateFrom: today, dateTo: today, customerCode: '', status: ''
-  });
-  const [customers, setCustomers] = useState([]);
-  const [entries, setEntries] = useState(null);
-  const [error, setError] = useState('');
+  const [state, setState] = useState({ status: 'loading', cards: [], round: null });
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
-    fetchVehicleCustomers()
-      .then((rows) => setCustomers(rows.map(toCustomerOption)))
-      .catch(() => setCustomers([]));
+    let active = true;
+    Promise.all([fetchBookingCustomers(), listInspectionRounds()])
+      .then(async ([customers, rounds]) => {
+        const latest = rounds.length ? rounds.reduce((a, b) => (b.id > a.id ? b : a)) : null;
+        const entries = latest
+          ? await searchInspections({ roundId: latest.id, firstOnly: true, findings: true })
+          : [];
+        if (active) setState({ status: 'ready', cards: factoryCards(customers, entries), round: latest });
+      })
+      .catch(() => { if (active) setState({ status: 'error', cards: [], round: null }); });
+    return () => { active = false; };
   }, []);
 
-  const load = useCallback(async () => {
-    setEntries(null);
-    setError('');
-    if (!filters.dateFrom || !filters.dateTo || filters.dateTo < filters.dateFrom) {
-      setError('เลือกช่วงวันที่ให้ถูกต้อง');
-      setEntries([]);
-      return;
-    }
-    try {
-      const rows = await searchInspections(filters);
-      setEntries([...rows].sort((a, b) => b.inspectionDate.localeCompare(a.inspectionDate)));
-    } catch (loadError) {
-      setError(loadError.code === 'INVALID_REQUEST' ? 'ช่วงวันที่ต้องไม่เกิน 1 ปี' : 'โหลดประวัติไม่สำเร็จ กรุณาลองใหม่');
-      setEntries([]);
-    }
-  }, [filters]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const setFilter = (key) => (event) => setFilters({ ...filters, [key]: event.target.value });
+  const shown = useMemo(() => {
+    const text = query.trim().toLocaleLowerCase();
+    return state.cards.filter((card) => `${card.shortName} ${card.fullName} ${card.code}`.toLocaleLowerCase().includes(text));
+  }, [state.cards, query]);
 
   return (
     <Page className={classes.root} title="ประวัติการตรวจเช็ค">
@@ -72,58 +88,37 @@ function InspectionRecordsView() {
           className={classes.header}
           eyebrow="VEHICLE INSPECTION / HISTORY"
           title="ประวัติการตรวจเช็ค"
-          description="ผลตรวจของวันนี้ และย้อนหลังตามช่วงวันที่"
+          description={state.round ? `เลือกโรงงานเพื่อดูประวัติ · สรุปจาก${state.round.title}` : 'เลือกโรงงานเพื่อดูประวัติ'}
           icon={<HistoryOutlinedIcon />}
         />
-        <Box className={classes.filters}>
-          <TextField className={classes.filter} label="ตั้งแต่วันที่" type="date" value={filters.dateFrom} onChange={setFilter('dateFrom')} InputLabelProps={{ shrink: true }} />
-          <TextField className={classes.filter} label="ถึงวันที่" type="date" value={filters.dateTo} onChange={setFilter('dateTo')} InputLabelProps={{ shrink: true }} />
-          <TextField className={classes.filter} select label="โรงงาน" value={filters.customerCode} onChange={setFilter('customerCode')}>
-            <MenuItem value="">ทุกโรงงาน</MenuItem>
-            {customers.map((customer) => (
-              <MenuItem key={customer.code} value={customer.code}>{`${customer.code} · ${factoryName(customer)}`}</MenuItem>
-            ))}
-          </TextField>
-          <TextField className={classes.filter} select label="สถานะ" value={filters.status} onChange={setFilter('status')}>
-            <MenuItem value="">ทุกสถานะ</MenuItem>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => (
-              <MenuItem key={value} value={value}>{label}</MenuItem>
-            ))}
-          </TextField>
-        </Box>
-        {error && <Box mb={2}><Alert severity="error" role="alert">{error}</Alert></Box>}
-        {!entries && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลดประวัติ" /></Box>}
-        {entries && entries.length === 0 && !error && (
-          <Typography color="textSecondary">ไม่มีผลตรวจในช่วงนี้</Typography>
-        )}
-        {entries && entries.length > 0 && (
-          <Typography variant="body2" color="textSecondary" gutterBottom>{`${entries.length} รายการ`}</Typography>
-        )}
-        {entries && entries.map((entry) => (
-          <Card className={classes.card} key={entry.id}>
-            <CardActionArea onClick={() => history.push(`/app/vehicle-inspection/history/${entry.id}`)}>
-              <CardContent>
-                <Box display="flex" justifyContent="space-between" flexWrap="wrap">
-                  <Typography variant="h6">
-                    {entry.registrationPlate}
-                    {entry.vehicleCode && ` · ${entry.vehicleCode}`}
-                  </Typography>
-                  <Typography variant="body2">{formatThaiInspectionDate(entry.inspectionDate)}</Typography>
-                </Box>
-                <Typography variant="body2" color="textSecondary">
-                  {`${entry.customerShortName || entry.customerFactory || entry.customerCode || 'ไม่ระบุโรงงาน'} · ${entry.formType} · ผู้บันทึก ${entry.recordedBy}`}
-                </Typography>
-                <Chip
-                  className={classes.chip}
-                  size="small"
-                  color={entry.status === 'PASSED' ? 'primary' : 'secondary'}
-                  label={STATUS_LABELS[entry.status] || entry.status}
-                />
-                {entry.isCorrection && <Chip className={classes.chip} size="small" variant="outlined" label="รายการแก้ไข" />}
-              </CardContent>
-            </CardActionArea>
-          </Card>
-        ))}
+        <TextField
+          className={classes.search}
+          label="ค้นหาโรงงาน"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
+        />
+        {state.status === 'loading' && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลดโรงงาน" /></Box>}
+        {state.status === 'error' && <Alert severity="error">โหลดข้อมูลโรงงานไม่สำเร็จ กรุณาลองใหม่</Alert>}
+        {state.status === 'ready' && shown.length === 0 && <Alert severity="info">ไม่พบโรงงาน</Alert>}
+        <Grid container spacing={2}>
+          {shown.map((card) => (
+            <Grid item xs={12} sm={6} md={4} lg={3} key={card.code}>
+              <Card className={classes.card}>
+                <CardActionArea
+                  className={classes.action}
+                  onClick={() => history.push(`/app/vehicle-inspection/history/factories/${encodeURIComponent(card.code)}`)}
+                >
+                  <CardContent className={classes.content}>
+                    <Typography variant="h4">{card.shortName}</Typography>
+                    <Typography className={classes.fullName} variant="body2">{card.fullName || '-'}</Typography>
+                    <SummaryLine summary={card.summary} classes={classes} />
+                  </CardContent>
+                </CardActionArea>
+              </Card>
+            </Grid>
+          ))}
+        </Grid>
       </Box>
     </Page>
   );

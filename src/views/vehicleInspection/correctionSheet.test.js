@@ -1,5 +1,7 @@
 /* global describe, expect, it */
-import { buildCorrectionSheets, correctionSheetsHtml, findingsText } from './correctionSheet';
+import {
+  buildCorrectionSheets, correctionSheetsHtml, findingsText, inspectionSheetHtml
+} from './correctionSheet';
 import { sortAppointmentsForDayList } from './planUtils';
 
 const entry = (overrides) => ({
@@ -52,6 +54,35 @@ describe('F-MA-008 correction sheet', () => {
   it('lists failed items before additions', () => {
     expect(findingsText({ failedItems: [{ itemNo: 99 }], additions: [{ name: 'Seat', description: 'Torn' }] }))
       .toBe('ข้อ 99, Seat (Torn)');
+  });
+});
+
+describe('F-MA-003 inspection sheet', () => {
+  it('ticks each item, lists Additions and escapes text', () => {
+    const items = Array.from({ length: 32 }, (_, index) => (index === 2
+      ? {
+        itemNo: 3, result: 'FAIL', problemType: 'ชำรุด', description: '<ไฟ>'
+      }
+      : { itemNo: index + 1, result: 'PASS' }));
+    const html = inspectionSheetHtml({
+      registrationPlate: '30-1234',
+      customerShortName: 'KMCT',
+      formType: 'VAN',
+      inspectionDate: '2026-12-02',
+      mileage: 1200,
+      status: 'PENDING_CORRECTION',
+      reinspectionDate: '2026-12-10',
+      recordedBy: 'Staff A',
+      items,
+      additions: [{ name: 'กระจก', description: 'ร้าว' }]
+    });
+    expect(html).toContain('F-MA-003 Rev.05');
+    expect(html).toContain('ชำรุด: &lt;ไฟ&gt;');
+    expect(html).toContain('กระจก — ร้าว');
+    expect(html).toContain('☑ Van');
+    expect(html).toContain('☑ ไม่ผ่าน');
+    expect(html).toContain('Staff A');
+    expect((html.match(/<td class="c">✓<\/td>/g) || []).length).toBe(32);
   });
 });
 

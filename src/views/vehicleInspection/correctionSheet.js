@@ -146,3 +146,61 @@ export async function correctionWorkbookBlob(sheets) {
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], { type: XLSX_MIME });
 }
+
+/**
+ * F-MA-003 Rev.05 "ตารางตรวจเช็คยานพาหนะ" of one entry (GET /inspection), same layout as the
+ * on-screen template. Driver name and licence type are not recorded, so they stay blank lines.
+ */
+export function inspectionSheetHtml(entry) {
+  const tick = (on) => (on ? '✓' : '');
+  const box = (on, label) => `<span class="box">${on ? '☑' : '☐'} ${label}</span>`;
+  const itemsByNo = new Map((entry.items || []).map((item) => [item.itemNo, item]));
+  const rows = INSPECTION_CHECKLIST_ITEMS.map((item) => {
+    const result = itemsByNo.get(item.id) || {};
+    const remark = [result.problemType, result.description].filter(Boolean).join(': ');
+    return `<tr><td class="c">${item.id}</td><td>${escapeHtml(item.label)}</td>
+<td class="c">${tick(result.result === 'PASS')}</td><td class="c">${tick(result.result === 'FAIL')}</td><td>${escapeHtml(remark)}</td></tr>`;
+  }).join('');
+  const additions = entry.additions || [];
+  const lines = Math.max(4, additions.length);
+  const additionRows = Array.from({ length: lines }, (_, index) => {
+    const addition = additions[index];
+    const text = addition ? [addition.name, addition.description].filter(Boolean).join(' — ') : '';
+    return `<tr>${index === 0 ? `<th rowspan="${lines}">Addition</th>` : ''}<td colspan="4">${escapeHtml(text)}</td></tr>`;
+  }).join('');
+  const field = (label, value) => `<div><b>${label}</b> <span class="line">${escapeHtml(value)}</span></div>`;
+  return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>F-MA-003 ${escapeHtml(entry.registrationPlate)}</title>
+<style>
+@page { size: A4 portrait; margin: 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Sarabun", "Leelawadee UI", "Tahoma", sans-serif; font-size: 11px; color: #111; }
+h1 { text-align: center; font-size: 16px; margin: 0 0 8px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; row-gap: 6px; column-gap: 12px; margin-bottom: 6px; }
+.line { display: inline-block; min-width: 60%; border-bottom: 1px dotted #111; }
+.types, .summary { margin: 6px 0; }
+.box { margin-right: 18px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #111; padding: 2px 4px; vertical-align: middle; }
+thead th { background: #e5e7eb; }
+td.c { text-align: center; width: 12mm; }
+tr { page-break-inside: avoid; }
+.sign { display: flex; justify-content: space-around; margin-top: 18px; text-align: center; }
+.sign div { width: 60mm; }
+.sign .l { border-bottom: 1px solid #111; height: 14mm; margin-bottom: 4px; }
+.code { text-align: right; margin-top: 8px; }
+</style></head><body>
+<h1>ตารางตรวจเช็คยานพาหนะ</h1>
+<div class="fields">
+${field('ชื่อ พขร.', '')}${field('วันที่', formatThaiInspectionDate(entry.inspectionDate))}
+${field('ชื่อบริษัทที่วิ่งงาน', entry.customerShortName || entry.customerFactory || entry.customerCode || '')}${field('ทะเบียน', entry.registrationPlate)}
+${field('ประเภทใบขับขี่', '')}${field('เลขไมล์', entry.mileage === null || entry.mileage === undefined ? '' : String(entry.mileage))}
+</div>
+<div class="types">${box(entry.formType === 'BUS', 'Bus')}${box(entry.formType === 'VAN', 'Van')}${box(entry.formType === 'MINIBUS', 'Minibus')}</div>
+<table><thead><tr><th>ที่</th><th>รายการ</th><th>ผ่าน</th><th>ไม่ผ่าน</th><th style="width:60mm">หมายเหตุ</th></tr></thead>
+<tbody>${rows}${additionRows}</tbody></table>
+<div class="summary">${box(entry.status === 'PASSED', 'ผ่าน')}${box(entry.status !== 'PASSED', 'ไม่ผ่าน')}${entry.reinspectionDate ? ` นัดตรวจใหม่ ${escapeHtml(formatThaiInspectionDate(entry.reinspectionDate))}` : ''}</div>
+${entry.remarks ? `<div>หมายเหตุ: ${escapeHtml(entry.remarks)}</div>` : ''}
+<div class="sign"><div><div class="l"></div>ผู้ตรวจ<br>${escapeHtml(entry.recordedBy || '')}</div><div><div class="l"></div>ผู้รับทราบ/อนุมัติ</div></div>
+<div class="code">F-MA-003 Rev.05</div>
+</body></html>`;
+}
