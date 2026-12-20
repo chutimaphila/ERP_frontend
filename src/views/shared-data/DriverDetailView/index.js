@@ -783,54 +783,68 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
             refreshPermissions={refreshPermissions}
             onClose={() => history.replace(detailPath)}
             onSaved={() => history.replace(detailPath)}
-            documentActions={(
-              <Box mt={3}>
-                <Typography variant="subtitle1" gutterBottom>เอกสารพนักงาน</Typography>
-                <Grid container spacing={2}>
-                  {[
-                    [null, 'profile', 'รูปโปรไฟล์ (JPG)', Boolean(driver.PROFILEIMAGE_NAME)],
-                    ['idcard', 'idcard', 'บัตรประชาชน', Boolean(driver.IDCARD_NAME)],
-                    ['drivinglicense', 'drivinglicense', 'ใบขับขี่', documentMetadata.drivingLicense?.available],
-                    ['health', 'healthcheckup', 'ใบตรวจสุขภาพ', healthDocumentAvailable],
-                    ['criminalrecord', 'criminalrecord', 'ประวัติอาชญากรรม', documentMetadata.criminalRecord?.available]
-                  ].map(([type, uploadType, title, available]) => (
-                    <Grid item xs={12} sm={6} key={uploadType}>
-                      <Box border={1} borderColor="divider" borderRadius={8} p={1.5}>
-                        <Box display="flex" alignItems="center">
-                          <DescriptionOutlinedIcon color={available === false ? 'disabled' : 'primary'} />
-                          <Box ml={1.5} flexGrow={1} minWidth={0}>
-                            <Typography variant="body2">{title}</Typography>
-                            <Typography variant="caption" color="textSecondary">
-                              {available === false ? 'ยังไม่มีเอกสาร' : 'มีเอกสารในระบบ'}
-                            </Typography>
-                          </Box>
-                          {type && (
-                            <Button
-                              size="small"
-                              color="primary"
-                              disabled={available === false || Boolean(documentLoading)}
-                              onClick={() => handleDocument(type)}
-                            >
-                              ดู
-                            </Button>
-                          )}
-                          <DocumentUploadButton
-                            registry={registryId}
-                            locator={driver.CODE}
-                            type={uploadType}
-                            imageOnly={uploadType === 'profile'}
-                            hasFile={available !== false}
-                            getCsrfToken={uploadCsrfToken}
-                            onUploaded={loadDriverDetail}
-                          />
-                        </Box>
-                        {type && documentErrors[type] && <Alert severity="error">{documentErrors[type]}</Alert>}
-                      </Box>
-                    </Grid>
-                  ))}
-                </Grid>
-              </Box>
+            profileImageUrl={imageState.code === code ? imageState.url : ''}
+            profileAction={(
+              <DocumentUploadButton
+                registry={registryId}
+                locator={driver.CODE}
+                type="profile"
+                imageOnly
+                hasFile={Boolean(driver.PROFILEIMAGE_NAME)}
+                getCsrfToken={uploadCsrfToken}
+                onUploaded={loadDriverDetail}
+              />
             )}
+            documentActions={(uploadTypes) => {
+              const documentRows = [
+                ['idcard', 'idcard', 'บัตรประชาชน', Boolean(driver.IDCARD_NAME)],
+                ['drivinglicense', 'drivinglicense', 'ใบขับขี่', documentMetadata.drivingLicense?.available],
+                ['health', 'healthcheckup', 'ใบตรวจสุขภาพ', healthDocumentAvailable],
+                ['criminalrecord', 'criminalrecord', 'ประวัติอาชญากรรม', documentMetadata.criminalRecord?.available]
+              ].filter(([, uploadType]) => uploadTypes.includes(uploadType));
+              return (
+                <Box mt={3}>
+                  <Typography variant="subtitle1" gutterBottom>เอกสาร</Typography>
+                  <Grid container spacing={2}>
+                    {documentRows.map(([type, uploadType, title, available]) => (
+                      <Grid item xs={12} sm={6} key={uploadType}>
+                        <Box border={1} borderColor="divider" borderRadius={8} p={1.5}>
+                          <Box display="flex" alignItems="center">
+                            <DescriptionOutlinedIcon color={available === false ? 'disabled' : 'primary'} />
+                            <Box ml={1.5} flexGrow={1} minWidth={0}>
+                              <Typography variant="body2">{title}</Typography>
+                              <Typography variant="caption" color="textSecondary">
+                                {available === false ? 'ยังไม่มีเอกสาร' : 'มีเอกสารในระบบ'}
+                              </Typography>
+                            </Box>
+                            {type && (
+                              <Button
+                                size="small"
+                                color="primary"
+                                disabled={available === false || Boolean(documentLoading)}
+                                onClick={() => handleDocument(type)}
+                              >
+                                ดู
+                              </Button>
+                            )}
+                            <DocumentUploadButton
+                              registry={registryId}
+                              locator={driver.CODE}
+                              type={uploadType}
+                              imageOnly={uploadType === 'profile'}
+                              hasFile={available !== false}
+                              getCsrfToken={uploadCsrfToken}
+                              onUploaded={loadDriverDetail}
+                            />
+                          </Box>
+                          {type && documentErrors[type] && <Alert severity="error">{documentErrors[type]}</Alert>}
+                        </Box>
+                      </Grid>
+                    ))}
+                  </Grid>
+                </Box>
+              );
+            }}
           />
         )}
         <Box mt={3}>

@@ -51,7 +51,7 @@ function getDriverExportValue(driver = {}, key) {
     }
     default:
       if ([
-        'REGISTOR', 'BDATE', 'IDCARD_EXP', 'DRIVER_LC_EXP', 'HEALTHCHECKUP_DATE', 'UDATE'
+        'REGISTOR', 'BDATE', 'IDCARD_EXP', 'DRIVER_LC_ISSUE', 'DRIVER_LC_EXP', 'HEALTHCHECKUP_DATE', 'UDATE'
       ].includes(key)) {
         return formatDateToAD(driver[key], { preserveTime: key === 'UDATE' });
       }

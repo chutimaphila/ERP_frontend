@@ -7,7 +7,7 @@ import {
 
 describe('Driver Information export permission policy', () => {
   const restrictedKeys = [
-    'IDENNO', 'BDATE', 'DRIVER_ADDRESS', 'IDCARD_EXP', 'BANK_OWNER',
+    'IDENNO', 'RFID', 'BDATE', 'DRIVER_ADDRESS', 'IDCARD_EXP', 'BANK_OWNER',
     'BANK_ACCOUNT', 'BANK_NAME', 'IDCARD_AVAILABLE'
   ];
 
@@ -19,8 +19,8 @@ describe('Driver Information export permission policy', () => {
     restrictedKeys.forEach((key) => {
       expect(permitted).not.toContain(key);
     });
-    expect(permitted).toHaveLength(20);
-    expect(authorized).toHaveLength(27);
+    expect(permitted).toHaveLength(24);
+    expect(authorized).toHaveLength(32);
     expect(authorized).toEqual(DRIVER_EXPORT_COLUMNS.map((column) => column.key));
     expect(DRIVER_EXPORT_PROFILE_COLUMNS).toContain('IDCARD_AVAILABLE');
     expect(DRIVER_EXPORT_PROFILE_COLUMNS).toContain('DRIVER_LC_ISSUE_LOCA');

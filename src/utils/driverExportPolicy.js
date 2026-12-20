@@ -3,6 +3,7 @@
 // configuration allowlist at the point of generation.
 export const SENSITIVE_DRIVER_EXPORT_KEYS = [
   'IDENNO',
+  'RFID',
   'BDATE',
   'DRIVER_ADDRESS',
   'IDCARD_EXP',

@@ -18,6 +18,7 @@ import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
 import PeopleOutlineIcon from '@material-ui/icons/PeopleOutline';
 import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
 import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
+import CloudUploadOutlinedIcon from '@material-ui/icons/CloudUploadOutlined';
 import { SAFETY_API_BASE_URL, SAFETY_API_CONFIGURATION_ERROR } from 'src/config';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
@@ -100,6 +101,14 @@ const STEPS = [
 
 const BottomPopper = (props) => <Popper {...props} placement="bottom-start" />;
 
+// What each section's attachment is, shown on its document row (like the employee form).
+const DOCUMENT_LABELS = {
+  registration: 'สำเนาทะเบียนรถ (เล่มทะเบียน)',
+  insurance: 'กรมธรรม์ประกันภัยรถยนต์',
+  act: 'กรมธรรม์ประกันภัยภาคบังคับ (พ.ร.บ.)',
+  tax: 'ใบเสร็จหรือป้ายแสดงการชำระภาษีรถ'
+};
+
 const useStyles = makeStyles((theme) => ({
   root: {
     minHeight: '100%',
@@ -150,12 +159,12 @@ const useStyles = makeStyles((theme) => ({
   documentRow: {
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: theme.spacing(2),
-    marginTop: theme.spacing(3),
-    paddingTop: theme.spacing(2),
-    borderTop: `1px solid ${theme.palette.divider}`
+    padding: theme.spacing(1.5),
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: 8,
+    // Flex gap does not render in the supported browsers; space the buttons with margins.
+    '& > * + *': { marginLeft: theme.spacing(1) }
   },
   formActions: {
     display: 'flex',
@@ -540,60 +549,68 @@ export function VehicleForm({ creating = false }) {
           )}
         </Grid>
         {section.document && (
-          <Box className={classes.documentRow}>
-            <Box display="flex" alignItems="center">
-              <DescriptionOutlinedIcon color="primary" />
-              <Box ml={1.5}>
-                <Typography variant="body2">{creating && files[section.document] ? 'เลือกเอกสารแล้ว' : available ? 'มีเอกสารในระบบ' : 'ยังไม่มีเอกสาร'}</Typography>
+          <Box mt={3}>
+            <Typography variant="subtitle1" gutterBottom>เอกสาร</Typography>
+            <Box className={classes.documentRow}>
+              <Box display="flex" alignItems="center" flexGrow={1} minWidth={0}>
+                <DescriptionOutlinedIcon color={available || files[section.document] ? 'primary' : 'disabled'} />
+                <Box ml={1.5} minWidth={0}>
+                  <Typography variant="body2">{DOCUMENT_LABELS[section.document]}</Typography>
+                  <Typography variant="caption" color="textSecondary" noWrap component="p">
+                    {creating
+                      ? (files[section.document] && files[section.document].name) || 'ยังไม่ได้เลือกไฟล์ (PDF, JPG หรือ PNG ไม่เกิน 10 MB)'
+                      : (available && 'มีเอกสารในระบบ') || 'ยังไม่มีเอกสาร'}
+                  </Typography>
+                </Box>
               </Box>
+              {creating && !files[section.document] && (
+                <Button component="label" variant="outlined" color="primary" size="small" startIcon={<CloudUploadOutlinedIcon />} disabled={saving}>
+                  เลือกไฟล์
+                  <input hidden type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)
+                      || !file.size || file.size > 10 * 1024 * 1024) {
+                      event.target.value = '';
+                      setError('เลือกไฟล์ PDF, JPG หรือ PNG ขนาดไม่เกิน 10 MB');
+                      setFiles((current) => ({ ...current, [section.document]: null }));
+                      return;
+                    }
+                    setError('');
+                    setFiles((current) => ({ ...current, [section.document]: file }));
+                  }} />
+                </Button>
+              )}
+              {creating && files[section.document] && (
+                <Button size="small" disabled={saving}
+                  onClick={() => setFiles((current) => ({ ...current, [section.document]: null }))}>
+                  ยกเลิก
+                </Button>
+              )}
+              {!creating && (
+                <DocumentUploadButton
+                  registry="vehicle"
+                  locator={vehicle.ID}
+                  type={section.document}
+                  hasFile={Boolean(available)}
+                  getCsrfToken={async () => actualUser && actualUser.csrfToken}
+                  onUploaded={markDocumentUploaded}
+                />
+              )}
+              {available && (
+                <Button
+                  variant="outlined"
+                  color="primary"
+                  size="small"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  disabled={Boolean(SAFETY_API_CONFIGURATION_ERROR)}
+                  href={SAFETY_API_CONFIGURATION_ERROR ? undefined : `${SAFETY_API_BASE_URL}/api/vehicle/document?id=${vehicle.ID}&type=${section.document}`}
+                >
+                  ดูเอกสาร
+                </Button>
+              )}
             </Box>
-            {creating && (
-              <Button component="label" variant="outlined" size="small" disabled={saving}>
-                {files[section.document] ? files[section.document].name : 'เลือกไฟล์ PDF, JPG หรือ PNG'}
-                <input hidden type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => {
-                  const file = event.target.files[0];
-                  if (!file) return;
-                  if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)
-                    || !file.size || file.size > 10 * 1024 * 1024) {
-                    event.target.value = '';
-                    setError('เลือกไฟล์ PDF, JPG หรือ PNG ขนาดไม่เกิน 10 MB');
-                    setFiles((current) => ({ ...current, [section.document]: null }));
-                    return;
-                  }
-                  setError('');
-                  setFiles((current) => ({ ...current, [section.document]: file }));
-                }} />
-              </Button>
-            )}
-            {creating && files[section.document] && (
-              <Button size="small" disabled={saving}
-                onClick={() => setFiles((current) => ({ ...current, [section.document]: null }))}>
-                ยกเลิกไฟล์
-              </Button>
-            )}
-            {!creating && (
-              <DocumentUploadButton
-                registry="vehicle"
-                locator={vehicle.ID}
-                type={section.document}
-                hasFile={Boolean(available)}
-                getCsrfToken={async () => actualUser && actualUser.csrfToken}
-                onUploaded={markDocumentUploaded}
-              />
-            )}
-            {available && (
-              <Button
-                variant="outlined"
-                color="primary"
-                size="small"
-                target="_blank"
-                rel="noopener noreferrer"
-                disabled={Boolean(SAFETY_API_CONFIGURATION_ERROR)}
-                href={SAFETY_API_CONFIGURATION_ERROR ? undefined : `${SAFETY_API_BASE_URL}/api/vehicle/document?id=${vehicle.ID}&type=${section.document}`}
-              >
-                ดูเอกสาร
-              </Button>
-            )}
           </Box>
         )}
       </Box>
