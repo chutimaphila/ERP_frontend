@@ -156,8 +156,10 @@ function FilterBar({
       || filters.healthDocument !== 'ALL'
       || filters.criminalDocument !== 'ALL'));
 
+  // Same column sizes as the vehicle filters: 6 per row on lg, 3 on md, 2 on sm, 1 on xs.
+  // Company employees have fewer filters, so on lg they share the full row equally.
   const filterItem = {
-    xs: 12, sm: 6, md: 4, lg: canReadSensitive ? 2 : 4
+    xs: 12, sm: 6, md: 4, lg: isEmployee ? true : 2
   };
   const renderSelect = (field, label, options) => (
     <Grid item {...filterItem}>

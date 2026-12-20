@@ -10,8 +10,8 @@ import {
   TextField,
   Typography
 } from '@material-ui/core';
-import { useSnackbar } from 'notistack';
 import { writeDriver } from 'src/services/driverService';
+import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
 
 const RFID_PATTERN = /^[0-9A-Za-z]{1,10}$/;
 const ERRORS = {
@@ -30,7 +30,7 @@ const ERRORS = {
 function DriverRfidDialog({
   driver, registry, canEdit, refreshPermissions, onClose, onSaved
 }) {
-  const { enqueueSnackbar } = useSnackbar();
+  const { confirm, notify } = useActionFeedback();
   const current = driver ? String(driver.RFID || '').trim() : '';
   const [mode, setMode] = useState('view');
   const [value, setValue] = useState('');
@@ -50,17 +50,23 @@ function DriverRfidDialog({
       setError(ERRORS[422]);
       return;
     }
+    // Delete is confirmed by its own step in this dialog; add and edit ask here.
+    if (rfid !== null && !(await confirm({
+      title: current ? 'ยืนยันการแก้ไข RFID' : 'ยืนยันการเพิ่ม RFID',
+      message: `บันทึกเลข RFID ${rfid} ให้รหัสพนักงาน ${driver.EMPLOYEE_CODE} ใช่ไหม`
+    }))) return;
     setBusy(true);
     setError('');
     try {
       const profile = await refreshPermissions();
       if (!profile || !profile.permissions.includes(`${registry}.update`)) throw new Error(ERRORS[403]);
       await writeDriver('update', driver.CODE, { RFID: rfid }, profile.csrfToken, {}, { registry });
-      enqueueSnackbar(rfid === null ? 'ลบ RFID สำเร็จ' : 'บันทึก RFID สำเร็จ', { variant: 'success' });
+      notify({ success: true, message: rfid === null ? 'ลบ RFID เรียบร้อยแล้ว' : 'บันทึก RFID เรียบร้อยแล้ว' });
       onSaved(driver.CODE, rfid);
     } catch (requestError) {
-      const status = requestError.response && requestError.response.status;
-      setError(ERRORS[status] || requestError.message || 'บันทึก RFID ไม่สำเร็จ');
+      const message = describeSaveError(requestError, ERRORS);
+      setError(message);
+      notify({ success: false, message });
       setBusy(false);
     }
   };

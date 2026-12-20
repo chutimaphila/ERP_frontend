@@ -23,7 +23,6 @@ import InfoField from 'src/components/InfoField';
 import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
-import { useSnackbar } from 'notistack';
 import { fetchVehicleDetail } from 'src/services/vehicleService';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
@@ -203,7 +202,6 @@ function VehicleDetailView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const { enqueueSnackbar } = useSnackbar();
 
   const loadVehicle = useCallback(() => {
     if (!profileReady) return undefined;
@@ -233,7 +231,6 @@ function VehicleDetailView() {
 
   const goBack = () => history.push('/app/master-data/vehicles');
   const handleDeleted = () => {
-    enqueueSnackbar('ลบข้อมูลยานพาหนะสำเร็จ', { variant: 'success' });
     history.replace('/app/master-data/vehicles');
   };
   const formatDate = (value, preserveTime = false) => (

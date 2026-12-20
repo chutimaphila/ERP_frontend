@@ -6,7 +6,6 @@ import {
   Box, Container, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
-import { useSnackbar } from 'notistack';
 import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import { useHistory } from 'react-router-dom';
 import Page from 'src/components/Page';
@@ -106,7 +105,6 @@ function DriverListView({ registry: registryId }) {
   const canEditRecord = canReadSensitive && Boolean(user.permissions?.includes(`${registryId}.update`));
   const canDeleteRecord = profileReady && Boolean(user?.permissions?.includes(`${registryId}.delete`));
   const [resigning, setResigning] = useState(null);
-  const { enqueueSnackbar } = useSnackbar();
 
   const [drivers, setDrivers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -514,7 +512,6 @@ function DriverListView({ registry: registryId }) {
               setResigning(null);
               setDrivers((list) => list.filter((item) => item.CODE !== code));
               setSelectedIds((ids) => ids.filter((id) => id !== employeeCode));
-              enqueueSnackbar('ลบข้อมูลสำเร็จ', { variant: 'success' });
             }}
           />
         )}

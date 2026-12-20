@@ -6,7 +6,10 @@ import { replaceDocument } from 'src/services/driverService';
 import DocumentUploadButton from './DocumentUploadButton';
 
 jest.mock('src/services/driverService', () => ({ replaceDocument: jest.fn() }));
-jest.mock('notistack', () => ({ useSnackbar: () => ({ enqueueSnackbar: global.uploadSnackbar }) }));
+jest.mock('src/components/ActionFeedback', () => ({
+  ...jest.requireActual('src/components/ActionFeedback'),
+  useActionFeedback: () => ({ confirm: () => Promise.resolve(true), notify: global.uploadNotify })
+}));
 
 const token = 'a'.repeat(64);
 
@@ -17,7 +20,7 @@ describe('DocumentUploadButton', () => {
   });
 
   async function pick(file, props = {}) {
-    global.uploadSnackbar = jest.fn();
+    global.uploadNotify = jest.fn();
     const onUploaded = jest.fn();
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -46,7 +49,7 @@ describe('DocumentUploadButton', () => {
       registry: 'employee', locator: 'abc', type: 'idcard', file, csrfToken: token
     });
     expect(onUploaded).toHaveBeenCalledWith('idcard', 'newref');
-    expect(global.uploadSnackbar).toHaveBeenCalledWith('อัปโหลดเอกสารสำเร็จ', { variant: 'success' });
+    expect(global.uploadNotify).toHaveBeenCalledWith({ success: true, message: 'อัปโหลดเอกสารเรียบร้อยแล้ว' });
   });
 
   it('refuses a non-JPEG profile photo without calling the API and shows server errors', async () => {

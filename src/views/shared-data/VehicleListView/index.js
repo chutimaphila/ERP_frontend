@@ -6,7 +6,6 @@ import {
   Box, Container, Snackbar, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
-import { useSnackbar } from 'notistack';
 import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import { hasPermission } from 'src/utils/permissions';
@@ -87,12 +86,10 @@ function VehicleListView() {
   const [records, setRecords] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [deleting, setDeleting] = useState(null);
-  const { enqueueSnackbar } = useSnackbar();
   const handleDeleted = (vehicle) => {
     setDeleting(null);
     setRecords((rows) => rows.filter((row) => row.ID !== vehicle.ID));
     setSelectedIds((ids) => ids.filter((id) => id !== vehicle.ID));
-    enqueueSnackbar('ลบข้อมูลยานพาหนะสำเร็จ', { variant: 'success' });
   };
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [filterOptions, setFilterOptions] = useState({ customer: [], gps: [], taxStatus: [] });

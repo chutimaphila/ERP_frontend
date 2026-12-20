@@ -26,6 +26,7 @@ import {
   createVehicle, fetchVehicleDetail, fetchVehicleCustomers, fetchVehicleFilters, fetchVehicleTypes, updateVehicle
 } from 'src/services/vehicleService';
 import DocumentUploadButton from 'src/components/DocumentUploadButton';
+import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
 import { fetchDrivers } from 'src/services/driverService';
 import { hasPermission } from 'src/utils/permissions';
 
@@ -161,6 +162,7 @@ export function VehicleForm({ creating = false }) {
   const canEdit = profileReady && hasPermission(actualUser && actualUser.permissions,
     creating ? 'vehicle.create' : 'vehicle.update')
     && (creating || hasPermission(actualUser.permissions, 'vehicle.read'));
+  const { confirm, notify } = useActionFeedback();
   const [files, setFiles] = useState({});
   const [vehicle, setVehicle] = useState(null);
   const [values, setValues] = useState({});
@@ -308,11 +310,21 @@ export function VehicleForm({ creating = false }) {
           throw new Error('กรุณาระบุวันที่ที่ถูกต้อง (ค.ศ.)');
         }
       });
+      if (!(await confirm({
+        title: creating ? 'ยืนยันการเพิ่มยานพาหนะ' : 'ยืนยันการแก้ไขข้อมูลยานพาหนะ',
+        message: creating
+          ? `ต้องการบันทึกรถทะเบียน ${values.VH_REGIS_PLATE || '-'} ใช่ไหม`
+          : `ต้องการบันทึกการแก้ไข ${Object.keys(fields).length} รายการใช่ไหม`
+      }))) {
+        setSaving(false);
+        return;
+      }
       if (creating) {
         const newId = await createVehicle({
           fields: { ...fields, VH_REGIS_PLATE: values.VH_REGIS_PLATE.trim(), VH_REGIS_PROVINCE: values.VH_REGIS_PROVINCE.trim() },
           files, csrfToken: actualUser.csrfToken
         });
+        notify({ success: true, message: 'เพิ่มข้อมูลยานพาหนะเรียบร้อยแล้ว' });
         history.replace(`/app/master-data/vehicles/${newId}`);
         return;
       }
@@ -322,17 +334,15 @@ export function VehicleForm({ creating = false }) {
         csrfToken: actualUser && actualUser.csrfToken
       });
       setSaving(false);
+      notify({ success: true, message: 'บันทึกการแก้ไขข้อมูลยานพาหนะเรียบร้อยแล้ว' });
       history.replace(`/app/master-data/vehicles/${vehicle.ID}`);
     } catch (requestError) {
-      const status = requestError.response && requestError.response.status;
-      const messages = {
-        401: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
+      const message = describeSaveError(requestError, {
         403: 'บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลยานพาหนะ',
-        409: 'ข้อมูลขัดแย้งกับทะเบียนรถที่มีอยู่',
-        413: 'ไฟล์ที่เลือกมีขนาดเกินขีดจำกัดของเซิร์ฟเวอร์'
-      };
-      const response = requestError.response && requestError.response.data;
-      setError(messages[status] || (response && response.message) || requestError.message || 'บันทึกข้อมูลรถไม่สำเร็จ');
+        409: 'ข้อมูลขัดแย้งกับทะเบียนรถที่มีอยู่'
+      });
+      setError(message);
+      notify({ success: false, message });
       setSaving(false);
     }
   };

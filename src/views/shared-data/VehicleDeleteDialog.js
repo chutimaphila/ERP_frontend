@@ -5,6 +5,7 @@ import {
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import { deleteVehicle } from 'src/services/vehicleService';
+import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
 
 const useStyles = makeStyles((theme) => ({
   deleteButton: { color: theme.palette.error.main, borderColor: theme.palette.error.main }
@@ -22,6 +23,7 @@ export default function VehicleDeleteDialog({
   vehicle, csrfToken, onClose, onDeleted
 }) {
   const classes = useStyles();
+  const { notify } = useActionFeedback();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
@@ -34,10 +36,12 @@ export default function VehicleDeleteDialog({
     setError('');
     try {
       await deleteVehicle({ id: vehicle.ID, csrfToken });
+      notify({ success: true, title: 'ลบสำเร็จ', message: 'ลบข้อมูลยานพาหนะและเก็บสำรองเรียบร้อยแล้ว' });
       onDeleted(vehicle);
     } catch (requestError) {
-      const status = requestError.response && requestError.response.status;
-      setError(ERROR_MESSAGES[status] || requestError.message || 'ลบข้อมูลยานพาหนะไม่สำเร็จ');
+      const message = describeSaveError(requestError, ERROR_MESSAGES);
+      setError(message);
+      notify({ success: false, title: 'ลบไม่สำเร็จ', message });
       setDeleting(false);
     }
   };
