@@ -14,7 +14,7 @@ import { DOCUMENTS, loadImage, savePdf } from './inspectionPdf';
 // same layout as the driver history document window (DriverHistoryDocumentDialog)
 const useStyles = makeStyles((theme) => ({
   paper: {
-    width: 'calc(100% - 16px)', height: 'calc(100% - 16px)', maxHeight: 'none', margin: 8
+    width: '100%', maxWidth: '100%', height: '100%', maxHeight: '100%', margin: 0, borderRadius: 0
   },
   content: {
     backgroundColor: '#edf2f6',
