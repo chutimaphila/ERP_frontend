@@ -143,94 +143,94 @@ export default function FormStepDialog({
       fullScreen={fullScreen}
       onClose={busy ? undefined : onClose}
       aria-labelledby="form-step-dialog-title"
+      // The paper itself is the form, so only DialogContent scrolls and the dialog stays centred.
+      // noValidate: hidden steps hold required inputs, so each step is checked here instead.
+      PaperProps={{ component: 'form', onSubmit: submit, noValidate: true }}
     >
-      {/* noValidate: hidden steps hold required inputs, so each step is checked here instead. */}
-      <form onSubmit={submit} noValidate>
-        <DialogTitle disableTypography className={classes.title} id="form-step-dialog-title">
-          <Box className={classes.titleIcon}><TitleIcon /></Box>
-          <Box flexGrow={1} minWidth={0}>
-            <Typography variant="h4">{title}</Typography>
-            {subtitle && <Typography variant="body2" color="textSecondary">{subtitle}</Typography>}
-          </Box>
-          <IconButton onClick={onClose} disabled={busy} aria-label="ปิดหน้าต่าง">
-            <CloseIcon />
-          </IconButton>
-        </DialogTitle>
-        <Stepper
-          activeStep={active}
-          alternativeLabel
-          nonLinear={editing}
-          className={classes.stepper}
-        >
-          {steps.map((step, index) => (
-            <Step key={step.label} completed={!editing && index < active}>
-              {editing ? (
-                <StepButton onClick={() => go(index)} disabled={busy}>
-                  <StepLabel StepIconComponent={renderIcon(step.icon, index)}>
-                    {step.label}
-                  </StepLabel>
-                </StepButton>
-              ) : (
-                <StepLabel StepIconComponent={renderIcon(step.icon, index)}>{step.label}</StepLabel>
-              )}
-            </Step>
-          ))}
-        </Stepper>
-        <DialogContent dividers className={classes.content}>
-          {steps.map((step, index) => {
-            const StepIcon = step.icon;
-            return (
-              <Box key={step.label} hidden={index !== active} data-step={index}>
-                <Typography variant="h5" color="primary" className={classes.stepHeading}>
-                  <StepIcon />
-                  {`${index + 1}. ${step.label}`}
-                </Typography>
-                {step.hint && <Typography variant="body2" color="textSecondary" paragraph>{step.hint}</Typography>}
-                {step.content}
-              </Box>
-            );
-          })}
-          {(stepError || error) && (
-            <Box mt={2}><Alert severity="error">{stepError || error}</Alert></Box>
+      <DialogTitle disableTypography className={classes.title} id="form-step-dialog-title">
+        <Box className={classes.titleIcon}><TitleIcon /></Box>
+        <Box flexGrow={1} minWidth={0}>
+          <Typography variant="h4">{title}</Typography>
+          {subtitle && <Typography variant="body2" color="textSecondary">{subtitle}</Typography>}
+        </Box>
+        <IconButton onClick={onClose} disabled={busy} aria-label="ปิดหน้าต่าง">
+          <CloseIcon />
+        </IconButton>
+      </DialogTitle>
+      <Stepper
+        activeStep={active}
+        alternativeLabel
+        nonLinear={editing}
+        className={classes.stepper}
+      >
+        {steps.map((step, index) => (
+          <Step key={step.label} completed={!editing && index < active}>
+            {editing ? (
+              <StepButton onClick={() => go(index)} disabled={busy}>
+                <StepLabel StepIconComponent={renderIcon(step.icon, index)}>
+                  {step.label}
+                </StepLabel>
+              </StepButton>
+            ) : (
+              <StepLabel StepIconComponent={renderIcon(step.icon, index)}>{step.label}</StepLabel>
+            )}
+          </Step>
+        ))}
+      </Stepper>
+      <DialogContent dividers className={classes.content}>
+        {steps.map((step, index) => {
+          const StepIcon = step.icon;
+          return (
+            <Box key={step.label} hidden={index !== active} data-step={index}>
+              <Typography variant="h5" color="primary" className={classes.stepHeading}>
+                <StepIcon />
+                {`${index + 1}. ${step.label}`}
+              </Typography>
+              {step.hint && <Typography variant="body2" color="textSecondary" paragraph>{step.hint}</Typography>}
+              {step.content}
+            </Box>
+          );
+        })}
+        {(stepError || error) && (
+          <Box mt={2}><Alert severity="error">{stepError || error}</Alert></Box>
+        )}
+      </DialogContent>
+      <DialogActions className={classes.actions}>
+        <Button onClick={onClose} disabled={busy}>ยกเลิก</Button>
+        <Box display="flex">
+          {active > 0 && (
+            <Button startIcon={<ArrowBackIcon />} onClick={() => go(active - 1)} disabled={busy}>
+              ย้อนกลับ
+            </Button>
           )}
-        </DialogContent>
-        <DialogActions className={classes.actions}>
-          <Button onClick={onClose} disabled={busy}>ยกเลิก</Button>
-          <Box display="flex">
-            {active > 0 && (
-              <Button startIcon={<ArrowBackIcon />} onClick={() => go(active - 1)} disabled={busy}>
-                ย้อนกลับ
+          {!last && (
+            <Box ml={1}>
+              <Button
+                variant={editing ? 'outlined' : 'contained'}
+                color="primary"
+                endIcon={<ArrowForwardIcon />}
+                onClick={next}
+                disabled={busy}
+              >
+                ถัดไป
               </Button>
-            )}
-            {!last && (
-              <Box ml={1}>
-                <Button
-                  variant={editing ? 'outlined' : 'contained'}
-                  color="primary"
-                  endIcon={<ArrowForwardIcon />}
-                  onClick={next}
-                  disabled={busy}
-                >
-                  ถัดไป
-                </Button>
-              </Box>
-            )}
-            {(last || editing) && (
-              <Box ml={1}>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  color="primary"
-                  startIcon={<SaveOutlinedIcon />}
-                  disabled={busy || !canSubmit}
-                >
-                  {busy ? 'กำลังบันทึก…' : submitLabel}
-                </Button>
-              </Box>
-            )}
-          </Box>
-        </DialogActions>
-      </form>
+            </Box>
+          )}
+          {(last || editing) && (
+            <Box ml={1}>
+              <Button
+                type="submit"
+                variant="contained"
+                color="primary"
+                startIcon={<SaveOutlinedIcon />}
+                disabled={busy || !canSubmit}
+              >
+                {busy ? 'กำลังบันทึก…' : submitLabel}
+              </Button>
+            </Box>
+          )}
+        </Box>
+      </DialogActions>
     </Dialog>
   );
 }

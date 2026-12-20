@@ -117,6 +117,9 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'EMPLOYEE_CODE', label: 'รหัสพนักงาน', defaultChecked: true, group: 'ข้อมูลพนักงาน'
   },
   {
+    key: 'TITLE_NAME', label: 'คำนำหน้า', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
     key: 'FULL_NAME', label: 'ชื่อ-นามสกุล', defaultChecked: true, group: 'ข้อมูลพนักงาน'
   },
   {
@@ -126,7 +129,16 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'EMPLOYEE_TYPE', label: 'ประเภทพนักงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
   },
   {
+    key: 'DEPT', label: 'แผนก', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
     key: 'POSIT', label: 'ตำแหน่ง', defaultChecked: true, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'TEL', label: 'เบอร์โทร', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'RFID', label: 'RFID', defaultChecked: false, group: 'ข้อมูลพนักงาน'
   },
   {
     key: 'REGISTOR', label: 'วันที่เริ่มงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
@@ -157,6 +169,9 @@ export const DRIVER_EXPORT_COLUMNS = [
   },
   {
     key: 'DRIVER_LC_TYPE', label: 'ประเภทใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
+  },
+  {
+    key: 'DRIVER_LC_ISSUE', label: 'วันออกใบขับขี่', defaultChecked: false, group: 'ใบขับขี่และสุขภาพ'
   },
   {
     key: 'DRIVER_LC_EXP', label: 'วันหมดอายุใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
@@ -215,7 +230,7 @@ const DRIVER_EXPORT_GROUPS = [
 export const DRIVER_EXPORT_PROFILE_COLUMNS = [
   'ENGLISH_NAME', 'IDENNO', 'BDATE', 'DRIVER_ADDRESS', 'IDCARD_EXP',
   'IDCARD_AVAILABLE', 'BANK_OWNER', 'BANK_ACCOUNT', 'BANK_NAME',
-  'DRIVER_LC_ISSUE_LOCA'
+  'DRIVER_LC_ISSUE_LOCA', 'TITLE_NAME', 'DEPT', 'TEL', 'RFID', 'DRIVER_LC_ISSUE'
 ];
 
 export function ReportColumnDialog({

@@ -154,6 +154,11 @@ export function normalizeDriver(
   } : {};
 
   const exportDetails = includeExportDetails ? {
+    TITLE_NAME: source.TITLE_NAME ?? null,
+    DEPT: source.DEPT ?? null,
+    TEL: source.TEL ?? null,
+    RFID: source.RFID ?? null,
+    DRIVER_LC_ISSUE: source.DRIVER_LC_ISSUE ?? null,
     EnglishTitlename: source.EnglishTitlename ?? null,
     EnglishFirstname: source.EnglishFirstname ?? null,
     EnglishLastname: source.EnglishLastname ?? null,
@@ -396,6 +401,14 @@ export async function writeDriver(action, code, fields, csrfToken, files = {}, {
   if (response.data?.status !== 'success' || !response.data?.data?.code) {
     throw new Error('บันทึกข้อมูลไม่สำเร็จ');
   }
+}
+
+/** Combo-box choices for the add/edit form: DEPT, POSIT, TITLE_NAME, BANK_NAME, EMPLOYEE_TYPE. */
+export async function fetchEmployeeOptions(registry = 'driver') {
+  if (!['driver', 'employee'].includes(registry)) throw new Error('Unknown registry');
+  const response = await safetyClient.get(`/api/${registry}/options`, { withCredentials: true });
+  if (response.data?.status !== 'success') throw new Error('โหลดรายการตัวเลือกไม่สำเร็จ');
+  return response.data.data || {};
 }
 
 /**

@@ -32,7 +32,7 @@ describe('approved Driver Registry Excel export data', () => {
     expect(getDriverExportValue(driver, 'LICENSE_STATUS')).toBe('ปกติ');
     expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).toContain('LICENSE_STATUS');
     expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).not.toContain('CODE');
-    expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).not.toContain('TEL');
+    expect(DRIVER_EXPORT_COLUMNS.map((column) => column.key)).toContain('TEL');
   });
 
   it('protects formula-like spreadsheet values and does not fabricate missing vehicles', () => {
