@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Card, Checkbox, CircularProgress, Hidden, IconButton, Table, TableBody, TableCell,
@@ -9,6 +9,9 @@ import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
+import RecordActionMenu, {
+  CursorTooltip, isInteractiveClick, menuPosition, recordActionHint, TooltipText
+} from 'src/components/RecordActionMenu';
 import FilterBar from './FilterBar';
 
 export const VEHICLE_DOCUMENT_COLUMNS = [
@@ -79,6 +82,7 @@ const useStyles = makeStyles((theme) => ({
   mobileLabel: { color: theme.palette.text.secondary, flex: '0 0 42%', paddingRight: theme.spacing(1) },
   mobileValue: { textAlign: 'right', overflowWrap: 'anywhere' },
   actions: { whiteSpace: 'nowrap' },
+  clickableRow: { cursor: 'pointer' },
   documentHeaderLine: { display: 'block', whiteSpace: 'nowrap' }
 }));
 
@@ -143,16 +147,16 @@ function VehicleActions({
   return (
     <Box display="flex" justifyContent="flex-end" className="vehicle-actions">
       {canEdit && (
-        <Tooltip title="Edit vehicle">
+        <Tooltip title={<TooltipText>Edit vehicle</TooltipText>}>
           <IconButton size="small" onClick={() => onEdit(vehicle)} aria-label="Edit vehicle">
-            <EditIcon size={18} />
+            <EditIcon size={24} />
           </IconButton>
         </Tooltip>
       )}
       {hasAuthenticatedProfile && (
-        <Tooltip title="View vehicle details">
+        <Tooltip title={<TooltipText>View vehicle details</TooltipText>}>
           <IconButton size="small" onClick={() => onView(vehicle)} aria-label="View vehicle details">
-            <EyeIcon size={18} />
+            <EyeIcon size={24} />
           </IconButton>
         </Tooltip>
       )}
@@ -175,9 +179,18 @@ function VehicleResults({
   total, onPageChange, onRowsPerPageChange, filters, keyword, customers, gpsOptions,
   vehicleTypes, taxStatusOptions,
   selectedCount, onKeywordChange, onFilterChange, onClearFilters,
-  isLoading, actualUser, profileReady, onViewVehicle, onEditVehicle,
+  isLoading, actualUser, profileReady, onViewVehicle, onEditVehicle, onDeleteVehicle,
   documentLoading, onOpenDocument
 }) {
+  const [menu, setMenu] = useState(null);
+  const signedIn = profileReady && Boolean(actualUser);
+  const canEdit = signedIn && hasPermission(actualUser.permissions, 'vehicle.update');
+  const canDelete = signedIn && hasPermission(actualUser.permissions, 'vehicle.delete');
+  const rowHint = recordActionHint({ canEdit, canDelete });
+  const openMenu = (event, vehicle) => {
+    if (!signedIn || isInteractiveClick(event)) return;
+    setMenu({ vehicle, position: menuPosition(event) });
+  };
   const classes = useStyles();
   const canViewDocuments = profileReady && Boolean(actualUser)
     && hasPermission(actualUser.permissions, 'vehicle.document.read');
@@ -186,10 +199,10 @@ function VehicleResults({
   const columnWidths = canViewDocuments
     ? [['select', '60px'], ['company', '200px'], ['driver', '180px'], ['plate', '230px'],
       ['owner', '240px'], ['tax', '140px'], ['act', '140px'], ['insurance', '140px'],
-      ['updated', '110px'], ...VEHICLE_DOCUMENT_COLUMNS.map(({ type }) => [`document-${type}`, '100px']),
-      ['actions', '96px']]
-    : [['select', '4%'], ['company', '13%'], ['driver', '12%'], ['plate', '15%'], ['owner', '16%'],
-      ['tax', '9%'], ['act', '9%'], ['insurance', '9%'], ['updated', '7%'], ['actions', '6%']];
+      ...VEHICLE_DOCUMENT_COLUMNS.map(({ type }) => [`document-${type}`, '100px']),
+      ['updated', '110px']]
+    : [['select', '4%'], ['company', '14%'], ['driver', '13%'], ['plate', '16%'], ['owner', '16%'],
+      ['tax', '10%'], ['act', '10%'], ['insurance', '10%'], ['updated', '7%']];
   const tableMinWidth = canViewDocuments
     ? columnWidths.reduce((sum, [, width]) => sum + parseInt(width, 10), 0)
     : undefined;
@@ -205,8 +218,8 @@ function VehicleResults({
     const available = Boolean(vehicle.DOCUMENTS && vehicle.DOCUMENTS[column.type]);
     const title = available ? `ดู${column.title}` : `ไม่มี${column.title}ในระบบ`;
     return (
-      <Tooltip title={title} key={column.type}>
-        <span>
+      <Tooltip title={<TooltipText>{title}</TooltipText>} key={column.type}>
+        <span data-row-control>
           <IconButton
             size="small"
             color="primary"
@@ -215,8 +228,8 @@ function VehicleResults({
             onClick={() => onOpenDocument(vehicle, column.type)}
           >
             {documentLoading === `${vehicle.ID}:${column.type}`
-              ? <CircularProgress size={18} />
-              : <DescriptionOutlinedIcon fontSize="small" />}
+              ? <CircularProgress size={24} />
+              : <DescriptionOutlinedIcon />}
           </IconButton>
         </span>
       </Tooltip>
@@ -292,68 +305,72 @@ function VehicleResults({
                   <br />
                   ประกัน
                 </TableCell>
-                <TableCell className={classes.updatedCell}>อัปเดตล่าสุด</TableCell>
                 {documentColumns.map((column) => (
                   <TableCell key={column.type} align="center">
                     <span className={classes.documentHeaderLine}>เอกสาร</span>
                     <span className={classes.documentHeaderLine}>{column.label}</span>
                   </TableCell>
                 ))}
-                <TableCell align="right">จัดการ</TableCell>
+                <TableCell className={classes.updatedCell}>อัปเดตล่าสุด</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {vehicles.length === 0 ? (
                 <TableRow><TableCell colSpan={columnWidths.length} align="center"><Box py={4}>{emptyMessage}</Box></TableCell></TableRow>
               ) : vehicles.map((vehicle) => (
-                <TableRow hover key={vehicle.ID}>
-                  <TableCell padding="checkbox">
-                    <Checkbox
-                      color="primary"
-                      checked={selectedIds.includes(vehicle.ID)}
-                      onChange={() => onToggleOne(vehicle.ID)}
-                      inputProps={{ 'aria-label': `Select vehicle ${vehicle.VH_CODE || vehicle.ID}` }}
-                    />
-                  </TableCell>
-                  <TableCell className={classes.vehicleCompanyCell}>
-                    <PrimarySecondary
-                      primary={vehicle.VH_CODE}
-                      secondary={vehicle.CUSTOMER_SHORT_NAME}
-                    />
-                  </TableCell>
-                  <TableCell className={classes.driverCell}>
-                    <Typography className={classes.primaryText}>{vehicle.DRIVER_NAME || '-'}</Typography>
-                  </TableCell>
-                  <TableCell className={classes.plateCell}>
-                    <RegistrationPlate vehicle={vehicle} />
-                    <Typography component="div" className={classes.secondaryText}>
-                      GPS:
-                      {' '}
-                      {vehicle.VH_GPS || '-'}
-                    </Typography>
-                  </TableCell>
-                  <TableCell className={classes.ownerCell}>
-                    <PrimarySecondary primary={vehicle.OWNER_NAME} secondary={vehicle.VH_TYPE} />
-                  </TableCell>
-                  <TableCell className={classes.expiryCell}>
-                    <ExpiryBadge status={evaluateExpiryDate(vehicle.TAX_EXP_DATE)} />
-                  </TableCell>
-                  <TableCell className={classes.expiryCell}>
-                    <ExpiryBadge status={evaluateExpiryDate(vehicle.ACT_EXP_DATE)} />
-                  </TableCell>
-                  <TableCell className={classes.expiryCell}>
-                    <ExpiryBadge status={evaluateExpiryDate(vehicle.INRC_EXP_DATE)} />
-                  </TableCell>
-                  <TableCell className={classes.updatedCell}>
-                    <UpdatedAt value={vehicle.UDATE} />
-                  </TableCell>
-                  {documentColumns.map((column) => (
-                    <TableCell key={column.type} align="center">
-                      {renderDocumentButton(vehicle, column)}
+                <CursorTooltip title={rowHint} key={vehicle.ID}>
+                  <TableRow
+                    hover
+                    className={classes.clickableRow}
+                    onClick={(event) => openMenu(event, vehicle)}
+                  >
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        color="primary"
+                        checked={selectedIds.includes(vehicle.ID)}
+                        onChange={() => onToggleOne(vehicle.ID)}
+                        inputProps={{ 'aria-label': `Select vehicle ${vehicle.VH_CODE || vehicle.ID}` }}
+                      />
                     </TableCell>
-                  ))}
-                  <TableCell align="right" className={classes.actions}>{renderActions(vehicle)}</TableCell>
-                </TableRow>
+                    <TableCell className={classes.vehicleCompanyCell}>
+                      <PrimarySecondary
+                        primary={vehicle.VH_CODE}
+                        secondary={vehicle.CUSTOMER_SHORT_NAME}
+                      />
+                    </TableCell>
+                    <TableCell className={classes.driverCell}>
+                      <Typography className={classes.primaryText}>{vehicle.DRIVER_NAME || '-'}</Typography>
+                    </TableCell>
+                    <TableCell className={classes.plateCell}>
+                      <RegistrationPlate vehicle={vehicle} />
+                      <Typography component="div" className={classes.secondaryText}>
+                        GPS:
+                        {' '}
+                        {vehicle.VH_GPS || '-'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell className={classes.ownerCell}>
+                      <PrimarySecondary primary={vehicle.OWNER_NAME} secondary={vehicle.VH_TYPE} />
+                    </TableCell>
+                    <TableCell className={classes.expiryCell}>
+                      <ExpiryBadge status={evaluateExpiryDate(vehicle.TAX_EXP_DATE)} />
+                    </TableCell>
+                    <TableCell className={classes.expiryCell}>
+                      <ExpiryBadge status={evaluateExpiryDate(vehicle.ACT_EXP_DATE)} />
+                    </TableCell>
+                    <TableCell className={classes.expiryCell}>
+                      <ExpiryBadge status={evaluateExpiryDate(vehicle.INRC_EXP_DATE)} />
+                    </TableCell>
+                    {documentColumns.map((column) => (
+                      <TableCell key={column.type} align="center">
+                        {renderDocumentButton(vehicle, column)}
+                      </TableCell>
+                    ))}
+                    <TableCell className={classes.updatedCell}>
+                      <UpdatedAt value={vehicle.UDATE} />
+                    </TableCell>
+                  </TableRow>
+                </CursorTooltip>
               ))}
             </TableBody>
           </Table>
@@ -377,7 +394,11 @@ function VehicleResults({
           {vehicles.length === 0 ? (
             <Box py={4} textAlign="center"><Typography color="textSecondary">{emptyMessage}</Typography></Box>
           ) : vehicles.map((vehicle) => (
-            <Card className={classes.mobileCard} key={vehicle.ID}>
+            <Card
+              className={classes.mobileCard}
+              key={vehicle.ID}
+              onClick={(event) => openMenu(event, vehicle)}
+            >
               <Box className={classes.mobileHeader}>
                 <Checkbox
                   color="primary"
@@ -458,6 +479,13 @@ function VehicleResults({
         labelRowsPerPage="แสดงต่อหน้า"
         labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
       />
+      <RecordActionMenu
+        position={menu && menu.position}
+        onClose={() => setMenu(null)}
+        onView={() => onViewVehicle(menu.vehicle)}
+        onEdit={canEdit ? () => onEditVehicle(menu.vehicle) : undefined}
+        onDelete={canDelete ? () => onDeleteVehicle(menu.vehicle) : undefined}
+      />
     </Card>
   );
 }
@@ -490,6 +518,7 @@ VehicleResults.propTypes = {
   profileReady: PropTypes.bool.isRequired,
   onViewVehicle: PropTypes.func,
   onEditVehicle: PropTypes.func,
+  onDeleteVehicle: PropTypes.func,
   documentLoading: PropTypes.string,
   onOpenDocument: PropTypes.func
 };
@@ -501,6 +530,7 @@ VehicleResults.defaultProps = {
   taxStatusOptions: [],
   onViewVehicle: () => {},
   onEditVehicle: () => {},
+  onDeleteVehicle: () => {},
   documentLoading: '',
   onOpenDocument: () => {}
 };

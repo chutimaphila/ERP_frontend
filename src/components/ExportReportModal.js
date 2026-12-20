@@ -117,6 +117,9 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'EMPLOYEE_CODE', label: 'รหัสพนักงาน', defaultChecked: true, group: 'ข้อมูลพนักงาน'
   },
   {
+    key: 'TITLE_NAME', label: 'คำนำหน้า', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
     key: 'FULL_NAME', label: 'ชื่อ-นามสกุล', defaultChecked: true, group: 'ข้อมูลพนักงาน'
   },
   {
@@ -126,7 +129,16 @@ export const DRIVER_EXPORT_COLUMNS = [
     key: 'EMPLOYEE_TYPE', label: 'ประเภทพนักงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
   },
   {
+    key: 'DEPT', label: 'แผนก', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
     key: 'POSIT', label: 'ตำแหน่ง', defaultChecked: true, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'TEL', label: 'เบอร์โทร', defaultChecked: false, group: 'ข้อมูลพนักงาน'
+  },
+  {
+    key: 'RFID', label: 'RFID', defaultChecked: false, group: 'ข้อมูลพนักงาน'
   },
   {
     key: 'REGISTOR', label: 'วันที่เริ่มงาน', defaultChecked: false, group: 'ข้อมูลพนักงาน'
@@ -157,6 +169,9 @@ export const DRIVER_EXPORT_COLUMNS = [
   },
   {
     key: 'DRIVER_LC_TYPE', label: 'ประเภทใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
+  },
+  {
+    key: 'DRIVER_LC_ISSUE', label: 'วันออกใบขับขี่', defaultChecked: false, group: 'ใบขับขี่และสุขภาพ'
   },
   {
     key: 'DRIVER_LC_EXP', label: 'วันหมดอายุใบขับขี่', defaultChecked: true, group: 'ใบขับขี่และสุขภาพ'
@@ -215,7 +230,7 @@ const DRIVER_EXPORT_GROUPS = [
 export const DRIVER_EXPORT_PROFILE_COLUMNS = [
   'ENGLISH_NAME', 'IDENNO', 'BDATE', 'DRIVER_ADDRESS', 'IDCARD_EXP',
   'IDCARD_AVAILABLE', 'BANK_OWNER', 'BANK_ACCOUNT', 'BANK_NAME',
-  'DRIVER_LC_ISSUE_LOCA'
+  'DRIVER_LC_ISSUE_LOCA', 'TITLE_NAME', 'DEPT', 'TEL', 'RFID', 'DRIVER_LC_ISSUE'
 ];
 
 export function ReportColumnDialog({
@@ -399,17 +414,29 @@ export function ReportColumnDialog({
   );
 }
 
-function ExportReportModal({ canReadSensitive = false, ...props }) {
+// Company employees have no customer or vehicle, so those groups are left out.
+const EMPLOYEE_EXCLUDED_GROUPS = ['ลูกค้า', 'ยานพาหนะ'];
+
+function ExportReportModal({
+  canReadSensitive = false,
+  title = 'ส่งออกรายงานพนักงานขับรถ',
+  employeeRegistry = false,
+  ...props
+}) {
   const permittedColumns = useMemo(() => getPermittedDriverExportColumns(
     DRIVER_EXPORT_COLUMNS, canReadSensitive
-  ), [canReadSensitive]);
+  ).filter((column) => !employeeRegistry || !EMPLOYEE_EXCLUDED_GROUPS.includes(column.group)),
+  [canReadSensitive, employeeRegistry]);
+  const groups = employeeRegistry
+    ? DRIVER_EXPORT_GROUPS.filter((group) => !EMPLOYEE_EXCLUDED_GROUPS.includes(group))
+    : DRIVER_EXPORT_GROUPS;
   return (
     <ReportColumnDialog
       {...props}
       permittedColumns={permittedColumns}
-      groups={DRIVER_EXPORT_GROUPS}
-      title="ส่งออกรายงานพนักงานขับรถ"
-      subtitle="ส่งออกรายงานพนักงานขับรถ"
+      groups={groups}
+      title={title}
+      subtitle={title}
       selectedLabel="ส่งออกเฉพาะรายชื่อที่เลือก"
       unit="คน"
     />
@@ -437,7 +464,9 @@ ExportReportModal.propTypes = {
   selectedCount: PropTypes.number.isRequired,
   filteredCount: PropTypes.number.isRequired,
   onConfirmExport: PropTypes.func.isRequired,
-  canReadSensitive: PropTypes.bool
+  canReadSensitive: PropTypes.bool,
+  title: PropTypes.string,
+  employeeRegistry: PropTypes.bool
 };
 
 export default ExportReportModal;

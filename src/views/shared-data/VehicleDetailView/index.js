@@ -8,7 +8,8 @@ import {
 import { Alert } from '@material-ui/lab';
 import {
   ArrowLeft as BackIcon,
-  Edit2 as EditIcon
+  Edit2 as EditIcon,
+  Trash2 as DeleteIcon
 } from 'react-feather';
 import VerifiedUserOutlinedIcon from '@material-ui/icons/VerifiedUserOutlined';
 import SecurityOutlinedIcon from '@material-ui/icons/SecurityOutlined';
@@ -25,6 +26,7 @@ import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import { fetchVehicleDetail } from 'src/services/vehicleService';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
+import VehicleDeleteDialog from '../VehicleDeleteDialog';
 
 
 const useStyles = makeStyles((theme) => ({
@@ -138,6 +140,12 @@ const useStyles = makeStyles((theme) => ({
   docHint: { color: theme.palette.text.secondary, marginTop: theme.spacing(0.5) },
   ownerAddress: { whiteSpace: 'pre-line', overflowWrap: 'anywhere' },
   error: { marginBottom: theme.spacing(2) },
+  headerActions: { display: 'flex', flexWrap: 'wrap' },
+  deleteButton: {
+    marginRight: theme.spacing(1),
+    color: theme.palette.error.main,
+    borderColor: theme.palette.error.main
+  },
   contentGrid: { marginTop: theme.spacing(2) }
 }));
 
@@ -189,9 +197,11 @@ function VehicleDetailView() {
   const { actualUser, profileReady } = useNavigationPreview();
   const canRead = profileReady && hasPermission(actualUser && actualUser.permissions, 'vehicle.read');
   const canEdit = canRead && hasPermission(actualUser.permissions, 'vehicle.update');
+  const canDelete = canRead && hasPermission(actualUser.permissions, 'vehicle.delete');
   const [vehicle, setVehicle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const loadVehicle = useCallback(() => {
     if (!profileReady) return undefined;
@@ -220,6 +230,9 @@ function VehicleDetailView() {
   useEffect(() => loadVehicle(), [loadVehicle]);
 
   const goBack = () => history.push('/app/master-data/vehicles');
+  const handleDeleted = () => {
+    history.replace('/app/master-data/vehicles');
+  };
   const formatDate = (value, preserveTime = false) => (
     value ? formatDateToAD(value, { preserveTime }) : '-'
   );
@@ -250,16 +263,31 @@ function VehicleDetailView() {
                 className={classes.cardHeader}
                 avatar={<VehicleIcon color="primary" />}
                 title="ข้อมูลยานพาหนะ"
-                action={canEdit && (
-                  <Button
-                    color="primary"
-                    variant="contained"
-                    startIcon={<EditIcon size={16} />}
-                    onClick={() => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`)}
-                    aria-label="Edit vehicle"
-                  >
-                    แก้ไขข้อมูล
-                  </Button>
+                action={(canEdit || canDelete) && (
+                  <Box className={classes.headerActions}>
+                    {canDelete && (
+                      <Button
+                        className={classes.deleteButton}
+                        variant="outlined"
+                        startIcon={<DeleteIcon size={16} />}
+                        onClick={() => setConfirmOpen(true)}
+                        aria-label="Delete vehicle"
+                      >
+                        ลบข้อมูล
+                      </Button>
+                    )}
+                    {canEdit && (
+                      <Button
+                        color="primary"
+                        variant="contained"
+                        startIcon={<EditIcon size={16} />}
+                        onClick={() => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`)}
+                        aria-label="Edit vehicle"
+                      >
+                        แก้ไขข้อมูล
+                      </Button>
+                    )}
+                  </Box>
                 )}
               />
               <Divider />
@@ -342,7 +370,7 @@ function VehicleDetailView() {
                   <Divider />
                   <CardContent>
                     <Grid container spacing={1}>
-                      <InfoField label="วันที่ตรวจสภาพรถ" value={formatDate(vehicle.VH_CHECKUP_DATE)} />
+                      <InfoField label="วันที่ตรวจสภาพก่อนต่อภาษี (ตรอ.)" value={formatDate(vehicle.VH_CHECKUP_DATE)} />
                       <InfoField label="วันหมดอายุภาษีรถ" value={<ExpiryBadge status={evaluateExpiryDate(vehicle.TAX_EXP_DATE)} />} />
                       <InfoField label="วันที่ยื่นชำระภาษี" value={formatDate(vehicle.TAX_PAY_DATE)} />
                       <InfoField label="เลขที่อ้างอิง" value={vehicle.TAX_REF_NO} />
@@ -376,7 +404,7 @@ function VehicleDetailView() {
                   <CardContent>
                     {vehicle.VH_MIDYEAR_CHECKUP_DATE ? (
                       <Grid container spacing={1}>
-                        <InfoField label="วันที่ตรวจสภาพ" value={formatDate(vehicle.VH_MIDYEAR_CHECKUP_DATE)} />
+                        <InfoField label="วันที่ตรวจสภาพกลางปี" value={formatDate(vehicle.VH_MIDYEAR_CHECKUP_DATE)} />
                       </Grid>
                     ) : (
                       <Typography color="textSecondary" align="center" variant="body2">
@@ -388,6 +416,15 @@ function VehicleDetailView() {
                 </Card>
               </Grid>
             </Grid>
+
+            {confirmOpen && (
+              <VehicleDeleteDialog
+                vehicle={vehicle}
+                csrfToken={actualUser && actualUser.csrfToken}
+                onClose={() => setConfirmOpen(false)}
+                onDeleted={handleDeleted}
+              />
+            )}
           </>
         )}
       </Container>

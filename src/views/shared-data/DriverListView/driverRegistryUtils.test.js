@@ -2,6 +2,7 @@
 import {
   buildCustomerOptions,
   filterCustomerOptions,
+  getExpiringDriverDocuments,
   getDriverVehicleSortKey,
   isCompleteDriverDataset,
   matchesDriverKeyword,
@@ -98,5 +99,24 @@ describe('Driver Registry customer and search helpers', () => {
       .toEqual(['', 'KPN002', 'KPN010']);
     expect(sortDriversByEmployeeCode(drivers, 'desc').map(({ EMPLOYEE_CODE }) => EMPLOYEE_CODE))
       .toEqual(['KPN010', 'KPN002', '']);
+  });
+});
+
+describe('getExpiringDriverDocuments', () => {
+  const inDays = (days) => {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  };
+
+  it('lists expired and soon-expiring licence and ID card, in that order', () => {
+    const result = getExpiringDriverDocuments({ DRIVER_LC_EXP: inDays(10), IDCARD_EXP: '2000-01-01' });
+    expect(result.map((item) => [item.label, item.status.alertLevel]))
+      .toEqual([['ใบขับขี่', '30_DAYS'], ['บัตรประชาชน', 'EXPIRED']]);
+  });
+
+  it('returns nothing for valid or missing dates', () => {
+    expect(getExpiringDriverDocuments({ DRIVER_LC_EXP: '2099-12-31' })).toEqual([]);
   });
 });

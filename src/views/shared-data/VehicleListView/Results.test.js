@@ -4,6 +4,15 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import VehicleResults from './Results';
 
+// Menu itself is covered in RecordActionMenu.test.js; here it records what the row click offers.
+jest.mock('src/components/RecordActionMenu', () => ({
+  ...jest.requireActual('src/components/RecordActionMenu'),
+  __esModule: true,
+  default: (props) => {
+    global.mockRecordMenu = props;
+    return null;
+  }
+}));
 jest.mock('./FilterBar', () => ({
   keyword, onKeywordChange, onFilterChange, onClear
 }) => {
@@ -128,11 +137,13 @@ describe('Vehicle Information results', () => {
     container = document.createElement('div');
     act(() => { ReactDOM.render(<VehicleResults {...props} />, container); });
     const headers = Array.from(container.querySelectorAll('thead tr:first-child td')).map((cell) => cell.textContent.trim());
-    expect(headers).toHaveLength(10);
+    expect(headers).toHaveLength(9);
     expect(headers.slice(1, 5)).toEqual([
       'เบอร์รถ /บริษัทที่วิ่งงาน', 'ชื่อ พขร.', 'ทะเบียนรถ / GPS', 'เจ้าของ / ประเภทรถ'
     ]);
     expect(headers).toContain('วันหมดอายุป้ายทะเบียนภาษี');
+    expect(headers.slice(-2)).toEqual(['วันหมดอายุประกัน', 'อัปเดตล่าสุด']);
+    expect(headers).not.toContain('แก้ไข / รายละเอียด');
     expect(container.textContent).toContain('VH-04');
     expect(container.textContent).toContain('AB 123');
     expect(container.textContent).toContain('Chonburi');
@@ -218,10 +229,13 @@ describe('Vehicle Information results', () => {
       );
     });
     const headers = Array.from(container.querySelectorAll('thead tr:first-child td')).map((cell) => cell.textContent.trim());
-    expect(headers).toHaveLength(14);
+    expect(headers).toHaveLength(13);
     // Columns keep a readable width; the wrapper scrolls sideways instead.
-    expect(container.querySelector('table').style.minWidth).toBe('1936px');
-    expect(headers.slice(9, 13)).toEqual(['เอกสารทะเบียนรถ', 'เอกสารประกันภัย', 'เอกสารพ.ร.บ.', 'เอกสารภาษี']);
+    expect(container.querySelector('table').style.minWidth).toBe('1840px');
+    expect(headers.slice(8)).toEqual([
+      'เอกสารทะเบียนรถ', 'เอกสารประกันภัย', 'เอกสารพ.ร.บ.', 'เอกสารภาษี',
+      'อัปเดตล่าสุด'
+    ]);
     // Table cells and mobile card rows each render one button per document.
     expect(container.querySelectorAll('[aria-label="ดูเอกสารทะเบียนรถ VH-04"]')).toHaveLength(2);
     const missing = container.querySelector('[aria-label="ไม่มีเอกสารประกันภัยในระบบ VH-04"]');
@@ -245,6 +259,33 @@ describe('Vehicle Information results', () => {
     });
     expect(container.querySelectorAll('[data-testid="document-loading"]')).toHaveLength(2);
     expect(container.querySelector('[aria-label="ดูเอกสาร พ.ร.บ. VH-04"]').disabled).toBe(true);
+  });
+
+  it('offers edit and delete in the row menu only with the matching permission', () => {
+    container = document.createElement('div');
+    const onDeleteVehicle = jest.fn();
+    const render = (permissions) => act(() => {
+      ReactDOM.render(
+        <VehicleResults
+          {...props}
+          actualUser={{ permissions }}
+          onDeleteVehicle={onDeleteVehicle}
+        />,
+        container
+      );
+    });
+    render(['vehicle.read', 'vehicle.update', 'vehicle.delete']);
+    const row = container.querySelector('tbody tr');
+    const checkbox = row.querySelector('input[type="checkbox"]');
+    act(() => Simulate.click(checkbox, { clientX: 1, clientY: 1 }));
+    expect(global.mockRecordMenu.position).toBeFalsy();
+    act(() => Simulate.click(row.querySelectorAll('td')[1], { clientX: 30, clientY: 50 }));
+    expect(global.mockRecordMenu.position).toEqual({ top: 50, left: 30 });
+    global.mockRecordMenu.onDelete();
+    expect(onDeleteVehicle).toHaveBeenCalledWith(vehicle);
+    render(['vehicle.read']);
+    expect(global.mockRecordMenu.onEdit).toBeUndefined();
+    expect(global.mockRecordMenu.onDelete).toBeUndefined();
   });
 
   it('does not show role actions until the actual profile is ready', () => {

@@ -155,7 +155,8 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function Header({
-  className, onRefresh, onCreate, showRegistration, onOpenExport, isSyncing, showExport = true, ...rest
+  className, onRefresh, onCreate, showRegistration, onOpenExport, isSyncing, showExport = true,
+  title = 'ข้อมูลพนักงานขับรถ', eyebrow = 'MASTER DATA / DRIVER INFORMATION', createLabel = 'ลงทะเบียนพขร.ใหม่', ...rest
 }) {
   const classes = useStyles();
 
@@ -169,10 +170,10 @@ function Header({
             </Box>
             <Box minWidth={0}>
               <Typography className={classes.eyebrow}>
-                MASTER DATA / DRIVER INFORMATION
+                {eyebrow}
               </Typography>
               <Typography className={classes.title} variant="h3" color="textPrimary">
-                ข้อมูลพนักงานขับรถ
+                {title}
               </Typography>
             </Box>
           </Box>
@@ -195,7 +196,7 @@ function Header({
                 คลิกเมื่อมีการอัปเดตข้อมูลในฐานข้อมูล
               </Typography>
             </Box>
-            {showRegistration && <Button disabled={!onCreate} className={clsx(classes.actionButton, classes.refreshButton)} startIcon={<AddOutlinedIcon />} variant="outlined" color="primary" onClick={onCreate}>ลงทะเบียนพขร.ใหม่</Button>}
+            {showRegistration && <Button disabled={!onCreate} className={clsx(classes.actionButton, classes.refreshButton)} startIcon={<AddOutlinedIcon />} variant="outlined" color="primary" onClick={onCreate}>{createLabel}</Button>}
             {showExport && (
             <Button
               className={clsx(classes.actionButton, classes.exportButton)}
@@ -219,7 +220,10 @@ Header.propTypes = {
   onCreate: PropTypes.func,
   onOpenExport: PropTypes.func.isRequired,
   isSyncing: PropTypes.bool,
-  showExport: PropTypes.bool
+  showExport: PropTypes.bool,
+  title: PropTypes.string,
+  eyebrow: PropTypes.string,
+  createLabel: PropTypes.string
 };
 
 Header.defaultProps = {

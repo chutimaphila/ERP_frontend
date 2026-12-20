@@ -8,6 +8,11 @@ import {
 import { downloadWorkbook, parseCsv, workbookBlob } from 'src/utils/xlsxExport';
 import VehicleListView from './index';
 
+jest.mock('notistack', () => ({
+  useSnackbar: () => ({
+    enqueueSnackbar: (...args) => (global.mockEnqueueSnackbar || (() => {}))(...args)
+  })
+}));
 jest.mock('src/utils/xlsxExport', () => ({
   downloadWorkbook: jest.fn(),
   readBlobText: jest.fn().mockResolvedValue('VH_CODE\nVH001'),

@@ -119,9 +119,11 @@ describe('ERP navigation rendering', () => {
   });
 
   it('shows all configured sections and menu entries to AdminIT', () => {
-    // vehicle-inspection is gated by vehicle_inspection.read, which AdminIT holds in the backend policy
+    // vehicle-inspection and employee-information are gated by permissions
+    // that AdminIT holds in the backend policy
     useNavigationProfile.mockReturnValue({
-      user: { role: 'AdminIT', permissions: ['vehicle_inspection.read'] }, profileReady: true
+      user: { role: 'AdminIT', permissions: ['vehicle_inspection.read', 'employee.read'] },
+      profileReady: true
     });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     const navigationPaths = Array.from(container.querySelectorAll('a'))
@@ -221,8 +223,9 @@ describe('ERP navigation rendering', () => {
       AdminHR: 3,
       'Managing Director': 4,
       Safety: 3,
-      // a role preview carries no permissions, so permission-gated items (vehicle inspection) stay hidden
-      AdminIT: 16
+      // a role preview carries no permissions, so permission-gated items
+      // (vehicle inspection, employee information) stay hidden
+      AdminIT: 15
     };
     useNavigationProfile.mockReturnValue({
       user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },

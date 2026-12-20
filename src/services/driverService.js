@@ -139,8 +139,14 @@ export function normalizeDriver(
     PROFILEIMAGE_NAME: source.PROFILEIMAGE_NAME ?? null
   } : {};
 
-  // File references only; the Backend omits them for users without driver.sensitive.read.
+  // Registry list fields. The Backend omits RFID, IDCARD_EXP and document file
+  // references for users without driver.sensitive.read.
   const documentReferences = includeDocumentReferences ? {
+    DEPT: source.DEPT ?? null,
+    RFID: source.RFID ?? null,
+    IDCARD_EXP: source.IDCARD_EXP ?? null,
+    TEL: source.TEL ?? null,
+    PROFILEIMAGE_NAME: source.PROFILEIMAGE_NAME ?? null,
     IDCARD_NAME: source.IDCARD_NAME ?? null,
     DRIVINGLICENSE_NAME: source.DRIVINGLICENSE_NAME ?? null,
     HEALTHCHECKUP_NAME: source.HEALTHCHECKUP_NAME ?? null,
@@ -148,6 +154,11 @@ export function normalizeDriver(
   } : {};
 
   const exportDetails = includeExportDetails ? {
+    TITLE_NAME: source.TITLE_NAME ?? null,
+    DEPT: source.DEPT ?? null,
+    TEL: source.TEL ?? null,
+    RFID: source.RFID ?? null,
+    DRIVER_LC_ISSUE: source.DRIVER_LC_ISSUE ?? null,
     EnglishTitlename: source.EnglishTitlename ?? null,
     EnglishFirstname: source.EnglishFirstname ?? null,
     EnglishLastname: source.EnglishLastname ?? null,
@@ -180,7 +191,36 @@ export function normalizeDriver(
   };
 }
 
+// The company employee registry reuses the driver pipeline on its own endpoints (employee.read).
+const REGISTRY_PATHS = {
+  driver: {
+    list: '/api/driver/read',
+    get: '/api/driver/get',
+    profile: '/api/download/employee_profile',
+    health: '/api/download/employee_healthcheckup',
+    drivinglicense: '/api/download/employee_drivinglicense',
+    criminalrecord: '/api/download/employee_criminalrecord',
+    idcard: '/api/download/employee_idcard'
+  },
+  employee: {
+    list: '/api/employee/read',
+    get: '/api/employee/get',
+    profile: '/api/employee/profile-image',
+    health: '/api/employee/health-check-document',
+    drivinglicense: '/api/employee/driving-license-document',
+    criminalrecord: '/api/employee/criminal-record-document',
+    idcard: '/api/employee/id-card-document'
+  }
+};
+
+function registryPaths(registry = 'driver') {
+  const paths = REGISTRY_PATHS[registry];
+  if (!paths) throw new Error('Unknown registry.');
+  return paths;
+}
+
 export async function fetchDrivers(params = {}) {
+  const paths = registryPaths(params.registry);
   const query = {};
   const keyword = params.keyword ?? '';
   const page = params.page ?? 1;
@@ -191,8 +231,8 @@ export async function fetchDrivers(params = {}) {
   if (limit !== 1000 && limit !== '1000') query.limit = limit;
 
   const response = Object.keys(query).length > 0
-    ? await safetyClient.get('/api/driver/read', { params: query })
-    : await safetyClient.get('/api/driver/read');
+    ? await safetyClient.get(paths.list, { params: query })
+    : await safetyClient.get(paths.list);
 
   const payload = response.data;
 
@@ -216,8 +256,8 @@ export async function fetchDrivers(params = {}) {
   };
 }
 
-export async function getDriverByCode(code) {
-  const response = await safetyClient.get('/api/driver/get', {
+export async function getDriverByCode(code, registry = 'driver') {
+  const response = await safetyClient.get(registryPaths(registry).get, {
     params: { code }
   });
 
@@ -294,15 +334,15 @@ async function getDriverBinary(path, parameterName, value, acceptedTypes) {
   return getDriverBinaryWithParams(path, { [parameterName]: value }, acceptedTypes);
 }
 
-export const getDriverProfileImage = (fileReference) => getDriverBinary(
-  '/api/download/employee_profile', 'profile', fileReference, ['image/jpeg', 'image/png', 'image/webp']
+export const getDriverProfileImage = (fileReference, registry = 'driver') => getDriverBinary(
+  registryPaths(registry).profile, 'profile', fileReference, ['image/jpeg', 'image/png', 'image/webp']
 );
 
-export const getDriverHealthCheckDocument = (fileReference) => getDriverBinary(
-  '/api/download/employee_healthcheckup', 'healthcheck_file', fileReference, ['application/pdf']
+export const getDriverHealthCheckDocument = (fileReference, registry = 'driver') => getDriverBinary(
+  registryPaths(registry).health, 'healthcheck_file', fileReference, ['application/pdf']
 );
 
-export async function getDriverEmployeeDocument(reference, type) {
+export async function getDriverEmployeeDocument(reference, type, registry = 'driver') {
   if (!['drivinglicense', 'criminalrecord', 'idcard'].includes(type)) {
     throw new Error('Invalid employee document type.');
   }
@@ -310,21 +350,13 @@ export async function getDriverEmployeeDocument(reference, type) {
   if (typeof reference !== 'string' || !reference.trim()) {
     throw new Error('Invalid document reference.');
   }
-  const documentRequests = {
-    drivinglicense: {
-      path: '/api/download/employee_drivinglicense',
-      parameterName: 'drivinglicense'
-    },
-    criminalrecord: {
-      path: '/api/download/employee_criminalrecord',
-      parameterName: 'criminalrecord_file'
-    },
-    idcard: {
-      path: '/api/download/employee_idcard',
-      parameterName: 'idcard'
-    }
+  const parameterNames = {
+    drivinglicense: 'drivinglicense',
+    criminalrecord: 'criminalrecord_file',
+    idcard: 'idcard'
   };
-  const { path, parameterName } = documentRequests[type];
+  const path = registryPaths(registry)[type];
+  const parameterName = parameterNames[type];
   return getDriverBinary(
     path,
     parameterName,
@@ -345,12 +377,15 @@ export default {
   buildDriverAddress
 };
 
-export async function writeDriver(action, code, fields, csrfToken, files = {}) {
-  if (!['create', 'update'].includes(action) || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
+// registry 'driver' -> /api/driver/*, 'employee' -> /api/employee/* (non-driver positions).
+export async function writeDriver(action, code, fields, csrfToken, files = {}, { registry = 'driver', reason } = {}) {
+  if (!['create', 'update', 'resign'].includes(action) || !['driver', 'employee'].includes(registry)
+    || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
     throw new Error('ไม่สามารถยืนยันสิทธิ์การบันทึกได้');
   }
   let payload = action === 'create' ? { fields } : { code };
   if (action === 'update') payload.fields = fields;
+  if (action === 'resign') payload.reason = reason;
   const config = { headers: { [AUTH_CSRF_HEADER]: csrfToken }, withCredentials: true };
   const attachments = Object.entries(files).filter(([, file]) => Boolean(file));
   if (action === 'create' && attachments.length) {
@@ -361,9 +396,41 @@ export async function writeDriver(action, code, fields, csrfToken, files = {}) {
     config.headers['Content-Type'] = 'multipart/form-data';
   }
   const response = action === 'update'
-    ? await safetyClient.patch('/api/driver/update', payload, config)
-    : await safetyClient.post(`/api/driver/${action}`, payload, config);
+    ? await safetyClient.patch(`/api/${registry}/update`, payload, config)
+    : await safetyClient.post(`/api/${registry}/${action}`, payload, config);
   if (response.data?.status !== 'success' || !response.data?.data?.code) {
     throw new Error('บันทึกข้อมูลไม่สำเร็จ');
   }
+}
+
+/** Combo-box choices for the add/edit form: DEPT, POSIT, TITLE_NAME, BANK_NAME, EMPLOYEE_TYPE. */
+export async function fetchEmployeeOptions(registry = 'driver') {
+  if (!['driver', 'employee'].includes(registry)) throw new Error('Unknown registry');
+  const response = await safetyClient.get(`/api/${registry}/options`, { withCredentials: true });
+  if (response.data?.status !== 'success') throw new Error('โหลดรายการตัวเลือกไม่สำเร็จ');
+  return response.data.data || {};
+}
+
+/**
+ * Replace one stored document (or the profile photo) of a driver, company employee or vehicle.
+ * The backend deletes the previous file after the new one is saved.
+ */
+export async function replaceDocument({
+  registry, locator, type, file, csrfToken
+}) {
+  if (!['driver', 'employee', 'vehicle'].includes(registry) || !file || !/^[a-f0-9]{64}$/i.test(csrfToken || '')) {
+    throw new Error('ไม่สามารถยืนยันสิทธิ์การอัปโหลดได้');
+  }
+  const payload = new FormData();
+  payload.append(registry === 'vehicle' ? 'id' : 'code', String(locator));
+  payload.append('type', type);
+  payload.append('file', file);
+  const response = await safetyClient.post(`/api/${registry}/document-replace`, payload, {
+    headers: { [AUTH_CSRF_HEADER]: csrfToken, 'Content-Type': 'multipart/form-data' },
+    withCredentials: true
+  });
+  if (response.data?.status !== 'success' || !response.data?.data?.reference) {
+    throw new Error('อัปโหลดเอกสารไม่สำเร็จ');
+  }
+  return response.data.data.reference;
 }

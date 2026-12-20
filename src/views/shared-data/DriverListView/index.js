@@ -1,10 +1,12 @@
 import React, {
   useState, useEffect, useCallback, useMemo, useRef
 } from 'react';
+import PropTypes from 'prop-types';
 import {
   Box, Container, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import { useHistory } from 'react-router-dom';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
@@ -14,7 +16,7 @@ import {
 } from 'src/utils/permissions';
 import { sanitizeDriverExportColumnKeys } from 'src/utils/driverExportPolicy';
 import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
-import { evaluateLicense } from 'src/utils/expiryDate';
+import { evaluateIdCard, evaluateLicense } from 'src/utils/expiryDate';
 import { wait } from 'src/utils/wait';
 import ExportReportModal, {
   DRIVER_EXPORT_COLUMNS,
@@ -29,6 +31,7 @@ import {
 } from '../../../services/driverService';
 import DriverHistoryDocumentDialog from '../DriverDetailView/DriverHistoryDocumentDialog';
 import Header from './Header';
+import REGISTRIES from './registries';
 import Results from './Results';
 import {
   DRIVER_DOCUMENT_COLUMNS,
@@ -68,11 +71,26 @@ function documentErrorMessage(error) {
 const INITIAL_FILTERS = {
   query: '',
   factory: 'ALL',
+  department: 'ALL',
   posit: 'ALL',
-  licenseStatus: 'ALL'
+  licenseStatus: 'ALL',
+  idCardStatus: 'ALL',
+  healthDocument: 'ALL',
+  criminalDocument: 'ALL'
 };
 
-function DriverListView() {
+// 'HAS' / 'NONE' filter on whether a document file reference exists.
+const matchesDocument = (choice, reference) => choice === 'ALL'
+  || (choice === 'HAS') === Boolean(String(reference || '').trim());
+
+// Distinct non-blank values of one field, sorted, for the employee filter menus.
+const distinctValues = (list, field) => Array.from(new Set(list
+  .map((item) => String(item[field] || '').trim())
+  .filter(Boolean))).sort((left, right) => left.localeCompare(right, 'th'));
+
+function DriverListView({ registry: registryId, creating }) {
+  const registry = REGISTRIES[registryId];
+  const isEmployee = registryId === 'employee';
   const classes = useStyles();
   const isMountedRef = useIsMountedRef();
   const {
@@ -80,9 +98,13 @@ function DriverListView() {
   } = useDriverPermissionFreshness();
   const history = useHistory();
   const showRegistration = profileReady && ['Admin', 'AdminHR', 'AdminIT'].includes(user?.role);
-  const canCreate = showRegistration && user.role === 'AdminIT' && user.permissions?.includes('driver.create');
+  const canCreate = showRegistration && user.permissions?.includes(`${registryId}.create`);
   const canExport = profileReady && canExportDriverInformation(user);
   const canReadSensitive = profileReady && canReadSensitiveDriverInformation(user);
+  // Same rules as the detail page: edit needs sensitive read plus <registry>.update.
+  const canEditRecord = canReadSensitive && Boolean(user.permissions?.includes(`${registryId}.update`));
+  const canDeleteRecord = profileReady && Boolean(user?.permissions?.includes(`${registryId}.delete`));
+  const [resigning, setResigning] = useState(null);
 
   const [drivers, setDrivers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -92,7 +114,9 @@ function DriverListView() {
   // null means the default view: employee code for driver.sensitive.read holders
   // (Admin, AdminHR, AdminIT), vehicle number for everyone else. Reset returns to it.
   const [sortChoice, setSortChoice] = useState(null);
-  const sortKey = sortChoice ? sortChoice.key : (canReadSensitive && 'employee') || 'vehicle';
+  // Company employees have no vehicles, so they always sort by employee code.
+  const sortKey = sortChoice ? sortChoice.key
+    : ((isEmployee || canReadSensitive) && 'employee') || 'vehicle';
   const sortDirection = sortChoice ? sortChoice.direction : 'asc';
   const handleSort = (key) => setSortChoice(sortKey === key
     ? { key, direction: sortDirection === 'asc' ? 'desc' : 'asc' }
@@ -161,8 +185,8 @@ function DriverListView() {
     await runDocumentRequest(`${driver.CODE}:${type}`, async (stillAllowed) => {
       const { field } = DRIVER_DOCUMENT_COLUMNS.find((column) => column.type === type);
       const blob = type === 'health'
-        ? await getDriverHealthCheckDocument(driver[field])
-        : await getDriverEmployeeDocument(driver[field], type);
+        ? await getDriverHealthCheckDocument(driver[field], registryId)
+        : await getDriverEmployeeDocument(driver[field], type, registryId);
       if (!stillAllowed() || tab.closed) return;
       const url = URL.createObjectURL(blob);
       documentUrlsRef.current.push(url);
@@ -175,11 +199,13 @@ function DriverListView() {
   const handleOpenHistory = (driver) => runDocumentRequest(
     `${driver.CODE}:history`,
     async (stillAllowed) => {
-      const detail = await getDriverByCode(driver.CODE);
+      const detail = await getDriverByCode(driver.CODE, registryId);
       let photoUrl = '';
       if (detail.PROFILEIMAGE_NAME) {
         try {
-          photoUrl = URL.createObjectURL(await getDriverProfileImage(detail.PROFILEIMAGE_NAME));
+          photoUrl = URL.createObjectURL(
+            await getDriverProfileImage(detail.PROFILEIMAGE_NAME, registryId)
+          );
         } catch {
           photoUrl = '';
         }
@@ -206,7 +232,8 @@ function DriverListView() {
         keyword: '',
         page: 1,
         limit: 1000,
-        includeDocumentReferences: true
+        includeDocumentReferences: true,
+        registry: registryId
       });
       let list = [];
       if (Array.isArray(result)) {
@@ -228,9 +255,7 @@ function DriverListView() {
       }
     } catch (err) {
       if (isMountedRef.current) {
-        setErrorMessage(
-          err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ API ข้อมูลพนักงานขับรถ'
-        );
+        setErrorMessage(err.message || registry.loadError);
       }
     } finally {
       syncInProgressRef.current = false;
@@ -238,7 +263,7 @@ function DriverListView() {
         setIsSyncing(false);
       }
     }
-  }, [isMountedRef]);
+  }, [isMountedRef, registryId, registry]);
 
   useEffect(() => {
     loadDrivers();
@@ -258,6 +283,8 @@ function DriverListView() {
   };
 
   const customers = useMemo(() => buildCustomerOptions(drivers), [drivers]);
+  const departments = useMemo(() => distinctValues(drivers, 'DEPT'), [drivers]);
+  const positions = useMemo(() => distinctValues(drivers, 'POSIT'), [drivers]);
 
   const filteredDrivers = useMemo(() => {
     if (!Array.isArray(drivers)) return [];
@@ -268,16 +295,28 @@ function DriverListView() {
 
       const matchesFactory = filters.factory === 'ALL' || driver.M_CUSTOMER === filters.factory;
 
+      const matchesDepartment = filters.department === 'ALL'
+        || String(driver.DEPT || '').trim() === filters.department;
+
       const matchesPosit = filters.posit === 'ALL' || driver.POSIT?.trim() === filters.posit;
 
       const license = evaluateLicense(driver.DRIVER_LC_EXP);
       const matchesLicense = filters.licenseStatus === 'ALL'
         || license.code === filters.licenseStatus;
 
-      return matchesQuery && matchesFactory && matchesPosit && matchesLicense;
+      // ID card dates and document references arrive only with driver.sensitive.read.
+      const matchesSensitive = !canReadSensitive || (
+        (filters.idCardStatus === 'ALL'
+          || evaluateIdCard(driver.IDCARD_EXP).code === filters.idCardStatus)
+        && matchesDocument(filters.healthDocument, driver.HEALTHCHECKUP_NAME)
+        && matchesDocument(filters.criminalDocument, driver.CRIMINALRECORD_NAME)
+      );
+
+      return matchesQuery && matchesFactory && matchesDepartment && matchesPosit
+        && matchesLicense && matchesSensitive;
     });
     return sortDriverList(filtered, sortKey, sortDirection);
-  }, [drivers, filters, sortKey, sortDirection]);
+  }, [drivers, filters, sortKey, sortDirection, canReadSensitive]);
 
   const handleSelectOne = (empCode) => {
     setSelectedIds((prev) => (prev.includes(empCode)
@@ -323,7 +362,8 @@ function DriverListView() {
         keyword: '',
         page: 1,
         limit: 1000,
-        includeExportDetails: true
+        includeExportDetails: true,
+        registry: registryId
       });
       let exportDrivers = [];
       if (Array.isArray(result)) {
@@ -384,14 +424,17 @@ function DriverListView() {
   };
 
   return (
-    <Page className={classes.root} title="ข้อมูลพนักงานขับรถ">
+    <Page className={classes.root} title={registry.title}>
       <Container maxWidth={false}>
         <Header
+          title={registry.title}
+          eyebrow={registry.eyebrow}
           onRefresh={() => loadDrivers(true)}
           onOpenExport={handleOpenExport}
           isSyncing={isSyncing}
           showRegistration={showRegistration}
-          onCreate={canCreate ? () => history.push('/app/master-data/drivers/new') : undefined}
+          onCreate={canCreate ? () => history.push(`${registry.basePath}/new`) : undefined}
+          createLabel={registry.createLabel}
           showExport={canExport}
         />
 
@@ -419,10 +462,13 @@ function DriverListView() {
         <Box mt={3}>
           {isSyncing && drivers.length === 0 ? (
             <Typography variant="body2" color="textSecondary">
-              กำลังดึงข้อมูลพนักงานขับรถจากฐานข้อมูล...
+              {registry.loadingText}
             </Typography>
           ) : (
             <Results
+              registry={registryId}
+              departments={departments}
+              positions={positions}
               drivers={drivers}
               filteredDrivers={filteredDrivers}
               factories={customers}
@@ -440,9 +486,45 @@ function DriverListView() {
               documentLoading={documentLoading}
               onOpenDocument={handleOpenDocument}
               onOpenHistory={handleOpenHistory}
+              canEdit={canEditRecord}
+              canDelete={canDeleteRecord}
+              onView={(record) => history.push(`${registry.basePath}/${encodeURIComponent(record.CODE)}`)}
+              onEdit={(record) => history.push(`${registry.basePath}/${encodeURIComponent(record.CODE)}/edit`)}
+              onDelete={setResigning}
+              refreshPermissions={refreshPermissions}
+              onRfidSaved={(code, rfid) => setDrivers((list) => list.map((item) => (
+                item.CODE === code ? { ...item, RFID: rfid } : item
+              )))}
             />
           )}
         </Box>
+
+        {creating && canCreate && (
+          <DriverWriteDialog
+            action="create"
+            registry={registryId}
+            refreshPermissions={refreshPermissions}
+            onClose={() => history.push(registry.basePath)}
+            onSaved={() => history.replace(registry.basePath)}
+          />
+        )}
+
+        {resigning && (
+          <DriverWriteDialog
+            key={resigning.CODE}
+            action="resign"
+            registry={registryId}
+            driver={resigning}
+            refreshPermissions={refreshPermissions}
+            onClose={() => setResigning(null)}
+            onSaved={() => {
+              const { CODE: code, EMPLOYEE_CODE: employeeCode } = resigning;
+              setResigning(null);
+              setDrivers((list) => list.filter((item) => item.CODE !== code));
+              setSelectedIds((ids) => ids.filter((id) => id !== employeeCode));
+            }}
+          />
+        )}
 
         {canExport && (
         <ExportReportModal
@@ -452,6 +534,8 @@ function DriverListView() {
           onClose={() => setExportModalOpen(false)}
           onConfirmExport={handleConfirmExport}
           canReadSensitive={canReadSensitive}
+          title={registry.exportTitle}
+          employeeRegistry={isEmployee}
         />
         )}
 
@@ -467,5 +551,12 @@ function DriverListView() {
     </Page>
   );
 }
+
+DriverListView.propTypes = {
+  registry: PropTypes.oneOf(['driver', 'employee']),
+  creating: PropTypes.bool
+};
+
+DriverListView.defaultProps = { registry: 'driver', creating: false };
 
 export default DriverListView;

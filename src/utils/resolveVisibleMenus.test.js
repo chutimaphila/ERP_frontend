@@ -56,10 +56,20 @@ describe('resolveVisibleMenus', () => {
 
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
-      const permissions = ['trip.read', 'conduct.read', 'op_access.manage', 'vehicle_inspection.read', 'vehicle_inspection.write'];
+      const permissions = [
+        'trip.read', 'conduct.read', 'op_access.manage', 'vehicle_inspection.read',
+        'vehicle_inspection.write', 'employee.read'
+      ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);
     });
+  });
+
+  it('shows Employee Information only with employee.read', () => {
+    const ids = (permissions) => resolveVisibleMenus(allSections, { role: 'Managing Director', permissions })
+      .flatMap((section) => section.items.map((item) => item.id));
+    expect(ids(['employee.read'])).toContain('employee-information');
+    expect(ids([])).not.toContain('employee-information');
   });
 
   it('shows the notification center to every role, and each inbox only with its permission', () => {

@@ -55,6 +55,11 @@ const fixture = {
   FULL_NAME: 'นาย สมชาย ตัวอย่าง'
 };
 
+jest.mock('notistack', () => ({
+  useSnackbar: () => ({
+    enqueueSnackbar: (...args) => (global.mockEnqueueSnackbar || (() => {}))(...args)
+  })
+}));
 jest.mock('react-router-dom', () => ({
   useParams: () => ({ code: mockCode }),
   useHistory: () => ({ push: mockHistoryPush })
@@ -296,14 +301,14 @@ describe('DriverDetailView approved data presentation', () => {
     jest.restoreAllMocks();
   });
 
-  const renderResolved = async (driver) => {
+  const renderResolved = async (driver, props = {}) => {
     let resolveRequest;
     getDriverByCode.mockReturnValue(new Promise((resolve) => {
       resolveRequest = resolve;
     }));
 
     await act(async () => {
-      ReactDOM.render(<DriverDetailView />, container);
+      ReactDOM.render(<DriverDetailView {...props} />, container);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
@@ -317,9 +322,47 @@ describe('DriverDetailView approved data presentation', () => {
     mockPermissions = ['driver.read', 'driver.sensitive.read', 'driver.update', 'driver.delete'];
     await renderResolved({ CODE: mockCode, EMPLOYEE_CODE: '000123', vehicles: [] });
     const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
-    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล']);
+    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล', 'ลบพนักงาน']);
     act(() => Simulate.click(buttons[0]));
     expect(mockHistoryPush).toHaveBeenCalledWith(`/app/master-data/drivers/${mockCode}/edit`);
+  });
+
+  it('gates company employee edit and delete on employee.* permissions', async () => {
+    mockPermissions = ['employee.read', 'driver.sensitive.read', 'employee.update', 'employee.delete'];
+    await renderResolved({ ...fixture, POSIT: 'Staff' }, { registry: 'employee' });
+    const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
+    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล', 'ลบพนักงาน']);
+    act(() => Simulate.click(buttons[0]));
+    expect(mockHistoryPush).toHaveBeenCalledWith(`/app/master-data/employees/${mockCode}/edit`);
+  });
+
+  it('hides delete without the registry delete permission', async () => {
+    mockPermissions = ['driver.read', 'driver.sensitive.read', 'driver.update', 'employee.delete'];
+    await renderResolved({ CODE: mockCode, EMPLOYEE_CODE: '000123', vehicles: [] });
+    expect(container.querySelector('[aria-label="Resign employee"]')).toBeNull();
+  });
+
+  it('shows a read-only company employee without customer or linked vehicles', async () => {
+    mockPermissions = ['employee.read', 'driver.sensitive.read', 'driver.update'];
+    getDriverProfileImage.mockResolvedValue(new Blob(['synthetic image'], { type: 'image/png' }));
+    await renderResolved({ ...fixture, POSIT: 'Staff' }, { registry: 'employee' });
+
+    expect(getDriverByCode).toHaveBeenCalledWith(mockCode, 'employee');
+    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME', 'employee');
+    expect(container.textContent).toContain('ข้อมูลพนักงานบริษัท');
+    expect(container.textContent).not.toContain('ลูกค้า / หน่วยงาน');
+    expect(container.textContent).not.toContain('ยานพาหนะที่เชื่อมโยง');
+    expect(container.textContent).not.toContain('แก้ไขข้อมูล');
+    expect(container.textContent).toContain('ข้อมูลบัตรประจำตัวประชาชน');
+  });
+
+  it('denies the company employee detail without employee.read', async () => {
+    mockRefreshPermissions.mockResolvedValue({ permissions: ['driver.read'] });
+    await act(async () => {
+      ReactDOM.render(<DriverDetailView registry="employee" />, container);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(getDriverByCode).not.toHaveBeenCalled();
   });
 
   it.each(['2560-04-01', '2017-04-01'])(
@@ -529,7 +572,7 @@ describe('DriverDetailView approved data presentation', () => {
     getDriverProfileImage.mockResolvedValue(new Blob(['synthetic image'], { type: 'image/png' }));
     await renderResolved(fixture);
 
-    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME');
+    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME', 'driver');
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     const profileImage = container.querySelector('img[src="blob:synthetic-file"]');
     expect(profileImage).toBeTruthy();
@@ -584,7 +627,7 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).not.toContain('SENTINEL_CRIMINALRECORD_NAME');
     expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
     expect(getDriverHealthCheckDocument).not.toHaveBeenCalled();
-    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME');
+    expect(getDriverProfileImage).toHaveBeenCalledWith('SENTINEL_PROFILEIMAGE_NAME', 'driver');
   });
 
   it('shows only bank fields to a reader with driver.bank.read', async () => {

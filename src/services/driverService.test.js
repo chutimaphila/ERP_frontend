@@ -114,6 +114,11 @@ describe('normalizeDriver approved contract', () => {
       DRIVINGLICENSE_NAME: 'synthetic-license.pdf',
       HEALTHCHECKUP_NAME: 'synthetic-health.pdf',
       CRIMINALRECORD_NAME: 'synthetic-criminal.pdf',
+      RFID: '0001234567',
+      IDCARD_EXP: '2030-01-01',
+      TEL: '080-000-0000',
+      PROFILEIMAGE_NAME: 'synthetic-profile.jpg',
+      DEPT: 'Finance',
       IDENNO: '1234567890123'
     };
     expect(normalizeDriver(input).IDCARD_NAME).toBeUndefined();
@@ -121,7 +126,12 @@ describe('normalizeDriver approved contract', () => {
       IDCARD_NAME: 'synthetic-id.pdf',
       DRIVINGLICENSE_NAME: 'synthetic-license.pdf',
       HEALTHCHECKUP_NAME: 'synthetic-health.pdf',
-      CRIMINALRECORD_NAME: 'synthetic-criminal.pdf'
+      CRIMINALRECORD_NAME: 'synthetic-criminal.pdf',
+      RFID: '0001234567',
+      IDCARD_EXP: '2030-01-01',
+      TEL: '080-000-0000',
+      PROFILEIMAGE_NAME: 'synthetic-profile.jpg',
+      DEPT: 'Finance'
     });
     expect(normalizeDriver(input, { includeDocumentReferences: true }).IDENNO).toBeUndefined();
   });

@@ -19,6 +19,7 @@ import {
 import VehicleHeader from './Header';
 import VehicleResults from './Results';
 import VehicleExportDialog from './ExportDialog';
+import VehicleDeleteDialog from '../VehicleDeleteDialog';
 
 const VEHICLE_EXPORT_PERMISSION = 'vehicle.export';
 const INITIAL_LOCAL_FILTERS = {
@@ -81,9 +82,15 @@ function VehicleListView() {
     VEHICLE_EXPORT_PERMISSION
   );
   const showRegistration = profileReady && ['Admin', 'AdminHR', 'AdminIT'].includes(actualUser?.role);
-  const canCreate = showRegistration && actualUser.role === 'AdminIT' && actualUser.permissions?.includes('vehicle.create');
+  const canCreate = showRegistration && actualUser.permissions?.includes('vehicle.create');
   const [records, setRecords] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [deleting, setDeleting] = useState(null);
+  const handleDeleted = (vehicle) => {
+    setDeleting(null);
+    setRecords((rows) => rows.filter((row) => row.ID !== vehicle.ID));
+    setSelectedIds((ids) => ids.filter((id) => id !== vehicle.ID));
+  };
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [filterOptions, setFilterOptions] = useState({ customer: [], gps: [], taxStatus: [] });
   const [keyword, setKeyword] = useState('');
@@ -362,10 +369,19 @@ function VehicleListView() {
             profileReady={profileReady}
             onViewVehicle={(vehicle) => history.push(`/app/master-data/vehicles/${vehicle.ID}`)}
             onEditVehicle={(vehicle) => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`)}
+            onDeleteVehicle={setDeleting}
             documentLoading={documentLoading}
             onOpenDocument={handleOpenDocument}
           />
         </Box>
+        {deleting && (
+          <VehicleDeleteDialog
+            vehicle={deleting}
+            csrfToken={actualUser && actualUser.csrfToken}
+            onClose={() => setDeleting(null)}
+            onDeleted={handleDeleted}
+          />
+        )}
         <VehicleExportDialog
           open={exportOpen}
           onClose={() => setExportOpen(false)}
