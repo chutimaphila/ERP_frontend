@@ -11,6 +11,10 @@ import {
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
+import GetAppIcon from '@material-ui/icons/GetApp';
+import LockOpenOutlinedIcon from '@material-ui/icons/LockOpenOutlined';
+import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 import NfcIcon from '@material-ui/icons/Nfc';
 import RefreshIcon from '@material-ui/icons/Refresh';
@@ -22,7 +26,9 @@ import {
 } from 'src/services/checkinService';
 import useInspectionSession from 'src/views/vehicleInspection/useInspectionSession';
 import { formatThaiInspectionDate } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
-import { describeAudience, timeOf } from './checkinLabels';
+import { downloadWorkbook } from 'src/utils/xlsxExport';
+import { describeAudience, stampOf, timeOf } from './checkinLabels';
+import { checkinFileName, checkinWorkbookBlob } from './checkinExcel';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -32,7 +38,35 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down('xs')]: { paddingTop: theme.spacing(2) }
   },
   pageHeader: { marginBottom: theme.spacing(2) },
-  headerActions: { '& > *': { marginLeft: theme.spacing(1) } },
+  headerActions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    // flex gap does not render in this app; use child margins
+    '& > *': { margin: theme.spacing(0.5, 0, 0.5, 1) }
+  },
+  headerButton: {
+    minHeight: 40,
+    padding: theme.spacing(0, 2),
+    borderRadius: theme.spacing(1),
+    fontWeight: 600,
+    whiteSpace: 'nowrap'
+  },
+  actionDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: theme.palette.divider,
+    [theme.breakpoints.down('xs')]: { display: 'none' }
+  },
+  deleteButton: {
+    color: theme.palette.error.main,
+    borderColor: theme.palette.error.light,
+    '&:hover': { borderColor: theme.palette.error.main, backgroundColor: 'rgba(244, 67, 54, 0.06)' }
+  },
+  exportButton: {
+    minHeight: 40, borderRadius: theme.spacing(1), fontWeight: 600, whiteSpace: 'nowrap'
+  },
   panel: {
     padding: theme.spacing(2),
     marginBottom: theme.spacing(2),
@@ -55,6 +89,8 @@ const useStyles = makeStyles((theme) => ({
   scanReady: { borderColor: theme.palette.success.main, borderStyle: 'solid' },
   scanInput: { '& input': { fontSize: theme.typography.pxToRem(22), letterSpacing: 2 } },
   scanIcon: { marginRight: theme.spacing(1) },
+  scanNotice: { marginBottom: theme.spacing(2) },
+  scanSteps: { margin: theme.spacing(0.5, 0, 0), paddingLeft: theme.spacing(2.5) },
   scanResult: { marginTop: theme.spacing(1.5), '& .MuiAlert-message': { fontSize: theme.typography.pxToRem(18) } },
   filters: {
     display: 'flex',
@@ -70,6 +106,8 @@ const useStyles = makeStyles((theme) => ({
   state: { padding: theme.spacing(6, 2), textAlign: 'center' },
   danger: { color: theme.palette.error.main }
 }));
+
+const SCAN_KEYBOARD_HINT = 'แป้นพิมพ์เป็นภาษาไทยอยู่ กรุณาเปลี่ยนภาษาเป็นภาษาอังกฤษ (EN) แล้วแตะบัตรใหม่';
 
 const RESULT_ALERTS = {
   checked: (scan) => ({ severity: 'success', text: `✓ ${scan.participant.fullName} เช็คชื่อแล้ว ${timeOf(scan.participant.checkedInAt)}` }),
@@ -97,6 +135,7 @@ function CheckinSessionView({ match }) {
   const [factoryFilter, setFactoryFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const scanInput = useRef(null);
   const rowRefs = useRef({});
 
@@ -124,6 +163,12 @@ function CheckinSessionView({ match }) {
     const tag = scanValue.trim();
     setScanValue('');
     if (!tag) return;
+    // a Thai keyboard layout turns the reader's digits into Thai characters
+    if (/[^\x20-\x7E]/.test(tag)) {
+      setScanAlert({ severity: 'error', text: SCAN_KEYBOARD_HINT });
+      if (scanInput.current) scanInput.current.focus();
+      return;
+    }
     try {
       const scan = await scanCard(sessionId, tag, csrfToken);
       const build = RESULT_ALERTS[scan.result];
@@ -179,6 +224,19 @@ function CheckinSessionView({ match }) {
     }
   };
 
+  // Exports the whole round (not the current filter) as three sheets.
+  const handleExport = async () => {
+    setExporting(true);
+    setActionError('');
+    try {
+      downloadWorkbook(await checkinWorkbookBlob(session), checkinFileName(session));
+    } catch (error) {
+      setActionError('ส่งออก Excel ไม่สำเร็จ กรุณาลองใหม่');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const factories = useMemo(() => {
     const names = {};
     (session ? session.participants : []).forEach((row) => {
@@ -209,6 +267,8 @@ function CheckinSessionView({ match }) {
   }
 
   const isOpen = session.status === 'open';
+  // Creator, or Admin/AdminHR on each other's rounds; the backend enforces the same rule.
+  const { canEdit } = session;
   const percent = session.total ? Math.round((session.checked / session.total) * 100) : 0;
 
   return (
@@ -222,19 +282,40 @@ function CheckinSessionView({ match }) {
           icon={<HowToRegOutlinedIcon />}
           actions={(
             <Box className={classes.headerActions}>
-              <Button component={RouterLink} to="/app/checkin" startIcon={<ArrowBackIcon />}>ทุกรอบ</Button>
+              <Button
+                className={classes.headerButton}
+                variant="outlined"
+                component={RouterLink}
+                to="/app/checkin"
+                startIcon={<ArrowBackIcon />}
+              >
+                ทุกรอบ
+              </Button>
               <Tooltip title="โหลดรายชื่อใหม่ (เมื่อมีหลายเครื่องสแกนพร้อมกัน)">
-                <Button onClick={load} startIcon={<RefreshIcon />}>รีเฟรช</Button>
+                <Button className={classes.headerButton} variant="outlined" onClick={load} startIcon={<RefreshIcon />}>
+                  รีเฟรช
+                </Button>
               </Tooltip>
-              {session.createdByMe && (
+              {canEdit && (
                 <>
-                  <Button variant="outlined" onClick={handleStatus} disabled={busy}>
+                  <span className={classes.actionDivider} />
+                  <Button
+                    className={classes.headerButton}
+                    variant="contained"
+                    color="primary"
+                    disableElevation
+                    onClick={handleStatus}
+                    disabled={busy}
+                    startIcon={isOpen ? <LockOutlinedIcon /> : <LockOpenOutlinedIcon />}
+                  >
                     {isOpen ? 'ปิดรอบ' : 'เปิดรอบอีกครั้ง'}
                   </Button>
                   <Button
-                    className={classes.danger}
+                    className={`${classes.headerButton} ${classes.deleteButton}`}
+                    variant="outlined"
                     onClick={() => setConfirmDelete(true)}
                     disabled={busy}
+                    startIcon={<DeleteOutlineIcon />}
                   >
                     ลบรอบ
                   </Button>
@@ -255,8 +336,23 @@ function CheckinSessionView({ match }) {
           {session.remarks && <Box mt={1}><Typography variant="body2" color="textSecondary">{`หมายเหตุ: ${session.remarks}`}</Typography></Box>}
         </Paper>
 
-        {isOpen ? (
+        {!canEdit && (
+          <Box mb={2}>
+            <Alert severity="info">
+              {`ดูได้อย่างเดียว: เฉพาะผู้สร้างรอบ (${session.createdByName}) ที่เช็คชื่อและแก้ไขรอบนี้ได้`}
+            </Alert>
+          </Box>
+        )}
+        {canEdit && isOpen && (
           <Paper className={`${classes.scanPanel} ${scanFocused ? classes.scanReady : ''}`}>
+            <Alert severity="warning" className={classes.scanNotice}>
+              <strong>ก่อนเริ่มเช็ค</strong>
+              <ol className={classes.scanSteps}>
+                <li>เสียบเครื่องอ่านบัตร RFID READER เข้ากับคอมพิวเตอร์ก่อนใช้งาน</li>
+                <li>เปลี่ยนภาษาแป้นพิมพ์เป็นภาษาอังกฤษ (EN)</li>
+                <li>คลิกที่ช่องด้านล่าง แล้วให้พนักงานแตะบัตร</li>
+              </ol>
+            </Alert>
             <form onSubmit={handleScan} autoComplete="off">
               <TextField
                 className={classes.scanInput}
@@ -264,7 +360,8 @@ function CheckinSessionView({ match }) {
                 fullWidth
                 autoFocus
                 variant="outlined"
-                label={scanFocused ? 'พร้อมสแกน: แตะบัตร RFID ที่เครื่องอ่าน' : 'คลิกที่ช่องนี้ก่อนแตะบัตร'}
+                label={scanFocused ? 'พร้อมสแกน: แตะบัตร RFID ที่เครื่องอ่าน' : 'คลิกที่ช่องนี้ก่อนสแกนบัตร'}
+                helperText="เครื่องอ่านบัตรต้องเสียบอยู่ และแป้นพิมพ์ต้องเป็นภาษาอังกฤษ (EN)"
                 value={scanValue}
                 onChange={(event) => setScanValue(event.target.value)}
                 onFocus={() => setScanFocused(true)}
@@ -281,8 +378,11 @@ function CheckinSessionView({ match }) {
               </Alert>
             )}
           </Paper>
-        ) : (
-          <Box mb={2}><Alert severity="info">รอบนี้ปิดแล้ว ดูผลได้อย่างเดียว ผู้สร้างรอบสามารถเปิดรอบอีกครั้งได้</Alert></Box>
+        )}
+        {canEdit && !isOpen && (
+          <Box mb={2}>
+            <Alert severity="info">รอบนี้ปิดแล้ว ดูผลได้อย่างเดียว กดปุ่ม เปิดรอบอีกครั้ง เพื่อเช็คชื่อต่อ</Alert>
+          </Box>
         )}
 
         {actionError && <Box mb={2}><Alert severity="error" onClose={() => setActionError('')}>{actionError}</Alert></Box>}
@@ -295,6 +395,16 @@ function CheckinSessionView({ match }) {
           </Tabs>
           <Box className={classes.filters}>
             <TextField className={classes.search} size="small" variant="outlined" label="ค้นหารหัส / ชื่อ" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+            <Button
+              className={classes.exportButton}
+              variant="outlined"
+              color="primary"
+              startIcon={exporting ? <CircularProgress size={16} /> : <GetAppIcon />}
+              onClick={handleExport}
+              disabled={exporting}
+            >
+              ส่งออก Excel
+            </Button>
             {factories.length > 1 && (
               <TextField className={classes.factory} select size="small" variant="outlined" label="โรงงาน" value={factoryFilter} onChange={(event) => setFactoryFilter(event.target.value)}>
                 <MenuItem value="ALL">ทุกโรงงาน</MenuItem>
@@ -313,7 +423,7 @@ function CheckinSessionView({ match }) {
                   <TableCell>ชื่อ - นามสกุล</TableCell>
                   <TableCell>ตำแหน่ง</TableCell>
                   <TableCell>โรงงาน</TableCell>
-                  <TableCell>เวลา</TableCell>
+                  <TableCell>เวลาที่เช็ค</TableCell>
                   <TableCell>วิธี</TableCell>
                 </TableRow>
               </TableHead>
@@ -332,7 +442,7 @@ function CheckinSessionView({ match }) {
                         <Checkbox
                           color="primary"
                           checked={Boolean(row.checkedInAt)}
-                          disabled={!isOpen || pendingIds.includes(row.id)}
+                          disabled={!canEdit || !isOpen || pendingIds.includes(row.id)}
                           onChange={() => handleMark(row)}
                           inputProps={{ 'aria-label': `เช็คชื่อ ${row.fullName}` }}
                         />
@@ -341,7 +451,7 @@ function CheckinSessionView({ match }) {
                       <TableCell>{row.fullName}</TableCell>
                       <TableCell>{row.position || '-'}</TableCell>
                       <TableCell>{row.customerCode ? `${row.customerCode} ${row.factoryName || ''}` : '-'}</TableCell>
-                      <TableCell>{row.checkedInAt ? timeOf(row.checkedInAt) : '-'}</TableCell>
+                      <TableCell>{stampOf(row.checkedInAt)}</TableCell>
                       <TableCell>
                         {row.checkMethod && (
                           <Tooltip title={row.checkedByName ? `บันทึกโดย ${row.checkedByName}` : ''}>

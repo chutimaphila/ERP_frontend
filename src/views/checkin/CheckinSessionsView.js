@@ -1,14 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Button, Card, CardActionArea, CardContent, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogTitle, FormControlLabel, Grid, LinearProgress, MenuItem, Radio, RadioGroup,
-  TextField, Typography,
+  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Dialog, DialogActions,
+  DialogContent, DialogTitle, Grid, LinearProgress, MenuItem, Radio, RadioGroup, TextField,
+  Typography,
   makeStyles
 } from '@material-ui/core';
 import { Alert, Autocomplete } from '@material-ui/lab';
 import AddIcon from '@material-ui/icons/Add';
+import BusinessOutlinedIcon from '@material-ui/icons/BusinessOutlined';
 import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
+import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
+import PeopleAltOutlinedIcon from '@material-ui/icons/PeopleAltOutlined';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import Label from 'src/components/Label';
@@ -55,8 +58,104 @@ const useStyles = makeStyles((theme) => ({
   progressRow: { display: 'flex', justifyContent: 'space-between', marginTop: theme.spacing(2) },
   progress: { height: 8, borderRadius: 4, marginTop: theme.spacing(0.5) },
   state: { padding: theme.spacing(6, 2), textAlign: 'center' },
-  dialogField: { marginTop: theme.spacing(2) }
+  dialogPaper: { borderRadius: theme.spacing(2) },
+  dialogTitle: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: theme.spacing(2.5, 3)
+  },
+  dialogIcon: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    width: 44,
+    height: 44,
+    marginRight: theme.spacing(2),
+    borderRadius: theme.spacing(1.5),
+    color: theme.palette.primary.main,
+    backgroundColor: theme.palette.action.hover
+  },
+  dialogContent: { padding: theme.spacing(1, 3, 3) },
+  formError: { marginTop: theme.spacing(2) },
+  sectionTitle: {
+    margin: theme.spacing(2.5, 0, 1),
+    fontWeight: 600,
+    fontSize: theme.typography.pxToRem(13),
+    letterSpacing: 0.5,
+    color: theme.palette.text.secondary
+  },
+  fieldRow: { marginTop: theme.spacing(2) },
+  audienceGroup: {
+    display: 'flex',
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    // flex gap does not render in this app; use child margins
+    '& > *:not(:last-child)': { marginRight: theme.spacing(1.5) },
+    [theme.breakpoints.down('xs')]: {
+      flexDirection: 'column',
+      '& > *:not(:last-child)': { marginRight: 0, marginBottom: theme.spacing(1) }
+    }
+  },
+  audienceCard: {
+    position: 'relative',
+    flex: 1,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    padding: theme.spacing(1.5, 1.5, 1.5, 1.5),
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.spacing(1.5),
+    cursor: 'pointer',
+    transition: 'border-color 0.15s, background-color 0.15s',
+    '&:hover': { borderColor: theme.palette.primary.light }
+  },
+  audienceSelected: {
+    borderColor: theme.palette.primary.main,
+    boxShadow: `inset 0 0 0 1px ${theme.palette.primary.main}`,
+    backgroundColor: theme.palette.action.hover
+  },
+  audienceRadio: {
+    position: 'absolute', top: 2, right: 2, padding: theme.spacing(0.75)
+  },
+  audienceIcon: { marginBottom: theme.spacing(0.75) },
+  audienceLabel: { fontWeight: 600, paddingRight: theme.spacing(3), lineHeight: 1.3 },
+  factoryOption: { display: 'flex', alignItems: 'center', width: '100%' },
+  factoryText: { flexGrow: 1, minWidth: 0, marginRight: theme.spacing(1) },
+  factoryShort: { fontWeight: 600 },
+  factoryCode: {
+    marginLeft: theme.spacing(1),
+    fontWeight: 400,
+    fontSize: theme.typography.pxToRem(12),
+    color: theme.palette.text.secondary
+  },
+  factoryFull: {
+    display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
+  },
+  estimate: {
+    display: 'flex',
+    alignItems: 'center',
+    marginTop: theme.spacing(1),
+    padding: theme.spacing(1, 1.5),
+    borderRadius: theme.spacing(1),
+    color: theme.palette.primary.dark,
+    backgroundColor: theme.palette.action.hover,
+    '& > svg': { marginRight: theme.spacing(1) }
+  },
+  dialogActions: { padding: theme.spacing(2, 3) },
+  dialogButton: {
+    minHeight: 42, padding: theme.spacing(0, 2.5), borderRadius: theme.spacing(1), fontWeight: 600
+  }
 }));
+
+const AUDIENCE_OPTIONS = [
+  { value: 'driver', icon: LocalShippingOutlinedIcon, hint: 'เลือกโรงงานได้' },
+  { value: 'staff', icon: BusinessOutlinedIcon, hint: 'พนักงานออฟฟิศทั้งหมด' },
+  { value: 'all', icon: PeopleAltOutlinedIcon, hint: 'ทั้งสองกลุ่ม' }
+];
+
+/** Search text for the factory picker: code, short and full name. */
+const factoryText = (factory) => `${factory.code} ${factory.shortName || ''} ${factory.fullName || ''}`.toLowerCase();
 
 const EMPTY_FORM = {
   title: '', sessionDate: '', location: '', remarks: '', audience: 'driver', factories: []
@@ -168,6 +267,7 @@ function CheckinSessionsView() {
                     <LinearProgress className={classes.progress} variant="determinate" value={percent} />
                     <Typography variant="caption" color="textSecondary">
                       {`สร้างโดย ${session.createdByMe ? 'ฉัน' : session.createdByName}`}
+                      {session.canEdit ? '' : ' · ดูอย่างเดียว'}
                     </Typography>
                   </CardContent>
                 </CardActionArea>
@@ -220,46 +320,183 @@ function CheckinSessionsView() {
         {content}
       </Box>
 
-      <Dialog open={dialogOpen} onClose={() => !busy && setDialogOpen(false)} fullWidth maxWidth="sm">
+      <Dialog
+        open={dialogOpen}
+        onClose={() => !busy && setDialogOpen(false)}
+        fullWidth
+        maxWidth="sm"
+        PaperProps={{ className: classes.dialogPaper }}
+      >
         <form onSubmit={handleCreate}>
-          <DialogTitle>สร้างรอบเช็คชื่อ</DialogTitle>
-          <DialogContent>
-            {formError && <Alert severity="error">{formError}</Alert>}
-            <TextField className={classes.dialogField} fullWidth required variant="outlined" label="หัวข้อ" inputProps={{ maxLength: 255 }} value={form.title} onChange={update('title')} autoFocus />
-            <TextField className={classes.dialogField} fullWidth required variant="outlined" type="date" label="วันที่" InputLabelProps={{ shrink: true }} value={form.sessionDate} onChange={update('sessionDate')} />
-            <TextField className={classes.dialogField} fullWidth variant="outlined" label="สถานที่" inputProps={{ maxLength: 255 }} value={form.location} onChange={update('location')} />
-            <Typography className={classes.dialogField} variant="subtitle2">รายชื่อที่ต้องการเช็ค</Typography>
-            <RadioGroup value={form.audience} onChange={update('audience')}>
-              {['driver', 'staff', 'all'].map((value) => (
-                <FormControlLabel key={value} value={value} control={<Radio color="primary" />} label={AUDIENCE_LABELS[value]} />
-              ))}
+          <DialogTitle disableTypography className={classes.dialogTitle}>
+            <Box className={classes.dialogIcon}><HowToRegOutlinedIcon /></Box>
+            <Box>
+              <Typography variant="h4">สร้างรอบเช็คชื่อ</Typography>
+              <Typography variant="body2" color="textSecondary">
+                กรอกข้อมูลรอบ แล้วเลือกกลุ่มรายชื่อที่ต้องการเช็ค
+              </Typography>
+            </Box>
+          </DialogTitle>
+          <DialogContent dividers className={classes.dialogContent}>
+            {formError && <Alert className={classes.formError} severity="error">{formError}</Alert>}
+
+            <Typography className={classes.sectionTitle}>ข้อมูลรอบ</Typography>
+            <TextField
+              fullWidth
+              required
+              variant="outlined"
+              label="หัวข้อ"
+              placeholder="เช่น อบรมความปลอดภัยประจำเดือน"
+              inputProps={{ maxLength: 255 }}
+              value={form.title}
+              onChange={update('title')}
+              autoFocus
+            />
+            <Grid container spacing={2} className={classes.fieldRow}>
+              <Grid item xs={12} sm={5}>
+                <TextField
+                  fullWidth
+                  required
+                  variant="outlined"
+                  type="date"
+                  label="วันที่"
+                  InputLabelProps={{ shrink: true }}
+                  value={form.sessionDate}
+                  onChange={update('sessionDate')}
+                />
+              </Grid>
+              <Grid item xs={12} sm={7}>
+                <TextField
+                  fullWidth
+                  variant="outlined"
+                  label="สถานที่"
+                  placeholder="เช่น ห้องประชุม 1"
+                  inputProps={{ maxLength: 255 }}
+                  value={form.location}
+                  onChange={update('location')}
+                />
+              </Grid>
+            </Grid>
+
+            <Typography className={classes.sectionTitle}>รายชื่อที่ต้องการเช็ค</Typography>
+            <RadioGroup value={form.audience} onChange={update('audience')} className={classes.audienceGroup}>
+              {AUDIENCE_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                const selected = form.audience === option.value;
+                return (
+                  // the label wraps the radio, so clicking anywhere on the card selects it
+                  <Box
+                    component="label"
+                    key={option.value}
+                    className={`${classes.audienceCard} ${selected ? classes.audienceSelected : ''}`}
+                  >
+                    <Radio className={classes.audienceRadio} color="primary" value={option.value} />
+                    <Icon className={classes.audienceIcon} color={selected ? 'primary' : 'action'} />
+                    <Typography className={classes.audienceLabel}>
+                      {AUDIENCE_LABELS[option.value]}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">{option.hint}</Typography>
+                  </Box>
+                );
+              })}
             </RadioGroup>
+
             {includesDrivers && (
-              <>
+              <Box className={classes.fieldRow}>
                 <Autocomplete
-                  className={classes.dialogField}
                   multiple
+                  disableCloseOnSelect
                   loading={factories === null}
+                  loadingText="กำลังโหลดรายชื่อโรงงาน…"
+                  noOptionsText="ไม่พบโรงงาน"
                   options={factories || []}
                   value={form.factories}
                   onChange={(event, value) => setForm({ ...form, factories: value })}
-                  getOptionLabel={(factory) => `${factory.code} ${factory.shortName || ''}`.trim()}
+                  getOptionLabel={(factory) => factory.shortName || factory.code}
                   getOptionSelected={(option, value) => option.code === value.code}
-                  renderOption={(factory) => `${factory.code} ${factory.shortName || ''} (${factory.driverCount} คน)`}
+                  filterOptions={(options, { inputValue }) => {
+                    const term = inputValue.trim().toLowerCase();
+                    return term
+                      ? options.filter((factory) => factoryText(factory).includes(term))
+                      : options;
+                  }}
+                  renderTags={(value, getTagProps) => value.map((factory, index) => (
+                    <Chip
+                      {...getTagProps({ index })}
+                      key={factory.code}
+                      size="small"
+                      color="primary"
+                      variant="outlined"
+                      label={factory.shortName || factory.code}
+                    />
+                  ))}
+                  renderOption={(factory) => (
+                    <Box className={classes.factoryOption}>
+                      <Box className={classes.factoryText}>
+                        <Typography className={classes.factoryShort}>
+                          {factory.shortName || factory.code}
+                          <span className={classes.factoryCode}>{factory.code}</span>
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          color="textSecondary"
+                          className={classes.factoryFull}
+                        >
+                          {factory.fullName || '-'}
+                        </Typography>
+                      </Box>
+                      <Chip size="small" label={`${factory.driverCount} คน`} />
+                    </Box>
+                  )}
                   renderInput={(params) => (
-                    <TextField {...params} variant="outlined" label="โรงงานของ พขร." placeholder={form.factories.length ? '' : 'ไม่เลือก = ทุกโรงงาน'} />
+                    <TextField
+                      {...params}
+                      variant="outlined"
+                      label="โรงงานของ พขร."
+                      placeholder={form.factories.length ? 'เพิ่มโรงงาน' : 'ไม่เลือก = ทุกโรงงาน'}
+                    />
                   )}
                 />
-                <Typography variant="caption" color="textSecondary">
-                  {`พขร. ที่จะถูกดึงเข้ารายชื่อประมาณ ${driverEstimate} คน${form.audience === 'all' ? ' + พนักงานบริษัททั้งหมด' : ''}`}
-                </Typography>
-              </>
+                <Box className={classes.estimate}>
+                  <PeopleAltOutlinedIcon fontSize="small" />
+                  <Typography variant="body2">
+                    {`จะดึง พขร. ประมาณ ${driverEstimate} คน`}
+                    {form.factories.length ? ` จาก ${form.factories.length} โรงงาน` : ' จากทุกโรงงาน'}
+                    {form.audience === 'all' ? ' + พนักงานบริษัททั้งหมด' : ''}
+                  </Typography>
+                </Box>
+              </Box>
             )}
-            <TextField className={classes.dialogField} fullWidth multiline rows={2} variant="outlined" label="หมายเหตุ" value={form.remarks} onChange={update('remarks')} />
+
+            <Typography className={classes.sectionTitle}>หมายเหตุ</Typography>
+            <TextField
+              fullWidth
+              multiline
+              rows={2}
+              variant="outlined"
+              placeholder="ไม่บังคับ"
+              value={form.remarks}
+              onChange={update('remarks')}
+            />
           </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDialogOpen(false)} disabled={busy}>ยกเลิก</Button>
-            <Button type="submit" color="primary" variant="contained" disabled={busy || !form.sessionDate}>
+          <DialogActions className={classes.dialogActions}>
+            <Button
+              className={classes.dialogButton}
+              variant="outlined"
+              onClick={() => setDialogOpen(false)}
+              disabled={busy}
+            >
+              ยกเลิก
+            </Button>
+            <Button
+              className={classes.dialogButton}
+              type="submit"
+              color="primary"
+              variant="contained"
+              disableElevation
+              disabled={busy || !form.sessionDate}
+              startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <HowToRegOutlinedIcon />}
+            >
               {busy ? 'กำลังสร้าง…' : 'สร้างและเริ่มเช็คชื่อ'}
             </Button>
           </DialogActions>

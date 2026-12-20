@@ -53,6 +53,7 @@ const session = (overrides = {}) => ({
   status: 'open',
   createdByName: 'Tester',
   createdByMe: true,
+  canEdit: true,
   total: 2,
   checked: 0,
   participants: [person(1, 'นายหนึ่ง ใจดี'), person(2, 'นายสอง ใจงาม')],
@@ -124,10 +125,27 @@ describe('CheckinSessionView', () => {
   });
 
   it('hides the scan box and locks the list when the round is closed', async () => {
-    getSession.mockResolvedValue(session({ status: 'closed', createdByMe: false }));
+    getSession.mockResolvedValue(session({ status: 'closed', createdByMe: false, canEdit: false }));
     await render();
     expect(container.querySelector('input[aria-label="เลขบัตร RFID"]')).toBeNull();
     expect(checkbox('นายหนึ่ง ใจดี').disabled).toBe(true);
     expect(container.textContent).not.toContain('ลบรอบ');
+  });
+
+  it('shows an open round read-only to someone who cannot edit it', async () => {
+    getSession.mockResolvedValue(session({ createdByMe: false, canEdit: false }));
+    await render();
+    expect(container.querySelector('input[aria-label="เลขบัตร RFID"]')).toBeNull();
+    expect(checkbox('นายหนึ่ง ใจดี').disabled).toBe(true);
+    expect(container.textContent).toContain('ดูได้อย่างเดียว');
+    expect(container.textContent).not.toContain('ปิดรอบ');
+  });
+
+  it('tells the user to switch the keyboard to English instead of sending Thai input', async () => {
+    await render();
+    expect(container.textContent).toContain('เสียบเครื่องอ่านบัตร RFID READER');
+    await scan('ๅ/-ภ');
+    expect(scanCard).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('เปลี่ยนภาษาเป็นภาษาอังกฤษ (EN) แล้วแตะบัตรใหม่');
   });
 });

@@ -69,7 +69,7 @@ export const markParticipant = (participantId, checked, csrfToken) => post('/api
 export function checkinErrorMessage(error) {
   const messages = {
     SESSION_REQUIRED: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
-    NOT_CREATOR: 'เฉพาะผู้สร้างรอบนี้เท่านั้นที่ทำรายการนี้ได้',
+    NOT_CREATOR: 'คุณดูรอบนี้ได้อย่างเดียว เฉพาะผู้สร้างรอบ (หรือ Admin/AdminHR ในรอบของกันและกัน) ที่แก้ไขได้',
     NOT_FOUND: 'ไม่พบรอบเช็คชื่อนี้ (อาจถูกลบแล้ว)',
     CONFLICT: 'รอบนี้ปิดแล้ว เปิดรอบก่อนจึงจะเช็คชื่อได้',
     INVALID_CSRF: 'เซสชันหมดอายุ กรุณาโหลดหน้าใหม่',
