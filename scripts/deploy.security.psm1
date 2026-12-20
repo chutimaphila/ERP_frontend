@@ -27,12 +27,12 @@ function Assert-DeploymentConfig {
         $Config.remoteBaselineManifestSha256 -cne '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f') {
         throw 'Trusted remote baseline manifest configuration was changed.'
     }
-    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261218T090704Z.json' -or
-        $Config.previousProductionManifestSha256 -cne 'fcccb7e606362f5ca6433fc5111ef3f2ef2307d148cb97d133aaa30f177223d1') {
+    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261219T111142Z.json' -or
+        $Config.previousProductionManifestSha256 -cne 'cece4600e6f5ce238315354fbd82c2429afc0dca30abe81037b0a57af7cfb5b2') {
         throw 'Previous approved Production manifest configuration was changed.'
     }
-    if ([int]$Config.releaseCandidateArtifactCount -ne 86) {
-        throw 'Release candidate artifact count must match the explicitly reviewed 86-artifact candidate.'
+    if ([int]$Config.releaseCandidateArtifactCount -ne 85) {
+        throw 'Release candidate artifact count must match the explicitly reviewed 85-artifact candidate.'
     }
     $required = @{
         PUBLIC_URL = '/new-erp'
@@ -64,7 +64,7 @@ function Test-DeploymentArtifactPath {
         return $false
     }
 
-    if ($Path -match '^(?:index\.html|asset-manifest\.json|manifest\.json|favicon\.(?:ico|svg)|robots\.txt|service-worker\.js|precache-manifest\.[A-Za-z0-9_.-]+\.js|static/K-PATT-logo\.svg|static/logo-kpatt\.png)$') { return $true }
+    if ($Path -match '^(?:index\.html|asset-manifest\.json|manifest\.json|favicon\.(?:ico|svg)|robots\.txt|service-worker\.js|precache-manifest\.[A-Za-z0-9_.-]+\.js|static/K-PATT-logo\.svg|static/logo-kpatt\.png|data/thai-address\.json)$') { return $true }
     if ($Path -match '^static/(?:css|js)/[A-Za-z0-9_.~+-]+\.(?:css|js|LICENSE\.txt)$') { return $true }
     if ($Path -match '^static/media/[A-Za-z0-9_.~+-]+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$' -or
         $Path -match '^static/(?:home|images|factory-logos)(?:/[A-Za-z0-9_.~+-]+)+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$') { return $true }
