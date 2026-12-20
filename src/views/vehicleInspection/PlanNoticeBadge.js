@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
 import { Chip } from '@material-ui/core';
 import { getNotices, listRegistrations } from 'src/services/vehicleInspectionRecordService';
+import { waitingForApproval } from './registrationNotices';
 
 // Dispatched after an acknowledge/receive so every notification badge reloads its count.
 export const PLAN_NOTICE_CHANGED_EVENT = 'vehicle-inspection-plan-notice-changed';
@@ -44,6 +45,9 @@ NoticeCountBadge.defaultProps = { className: undefined };
 export const loadPlanNoticeCount = () => getNotices().then((data) => data.pendingCount);
 export const loadRegistrationNoticeCount = () => (
   listRegistrations(true).then((rows) => rows.length)
+);
+export const loadApprovalCount = () => (
+  listRegistrations().then((rows) => waitingForApproval(rows).length)
 );
 
 /** Appointments of the user's factories that nobody has acknowledged yet. */

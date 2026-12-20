@@ -1,17 +1,18 @@
-import React, { useEffect, useState } from 'react';
-import PropTypes from 'prop-types';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import {
-  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Tab, Tabs,
-  Typography, makeStyles
+  Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Dialog, DialogActions,
+  DialogContent, DialogTitle, Tab, Tabs, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import AddIcon from '@material-ui/icons/Add';
 import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
-import { listRegistrations } from 'src/services/vehicleInspectionRecordService';
-import { formatThaiInspectionDate } from '../vehicleInspectionDateUtils';
+import { listRegistrations, receiveRegistration } from 'src/services/vehicleInspectionRecordService';
+import { formatThaiInspectionDate, formatThaiInspectionDateTime } from '../vehicleInspectionDateUtils';
+import { PLAN_NOTICE_CHANGED_EVENT } from '../PlanNoticeBadge';
+import { waitingForHr } from '../registrationNotices';
 import useInspectionSession from '../useInspectionSession';
 
 const useStyles = makeStyles((theme) => ({
@@ -43,11 +44,8 @@ export const registrationStage = (registration) => (
   REGISTRATION_TABS.find((tab) => tab.value === registrationTab(registration)).label
 );
 
-/**
- * "ลงทะเบียนรถร่วมใหม่": waiting list of subcontract vehicles checked before they are taken on.
- * waitingForHr: the notification-center inbox of accepted vehicles AdminHR has not entered yet.
- */
-function RegistrationsView({ waitingForHr }) {
+/** "ลงทะเบียนรถร่วมใหม่": subcontract vehicles checked before they are taken on, by stage. */
+function RegistrationsView() {
   const classes = useStyles();
   const history = useHistory();
   const { canWrite, canApprove } = useInspectionSession();
@@ -56,26 +54,24 @@ function RegistrationsView({ waitingForHr }) {
   const [tab, setTab] = useState(canApprove ? 'approval' : 'fixing');
 
   useEffect(() => {
-    listRegistrations(waitingForHr)
+    listRegistrations()
       .then(setRows)
       .catch(() => { setRows([]); setError('โหลดรายการลงทะเบียนไม่สำเร็จ กรุณาลองใหม่'); });
-  }, [waitingForHr]);
+  }, []);
 
-  const visible = (rows || []).filter((row) => waitingForHr || registrationTab(row) === tab);
+  const visible = (rows || []).filter((row) => registrationTab(row) === tab);
   const count = (value) => (rows || []).filter((row) => registrationTab(row) === value).length;
 
   return (
-    <Page className={classes.root} title={waitingForHr ? 'รถร่วมใหม่รอบันทึก' : 'ลงทะเบียนรถร่วมใหม่'}>
+    <Page className={classes.root} title="ลงทะเบียนรถร่วมใหม่">
       <Box px={{ xs: 1, sm: 3 }}>
         <SectionHeader
           className={classes.header}
-          eyebrow={waitingForHr ? 'NOTIFICATIONS / NEW SUBCONTRACT' : 'VEHICLE INSPECTION / NEW SUBCONTRACT'}
-          title={waitingForHr ? 'รถร่วมใหม่รอบันทึก' : 'ลงทะเบียนรถร่วมใหม่'}
-          description={waitingForHr
-            ? 'รถร่วมที่ Maintenance รับเข้าทำงานแล้ว กรอกเข้าระบบข้อมูลรถ แล้วกดยืนยันในรายการ'
-            : 'ตรวจรถร่วมก่อนรับเข้าทำงาน หัวหน้ายืนยันแล้วส่งให้ AdminHR บันทึกเข้าระบบ'}
+          eyebrow="VEHICLE INSPECTION / NEW SUBCONTRACT"
+          title="ลงทะเบียนรถร่วมใหม่"
+          description="ตรวจรถร่วมก่อนรับเข้าทำงาน หัวหน้ายืนยันแล้วส่งให้ AdminHR บันทึกเข้าระบบ"
           icon={<LocalShippingOutlinedIcon />}
-          actions={canWrite && !waitingForHr && (
+          actions={canWrite && (
             <Button
               color="primary"
               variant="contained"
@@ -86,7 +82,7 @@ function RegistrationsView({ waitingForHr }) {
             </Button>
           )}
         />
-        {!waitingForHr && (
+        {(
           <Tabs
             className={classes.tabs}
             value={tab}
@@ -134,9 +130,124 @@ function RegistrationsView({ waitingForHr }) {
   );
 }
 
-RegistrationsView.propTypes = { waitingForHr: PropTypes.bool };
-RegistrationsView.defaultProps = { waitingForHr: false };
+const HR_TABS = [{ value: 'waiting', label: 'รอยืนยัน' }, { value: 'done', label: 'ยืนยันแล้ว' }];
 
-export const HrRegistrationInboxView = () => <RegistrationsView waitingForHr />;
+/**
+ * "รถร่วมใหม่รอบันทึก" (AdminHR, AdminIT): vehicles a Supervisor accepted. HR enters each into the
+ * vehicle data by hand, then confirms here; the inspection team sees the confirmation.
+ */
+export function HrRegistrationInboxView() {
+  const classes = useStyles();
+  const history = useHistory();
+  const { canReceive, csrfToken } = useInspectionSession();
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState('waiting');
+  const [confirming, setConfirming] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => listRegistrations()
+    .then(setRows)
+    .catch(() => { setRows([]); setError('โหลดรายการไม่สำเร็จ กรุณาลองใหม่'); }), []);
+  useEffect(() => { load(); }, [load]);
+
+  const waiting = waitingForHr(rows || []);
+  const done = (rows || []).filter((row) => row.hrReceivedAt)
+    .sort((a, b) => b.hrReceivedAt.localeCompare(a.hrReceivedAt));
+  const shown = tab === 'waiting' ? waiting : done;
+
+  const confirm = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await receiveRegistration(confirming.id, csrfToken);
+      window.dispatchEvent(new Event(PLAN_NOTICE_CHANGED_EVENT));
+      setConfirming(null);
+      await load();
+    } catch (receiveError) {
+      setError(receiveError.code === 'CONFLICT'
+        ? 'รายการนี้ถูกยืนยันไปแล้ว รีเฟรชเพื่อดูสถานะล่าสุด'
+        : 'ยืนยันไม่สำเร็จ กรุณาลองใหม่');
+      setConfirming(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Page className={classes.root} title="รถร่วมใหม่รอบันทึก">
+      <Box px={{ xs: 1, sm: 3 }}>
+        <SectionHeader
+          className={classes.header}
+          eyebrow="NOTIFICATIONS / NEW SUBCONTRACT"
+          title="รถร่วมใหม่รอบันทึก"
+          description="รถร่วมใหม่ที่ผ่านการตรวจและหัวหน้า Maintenance ยืนยันแล้ว กรอกเข้าระบบข้อมูลรถ แล้วกดยืนยัน"
+          icon={<LocalShippingOutlinedIcon />}
+        />
+        <Tabs className={classes.tabs} value={tab} onChange={(event, value) => setTab(value)} indicatorColor="primary" textColor="primary" variant="fullWidth">
+          {HR_TABS.map((item) => (
+            <Tab
+              key={item.value}
+              value={item.value}
+              label={`${item.label} (${rows ? (item.value === 'waiting' ? waiting : done).length : '-'})`}
+            />
+          ))}
+        </Tabs>
+        {error && <Box mb={2}><Alert severity="error" role="alert">{error}</Alert></Box>}
+        {!rows && <Box display="flex" justifyContent="center" p={4}><CircularProgress aria-label="กำลังโหลด" /></Box>}
+        {rows && shown.length === 0 && <Typography color="textSecondary">ไม่มีรายการในแท็บนี้</Typography>}
+        {shown.map((row) => (
+          <Card className={classes.card} key={row.id}>
+            <CardContent>
+              <Box display="flex" justifyContent="space-between" flexWrap="wrap">
+                <Typography variant="h6">
+                  {row.registrationPlate}
+                  {row.province && ` ${row.province}`}
+                </Typography>
+                <Typography variant="body2">{`ตรวจ ${formatThaiInspectionDate(row.inspectionDate)}`}</Typography>
+              </Box>
+              <Typography variant="body2" color="textSecondary">
+                {`พขร. ${row.driverName} · ${row.formType} · ผู้ตรวจ ${row.recordedBy}`}
+              </Typography>
+              <Typography variant="body2" color="textSecondary">
+                {`หัวหน้ายืนยัน ${row.decidedBy || '-'}${row.decidedAt ? ` · ${formatThaiInspectionDateTime(row.decidedAt)}` : ''}`}
+              </Typography>
+              {row.hrReceivedAt && (
+                <Chip
+                  className={classes.chip}
+                  size="small"
+                  color="primary"
+                  label={`บันทึกเข้าระบบโดย ${row.hrReceivedBy || '-'} · ${formatThaiInspectionDateTime(row.hrReceivedAt)}`}
+                />
+              )}
+              <Box display="flex" justifyContent="flex-end" flexWrap="wrap" mt={1}>
+                <Button onClick={() => history.push(`/app/vehicle-inspection/registrations/${row.id}`)}>ดูผลตรวจ</Button>
+                {canReceive && !row.hrReceivedAt && (
+                  <Box ml={1}>
+                    <Button variant="contained" color="primary" onClick={() => setConfirming(row)}>
+                      ยืนยันบันทึกเข้าระบบแล้ว
+                    </Button>
+                  </Box>
+                )}
+              </Box>
+            </CardContent>
+          </Card>
+        ))}
+      </Box>
+      <Dialog open={Boolean(confirming)} onClose={() => !busy && setConfirming(null)} fullWidth maxWidth="xs">
+        <DialogTitle>ยืนยันบันทึกเข้าระบบแล้ว</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {confirming && `ยืนยันว่ากรอกรถ ${confirming.registrationPlate} เข้าระบบข้อมูลรถแล้ว? ระบบจะแจ้ง Maintenance ว่าทะเบียนนี้ยืนยันแล้ว`}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirming(null)} disabled={busy}>ยกเลิก</Button>
+          <Button color="primary" variant="contained" onClick={confirm} disabled={busy}>ยืนยัน</Button>
+        </DialogActions>
+      </Dialog>
+    </Page>
+  );
+}
 
 export default RegistrationsView;

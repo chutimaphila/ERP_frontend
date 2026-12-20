@@ -6,12 +6,14 @@ import {
 } from '@material-ui/core';
 import NotificationsActiveOutlinedIcon from '@material-ui/icons/NotificationsActiveOutlined';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
-import { getAgenda } from 'src/services/vehicleInspectionRecordService';
+import { getAgenda, listRegistrations } from 'src/services/vehicleInspectionRecordService';
 import {
-  canAcknowledgeVehicleInspection, canWriteVehicleInspection, showsRegistrationNotice
+  canAcknowledgeVehicleInspection, canApproveVehicleRegistration, canReceiveVehicleRegistration,
+  canWriteVehicleInspection
 } from 'src/utils/permissions';
 import { countAlerts, describeAlerts } from 'src/views/vehicleInspection/agendaUtils';
-import { PLAN_NOTICE_CHANGED_EVENT, loadRegistrationNoticeCount } from 'src/views/vehicleInspection/PlanNoticeBadge';
+import { PLAN_NOTICE_CHANGED_EVENT } from 'src/views/vehicleInspection/PlanNoticeBadge';
+import { registrationAlerts } from 'src/views/vehicleInspection/registrationNotices';
 import useInspectionSession from 'src/views/vehicleInspection/useInspectionSession';
 import { getBangkokDateString } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
 
@@ -53,10 +55,15 @@ async function loadAlerts(user, today) {
     total += counts.total;
     parts.push(...describeAlerts(counts));
   }
-  if (showsRegistrationNotice(user)) {
-    const waiting = await loadRegistrationNoticeCount();
-    total += waiting;
-    if (waiting) parts.push(`รถร่วมใหม่รอบันทึก ${waiting} คัน`);
+  const roles = {
+    approves: canApproveVehicleRegistration(user),
+    receives: canReceiveVehicleRegistration(user),
+    inspects: canWriteVehicleInspection(user)
+  };
+  if (roles.approves || roles.receives || roles.inspects) {
+    const registrations = registrationAlerts(await listRegistrations(), today, roles);
+    total += registrations.total;
+    parts.push(...registrations.parts);
   }
   return { total, parts };
 }

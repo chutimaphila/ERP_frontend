@@ -2,7 +2,7 @@ import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
 import {
   canAcknowledgeVehicleInspection, canManageOpAccess, canReadConduct, canReadEmployeeInformation,
   canReadTrips, canReadVehicleInspection,
-  canReceiveVehicleRegistration, canUseCheckin, canWriteVehicleInspection, showsRegistrationNotice
+  canReceiveVehicleRegistration, canUseCheckin, canWriteVehicleInspection
 } from './permissions';
 
 function hasValidRole(role) {
@@ -49,7 +49,7 @@ export default function resolveVisibleMenus(
     'vehicle-inspection-registrations': !profileLoading
       && (canWriteVehicleInspection(user) || canReceiveVehicleRegistration(user)),
     'vehicle-inspection-plan-notice': !profileLoading && canAcknowledgeVehicleInspection(user),
-    'vehicle-registration-notice': !profileLoading && showsRegistrationNotice(user),
+    'vehicle-registration-notice': !profileLoading && canReceiveVehicleRegistration(user),
     'notification-center': !profileLoading && Boolean(user),
     'employee-checkin': !profileLoading && canUseCheckin(user)
   };

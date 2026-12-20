@@ -124,7 +124,8 @@ function RegistrationView() {
 
   const editable = canWrite && (isNew || (record && record.decision === 'pending'));
   const pending = Boolean(record && record.decision === 'pending');
-  const backToList = () => history.push('/app/vehicle-inspection/registrations');
+  // HR opens a registration from its inbox, so an existing one goes back where it came from
+  const backToList = () => (isNew ? history.push('/app/vehicle-inspection/registrations') : history.goBack());
 
   const run = async (action, after) => {
     setBusy(true);

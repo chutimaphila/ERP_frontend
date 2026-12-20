@@ -9,13 +9,17 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import {
-  canAcknowledgeVehicleInspection, canWriteVehicleInspection, showsRegistrationNotice
+  canAcknowledgeVehicleInspection, canApproveVehicleRegistration, canReceiveVehicleRegistration,
+  canWriteVehicleInspection
 } from 'src/utils/permissions';
-import { acknowledgeNotice, getAgenda } from 'src/services/vehicleInspectionRecordService';
+import { acknowledgeNotice, getAgenda, listRegistrations } from 'src/services/vehicleInspectionRecordService';
 import AgendaCalendar from '../AgendaCalendar';
-import { PLAN_NOTICE_CHANGED_EVENT, loadPlanNoticeCount, loadRegistrationNoticeCount } from '../PlanNoticeBadge';
+import {
+  PLAN_NOTICE_CHANGED_EVENT, loadApprovalCount, loadPlanNoticeCount, loadRegistrationNoticeCount
+} from '../PlanNoticeBadge';
+import { recentlyReceived } from '../registrationNotices';
 import useInspectionSession from '../useInspectionSession';
-import { getBangkokDateString } from '../vehicleInspectionDateUtils';
+import { formatThaiInspectionDateTime, getBangkokDateString } from '../vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
   root: { minHeight: '100%', paddingTop: theme.spacing(3), paddingBottom: theme.spacing(3) },
@@ -37,11 +41,20 @@ export const NOTIFICATION_INBOXES = [
     unit: 'นัดที่ยังไม่รับทราบ'
   },
   {
+    id: 'approval',
+    title: 'รถร่วมใหม่รอหัวหน้ายืนยัน',
+    description: 'รถร่วมใหม่ที่ตรวจผ่านครบ 32 ข้อ ยืนยันเพื่อส่งให้ AdminHR บันทึกเข้าระบบ',
+    path: '/app/vehicle-inspection/registrations',
+    allowed: canApproveVehicleRegistration,
+    load: loadApprovalCount,
+    unit: 'คันที่รอยืนยัน'
+  },
+  {
     id: 'registration',
     title: 'รถร่วมใหม่รอบันทึก',
-    description: 'รถร่วมที่ Maintenance รับเข้าทำงานแล้ว รอกรอกเข้าระบบข้อมูลรถ',
+    description: 'รถร่วมใหม่ที่ผ่านการตรวจและหัวหน้า Maintenance ยืนยันแล้ว กรอกเข้าระบบข้อมูลรถแล้วกดยืนยัน',
     path: '/app/notifications/vehicle-registrations',
-    allowed: showsRegistrationNotice,
+    allowed: canReceiveVehicleRegistration,
     load: loadRegistrationNoticeCount,
     unit: 'คันที่รอบันทึก'
   }
@@ -66,6 +79,17 @@ function NotificationCenterView() {
   const [agenda, setAgenda] = useState(null);
   const [agendaError, setAgendaError] = useState('');
   const [acknowledgingId, setAcknowledgingId] = useState(null);
+  const [received, setReceived] = useState([]);
+
+  useEffect(() => {
+    if (!canWrite) return undefined;
+    let active = true;
+    // a failed load only hides the card
+    listRegistrations()
+      .then((rows) => active && setReceived(recentlyReceived(rows, getBangkokDateString())))
+      .catch(() => active && setReceived([]));
+    return () => { active = false; };
+  }, [canWrite]);
 
   const loadAgenda = useCallback(async () => {
     setAgendaError('');
@@ -137,6 +161,30 @@ function NotificationCenterView() {
               />
             )}
           </Box>
+        )}
+        {received.length > 0 && (
+          <Card className={classes.card}>
+            <CardContent>
+              <Typography variant="h6">รถร่วมใหม่ยืนยันแล้ว</Typography>
+              <Typography variant="body2" color="textSecondary" gutterBottom>
+                AdminHR บันทึกเข้าระบบข้อมูลรถแล้วใน 7 วันที่ผ่านมา
+              </Typography>
+              {received.map((row) => (
+                <Box key={row.id} mt={1}>
+                  <Chip
+                    size="small"
+                    color="primary"
+                    label={row.registrationPlate}
+                    onClick={() => history.push(`/app/vehicle-inspection/registrations/${row.id}`)}
+                    clickable
+                  />
+                  <Typography variant="caption" color="textSecondary" component="span">
+                    {` ยืนยันโดย ${row.hrReceivedBy || '-'} · ${formatThaiInspectionDateTime(row.hrReceivedAt)}`}
+                  </Typography>
+                </Box>
+              ))}
+            </CardContent>
+          </Card>
         )}
         {inboxes.length === 0 && !showCalendar && (
           <Typography color="textSecondary">ยังไม่มีการแจ้งเตือนสำหรับบัญชีของคุณ</Typography>

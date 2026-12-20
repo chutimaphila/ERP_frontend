@@ -43,12 +43,6 @@ export const canReceiveVehicleRegistration = (user) => (
 export const canApproveVehicleRegistration = (user) => (
   hasPermission(user && user.permissions, VEHICLE_REGISTRATION_APPROVE_PERMISSION)
 );
-// Off until the new-subcontract registration flow is released: hides its notification menu,
-// inbox card and bell count. The registration page itself is unaffected.
-export const REGISTRATION_NOTICE_ENABLED = false;
-export const showsRegistrationNotice = (user) => (
-  REGISTRATION_NOTICE_ENABLED && canReceiveVehicleRegistration(user)
-);
 export const canUseCheckin = (user) => (
   hasPermission(user && user.permissions, CHECKIN_USE_PERMISSION)
 );
