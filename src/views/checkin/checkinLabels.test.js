@@ -7,6 +7,9 @@ describe('checkin labels', () => {
     expect(describeAudience({ audience: 'driver', customerCodes: [] })).toBe('พนักงานขับรถ (พขร.) · ทุกโรงงาน');
     expect(describeAudience({ audience: 'all', customerCodes: ['CL075', 'CL037'] }))
       .toBe('พนักงานบริษัท + พขร. · CL075, CL037');
+    expect(describeAudience({ audience: 'all', customerCodes: [] })).toBe('พนักงานบริษัท + พขร. · ทุกคน');
+    expect(describeAudience({ audience: 'driver', customerCodes: ['CL075', '-'], driverTypes: ['KPN'] }))
+      .toBe('พนักงานขับรถ (พขร.) KPN · CL075, ไม่มีโรงงานประจำ');
   });
 
   it('shows the Bangkok wall-clock time without timezone conversion', () => {
