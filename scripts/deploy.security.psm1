@@ -27,12 +27,12 @@ function Assert-DeploymentConfig {
         $Config.remoteBaselineManifestSha256 -cne '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f') {
         throw 'Trusted remote baseline manifest configuration was changed.'
     }
-    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261220T121320Z.json' -or
-        $Config.previousProductionManifestSha256 -cne '0c4fb7f8a74f5d41cd336ab64862f4cbee8f93c6d7f01811cbb464af7c698caf') {
+    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261220T130748Z.json' -or
+        $Config.previousProductionManifestSha256 -cne 'cc938cdc26223d027d4eb0a97eb357c66877df3186d5b0af5d0ce87d15af2cd5') {
         throw 'Previous approved Production manifest configuration was changed.'
     }
-    if ([int]$Config.releaseCandidateArtifactCount -ne 88) {
-        throw 'Release candidate artifact count must match the explicitly reviewed 88-artifact candidate.'
+    if ([int]$Config.releaseCandidateArtifactCount -ne 128) {
+        throw 'Release candidate artifact count must match the explicitly reviewed 128-artifact candidate.'
     }
     $required = @{
         PUBLIC_URL = '/new-erp'
@@ -64,7 +64,7 @@ function Test-DeploymentArtifactPath {
         return $false
     }
 
-    if ($Path -match '^(?:index\.html|asset-manifest\.json|manifest\.json|favicon\.(?:ico|svg)|robots\.txt|service-worker\.js|precache-manifest\.[A-Za-z0-9_.-]+\.js|static/K-PATT-logo\.svg|static/logo-kpatt\.png|data/thai-address\.json)$') { return $true }
+    if ($Path -match '^(?:index\.html|asset-manifest\.json|manifest\.json|favicon\.(?:ico|svg)|apple-touch-icon\.png|icon-(?:192|512)\.png|robots\.txt|service-worker\.js|precache-manifest\.[A-Za-z0-9_.-]+\.js|static/K-PATT-logo\.svg|static/logo-kpatt\.png|data/thai-address\.json)$') { return $true }
     if ($Path -match '^static/(?:css|js)/[A-Za-z0-9_.~+-]+\.(?:css|js|LICENSE\.txt)$') { return $true }
     if ($Path -match '^static/media/[A-Za-z0-9_.~+-]+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$' -or
         $Path -match '^static/(?:home|images|factory-logos)(?:/[A-Za-z0-9_.~+-]+)+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$') { return $true }
