@@ -171,7 +171,7 @@ export async function fetchVehicleDetail(id) {
 const VEHICLE_EDIT_FIELDS = [
   'VH_CODE', 'VH_TYPE', 'VH_REGIS_DATE', 'VH_GPS', 'VH_CHECKUP_DATE', 'VH_MIDYEAR_CHECKUP_DATE',
   'INRC_NAME', 'INRC_POLICY_NO', 'INRC_EXP_DATE', 'ACT_NAME', 'ACT_POLICY_NO', 'ACT_EXP_DATE',
-  'TAX_NUMBER', 'TAX_PAY_DATE', 'TAX_EXP_DATE', 'TAX_REF_NO', 'DRIVER_CODE_OLD', 'DRIVER_NAME', 'OWNER_NAME',
+  'TAX_NUMBER', 'TAX_PAY_DATE', 'TAX_EXP_DATE', 'TAX_REF_NO', 'DRIVER_CODE', 'DRIVER_CODE_OLD', 'DRIVER_NAME', 'OWNER_NAME',
   'OWNER_ADDRESS', 'OWNER_DISTRICTS', 'OWNER_AMPHURES', 'OWNER_PROVINCES', 'OWNER_ZIPCODE', 'OWNER_TEL', 'M_CUSTOMER'
 ];
 
@@ -234,7 +234,7 @@ export async function createVehicle({ fields, files = {}, csrfToken }) {
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
     throw new Error('Vehicle fields are invalid.');
   }
-  const required = ['VH_CODE', 'VH_TYPE', 'VH_REGIS_PLATE', 'VH_REGIS_PROVINCE'];
+  const required = ['VH_TYPE', 'VH_REGIS_PLATE', 'VH_REGIS_PROVINCE'];
   if (Object.keys(fields).some((field) => !VEHICLE_EDIT_FIELDS.includes(field)
     && !['VH_REGIS_PLATE', 'VH_REGIS_PROVINCE'].includes(field))
     || required.some((field) => typeof fields[field] !== 'string' || !fields[field].trim())) {

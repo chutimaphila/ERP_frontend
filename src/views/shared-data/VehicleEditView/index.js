@@ -34,7 +34,7 @@ import { hasPermission } from 'src/utils/permissions';
 
 const EDITABLE_FIELDS = [
   {
-    name: 'VH_CODE', label: 'เบอร์รถ', required: true, maxLength: 15
+    name: 'VH_CODE', label: 'เบอร์รถ', maxLength: 15
   },
   {
     name: 'VH_TYPE', label: 'ประเภทรถ', required: true, maxLength: 50
@@ -50,7 +50,7 @@ const EDITABLE_FIELDS = [
   { name: 'TAX_REF_NO', label: 'เลขที่อ้างอิง', maxLength: 50 },
   { name: 'VH_MIDYEAR_CHECKUP_DATE', label: 'วันที่ตรวจสภาพกลางปี', type: 'date' },
   { name: 'M_CUSTOMER', label: 'บริษัทที่วิ่งประจำ', maxLength: 5 },
-  { name: 'DRIVER_CODE_OLD', label: 'รหัสพนักงานขับรถ', maxLength: 100 },
+  { name: 'DRIVER_CODE', label: 'รหัสพนักงานขับรถ', maxLength: 6 },
   { name: 'DRIVER_NAME', label: 'ผู้ขับรถ', maxLength: 100 },
   { name: 'OWNER_NAME', label: 'ชื่อเจ้าของรถ', maxLength: 100 },
   { name: 'OWNER_TEL', label: 'เบอร์โทรติดต่อ', maxLength: 50 },
@@ -98,6 +98,12 @@ const STEPS = [
     label: 'ลูกค้า คนขับ และเจ้าของ', icon: PeopleOutlineIcon, sections: ['บริษัทที่วิ่งประจำ', 'คนขับประจำรถ', 'เจ้าของรถ']
   }
 ];
+
+// vehicles_data.DRIVER_NAME is stored as "FNAME LNAME", without a title.
+const TITLE_PREFIX = /^(นางสาว|นาย|นาง|น\.ส\.|Mr\.|Mrs\.|Ms\.|Miss)\s+/i;
+const withoutTitle = (name) => name.trim().replace(TITLE_PREFIX, '').replace(/\s+/g, ' ');
+const driverName = (driver) => [driver.FNAME, driver.LNAME]
+  .map((part) => (part || '').trim()).filter(Boolean).join(' ') || withoutTitle(driver.FULL_NAME || '');
 
 const BottomPopper = (props) => <Popper {...props} placement="bottom-start" />;
 
@@ -199,15 +205,22 @@ export function VehicleForm({ creating = false }) {
   const [customerError, setCustomerError] = useState('');
   const [customersLoading, setCustomersLoading] = useState(false);
   const [drivers, setDrivers] = useState([]);
+  // Employee record of the assigned code; record is null when that code is not a working driver.
+  const [driverLookup, setDriverLookup] = useState({ code: '', record: null });
   const [driverQuery, setDriverQuery] = useState('');
   const [driverError, setDriverError] = useState('');
   const [driversLoading, setDriversLoading] = useState(false);
   const [gpsOptions, setGpsOptions] = useState([]);
   const [vehicleTypes, setVehicleTypes] = useState([]);
   const canReadDrivers = canEdit && hasPermission(actualUser.permissions, 'driver.read');
-  const selectedDriver = useMemo(() => (values.DRIVER_NAME ? {
-    FULL_NAME: values.DRIVER_NAME, EMPLOYEE_CODE: values.DRIVER_CODE_OLD
-  } : null), [values.DRIVER_NAME, values.DRIVER_CODE_OLD]);
+  const selectedDriver = useMemo(() => {
+    // Without driver.read the field is read-only and can only show what the vehicle stores.
+    if (!canReadDrivers) {
+      return values.DRIVER_NAME
+        ? { FULL_NAME: values.DRIVER_NAME, EMPLOYEE_CODE: values.DRIVER_CODE } : null;
+    }
+    return driverLookup.code === values.DRIVER_CODE ? driverLookup.record : null;
+  }, [canReadDrivers, driverLookup, values.DRIVER_NAME, values.DRIVER_CODE]);
   const selectedCustomer = useMemo(() => {
     if (!values.M_CUSTOMER) return null;
     return customers.find((item) => item.CODE === values.M_CUSTOMER) || {
@@ -271,6 +284,19 @@ export function VehicleForm({ creating = false }) {
     return () => { active = false; clearTimeout(timer); };
   }, [canReadDrivers, driverQuery]);
 
+  useEffect(() => {
+    const code = values.DRIVER_CODE;
+    if (!canReadDrivers || !code || driverLookup.code === code) return undefined;
+    let active = true;
+    fetchDrivers({ keyword: code, limit: 100 }).then((result) => {
+      const record = result.drivers.find((item) => item.EMPLOYEE_CODE === code) || null;
+      if (active) setDriverLookup({ code, record });
+    }).catch(() => {
+      if (active) setDriverError('โหลดข้อมูลคนขับไม่สำเร็จ กรุณาค้นหาอีกครั้ง');
+    });
+    return () => { active = false; };
+  }, [canReadDrivers, driverLookup.code, values.DRIVER_CODE]);
+
   const loadVehicle = useCallback(() => {
     if (!profileReady) return undefined;
     if (!canEdit) {
@@ -294,6 +320,8 @@ export function VehicleForm({ creating = false }) {
         const value = record[name];
         initialValues[name] = type === 'date' ? dateValue(value) : String(value == null ? '' : value);
       });
+      // An older name with a title counts as a change, so the next save cleans it.
+      initialValues.DRIVER_NAME = withoutTitle(initialValues.DRIVER_NAME);
       setValues(initialValues);
     }).catch((requestError) => {
       if (active) setError(requestError.message || 'ไม่สามารถโหลดข้อมูลรถได้');
@@ -311,7 +339,8 @@ export function VehicleForm({ creating = false }) {
     EDITABLE_FIELDS.forEach(({ name, type, required }) => {
       const next = values[name] == null ? '' : String(values[name]);
       const previous = type === 'date' ? dateValue(vehicle[name]) : (vehicle[name] || '');
-      if (next !== previous) changes[name] = next === '' && !required ? null : next;
+      // A blank vehicle number is saved as '': the API rejects null for VH_CODE.
+      if (next !== previous) changes[name] = next === '' && !required && name !== 'VH_CODE' ? null : next;
     });
     return changes;
   }, [values, vehicle]);
@@ -347,7 +376,12 @@ export function VehicleForm({ creating = false }) {
       }
       if (creating) {
         const newId = await createVehicle({
-          fields: { ...fields, VH_REGIS_PLATE: values.VH_REGIS_PLATE.trim(), VH_REGIS_PROVINCE: values.VH_REGIS_PROVINCE.trim() },
+          fields: {
+            ...fields,
+            VH_CODE: (values.VH_CODE || '').trim(),
+            VH_REGIS_PLATE: values.VH_REGIS_PLATE.trim(),
+            VH_REGIS_PROVINCE: values.VH_REGIS_PROVINCE.trim()
+          },
           files, csrfToken: actualUser.csrfToken
         });
         notify({ success: true, message: 'เพิ่มข้อมูลยานพาหนะเรียบร้อยแล้ว' });
@@ -442,6 +476,14 @@ export function VehicleForm({ creating = false }) {
     ? `แก้ไขข้อมูลยานพาหนะ ${vehicle.VH_CODE || vehicle.ID}`
     : 'แก้ไขข้อมูลยานพาหนะ';
 
+  // The vehicle names someone who is not a working driver (resigned, or saved without a code).
+  const staleDriverName = canReadDrivers && !selectedDriver && values.DRIVER_NAME
+    && (!values.DRIVER_CODE || driverLookup.code === values.DRIVER_CODE) ? values.DRIVER_NAME : '';
+  let driverHelp = 'ค้นหาด้วยชื่อหรือรหัสพนักงาน';
+  if (staleDriverName) driverHelp = `ข้อมูลรถระบุ "${staleDriverName}" ซึ่งไม่อยู่ในรายชื่อคนขับปัจจุบัน กรุณาเลือกใหม่`;
+  if (!canReadDrivers) driverHelp = 'ไม่มีสิทธิ์ค้นหาพนักงานขับรถ';
+  const driverLabel = (option) => [driverName(option), option.EMPLOYEE_CODE].filter(Boolean).join(' · ');
+
   const renderSection = (section, withHeading) => {
     const Icon = section.icon;
     const available = vehicle.DOCUMENTS && vehicle.DOCUMENTS[section.document];
@@ -510,7 +552,7 @@ export function VehicleForm({ creating = false }) {
                 options={driverOptions}
                 value={selectedDriver}
                 PopperComponent={BottomPopper}
-                getOptionLabel={(option) => option.FULL_NAME || option.EMPLOYEE_CODE || ''}
+                getOptionLabel={driverLabel}
                 getOptionSelected={(option, selected) => (
                   option.EMPLOYEE_CODE === selected.EMPLOYEE_CODE
                 )}
@@ -520,20 +562,14 @@ export function VehicleForm({ creating = false }) {
                 noOptionsText="ไม่พบพนักงานขับรถ"
                 disabled={saving || !canReadDrivers}
                 onInputChange={(event, value, reason) => { if (reason === 'input') setDriverQuery(value); }}
-                onChange={(event, selected) => setValues((current) => ({
-                  ...current,
-                  DRIVER_NAME: selected ? selected.FULL_NAME : '',
-                  DRIVER_CODE_OLD: selected ? selected.EMPLOYEE_CODE : ''
-                }))}
-                renderOption={(option) => (
-                  <span>
-                    {option.FULL_NAME}
-                    {' '}
-                    ·
-                    {' '}
-                    {option.EMPLOYEE_CODE}
-                  </span>
-                )}
+                onChange={(event, selected) => {
+                  setDriverLookup({ code: selected ? selected.EMPLOYEE_CODE : '', record: selected || null });
+                  setValues((current) => ({
+                    ...current,
+                    DRIVER_NAME: selected ? driverName(selected) : '',
+                    DRIVER_CODE: selected ? selected.EMPLOYEE_CODE : ''
+                  }));
+                }}
                 renderInput={(params) => (
                   <TextField
                     {...params}
@@ -541,7 +577,7 @@ export function VehicleForm({ creating = false }) {
                     variant="outlined"
                     size="small"
                     error={Boolean(driverError)}
-                    helperText={driverError || (!canReadDrivers ? 'ไม่มีสิทธิ์ค้นหาพนักงานขับรถ' : 'ค้นหาด้วยชื่อหรือรหัสพนักงาน')}
+                    helperText={driverError || driverHelp}
                   />
                 )}
               />

@@ -7,6 +7,7 @@ import {
   fetchVehicleDetail, fetchVehicleCustomers, fetchVehicleFilters, fetchVehicleTypes, updateVehicle
 } from 'src/services/vehicleService';
 import { VehicleForm } from './index';
+import { fetchDrivers } from 'src/services/driverService';
 
 jest.mock('src/services/vehicleService', () => ({
   fetchVehicleDetail: jest.fn(),
@@ -246,6 +247,46 @@ describe('VehicleEditView', () => {
       .toBe('/app/master-data/vehicles/17');
   });
 
+  it('shows only the current employee record of the assigned driver code', async () => {
+    const admin = {
+      actualUser: { role: 'Admin', permissions: ['vehicle.read', 'vehicle.update', 'driver.read'] },
+      profileReady: true
+    };
+    const current = {
+      EMPLOYEE_CODE: 'EMP-1', FNAME: 'Current', LNAME: 'Name', FULL_NAME: 'Mr. Current Name'
+    };
+    fetchDrivers.mockResolvedValueOnce({ drivers: [current] });
+    vehicle.DRIVER_CODE = 'EMP-1';
+    await renderEditor(admin);
+    expect(global.mockVehicleDriverSelect.value).toEqual(current);
+    expect(global.mockVehicleDriverSelect.getOptionLabel(current)).toBe('Current Name · EMP-1');
+
+    ReactDOM.unmountComponentAtNode(container);
+    container.remove();
+    // A resigned driver is not returned by the driver list: nothing stale is shown or offered.
+    await renderEditor(admin);
+    expect(global.mockVehicleDriverSelect.value).toBeNull();
+    expect(global.mockVehicleDriverSelect.options).toEqual([]);
+    expect(global.mockVehicleDriverSelect.renderInput({}).props.helperText).toContain('Synthetic Driver');
+    delete vehicle.DRIVER_CODE;
+  });
+
+  it('removes the title from a stored driver name on the next save', async () => {
+    vehicle.DRIVER_NAME = 'นาย  สมมติ  ทดสอบ';
+    await renderEditor({
+      actualUser: { role: 'Admin', permissions: ['vehicle.read', 'vehicle.update'], csrfToken: 'c'.repeat(64) },
+      profileReady: true
+    });
+    await act(async () => {
+      Simulate.submit(container.querySelector('form'), { preventDefault: jest.fn() });
+      await Promise.resolve();
+    });
+    expect(updateVehicle).toHaveBeenCalledWith({
+      id: 17, fields: { DRIVER_NAME: 'สมมติ ทดสอบ' }, csrfToken: 'c'.repeat(64)
+    });
+    vehicle.DRIVER_NAME = 'Synthetic Driver';
+  });
+
   it('maps a selected employee to the existing editable driver fields', async () => {
     await renderEditor({
       actualUser: {
@@ -255,7 +296,7 @@ describe('VehicleEditView', () => {
       profileReady: true
     });
     act(() => global.mockVehicleDriverSelect.onChange(null, {
-      CODE: 'internal-code', EMPLOYEE_CODE: 'EMP-2', FULL_NAME: 'Synthetic Driver Two'
+      CODE: 'internal-code', EMPLOYEE_CODE: 'EMP-2', FNAME: 'Synthetic', LNAME: 'Two', FULL_NAME: 'Mr. Synthetic Two'
     }));
     await act(async () => {
       Simulate.submit(container.querySelector('form'), { preventDefault: jest.fn() });
@@ -263,7 +304,7 @@ describe('VehicleEditView', () => {
     });
     expect(updateVehicle).toHaveBeenCalledWith({
       id: 17,
-      fields: { DRIVER_CODE_OLD: 'EMP-2', DRIVER_NAME: 'Synthetic Driver Two' },
+      fields: { DRIVER_CODE: 'EMP-2', DRIVER_NAME: 'Synthetic Two' },
       csrfToken: 'c'.repeat(64)
     });
   });
