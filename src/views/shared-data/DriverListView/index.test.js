@@ -242,7 +242,7 @@ describe('Driver Registry refresh behavior', () => {
     const refresh = container.querySelector('[data-testid="refresh"]');
     await act(async () => {
       Simulate.click(refresh);
-      await new Promise((resolve) => setTimeout(resolve, 3050));
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(fetchDriversApi).toHaveBeenCalledTimes(2);
@@ -276,7 +276,7 @@ describe('Driver Registry refresh behavior', () => {
 
     await act(async () => {
       Simulate.click(container.querySelector('[data-testid="refresh"]'));
-      await new Promise((resolve) => setTimeout(resolve, 3050));
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(container.querySelector('[data-testid="drivers"]').textContent).toBe('000456');

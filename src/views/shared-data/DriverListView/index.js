@@ -17,7 +17,6 @@ import {
 import { sanitizeDriverExportColumnKeys } from 'src/utils/driverExportPolicy';
 import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
 import { evaluateIdCard, evaluateLicense } from 'src/utils/expiryDate';
-import { wait } from 'src/utils/wait';
 import ExportReportModal, {
   DRIVER_EXPORT_COLUMNS,
   DRIVER_EXPORT_PROFILE_COLUMNS
@@ -220,10 +219,9 @@ function DriverListView({ registry: registryId, creating }) {
     }
   );
 
-  const loadDrivers = useCallback(async (showProgress = false) => {
+  const loadDrivers = useCallback(async () => {
     if (!isMountedRef.current || syncInProgressRef.current) return;
     syncInProgressRef.current = true;
-    const startedAt = Date.now();
     setIsSyncing(true);
     setErrorMessage('');
 
@@ -240,10 +238,6 @@ function DriverListView({ registry: registryId, creating }) {
         list = result;
       } else if (Array.isArray(result?.drivers)) {
         list = result.drivers;
-      }
-
-      if (showProgress) {
-        await wait(Math.max(0, 3000 - (Date.now() - startedAt)));
       }
 
       if (isMountedRef.current) {
@@ -429,7 +423,7 @@ function DriverListView({ registry: registryId, creating }) {
         <Header
           title={registry.title}
           eyebrow={registry.eyebrow}
-          onRefresh={() => loadDrivers(true)}
+          onRefresh={loadDrivers}
           onOpenExport={handleOpenExport}
           isSyncing={isSyncing}
           showRegistration={showRegistration}
