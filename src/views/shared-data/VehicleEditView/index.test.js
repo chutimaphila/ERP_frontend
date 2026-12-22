@@ -243,8 +243,9 @@ describe('VehicleEditView', () => {
       .find((button) => button.textContent === 'ยกเลิก');
     act(() => Simulate.click(cancel));
     expect(updateVehicle).not.toHaveBeenCalled();
+    // Opened from the list (no fromDetail state): cancel returns to the list.
     expect(container.querySelector('[data-testid="location"]').textContent)
-      .toBe('/app/master-data/vehicles/17');
+      .toBe('/app/master-data/vehicles');
   });
 
   it('shows only the current employee record of the assigned driver code', async () => {

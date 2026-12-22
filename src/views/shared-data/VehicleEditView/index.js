@@ -27,10 +27,11 @@ import {
 } from 'src/services/vehicleService';
 import DocumentUploadButton from 'src/components/DocumentUploadButton';
 import FormStepDialog from 'src/components/FormStepDialog';
-import VehicleDetailView from '../VehicleDetailView';
 import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
 import { fetchDrivers } from 'src/services/driverService';
 import { hasPermission } from 'src/utils/permissions';
+import { DATE_INPUT_LIMITS, gregorianYearError } from 'src/utils/gregorianDate';
+import VehicleListView from '../VehicleListView';
 
 const EDITABLE_FIELDS = [
   {
@@ -359,12 +360,14 @@ export function VehicleForm({ creating = false }) {
       const fields = { ...changedFields };
       if ((creating || Object.prototype.hasOwnProperty.call(fields, 'VH_GPS'))
         && (!values.VH_GPS || ['ไม่มี GPS', '__MISSING__'].includes(values.VH_GPS.trim()))) fields.VH_GPS = null;
-      EDITABLE_FIELDS.forEach(({ name, type }) => {
+      EDITABLE_FIELDS.forEach(({ name, type, label }) => {
         if (type !== 'date' || !fields[name]) return;
         const value = fields[name];
         if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || dateValue(value) !== value) {
           throw new Error('กรุณาระบุวันที่ที่ถูกต้อง (ค.ศ.)');
         }
+        const yearError = gregorianYearError(value, label);
+        if (yearError) throw new Error(yearError);
       });
       if (!(await confirm({
         title: creating ? 'ยืนยันการเพิ่มยานพาหนะ' : 'ยืนยันการแก้ไขข้อมูลยานพาหนะ',
@@ -376,7 +379,7 @@ export function VehicleForm({ creating = false }) {
         return;
       }
       if (creating) {
-        const newId = await createVehicle({
+        await createVehicle({
           fields: {
             ...fields,
             VH_CODE: (values.VH_CODE || '').trim(),
@@ -386,7 +389,8 @@ export function VehicleForm({ creating = false }) {
           files, csrfToken: actualUser.csrfToken
         });
         notify({ success: true, message: 'เพิ่มข้อมูลยานพาหนะเรียบร้อยแล้ว' });
-        history.replace(`/app/master-data/vehicles/${newId}`);
+        // Back to the list, which reloads with its search and filters.
+        history.replace('/app/master-data/vehicles');
         return;
       }
       await updateVehicle({
@@ -408,9 +412,10 @@ export function VehicleForm({ creating = false }) {
     }
   };
 
+  // Edit opened from the detail page closes back to it; otherwise back to the list.
   const backToDetail = () => {
-    if (!creating && vehicle) history.push(`/app/master-data/vehicles/${vehicle.ID}`);
-    else history.push('/app/master-data/vehicles');
+    const fromDetail = !creating && vehicle && history.location.state?.fromDetail;
+    history.push(fromDetail ? `/app/master-data/vehicles/${vehicle.ID}` : '/app/master-data/vehicles');
   };
 
   const changeField = (name, value) => {
@@ -455,6 +460,7 @@ export function VehicleForm({ creating = false }) {
         <TextField
           inputProps={{
             ...(field.maxLength ? { maxLength: field.maxLength } : {}),
+            ...(field.type === 'date' ? DATE_INPUT_LIMITS : {}),
             'data-testid': `vehicle-field-${field.name}`
           }}
           fullWidth
@@ -707,11 +713,11 @@ export function VehicleForm({ creating = false }) {
 
 VehicleForm.propTypes = { creating: PropTypes.bool };
 
-// /:id/edit opens the editor dialog over the vehicle detail page.
+// /:id/edit opens the editor dialog over the vehicle list.
 export default function VehicleEditView() {
   return (
     <>
-      <VehicleDetailView />
+      <VehicleListView />
       <VehicleForm />
     </>
   );

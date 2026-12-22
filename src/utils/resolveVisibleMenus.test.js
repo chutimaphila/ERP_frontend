@@ -58,7 +58,7 @@ describe('resolveVisibleMenus', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
       const permissions = [
         'trip.read', 'conduct.read', 'op_access.manage', 'vehicle_inspection.read',
-        'vehicle_inspection.write', 'employee.read'
+        'vehicle_inspection.write', 'employee.read', 'archive.read'
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);

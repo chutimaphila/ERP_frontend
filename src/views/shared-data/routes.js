@@ -10,6 +10,9 @@ const DriverDetailView = lazy(() => import('./DriverDetailView'));
 const EmployeeListView = () => <DriverListView registry="employee" />;
 const EmployeeDetailView = () => <DriverDetailView registry="employee" />;
 const DriverCreateView = lazy(() => import('./DriverCreateView'));
+const ArchiveView = lazy(() => import('./ArchiveView'));
+const ResignedEmployeesView = () => <ArchiveView kind="employees" />;
+const DeletedVehiclesView = () => <ArchiveView kind="vehicles" />;
 const EmployeeCreateView = () => <DriverCreateView registry="employee" />;
 
 function LegacySafetyRedirect({ location }) {
@@ -98,6 +101,16 @@ const sharedDataRoutes = [
     exact: true,
     path: '/app/master-data/vehicles',
     component: lazy(() => import('./VehicleListView'))
+  },
+  {
+    exact: true,
+    path: '/app/master-data/resigned-employees',
+    component: ResignedEmployeesView
+  },
+  {
+    exact: true,
+    path: '/app/master-data/deleted-vehicles',
+    component: DeletedVehiclesView
   },
   {
     exact: true,

@@ -63,6 +63,7 @@ import {
   canReadEmployeeInformation,
   canReadSensitiveDriverInformation
 } from 'src/utils/permissions';
+import DriverListView from '../DriverListView';
 import REGISTRIES from '../DriverListView/registries';
 
 const vehicleKeys = new WeakMap();
@@ -79,7 +80,7 @@ function getVehicleKey(vehicle) {
 function removeSensitiveDriverFields(driver, keepBank = false) {
   if (!driver) return driver;
   const {
-    IDENNO, BDATE, IDCARD_EXP, IDCARD_NAME, ADDRESS, DISTRICTS, AMPHURES,
+    IDENNO, RFID, BDATE, IDCARD_EXP, IDCARD_NAME, ADDRESS, DISTRICTS, AMPHURES,
     PROVINCES, ZIPCODE, BANK_ACCOUNT, BANK_NAME, BANK_OWNER,
     HEALTHCHECKUP_NAME, CRIMINALRECORD_NAME, DRIVINGLICENSE_NAME,
     documents, ...permittedFields
@@ -583,6 +584,9 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
 
   const handleBack = () => history.push(config.basePath);
 
+  // Same fragment shape as the editing render below, so the list is not mounted twice.
+  if (editing && (loading || !profileReady)) return <><DriverListView registry={isEmployee ? 'employee' : 'driver'} /></>;
+
   if (loading) {
     return (
       <Page className={classes.root} title={`รายละเอียด${config.title.replace(/^ข้อมูล/, '')}`}>
@@ -669,6 +673,92 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
   const mayEdit = canReadSensitive && user.permissions.includes(`${registryId}.update`);
   const mayResign = !editing && user.permissions.includes(`${registryId}.delete`);
   if (editing && !mayEdit) return <Alert severity="error">{`ไม่มีสิทธิ์${editTitle}`}</Alert>;
+  const editDialog = editing && (
+    <DriverWriteDialog
+      key={code}
+      action="update"
+      registry={registryId}
+      driver={driver}
+      refreshPermissions={refreshPermissions}
+      // Opened from the list it closes back to the list; from the detail page, back there.
+      onClose={() => history.replace(
+        history.location.state?.fromDetail ? detailPath : config.basePath
+      )}
+      onSaved={() => history.replace(config.basePath)}
+      profileImageUrl={imageState.code === code ? imageState.url : ''}
+      profileAction={(
+        <DocumentUploadButton
+          registry={registryId}
+          locator={driver.CODE}
+          type="profile"
+          imageOnly
+          hasFile={Boolean(driver.PROFILEIMAGE_NAME)}
+          getCsrfToken={uploadCsrfToken}
+          onUploaded={loadDriverDetail}
+        />
+      )}
+      documentActions={(uploadTypes) => {
+        const documentRows = [
+          ['idcard', 'idcard', 'บัตรประชาชน', Boolean(driver.IDCARD_NAME)],
+          ['drivinglicense', 'drivinglicense', 'ใบขับขี่', documentMetadata.drivingLicense?.available],
+          ['health', 'healthcheckup', 'ใบตรวจสุขภาพ', healthDocumentAvailable],
+          ['criminalrecord', 'criminalrecord', 'ประวัติอาชญากรรม', documentMetadata.criminalRecord?.available]
+        ].filter(([, uploadType]) => uploadTypes.includes(uploadType));
+        return (
+          <Box mt={3}>
+            <Typography variant="subtitle1" gutterBottom>เอกสาร</Typography>
+            <Grid container spacing={2}>
+              {documentRows.map(([type, uploadType, title, available]) => (
+                <Grid item xs={12} sm={6} key={uploadType}>
+                  <Box border={1} borderColor="divider" borderRadius={8} p={1.5}>
+                    <Box display="flex" alignItems="center">
+                      <DescriptionOutlinedIcon color={available === false ? 'disabled' : 'primary'} />
+                      <Box ml={1.5} flexGrow={1} minWidth={0}>
+                        <Typography variant="body2">{title}</Typography>
+                        <Typography variant="caption" color="textSecondary">
+                          {available === false ? 'ยังไม่มีเอกสาร' : 'มีเอกสารในระบบ'}
+                        </Typography>
+                      </Box>
+                      {type && (
+                        <Button
+                          size="small"
+                          color="primary"
+                          disabled={available === false || Boolean(documentLoading)}
+                          onClick={() => handleDocument(type)}
+                        >
+                          ดู
+                        </Button>
+                      )}
+                      <DocumentUploadButton
+                        registry={registryId}
+                        locator={driver.CODE}
+                        type={uploadType}
+                        imageOnly={uploadType === 'profile'}
+                        hasFile={available !== false}
+                        getCsrfToken={uploadCsrfToken}
+                        onUploaded={loadDriverDetail}
+                      />
+                    </Box>
+                    {type && documentErrors[type] && <Alert severity="error">{documentErrors[type]}</Alert>}
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </Box>
+        );
+      }}
+    />
+  );
+  // Editing opens over the registry list, so saving or closing lands on the list with its filters.
+  if (editing) {
+    return (
+      <>
+        <DriverListView registry={registryId} />
+        {editDialog}
+        {canReadSensitive && <DocumentPreview viewer={viewer} onClose={closeDocumentViewer} />}
+      </>
+    );
+  }
   return (
     <Page className={classes.root} title={`รายละเอียด${config.title.replace(/^ข้อมูล/, '')} - ${fullNameTh}`}>
       <Container maxWidth="xl">
@@ -696,7 +786,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
             title={editing ? editTitle : config.title}
             action={!editing && (mayEdit || mayResign) && (
               <Box display="flex" flexWrap="wrap">
-                {mayEdit && <Button variant="contained" color="primary" onClick={() => history.push(`${detailPath}/edit`)}>แก้ไขข้อมูล</Button>}
+                {mayEdit && <Button variant="contained" color="primary" onClick={() => history.push(`${detailPath}/edit`, { fromDetail: true })}>แก้ไขข้อมูล</Button>}
                 {mayResign && <Box ml={1}><Button style={{ backgroundColor: '#fff' }} variant="outlined" color="primary" onClick={() => setWriteAction('resign')} aria-label="Resign employee">ลบพนักงาน</Button></Box>}
               </Box>
             )}
@@ -774,79 +864,6 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
           </CardContent>
         </Card>
 
-        {editing && (
-          <DriverWriteDialog
-            key={code}
-            action="update"
-            registry={registryId}
-            driver={driver}
-            refreshPermissions={refreshPermissions}
-            onClose={() => history.replace(detailPath)}
-            onSaved={() => history.replace(config.basePath)}
-            profileImageUrl={imageState.code === code ? imageState.url : ''}
-            profileAction={(
-              <DocumentUploadButton
-                registry={registryId}
-                locator={driver.CODE}
-                type="profile"
-                imageOnly
-                hasFile={Boolean(driver.PROFILEIMAGE_NAME)}
-                getCsrfToken={uploadCsrfToken}
-                onUploaded={loadDriverDetail}
-              />
-            )}
-            documentActions={(uploadTypes) => {
-              const documentRows = [
-                ['idcard', 'idcard', 'บัตรประชาชน', Boolean(driver.IDCARD_NAME)],
-                ['drivinglicense', 'drivinglicense', 'ใบขับขี่', documentMetadata.drivingLicense?.available],
-                ['health', 'healthcheckup', 'ใบตรวจสุขภาพ', healthDocumentAvailable],
-                ['criminalrecord', 'criminalrecord', 'ประวัติอาชญากรรม', documentMetadata.criminalRecord?.available]
-              ].filter(([, uploadType]) => uploadTypes.includes(uploadType));
-              return (
-                <Box mt={3}>
-                  <Typography variant="subtitle1" gutterBottom>เอกสาร</Typography>
-                  <Grid container spacing={2}>
-                    {documentRows.map(([type, uploadType, title, available]) => (
-                      <Grid item xs={12} sm={6} key={uploadType}>
-                        <Box border={1} borderColor="divider" borderRadius={8} p={1.5}>
-                          <Box display="flex" alignItems="center">
-                            <DescriptionOutlinedIcon color={available === false ? 'disabled' : 'primary'} />
-                            <Box ml={1.5} flexGrow={1} minWidth={0}>
-                              <Typography variant="body2">{title}</Typography>
-                              <Typography variant="caption" color="textSecondary">
-                                {available === false ? 'ยังไม่มีเอกสาร' : 'มีเอกสารในระบบ'}
-                              </Typography>
-                            </Box>
-                            {type && (
-                              <Button
-                                size="small"
-                                color="primary"
-                                disabled={available === false || Boolean(documentLoading)}
-                                onClick={() => handleDocument(type)}
-                              >
-                                ดู
-                              </Button>
-                            )}
-                            <DocumentUploadButton
-                              registry={registryId}
-                              locator={driver.CODE}
-                              type={uploadType}
-                              imageOnly={uploadType === 'profile'}
-                              hasFile={available !== false}
-                              getCsrfToken={uploadCsrfToken}
-                              onUploaded={loadDriverDetail}
-                            />
-                          </Box>
-                          {type && documentErrors[type] && <Alert severity="error">{documentErrors[type]}</Alert>}
-                        </Box>
-                      </Grid>
-                    ))}
-                  </Grid>
-                </Box>
-              );
-            }}
-          />
-        )}
         <Box mt={3}>
           <Grid container spacing={3}>
             {canReadSensitive && <Grid item xs={12}>
@@ -859,6 +876,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
                 <CardContent>
                   <Grid container spacing={1}>
                     <InfoField label="เลขบัตรประจำตัวประชาชน" value={driver.IDENNO} />
+                    <InfoField label="RFID" value={driver.RFID} />
                     <InfoField
                       label="วันเกิด"
                       value={formatDriverDate(driver.BDATE)}

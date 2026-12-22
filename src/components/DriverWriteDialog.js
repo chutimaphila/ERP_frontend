@@ -19,6 +19,7 @@ import { fetchEmployeeOptions, writeDriver } from 'src/services/driverService';
 import { fetchVehicleCustomers } from 'src/services/vehicleService';
 import { addressChoices, loadThaiAddresses } from 'src/utils/thaiAddress';
 import { describeSaveError, useActionFeedback } from 'src/components/ActionFeedback';
+import { DATE_INPUT_LIMITS, gregorianYearError } from 'src/utils/gregorianDate';
 
 const fields = [
   ['EMPLOYEE_CODE', 'รหัสพนักงาน', 6],
@@ -133,6 +134,10 @@ export default function DriverWriteDialog({
         if (!driver || value !== (driver[name] || '')) fieldsToSave[name] = value.trim() || null;
       });
       if (action === 'update' && !Object.keys(fieldsToSave).length) { onClose(); return; }
+      const yearError = fields.concat(optionalFields)
+        .filter(([name, , length]) => !length && fieldsToSave[name])
+        .map(([name, label]) => gregorianYearError(fieldsToSave[name], label)).find(Boolean);
+      if (yearError) throw new Error(yearError);
       // Resign is already confirmed by this dialog (with its reason); create and update ask here.
       if (!resign && !(await confirm({
         title: action === 'create' ? 'ยืนยันการเพิ่มข้อมูล' : 'ยืนยันการแก้ไขข้อมูล',
@@ -261,7 +266,7 @@ export default function DriverWriteDialog({
       select={Boolean(selectChoices(name))}
       type={length ? 'text' : 'date'}
       InputLabelProps={{ shrink: true }}
-      inputProps={length ? { maxLength: length } : {}}
+      inputProps={length ? { maxLength: length } : DATE_INPUT_LIMITS}
       value={valueOf(name)}
       // RFID: card numbers are letters and digits only (the backend refuses anything else).
       onChange={(event) => setField(name, name === 'RFID'

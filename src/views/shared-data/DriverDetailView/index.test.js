@@ -324,7 +324,8 @@ describe('DriverDetailView approved data presentation', () => {
     const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
     expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล', 'ลบพนักงาน']);
     act(() => Simulate.click(buttons[0]));
-    expect(mockHistoryPush).toHaveBeenCalledWith(`/app/master-data/drivers/${mockCode}/edit`);
+    expect(mockHistoryPush)
+      .toHaveBeenCalledWith(`/app/master-data/drivers/${mockCode}/edit`, { fromDetail: true });
   });
 
   it('gates company employee edit and delete on employee.* permissions', async () => {
@@ -333,7 +334,8 @@ describe('DriverDetailView approved data presentation', () => {
     const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
     expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล', 'ลบพนักงาน']);
     act(() => Simulate.click(buttons[0]));
-    expect(mockHistoryPush).toHaveBeenCalledWith(`/app/master-data/employees/${mockCode}/edit`);
+    expect(mockHistoryPush)
+      .toHaveBeenCalledWith(`/app/master-data/employees/${mockCode}/edit`, { fromDetail: true });
   });
 
   it('hides delete without the registry delete permission', async () => {
@@ -416,16 +418,18 @@ describe('DriverDetailView approved data presentation', () => {
     [
       'Mr Somchai Example', '15/08/1990', '1234567890123',
       '12/09/2027', '99 Main Road ต.Bang Rak อ.Mueang จ.Chonburi 20000',
-      '0012345678', 'Synthetic Bank', 'Somchai Example', 'Chonburi'
+      '0012345678', 'Synthetic Bank', 'Somchai Example', 'Chonburi',
+      // RFID is shown with driver.sensitive.read (owner request 2026-12-22).
+      'RFIDSENTINEL_RFID'
     ].forEach((value) => expect(container.textContent).toContain(value));
     expect(container.querySelector('[aria-label="View ID card document"]')).toBeNull();
     [
-      'SENTINEL_ID', 'SENTINEL_RFID', 'SENTINEL_DEPT', 'SENTINEL_TEL',
+      'SENTINEL_ID', 'SENTINEL_DEPT', 'SENTINEL_TEL',
       'SENTINEL_HEALTHCHECKUP_NAME',
       'SENTINEL_CRIMINALRECORD_NAME', 'SENTINEL_PROFILEIMAGE_NAME',
       'SENTINEL_DRIVINGLICENSE_NAME', 'SENTINEL_FACTORY_NAME', 'synthetic-id-card-reference'
     ].forEach((value) => expect(container.textContent).not.toContain(value));
-    ['RFID', 'เบอร์โทรศัพท์', 'อายุงาน']
+    ['เบอร์โทรศัพท์', 'อายุงาน']
       .forEach((label) => expect(container.textContent).not.toContain(label));
   });
 
@@ -609,10 +613,12 @@ describe('DriverDetailView approved data presentation', () => {
       ADDRESS: 'SYNTHETIC_HOME_ADDRESS',
       BANK_ACCOUNT: 'SYNTHETIC_BANK_ACCOUNT',
       BANK_NAME: 'SYNTHETIC_BANK_NAME',
-      BANK_OWNER: 'SYNTHETIC_BANK_OWNER'
+      BANK_OWNER: 'SYNTHETIC_BANK_OWNER',
+      RFID: 'SYNTHETIC_RFID'
     });
 
     expect(container.textContent).not.toContain('SYNTHETIC_ID_NUMBER');
+    expect(container.textContent).not.toContain('SYNTHETIC_RFID');
     expect(container.textContent).not.toContain('SYNTHETIC_HOME_ADDRESS');
     expect(container.textContent).not.toContain('SYNTHETIC_BANK_ACCOUNT');
     expect(container.textContent).not.toContain('SYNTHETIC_BANK_NAME');

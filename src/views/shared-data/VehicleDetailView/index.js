@@ -281,7 +281,7 @@ function VehicleDetailView() {
                         color="primary"
                         variant="contained"
                         startIcon={<EditIcon size={16} />}
-                        onClick={() => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`)}
+                        onClick={() => history.push(`/app/master-data/vehicles/${vehicle.ID}/edit`, { fromDetail: true })}
                         aria-label="Edit vehicle"
                       >
                         แก้ไขข้อมูล

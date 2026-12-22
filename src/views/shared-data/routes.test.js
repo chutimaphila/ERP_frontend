@@ -52,6 +52,8 @@ describe('Driver Information routes', () => {
       '/app/master-data/vehicles/:id/edit',
       '/app/master-data/vehicles/:id',
       '/app/master-data/vehicles',
+      '/app/master-data/resigned-employees',
+      '/app/master-data/deleted-vehicles',
       '/app/master-data/drivers',
       '/app/master-data/drivers/new',
       '/app/master-data/drivers/:code/edit',

@@ -12,6 +12,11 @@ export const VEHICLE_REGISTRATION_RECEIVE_PERMISSION = 'vehicle_inspection.regis
 // Backend grants it by position (Supervisor, Assist Manager, Manager) and to AdminIT.
 export const VEHICLE_REGISTRATION_APPROVE_PERMISSION = 'vehicle_inspection.registration_approve';
 export const CHECKIN_USE_PERMISSION = 'checkin.use';
+// Resigned employees and deleted vehicles (Admin, AdminHR, AdminIT);
+// resignation reasons for AdminHR and AdminIT only.
+export const ARCHIVE_READ_PERMISSION = 'archive.read';
+export const ARCHIVE_RESTORE_PERMISSION = 'archive.restore';
+export const ARCHIVE_REASON_READ_PERMISSION = 'archive.reason.read';
 
 export function hasPermission(permissions, permission) {
   return Array.isArray(permissions)
@@ -66,3 +71,13 @@ export const canConfirmTrips = (user) => hasPermission(user && user.permissions,
 export const canCutTrips = (user) => hasPermission(user && user.permissions, 'trip.cut');
 export const canReadConduct = (user) => hasPermission(user && user.permissions, 'conduct.read');
 export const canWriteConduct = (user) => hasPermission(user && user.permissions, 'conduct.write');
+
+export const canReadArchive = (user) => (
+  hasPermission(user && user.permissions, ARCHIVE_READ_PERMISSION)
+);
+export const canRestoreArchive = (user) => (
+  hasPermission(user && user.permissions, ARCHIVE_RESTORE_PERMISSION)
+);
+export const canReadResignReason = (user) => (
+  hasPermission(user && user.permissions, ARCHIVE_REASON_READ_PERMISSION)
+);

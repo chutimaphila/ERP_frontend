@@ -1,6 +1,7 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
 import {
-  canAcknowledgeVehicleInspection, canManageOpAccess, canReadConduct, canReadEmployeeInformation,
+  canAcknowledgeVehicleInspection, canManageOpAccess, canReadArchive, canReadConduct,
+  canReadEmployeeInformation,
   canReadTrips, canReadVehicleInspection,
   canReceiveVehicleRegistration, canUseCheckin, canWriteVehicleInspection
 } from './permissions';
@@ -56,7 +57,9 @@ export default function resolveVisibleMenus(
     'vehicle-correction-notice': !profileLoading && canAcknowledgeVehicleInspection(user),
     'vehicle-registration-notice': !profileLoading && canReceiveVehicleRegistration(user),
     'notification-center': !profileLoading && Boolean(user),
-    'employee-checkin': !profileLoading && canUseCheckin(user)
+    'employee-checkin': !profileLoading && canUseCheckin(user),
+    'resigned-employees': !profileLoading && canReadArchive(user),
+    'deleted-vehicles': !profileLoading && canReadArchive(user)
   };
   const isGated = (item) => Object.prototype.hasOwnProperty.call(permissionGated, item.id);
   const sourceSections = sections.map((section) => ({

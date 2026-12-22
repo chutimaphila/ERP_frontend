@@ -14,6 +14,7 @@ import {
   fetchVehicles, withFullCustomerNames
 } from 'src/services/vehicleService';
 import { evaluateExpiryDate } from 'src/utils/expiryDate';
+import useSessionState from 'src/hooks/useSessionState';
 import {
   downloadWorkbook, parseCsv, readBlobText, workbookBlob
 } from 'src/utils/xlsxExport';
@@ -92,13 +93,16 @@ function VehicleListView() {
     setRecords((rows) => rows.filter((row) => row.ID !== vehicle.ID));
     setSelectedIds((ids) => ids.filter((id) => id !== vehicle.ID));
   };
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  // Kept for this tab so add/edit dialogs (separate routes) return to the same search and filters.
+  const [filters, setFilters] = useSessionState('newerp.vehicleList.filters', INITIAL_FILTERS);
   const [filterOptions, setFilterOptions] = useState({ customer: [], gps: [], taxStatus: [] });
-  const [keyword, setKeyword] = useState('');
-  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  const [keyword, setKeyword] = useSessionState('newerp.vehicleList.keyword', '');
+  const [debouncedKeyword, setDebouncedKeyword] = useState(() => keyword.trim());
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(25);
-  const [localFilters, setLocalFilters] = useState(INITIAL_LOCAL_FILTERS);
+  const [rowsPerPage, setRowsPerPage] = useSessionState('newerp.vehicleList.rowsPerPage', 25);
+  const [localFilters, setLocalFilters] = useSessionState(
+    'newerp.vehicleList.localFilters', INITIAL_LOCAL_FILTERS
+  );
   const vehicleTypes = useMemo(() => Array.from(new Set(records.map((row) => row.VH_TYPE)
     .filter(Boolean))).sort(codeOrder.compare), [records]);
   const filtered = useMemo(() => {
