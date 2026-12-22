@@ -242,7 +242,7 @@ function FactoryDocumentTemplate({ context = {}, records = [], signatures = {} }
         <FormField label="ตรวจประจำเดือน" value={monthName} />
         <FormField label="ครั้งที่" value={roundNumber} />
         <FormField label="วันที่เข้าตรวจ" value={inspectionDate} />
-        <FormField label="โรงงาน" value={factoryName} />
+        <FormField label="บริษัท" value={factoryName} />
       </Box>
       <table className={`${classes.table} ${classes.factoryTable}`}>
         <thead>

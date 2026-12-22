@@ -174,7 +174,7 @@ function f008Header(doc, sheet, image) {
   doc.text(`ตรวจประจำเดือน ${sheet.monthText}`, margin, 98, { size: 12 });
   doc.text(`ครั้งที่ ${sheet.roundNumber}`, 420, 98, { size: 12 });
   doc.text(`วันที่เข้าตรวจ ${sheet.dateText}`, margin, 118, { size: 12 });
-  doc.text(`โรงงาน ${sheet.factory}`, 420, 118, { size: 12 });
+  doc.text(`บริษัท ${sheet.factory}`, 420, 118, { size: 12 });
   const y = 134;
   let x = margin;
   const column = (label, width) => {

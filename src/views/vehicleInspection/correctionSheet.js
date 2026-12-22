@@ -44,7 +44,7 @@ export function buildCorrectionSheets(entries, round, vehicleGroup) {
         roundNumber: round.roundNumber,
         dateText: formatThaiInspectionDate(first.inspectionDate),
         date: first.inspectionDate,
-        factory: first.customerShortName || first.customerFactory || first.customerCode || 'ไม่ระบุโรงงาน',
+        factory: first.customerShortName || first.customerFactory || first.customerCode || 'ไม่ระบุบริษัท',
         rows: group
           .sort((a, b) => String(a.vehicleCode || '').localeCompare(String(b.vehicleCode || ''), 'th', { numeric: true })
             || a.registrationPlate.localeCompare(b.registrationPlate, 'th'))
