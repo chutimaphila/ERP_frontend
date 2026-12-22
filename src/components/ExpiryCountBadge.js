@@ -4,10 +4,8 @@ import { Box } from '@material-ui/core';
 import { getSoftStyleByAlertLevel } from 'src/utils/expiryDate';
 
 // Same soft colors as the expiry chips in the tables: light background, dark number.
-const TONES = {
-  EXPIRED: getSoftStyleByAlertLevel('EXPIRED'),
-  EXPIRING_SOON: getSoftStyleByAlertLevel('1_WEEK')
-};
+// Looked up at render time, so modules that mock expiryDate can still import this file.
+const TONES = { EXPIRED: 'EXPIRED', EXPIRING_SOON: '1_WEEK' };
 
 /** A circle with the row count: light red for expired, light orange for expiring soon. */
 function ExpiryCountBadge({ status, count }) {
@@ -25,7 +23,7 @@ function ExpiryCountBadge({ status, count }) {
         marginLeft: 12,
         borderRadius: 11,
         boxSizing: 'border-box',
-        ...TONES[status],
+        ...getSoftStyleByAlertLevel(TONES[status]),
         fontSize: 12,
         fontWeight: 700,
         lineHeight: 1
