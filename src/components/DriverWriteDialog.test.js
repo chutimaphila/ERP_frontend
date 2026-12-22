@@ -65,10 +65,13 @@ describe('DriverWriteDialog resign', () => {
     expect(onSaved).toHaveBeenCalled();
   });
 
-  it('refuses a blank reason or a missing registry delete permission without calling the API', async () => {
+  it('sends a blank reason as empty (optional) and refuses a missing delete permission', async () => {
+    writeDriver.mockResolvedValue({ code: 'abc' });
     const blank = await renderResign('driver', ['driver.delete']);
     await blank.submit('   ');
-    expect(document.body.textContent).toContain('กรุณาระบุเหตุผล');
+    expect(writeDriver).toHaveBeenCalledWith('resign', 'abc', expect.anything(), token, expect.anything(),
+      { registry: 'driver', reason: '' });
+    writeDriver.mockClear();
     ReactDOM.unmountComponentAtNode(document.body.firstChild);
     document.body.innerHTML = '';
     const denied = await renderResign('driver', ['employee.delete']);

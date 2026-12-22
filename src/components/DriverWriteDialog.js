@@ -134,7 +134,6 @@ export default function DriverWriteDialog({
     try {
       const profile = await refreshPermissions();
       if (!profile || !profile.permissions.includes(permission)) throw new Error('ไม่มีสิทธิ์บันทึกรายการนี้');
-      if (resign && !reason.trim()) throw new Error('กรุณาระบุเหตุผล');
       const fieldsToSave = {};
       Object.entries(changes).forEach(([name, value]) => {
         if (!driver || value !== (driver[name] || '')) fieldsToSave[name] = value.trim() || null;
@@ -422,11 +421,10 @@ export default function DriverWriteDialog({
           </Typography>
           <TextField
             fullWidth
-            required
             multiline
             rows={3}
             variant="outlined"
-            label="เหตุผล"
+            label="เหตุผล (ไม่บังคับ)"
             value={reason}
             disabled={busy}
             onChange={(event) => setReason(event.target.value)}
