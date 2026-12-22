@@ -29,6 +29,8 @@ jest.mock('src/services/vehicleService', () => ({
   exportVehicles: jest.fn(),
   fetchVehicleDocument: jest.fn(),
   fetchVehicleFilters: jest.fn(),
+  withFullCustomerNames: (options) => options,
+  fetchVehicleCustomers: jest.fn(() => Promise.resolve([{ CODE: 'C001', SHORT_NAME: 'Customer Short Name', FULL_NAME: 'Customer Full Name Co., Ltd.' }])),
   fetchVehicles: jest.fn(),
   fetchVehicleDetail: jest.fn(),
   updateVehicle: jest.fn()

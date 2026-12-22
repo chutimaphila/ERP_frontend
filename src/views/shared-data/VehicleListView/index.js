@@ -10,7 +10,8 @@ import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import { hasPermission } from 'src/utils/permissions';
 import {
-  VEHICLE_EXPORT_COLUMNS, exportVehicles, fetchVehicleDocument, fetchVehicleFilters, fetchVehicles
+  VEHICLE_EXPORT_COLUMNS, exportVehicles, fetchVehicleCustomers, fetchVehicleDocument, fetchVehicleFilters,
+  fetchVehicles, withFullCustomerNames
 } from 'src/services/vehicleService';
 import { evaluateExpiryDate } from 'src/utils/expiryDate';
 import {
@@ -177,11 +178,13 @@ function VehicleListView() {
 
   useEffect(() => {
     let active = true;
-    fetchVehicleFilters()
-      .then((options) => {
+    // The full names come from the customer master; without them the filter still works with short names.
+    Promise.all([fetchVehicleFilters(), fetchVehicleCustomers().catch(() => [])])
+      .then(([options, masters]) => {
+        const customer = withFullCustomerNames(options.customer, masters);
         if (active) {
           setFilterOptions({
-            customer: options.customer,
+            customer,
             gps: options.gps,
             taxStatus: options.taxStatus
           });

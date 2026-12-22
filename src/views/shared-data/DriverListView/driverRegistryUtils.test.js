@@ -26,7 +26,7 @@ describe('Driver Registry customer and search helpers', () => {
     expect(options).toHaveLength(2);
     expect(options.map((customer) => customer.code)).toEqual(['C001', 'C002']);
     expect(options.map((customer) => customer.displayLabel)).toEqual([
-      'Shared (C001)', 'Shared (C002)'
+      'Shared · Shared Industries', 'Shared'
     ]);
     expect(filterCustomerOptions(options, 'C002').map((customer) => customer.code)).toEqual(['C002']);
     expect(filterCustomerOptions(options, 'Industries').map((customer) => customer.code)).toEqual([

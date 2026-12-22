@@ -12,7 +12,9 @@ export function buildCustomerOptions(drivers = []) {
         code,
         fullName,
         shortName,
-        label: shortName || fullName || code
+        label: shortName || fullName || code,
+        // Short name first, then the full name when it adds something.
+        text: [shortName, fullName].filter((name, index, names) => name && names.indexOf(name) === index).join(' · ') || code
       });
     }
   });
@@ -24,14 +26,14 @@ export function buildCustomerOptions(drivers = []) {
   });
   const labelCounts = options.reduce((counts, customer) => ({
     ...counts,
-    [customer.label]: (counts[customer.label] || 0) + 1
+    [customer.text]: (counts[customer.text] || 0) + 1
   }), {});
 
   return options.map((customer) => ({
     ...customer,
-    displayLabel: labelCounts[customer.label] > 1
-      ? `${customer.label} (${customer.code})`
-      : customer.label
+    displayLabel: labelCounts[customer.text] > 1
+      ? `${customer.text} (${customer.code})`
+      : customer.text
   }));
 }
 

@@ -180,6 +180,17 @@ export async function fetchVehicleCustomers() {
   return readEnvelope(response, Array.isArray).data;
 }
 
+/** Filter options labelled "short name · full name"; a code missing from the master keeps its short name. */
+export function withFullCustomerNames(options, masters) {
+  const byCode = new Map((Array.isArray(masters) ? masters : []).map((item) => [item.CODE, item]));
+  return options.map((option) => {
+    const master = byCode.get(option.value) || {};
+    const names = [option.label || master.SHORT_NAME, master.FULL_NAME]
+      .filter((name, index, all) => name && all.indexOf(name) === index);
+    return { ...option, label: names.join(' · ') || option.label };
+  });
+}
+
 /** Factories the booking page may show: Operation users get only the ones assigned to them. */
 export async function fetchBookingCustomers() {
   const response = await client.get('/api/booking/customers');
