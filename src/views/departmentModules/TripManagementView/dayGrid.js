@@ -4,6 +4,8 @@
  * its state. Pure helpers (no React, no API), so the rules are easy to test.
  */
 
+import { EXTRA_BUS_LABEL } from 'src/utils/extraVehicle';
+
 /** A cell's state, in the order of the legend. */
 export const CELL_STATES = ['scanned', 'op', 'waiting', 'unlocked', 'missed', 'cut'];
 
@@ -148,7 +150,10 @@ export function dayGrid(trips, day = null) {
       });
     }
     const person = trip.confirmedBy || trip.driver || null;
-    const bus = busMap.get(trip.busNo) || { busNo: trip.busNo, driver: null, at: -1 };
+    const bus = busMap.get(trip.busNo) || {
+      busNo: trip.busNo, driver: null, at: -1, extra: false
+    };
+    if (trip.extraVehicle) bus.extra = true;
     if (person && !trip.removedFromPlan && at(trip) >= bus.at) {
       bus.driver = person;
       bus.at = at(trip);
@@ -164,7 +169,7 @@ export function dayGrid(trips, day = null) {
   )).map(({ at: _at, ...round }) => round);
   const buses = Array.from(busMap.values())
     .sort((a, b) => byBusNo(a.busNo, b.busNo))
-    .map(({ busNo, driver }) => ({ busNo, driver }));
+    .map(({ busNo, driver, extra }) => ({ busNo, driver, extra }));
   const cell = (roundKey, busNo) => cells.get(`${roundKey}#${busNo}`) || null;
 
   const tally = (pairs) => pairs.reduce((sum, trip) => {
@@ -186,6 +191,9 @@ export function dayGrid(trips, day = null) {
   };
 }
 
+/** A column's title: the bus number, or "รถเสริม" for an extra vehicle (2026-12-22). */
+export const busLabel = (bus) => (bus.extra ? EXTRA_BUS_LABEL : bus.busNo);
+
 /** "Driver A" (or the code) for a column header. */
 export const personShort = (person) => (person ? person.name || person.employeeCode || '' : '');
 
@@ -206,7 +214,7 @@ export function daySheet(grid, {
     legend: CELL_STATES.map((state) => ({ text: STATE_LABELS[state], ...STATE_COLORS[state] })),
     head: [
       { text: 'รอบเวลา' },
-      ...grid.buses.map((bus) => ({ text: bus.busNo, sub: personShort(bus.driver) })),
+      ...grid.buses.map((bus) => ({ text: busLabel(bus), sub: personShort(bus.driver) })),
       { text: 'ยืนยันแล้ว' }
     ],
     rows: [

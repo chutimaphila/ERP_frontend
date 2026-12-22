@@ -1,6 +1,6 @@
 /* global describe, expect, it */
 import {
-  cellNote, cellState, cellText, dayGrid, daySheet, shiftDate, thaiLongDate
+  busLabel, cellNote, cellState, cellText, dayGrid, daySheet, shiftDate, thaiLongDate
 } from './dayGrid';
 
 const trip = (busNo, roundTime, direction, status, more = {}) => ({
@@ -108,5 +108,20 @@ describe('dayGrid', () => {
     expect(sheet.rows[0][3]).toMatchObject({ text: '1/2', total: true });
     expect(sheet.rows[1].map((cell) => cell.text)).toEqual(['ยืนยันแล้ว', '1/1', '0/1', '1/2']);
     expect(sheet.legend).toHaveLength(6);
+  });
+});
+
+describe('extra vehicles (2026-12-22)', () => {
+  it('titles the column of an extra vehicle รถเสริม, with the driver from its link', () => {
+    const grid = dayGrid([
+      trip('S01', '08:00', 'in', 'confirmed'),
+      trip('S12', '08:00', 'in', 'confirmed', {
+        extraVehicle: true, confirmedBy: { name: 'สมชาย', employeeCode: null }
+      })
+    ]);
+    expect(grid.buses.map(busLabel)).toEqual(['S01', 'รถเสริม']);
+    expect(grid.buses[1].driver).toEqual({ name: 'สมชาย', employeeCode: null });
+    const sheet = daySheet(grid, { company: 'SOLSTICE', date: '2026-12-15', logoUrl: null });
+    expect(sheet.head[2]).toEqual({ text: 'รถเสริม', sub: 'สมชาย' });
   });
 });

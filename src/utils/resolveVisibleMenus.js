@@ -44,6 +44,7 @@ export default function resolveVisibleMenus(
     'employee-information': !profileLoading && canReadEmployeeInformation(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
+    'extra-links': !profileLoading && canReadTrips(user),
     'conduct-score': !profileLoading && canReadConduct(user),
     'op-access': !profileLoading && canManageOpAccess(user),
     'vehicle-inspection': !profileLoading && maintenanceViewer,

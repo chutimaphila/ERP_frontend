@@ -47,7 +47,7 @@ import {
 } from './tripRows';
 import {
   CELL_STATES, NIGHT_SHIFT, STATE_COLORS, STATE_LABELS, cellNote, cellState, cellText, dayGrid,
-  daySheet,
+  busLabel, daySheet,
   personShort, shiftDate, thaiLongDate
 } from './dayGrid';
 import SheetHeader from './SheetHeader';
@@ -508,7 +508,7 @@ function TripManagementView({ module }) {
                             <TableCell className={`${classes.first} ${classes.head}`}>รอบเวลา</TableCell>
                             {grid.buses.map((bus) => (
                               <TableCell key={bus.busNo} className={classes.head}>
-                                {bus.busNo}
+                                {busLabel(bus)}
                                 <span className={classes.sub}>{personShort(bus.driver) || '-'}</span>
                               </TableCell>
                             ))}

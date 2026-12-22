@@ -3,6 +3,7 @@ import {
   NO_ROUTE, daysOf, driversOf, factoryTable, monthPeriod, periodLabel, roundTable, tripDetail,
   vehicleTable
 } from './summaryTables';
+import { normalizeSummaryTrip } from '../../../services/tripSummaryService';
 
 const base = {
   date: '2026-12-01',
@@ -131,5 +132,22 @@ describe('summaryTables', () => {
     expect(tripDetail(trips[3])).toBe('ไม่ได้สแกน · คนขับ Driver A (KPN001)');
     expect(tripDetail(trips[4])).toBe('OP ตัดเที่ยว · OP B · เหตุผล: ไม่ได้วิ่ง');
     expect(tripDetail(trips[5])).toBe('OP ยืนยันแทน · OP A · เหตุผล: โทรศัพท์พัง · นับให้ Driver B (SUB002)');
+  });
+});
+
+describe('extra vehicles (2026-12-22)', () => {
+  it('counts every extra vehicle in one รถเสริม column after the last bus', () => {
+    const extra = (busNo, date) => normalizeSummaryTrip({
+      ...base, busNo, date, extraVehicle: true, confirmedBy: { name: 'สมชาย', employeeCode: null }
+    });
+    expect(extra('S12', '2026-12-01')).toMatchObject({ busNo: 'รถเสริม', extraBusNo: 'S12' });
+    expect(normalizeSummaryTrip(base)).toMatchObject({ busNo: 'BE01', extraBusNo: null });
+    const table = factoryTable(
+      [base, extra('S12', '2026-12-01'), extra('FC02', '2026-12-02'), { ...base, busNo: 'ZZ09' }],
+      [{ busNo: 'BE01' }]
+    );
+    expect(table.buses.map((bus) => bus.busNo)).toEqual(['BE01', 'ZZ09', 'รถเสริม']);
+    expect(table.columnTotal('รถเสริม')).toBe(2);
+    expect(table.buses[2].drivers).toEqual([{ name: 'สมชาย', employeeCode: null, trips: 2 }]);
   });
 });

@@ -42,8 +42,8 @@ describe('resolveVisibleMenus', () => {
     const items = (permissions) => resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions })
       .find(({ id }) => id === 'operation-control').items.map(({ id }) => id);
     expect(items([])).toEqual(['booking']);
-    expect(items(['trip.read'])).toEqual(['booking', 'trip-management', 'trip-summary']);
-    expect(items(['trip.read', 'conduct.read'])).toEqual(['booking', 'trip-management', 'trip-summary', 'conduct-score']);
+    expect(items(['trip.read'])).toEqual(['booking', 'trip-management', 'trip-summary', 'extra-links']);
+    expect(items(['trip.read', 'conduct.read'])).toEqual(['booking', 'trip-management', 'trip-summary', 'extra-links', 'conduct-score']);
   });
 
   it('shows only the driver and vehicle entries to office roles', () => {
@@ -204,6 +204,8 @@ it('gates trip navigation by permission independently of role', () => {
   expect(tripVisible({ role: 'Account', permissions: ['trip.read'] }, 'trip-summary')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'trip-summary')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: [] }, 'trip-summary')).toBe(false);
+  expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'extra-links')).toBe(true);
+  expect(tripVisible({ role: 'Operation', permissions: ['conduct.read'] }, 'extra-links')).toBe(false);
   expect(tripVisible({ role: 'Operation', permissions: ['conduct.read'] }, 'conduct-score')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'conduct-score')).toBe(false);
   expect(tripVisible({ role: 'AdminIT', permissions: [] }, 'conduct-score')).toBe(false);
