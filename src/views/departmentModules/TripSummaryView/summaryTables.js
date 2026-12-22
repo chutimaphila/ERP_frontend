@@ -13,6 +13,8 @@
  * drivers see.
  */
 
+import { EXTRA_BUS_LABEL } from 'src/utils/extraVehicle';
+
 export const NO_ROUTE = 'ไม่ระบุสาย';
 const KEY_SEPARATOR = '\u0000';
 const WEEKDAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -137,7 +139,10 @@ export function factoryTable(trips, vehicles) {
   trips.forEach((trip) => {
     if (!busNos.includes(trip.busNo)) busNos.push(trip.busNo);
   });
-  const ordered = busNos.slice(0, listed.length).concat(busNos.slice(listed.length).sort(byBusNo));
+  // the extra vehicles' column (รถเสริม, 2026-12-22) always comes after the last bus
+  const ordered = busNos.slice(0, listed.length)
+    .concat(busNos.slice(listed.length).filter((busNo) => busNo !== EXTRA_BUS_LABEL).sort(byBusNo))
+    .concat(busNos.includes(EXTRA_BUS_LABEL) ? [EXTRA_BUS_LABEL] : []);
 
   const routes = Array.from(new Set(trips.map(routeOf))).sort(byThai);
   const cells = counter();

@@ -11,6 +11,7 @@ import {
 } from '@material-ui/core';
 import CloseIcon from '@material-ui/icons/Close';
 import { Alert } from '@material-ui/lab';
+import { EXTRA_BUS_LABEL } from 'src/utils/extraVehicle';
 import ScanMap from './ScanMap';
 import {
   STATE_COLORS, cellState, cellText
@@ -174,7 +175,9 @@ function TripPanel({
       <div className={classes.kicker}>
         {`รอบ ${trip.roundTime || '-'} · ${directionLabel(trip.direction)} · ${thaiDate(trip.date)}`}
       </div>
-      <Typography variant="h4">{`${trip.busNo} · ${trip.route || 'ไม่ระบุสาย'}`}</Typography>
+      <Typography variant="h4">
+        {`${trip.extraVehicle ? `${EXTRA_BUS_LABEL} (${trip.busNo})` : trip.busNo} · ${trip.route || 'ไม่ระบุสาย'}`}
+      </Typography>
       <span className={classes.badge} style={STATE_COLORS[state]}>{cellText(trip)}</span>
 
       <div className={classes.facts}>

@@ -9,6 +9,7 @@ const modulePages = {
   'op-access': lazy(() => import('src/views/departmentModules/OpAccessView')),
   'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView')),
   'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView')),
+  'extra-links': lazy(() => import('src/views/departmentModules/ExtraLinkView')),
   'conduct-score': lazy(() => import('src/views/departmentModules/ConductScoreView'))
 };
 

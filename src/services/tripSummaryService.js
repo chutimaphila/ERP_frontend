@@ -1,4 +1,5 @@
 import createSafetyApiClient from 'src/utils/safetyApiClient';
+import { EXTRA_BUS_LABEL } from 'src/utils/extraVehicle';
 
 /**
  * "สรุปเที่ยววิ่ง" (OPERATION CONTROL): the Backend forwards this call to KPN DRIVER
@@ -45,10 +46,14 @@ export function normalizeSummaryTrip(row, by = 'date') {
     || !STATUSES.includes(source.status)) {
     return null;
   }
+  const extra = source.extraVehicle === true;
   return {
     date,
     calendarDate,
-    busNo,
+    // every extra vehicle (รถเสริม, 2026-12-22) counts in one "รถเสริม" column;
+    // extraBusNo keeps its own bus number
+    busNo: extra ? EXTRA_BUS_LABEL : busNo,
+    extraBusNo: extra ? busNo : null,
     roundTime,
     direction: source.direction,
     route: text(source.route),
@@ -63,7 +68,8 @@ export function normalizeSummaryTrip(row, by = 'date') {
 
 function normalizeVehicle(row) {
   const busNo = row && typeof row === 'object' ? text(row.busNo) : null;
-  if (!busNo) return null;
+  // an extra vehicle gets no column of its own (its rounds go in the "รถเสริม" column)
+  if (!busNo || row.extraVehicle === true) return null;
   return {
     busNo,
     plate: text(row.plate),

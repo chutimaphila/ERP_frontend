@@ -5,6 +5,7 @@ import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
 import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
 import EventNoteOutlinedIcon from '@material-ui/icons/EventNoteOutlined';
 import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
+import LinkOutlinedIcon from '@material-ui/icons/LinkOutlined';
 import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutlined';
@@ -46,6 +47,12 @@ const departmentModuleSections = [
         title: 'สรุปเที่ยววิ่ง',
         path: '/app/operation-control/summary',
         icon: AssessmentOutlinedIcon
+      },
+      {
+        id: 'extra-links',
+        title: 'ลิงก์รถเสริม',
+        path: '/app/operation-control/extra-links',
+        icon: LinkOutlinedIcon
       },
       {
         id: 'conduct-score',

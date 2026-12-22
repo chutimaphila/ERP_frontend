@@ -1,5 +1,6 @@
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 import { AUTH_CSRF_HEADER } from 'src/config';
+import { extraLinkOf } from 'src/utils/extraVehicle';
 
 /**
  * "จัดการเที่ยววิ่ง" (OPERATION CONTROL): the Backend forwards these calls to KPN DRIVER
@@ -102,6 +103,10 @@ export function normalizeTrip(row) {
     flags: Array.isArray(source.flags) ? FLAGS.filter((flag) => source.flags.includes(flag)) : [],
     opConfirm: opAction(source.opConfirm),
     cut: opAction(source.cut),
+    // an extra vehicle (รถเสริม, 2026-12-22): its column reads "รถเสริม";
+    // extraLink = the link's driver name / plate
+    extraVehicle: source.extraVehicle === true,
+    extraLink: extraLinkOf(source.extraLink),
     canUnlock: source.canUnlock === true,
     canConfirm: source.canConfirm === true,
     canCut: source.canCut === true
