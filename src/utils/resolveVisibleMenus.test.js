@@ -215,3 +215,12 @@ it('gates vehicle inspection navigation by vehicle_inspection.read, not vehicle.
   expect(visible(['vehicle_inspection.read'])).toBe(true);
   expect(visible(['vehicle.read'])).toBe(false);
 });
+
+it('shows the daily check report to Maintenance viewers, never to OP', () => {
+  const visible = (user) => resolveVisibleMenus(allSections, user)
+    .some((section) => section.items.some((item) => item.id === 'vehicle-inspection-daily-checks'));
+  expect(visible({ role: 'Maintenance', permissions: ['vehicle_inspection.read', 'vehicle_inspection.write'] })).toBe(true);
+  expect(visible({ role: 'Operation', permissions: ['vehicle_inspection.read', 'vehicle_inspection.acknowledge'] }))
+    .toBe(false);
+  expect(visible({ role: 'Account', permissions: [] })).toBe(false);
+});

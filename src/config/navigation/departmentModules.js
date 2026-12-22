@@ -1,4 +1,5 @@
 import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
+import AssignmentTurnedInOutlinedIcon from '@material-ui/icons/AssignmentTurnedInOutlined';
 import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
@@ -76,6 +77,12 @@ const departmentModuleSections = [
         title: 'รายการแก้ไข',
         path: '/app/vehicle-inspection/corrections',
         icon: BuildOutlinedIcon
+      },
+      {
+        id: 'vehicle-inspection-daily-checks',
+        title: 'รายงานตรวจรถประจำวัน',
+        path: '/app/vehicle-inspection/daily-checks',
+        icon: AssignmentTurnedInOutlinedIcon
       },
       {
         id: 'vehicle-inspection-registrations',
