@@ -18,6 +18,7 @@ import {
 import { sanitizeDriverExportColumnKeys } from 'src/utils/driverExportPolicy';
 import { exportDriversToExcel } from 'src/utils/exportDriverExcel';
 import { evaluateIdCard, evaluateLicense } from 'src/utils/expiryDate';
+import { countByStatus } from 'src/components/ExpiryCountBadge';
 import ExportReportModal, {
   DRIVER_EXPORT_COLUMNS,
   DRIVER_EXPORT_PROFILE_COLUMNS
@@ -282,37 +283,42 @@ function DriverListView({ registry: registryId, creating }) {
   const departments = useMemo(() => distinctValues(drivers, 'DEPT'), [drivers]);
   const positions = useMemo(() => distinctValues(drivers, 'POSIT'), [drivers]);
 
+  // Each check by filter name, so a status dropdown can count its options under the other filters.
+  const driverChecks = useMemo(() => {
+    const q = filters.query.toLowerCase().trim();
+    return {
+      base: (driver) => matchesDriverKeyword(driver, q)
+        && (filters.factory === 'ALL' || driver.M_CUSTOMER === filters.factory)
+        && (filters.department === 'ALL' || String(driver.DEPT || '').trim() === filters.department)
+        && (filters.posit === 'ALL' || driver.POSIT?.trim() === filters.posit)
+        // Document references arrive only with driver.sensitive.read.
+        && (!canReadSensitive || (matchesDocument(filters.healthDocument, driver.HEALTHCHECKUP_NAME)
+          && matchesDocument(filters.criminalDocument, driver.CRIMINALRECORD_NAME))),
+      licenseStatus: (driver) => filters.licenseStatus === 'ALL'
+        || evaluateLicense(driver.DRIVER_LC_EXP).code === filters.licenseStatus,
+      // ID card dates arrive only with driver.sensitive.read.
+      idCardStatus: (driver) => !canReadSensitive || filters.idCardStatus === 'ALL'
+        || evaluateIdCard(driver.IDCARD_EXP).code === filters.idCardStatus
+    };
+  }, [filters, canReadSensitive]);
+  const matchesExcept = useCallback((driver, skip) => Object.entries(driverChecks)
+    .every(([name, check]) => name === skip || check(driver)), [driverChecks]);
+
   const filteredDrivers = useMemo(() => {
     if (!Array.isArray(drivers)) return [];
-    const q = filters.query.toLowerCase().trim();
+    const matches = drivers.filter((driver) => matchesExcept(driver, null));
+    return sortDriverList(matches, sortKey, sortDirection);
+  }, [drivers, matchesExcept, sortKey, sortDirection]);
 
-    const filtered = drivers.filter((driver) => {
-      const matchesQuery = matchesDriverKeyword(driver, q);
-
-      const matchesFactory = filters.factory === 'ALL' || driver.M_CUSTOMER === filters.factory;
-
-      const matchesDepartment = filters.department === 'ALL'
-        || String(driver.DEPT || '').trim() === filters.department;
-
-      const matchesPosit = filters.posit === 'ALL' || driver.POSIT?.trim() === filters.posit;
-
-      const license = evaluateLicense(driver.DRIVER_LC_EXP);
-      const matchesLicense = filters.licenseStatus === 'ALL'
-        || license.code === filters.licenseStatus;
-
-      // ID card dates and document references arrive only with driver.sensitive.read.
-      const matchesSensitive = !canReadSensitive || (
-        (filters.idCardStatus === 'ALL'
-          || evaluateIdCard(driver.IDCARD_EXP).code === filters.idCardStatus)
-        && matchesDocument(filters.healthDocument, driver.HEALTHCHECKUP_NAME)
-        && matchesDocument(filters.criminalDocument, driver.CRIMINALRECORD_NAME)
-      );
-
-      return matchesQuery && matchesFactory && matchesDepartment && matchesPosit
-        && matchesLicense && matchesSensitive;
-    });
-    return sortDriverList(filtered, sortKey, sortDirection);
-  }, [drivers, filters, sortKey, sortDirection, canReadSensitive]);
+  const statusCounts = useMemo(() => {
+    const rows = Array.isArray(drivers) ? drivers : [];
+    return {
+      licenseStatus: countByStatus(rows.filter((driver) => matchesExcept(driver, 'licenseStatus')),
+        (driver) => evaluateLicense(driver.DRIVER_LC_EXP).code),
+      idCardStatus: countByStatus(rows.filter((driver) => matchesExcept(driver, 'idCardStatus')),
+        (driver) => evaluateIdCard(driver.IDCARD_EXP).code)
+    };
+  }, [drivers, matchesExcept]);
 
   const handleSelectOne = (empCode) => {
     setSelectedIds((prev) => (prev.includes(empCode)
@@ -469,6 +475,7 @@ function DriverListView({ registry: registryId, creating }) {
               filteredDrivers={filteredDrivers}
               factories={customers}
               filters={filters}
+              statusCounts={statusCounts}
               onChangeFilter={handleChangeFilter}
               onResetFilters={handleResetFilters}
               sortKey={sortKey}

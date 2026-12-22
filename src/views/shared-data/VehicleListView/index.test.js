@@ -64,12 +64,13 @@ jest.mock('./Header', () => ({
 jest.mock('./Results', () => ({
   vehicles, selectedIds, page, onToggleOne, onPageChange, onFilterChange,
   onClearFilters, onKeywordChange, keyword, selectedCount, profileReady,
-  onViewVehicle, onEditVehicle, onOpenDocument
+  onViewVehicle, onEditVehicle, onOpenDocument, statusCounts
 }) => {
   const ReactForResults = jest.requireActual('react');
   return ReactForResults.createElement('section', null,
     ReactForResults.createElement('span', { 'data-testid': 'selected-count' }, String(selectedCount)),
     ReactForResults.createElement('span', { 'data-testid': 'profile-ready' }, String(profileReady)),
+    ReactForResults.createElement('span', { 'data-testid': 'status-counts' }, JSON.stringify(statusCounts)),
     ReactForResults.createElement('input', { 'data-testid': 'keyword', value: keyword, onChange: (event) => onKeywordChange(event.target.value) }),
     ReactForResults.createElement('button', { type: 'button', 'data-testid': 'sort', onClick: () => onFilterChange('sort', 'asc') }, 'sort'),
     ReactForResults.createElement('button', { type: 'button', 'data-testid': 'filter-act', onClick: () => onFilterChange('actStatus', 'EXPIRED') }, 'act'),
@@ -252,15 +253,27 @@ describe('Vehicle Information page orchestration', () => {
     expect(container.querySelector('[data-testid="selected-count"]').textContent).toBe('0');
   });
 
-  it('applies the tax status filter to the Vehicle Read API request', async () => {
+  it('filters tax status in the browser and counts each expiry dropdown under the other filters', async () => {
+    fetchVehicles.mockResolvedValueOnce({
+      vehicles: [
+        { ...record(1), TAX_EXP_DATE: '2000-01-01', ACT_EXP_DATE: '2000-01-01' },
+        { ...record(2), TAX_EXP_DATE: '2099-01-01', ACT_EXP_DATE: '2000-01-01' }
+      ],
+      pagination: { total: 2, totalPages: 1 }
+    });
     await renderPage();
+    const counts = () => JSON.parse(container.querySelector('[data-testid="status-counts"]').textContent);
+    expect(counts().taxStatus).toEqual({ EXPIRED: 1, VALID: 1 });
+    expect(counts().actStatus).toEqual({ EXPIRED: 2 });
     await act(async () => {
       Simulate.click(container.querySelector('[data-testid="filter-tax-status"]'));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(fetchVehicles).toHaveBeenLastCalledWith({
-      keyword: '', customer: 'ALL', gps: 'ALL', taxStatus: 'EXPIRED', page: 1, limit: 1000
-    });
+    expect(fetchVehicles).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll('[data-testid^="vehicle-"]')).toHaveLength(1);
+    // A dropdown ignores its own choice when counting, so both tax options stay visible.
+    expect(counts().taxStatus).toEqual({ EXPIRED: 1, VALID: 1 });
+    expect(counts().actStatus).toEqual({ EXPIRED: 1 });
   });
 
   it('refreshes using Vehicle Read API and hides export without effective Backend permission', async () => {

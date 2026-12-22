@@ -207,6 +207,7 @@ function Results({
   filteredDrivers,
   factories,
   filters,
+  statusCounts,
   onChangeFilter,
   selectedIds,
   onSelectOne,
@@ -370,6 +371,7 @@ function Results({
         departments={departments}
         positions={positions}
         filters={filters}
+        statusCounts={statusCounts}
         factories={factories}
         selectedCount={selectedIds.length}
         filteredCount={filteredDrivers.length}
@@ -740,6 +742,7 @@ Results.propTypes = {
   filteredDrivers: PropTypes.array.isRequired,
   factories: PropTypes.array.isRequired,
   filters: PropTypes.object.isRequired,
+  statusCounts: PropTypes.object,
   onChangeFilter: PropTypes.func.isRequired,
   selectedIds: PropTypes.array.isRequired,
   onSelectOne: PropTypes.func.isRequired,

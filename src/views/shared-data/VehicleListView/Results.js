@@ -177,7 +177,7 @@ VehicleActions.propTypes = {
 function VehicleResults({
   vehicles, selectedIds, onToggleOne, onToggleCurrentPage, page, rowsPerPage,
   total, onPageChange, onRowsPerPageChange, filters, keyword, customers, gpsOptions,
-  vehicleTypes, taxStatusOptions,
+  vehicleTypes, taxStatusOptions, statusCounts,
   selectedCount, onKeywordChange, onFilterChange, onClearFilters,
   isLoading, actualUser, profileReady, onViewVehicle, onEditVehicle, onDeleteVehicle,
   documentLoading, onOpenDocument
@@ -255,6 +255,7 @@ function VehicleResults({
         customers={customers}
         gpsOptions={gpsOptions}
         taxStatusOptions={taxStatusOptions}
+        statusCounts={statusCounts}
         total={total}
         visibleCount={vehicles.length}
         selectedCount={selectedCount}
@@ -506,6 +507,7 @@ VehicleResults.propTypes = {
   gpsOptions: PropTypes.array.isRequired,
   vehicleTypes: PropTypes.arrayOf(PropTypes.string),
   taxStatusOptions: PropTypes.array,
+  statusCounts: PropTypes.object,
   selectedCount: PropTypes.number.isRequired,
   onKeywordChange: PropTypes.func.isRequired,
   onFilterChange: PropTypes.func.isRequired,
@@ -528,6 +530,7 @@ VehicleResults.defaultProps = {
   actualUser: null,
   vehicleTypes: [],
   taxStatusOptions: [],
+  statusCounts: {},
   onViewVehicle: () => {},
   onEditVehicle: () => {},
   onDeleteVehicle: () => {},

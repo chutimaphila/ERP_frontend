@@ -20,6 +20,7 @@ import {
   RotateCcw as ResetIcon,
   Search as SearchIcon
 } from 'react-feather';
+import { expiryOptionContent } from 'src/components/ExpiryCountBadge';
 import { filterCustomerOptions } from './driverRegistryUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -126,6 +127,7 @@ function FilterBar({
   departments,
   positions,
   filters,
+  statusCounts,
   factories,
   selectedCount,
   filteredCount,
@@ -161,7 +163,8 @@ function FilterBar({
   const filterItem = {
     xs: 12, sm: 6, md: 4, lg: isEmployee ? true : 2
   };
-  const renderSelect = (field, label, options) => (
+  // counts (by status code): expired / expiring-soon options show a count badge in the list only.
+  const renderSelect = (field, label, options, counts) => (
     <Grid item {...filterItem}>
       <TextField
         select
@@ -171,8 +174,13 @@ function FilterBar({
         label={label}
         value={filters[field]}
         onChange={(e) => onChangeFilter(field, e.target.value)}
+        SelectProps={counts ? {
+          renderValue: (selected) => (options.find(([value]) => value === selected) || [])[1]
+        } : undefined}
       >
-        {options.map(([value, text]) => <MenuItem key={value} value={value}>{text}</MenuItem>)}
+        {options.map(([value, text]) => (
+          <MenuItem key={value} value={value}>{expiryOptionContent(value, text, counts)}</MenuItem>
+        ))}
       </TextField>
     </Grid>
   );
@@ -292,9 +300,11 @@ function FilterBar({
           ['Driver Subcontract', 'Driver Subcontract (รถร่วม)'],
           ['Driver Addon', 'Driver Addon (คนขับเสริม)']
         ])}
-        {!isEmployee && renderSelect('licenseStatus', 'สถานะใบขับขี่', expiryOptions('ทุกสถานะใบขับขี่'))}
+        {!isEmployee && renderSelect(
+          'licenseStatus', 'สถานะใบขับขี่', expiryOptions('ทุกสถานะใบขับขี่'), statusCounts.licenseStatus
+        )}
         {canReadSensitive && renderSelect(
-          'idCardStatus', 'สถานะบัตรปชช.', expiryOptions('ทุกสถานะบัตรปชช.')
+          'idCardStatus', 'สถานะบัตรปชช.', expiryOptions('ทุกสถานะบัตรปชช.'), statusCounts.idCardStatus
         )}
         {canReadSensitive && renderSelect(
           'healthDocument', 'เอกสารตรวจสุขภาพ', documentOptions('ทั้งหมด')
@@ -370,6 +380,7 @@ function FilterBar({
 }
 
 FilterBar.propTypes = {
+  statusCounts: PropTypes.objectOf(PropTypes.object),
   className: PropTypes.string,
   registry: PropTypes.oneOf(['driver', 'employee']),
   departments: PropTypes.arrayOf(PropTypes.string),
@@ -402,6 +413,7 @@ FilterBar.propTypes = {
 };
 
 FilterBar.defaultProps = {
+  statusCounts: {},
   registry: 'driver',
   departments: [],
   positions: [],

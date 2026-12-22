@@ -1,5 +1,5 @@
 import React, {
-  useEffect, useMemo, useRef, useState
+  useCallback, useEffect, useMemo, useRef, useState
 } from 'react';
 import { useHistory } from 'react-router-dom';
 import {
@@ -14,6 +14,7 @@ import {
   fetchVehicles, withFullCustomerNames
 } from 'src/services/vehicleService';
 import { evaluateExpiryDate } from 'src/utils/expiryDate';
+import { countByStatus } from 'src/components/ExpiryCountBadge';
 import useSessionState from 'src/hooks/useSessionState';
 import {
   downloadWorkbook, parseCsv, readBlobText, workbookBlob
@@ -25,10 +26,15 @@ import VehicleDeleteDialog from '../VehicleDeleteDialog';
 
 const VEHICLE_EXPORT_PERMISSION = 'vehicle.export';
 const INITIAL_LOCAL_FILTERS = {
-  vehicleType: '', actStatus: 'ALL', insuranceStatus: 'ALL', sort: 'asc'
+  vehicleType: '', actStatus: 'ALL', insuranceStatus: 'ALL', taxStatus: 'ALL', sort: 'asc'
 };
+// Expiry filters run in the browser so each dropdown can count its options (2026-12-22).
+const EXPIRY_FIELDS = {
+  actStatus: 'ACT_EXP_DATE', insuranceStatus: 'INRC_EXP_DATE', taxStatus: 'TAX_EXP_DATE'
+};
+const expiryCode = (row, field) => evaluateExpiryDate(row[EXPIRY_FIELDS[field]]).code;
 const codeOrder = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
-const INITIAL_FILTERS = { customer: 'ALL', gps: 'ALL', taxStatus: 'ALL' };
+const INITIAL_FILTERS = { customer: 'ALL', gps: 'ALL' };
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -105,26 +111,26 @@ function VehicleListView() {
   );
   const vehicleTypes = useMemo(() => Array.from(new Set(records.map((row) => row.VH_TYPE)
     .filter(Boolean))).sort(codeOrder.compare), [records]);
+  // skip: the expiry filter whose own options are being counted.
+  const matchesExcept = useCallback((row, skip) => (
+    (!localFilters.vehicleType || row.VH_TYPE === localFilters.vehicleType)
+    && Object.keys(EXPIRY_FIELDS).every((field) => field === skip
+      || (localFilters[field] || 'ALL') === 'ALL' || expiryCode(row, field) === localFilters[field])
+  ), [localFilters]);
   const filtered = useMemo(() => {
-    const matches = records.filter((row) => (
-      (!localFilters.vehicleType || row.VH_TYPE === localFilters.vehicleType)
-      && (localFilters.actStatus === 'ALL' || (
-        localFilters.actStatus === 'EXPIRING_SOON'
-          ? ['1_WEEK', '30_DAYS'].includes(evaluateExpiryDate(row.ACT_EXP_DATE).alertLevel)
-          : evaluateExpiryDate(row.ACT_EXP_DATE).alertLevel === localFilters.actStatus
-      ))
-      && (localFilters.insuranceStatus === 'ALL' || (
-        localFilters.insuranceStatus === 'EXPIRING_SOON'
-          ? ['1_WEEK', '30_DAYS'].includes(evaluateExpiryDate(row.INRC_EXP_DATE).alertLevel)
-          : evaluateExpiryDate(row.INRC_EXP_DATE).alertLevel === localFilters.insuranceStatus
-      ))
-    ));
+    const matches = records.filter((row) => matchesExcept(row, null));
     if (localFilters.sort) {
       matches.sort((a, b) => (localFilters.sort === 'asc' ? 1 : -1)
         * codeOrder.compare(a.VH_CODE || '', b.VH_CODE || '') || a.ID - b.ID);
     }
     return matches;
-  }, [records, localFilters]);
+  }, [records, localFilters, matchesExcept]);
+  const statusCounts = useMemo(() => Object.fromEntries(Object.keys(EXPIRY_FIELDS).map((field) => [
+    field,
+    countByStatus(
+      records.filter((row) => matchesExcept(row, field)), (row) => expiryCode(row, field)
+    )
+  ])), [records, matchesExcept]);
   const total = filtered.length;
   const currentPage = Math.min(page, Math.max(0, Math.ceil(total / rowsPerPage) - 1));
   const vehicles = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);
@@ -214,8 +220,9 @@ function VehicleListView() {
     const loadPages = async () => {
       const query = {
         keyword: debouncedKeyword,
-        ...filters,
-        taxStatus: filters.taxStatus === 'EXPIRING_SOON' ? 'ALL' : filters.taxStatus,
+        customer: filters.customer,
+        gps: filters.gps,
+        taxStatus: 'ALL',
         limit: 1000
       };
       const first = await fetchVehicles({ ...query, page: 1 });
@@ -230,11 +237,7 @@ function VehicleListView() {
       if (active && (rows.length !== first.pagination.total || uniqueIds.size !== rows.length)) {
         throw new Error('รายการยานพาหนะเปลี่ยนระหว่างโหลด กรุณาซิงค์ข้อมูลอีกครั้ง');
       }
-      return filters.taxStatus === 'EXPIRING_SOON'
-        ? rows.filter((row) => ['1_WEEK', '30_DAYS'].includes(
-          evaluateExpiryDate(row.TAX_EXP_DATE).alertLevel
-        ))
-        : rows;
+      return rows;
     };
     setRecords([]);
     loadPages().then((rows) => {
@@ -308,8 +311,8 @@ function VehicleListView() {
     }
     setExporting(true);
     try {
-      const useFilteredIds = scope === 'FILTERED' && (filters.taxStatus === 'EXPIRING_SOON' || localFilters.vehicleType
-        || localFilters.actStatus !== 'ALL' || localFilters.insuranceStatus !== 'ALL');
+      const useFilteredIds = scope === 'FILTERED' && (localFilters.vehicleType
+        || Object.keys(EXPIRY_FIELDS).some((field) => (localFilters[field] || 'ALL') !== 'ALL'));
       const exportIds = useFilteredIds ? filtered.map((row) => row.ID) : selectedIds;
       const exportScope = useFilteredIds ? 'SELECTED' : scope;
       const response = await exportVehicles({
@@ -317,7 +320,9 @@ function VehicleListView() {
         ids: exportScope === 'SELECTED' ? exportIds : [],
         columns: VEHICLE_EXPORT_COLUMNS.filter((key) => columns.includes(key)
           || (localFilters.sort && key === 'VH_CODE')),
-        filters: { keyword: debouncedKeyword, ...filters },
+        filters: {
+          keyword: debouncedKeyword, customer: filters.customer, gps: filters.gps, taxStatus: 'ALL'
+        },
         csrfToken: actualUser.csrfToken
       });
       await downloadXlsx(response, localFilters.sort, columns.includes('VH_CODE'));
@@ -362,6 +367,7 @@ function VehicleListView() {
               setPage(0);
             }}
             filters={{ ...filters, ...localFilters }}
+            statusCounts={statusCounts}
             vehicleTypes={vehicleTypes}
             keyword={keyword}
             customers={filterOptions.customer}

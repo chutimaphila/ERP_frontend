@@ -7,11 +7,15 @@ import {
 import {
   ArrowUp as SortIcon, ArrowDown, RotateCcw as ResetIcon, Search as SearchIcon
 } from 'react-feather';
+import { expiryOptionContent } from 'src/components/ExpiryCountBadge';
 
 const EXPIRY_OPTIONS = [
   ['EXPIRED', 'หมดอายุแล้ว'], ['EXPIRING_SOON', 'ใกล้หมดอายุ (≤ 30 วัน)'],
   ['VALID', 'ปกติ'], ['MISSING', 'ไม่มีข้อมูล']
 ];
+
+// The closed field shows the plain label; count badges appear only in the open list.
+const expiryLabel = (selected) => (EXPIRY_OPTIONS.find(([value]) => value === selected) || [null, 'ทั้งหมด'])[1];
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -214,7 +218,7 @@ const useStyles = makeStyles((theme) => ({
 
 
 function FilterBar({
-  keyword, filters, vehicleTypes, customers, gpsOptions,
+  keyword, filters, vehicleTypes, customers, gpsOptions, statusCounts,
   total, visibleCount, selectedCount,
   onKeywordChange, onFilterChange, onClear
 }) {
@@ -361,11 +365,13 @@ function FilterBar({
               className={classes.field}
               value={filters.actStatus || 'ALL'}
               onChange={(event) => onFilterChange('actStatus', event.target.value)}
-              SelectProps={{ displayEmpty: true }}
+              SelectProps={{ displayEmpty: true, renderValue: expiryLabel }}
             >
               <MenuItem value="ALL">ทั้งหมด</MenuItem>
               {EXPIRY_OPTIONS.map(([value, text]) => (
-                <MenuItem key={value} value={value}>{text}</MenuItem>
+                <MenuItem key={value} value={value}>
+                  {expiryOptionContent(value, text, statusCounts.actStatus)}
+                </MenuItem>
               ))}
             </TextField>
           </Box>
@@ -380,11 +386,13 @@ function FilterBar({
               className={classes.field}
               value={filters.insuranceStatus || 'ALL'}
               onChange={(event) => onFilterChange('insuranceStatus', event.target.value)}
-              SelectProps={{ displayEmpty: true }}
+              SelectProps={{ displayEmpty: true, renderValue: expiryLabel }}
             >
               <MenuItem value="ALL">ทั้งหมด</MenuItem>
               {EXPIRY_OPTIONS.map(([value, text]) => (
-                <MenuItem key={value} value={value}>{text}</MenuItem>
+                <MenuItem key={value} value={value}>
+                  {expiryOptionContent(value, text, statusCounts.insuranceStatus)}
+                </MenuItem>
               ))}
             </TextField>
           </Box>
@@ -396,12 +404,15 @@ function FilterBar({
               label="วันหมดอายุป้ายทะเบียนภาษี"
               InputLabelProps={{ shrink: true }}
               className={classes.field}
-              value={filters.taxStatus}
+              value={filters.taxStatus || 'ALL'}
               onChange={(event) => onFilterChange('taxStatus', event.target.value)}
+              SelectProps={{ displayEmpty: true, renderValue: expiryLabel }}
             >
               <MenuItem value="ALL">ทั้งหมด</MenuItem>
-              {EXPIRY_OPTIONS.map(([value, label]) => (
-                <MenuItem key={value} value={value}>{label}</MenuItem>
+              {EXPIRY_OPTIONS.map(([value, text]) => (
+                <MenuItem key={value} value={value}>
+                  {expiryOptionContent(value, text, statusCounts.taxStatus)}
+                </MenuItem>
               ))}
             </TextField>
           </Box>
@@ -459,6 +470,7 @@ function FilterBar({
 }
 
 FilterBar.propTypes = {
+  statusCounts: PropTypes.objectOf(PropTypes.object),
   keyword: PropTypes.string.isRequired,
   filters: PropTypes.shape({
     vehicleType: PropTypes.string,
@@ -487,6 +499,6 @@ FilterBar.propTypes = {
   onClear: PropTypes.func.isRequired
 };
 
-FilterBar.defaultProps = { vehicleTypes: [] };
+FilterBar.defaultProps = { vehicleTypes: [], statusCounts: {} };
 
 export default FilterBar;

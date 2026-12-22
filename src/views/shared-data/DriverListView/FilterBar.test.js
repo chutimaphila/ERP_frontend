@@ -92,4 +92,19 @@ describe('Driver Information sort buttons', () => {
       'สถานะใบขับขี่', 'สถานะบัตรปชช.', 'เอกสารตรวจสุขภาพ', 'ประวัติอาชญากรรม'
     ]));
   });
+
+  it('shows expired and expiring-soon counts as badges in the open list but not in the closed field', () => {
+    renderBar({ statusCounts: { licenseStatus: { EXPIRED: 3, EXPIRING_SOON: 2, VALID: 9 } } });
+    const field = Array.from(container.querySelectorAll('[aria-haspopup="listbox"]'))
+      .find((element) => element.textContent === 'ทุกสถานะใบขับขี่');
+    act(() => { Simulate.mouseDown(field, { button: 0 }); });
+    const option = (text) => Array.from(document.querySelectorAll('li'))
+      .find((item) => item.textContent.startsWith(text));
+    expect(option('หมดอายุแล้ว').querySelector('[aria-label="3 รายการ"]').style.background).toBe('rgb(211, 47, 47)');
+    expect(option('ใกล้หมดอายุ').querySelector('[aria-label="2 รายการ"]').style.background).toBe('rgb(245, 124, 0)');
+    expect(option('ปกติ').querySelector('[aria-label]')).toBeNull();
+    act(() => { Simulate.click(option('หมดอายุแล้ว')); });
+    expect(baseProps.onChangeFilter).toHaveBeenCalledWith('licenseStatus', 'EXPIRED');
+    expect(field.textContent).toBe('ทุกสถานะใบขับขี่');
+  });
 });
