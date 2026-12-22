@@ -133,7 +133,7 @@ function InspectionDetailView() {
           eyebrow="VEHICLE INSPECTION / INSPECTION DETAIL"
           title="รายละเอียดผลตรวจ"
           description={record
-            ? `${record.isCorrection ? 'รายการแก้ไข · ' : ''}${record.factoryName || 'โรงงาน'} · ปี ${record.year || '—'} รอบที่ ${record.roundNumber || '—'}`
+            ? `${record.isCorrection ? 'รายการแก้ไข · ' : ''}${record.factoryName || 'บริษัท'} · ปี ${record.year || '—'} รอบที่ ${record.roundNumber || '—'}`
             : `Inspection ID: ${inspectionId}`}
           icon={<EventOutlinedIcon />}
           actions={(
@@ -197,7 +197,7 @@ function InspectionDetailView() {
                   </Grid>
                   <Grid item xs={12} sm={6} md={4}><DataItem label="วันที่ตรวจ" value={formatThaiInspectionDate(record.inspectionDate)} /></Grid>
                   <Grid item xs={12} sm={6} md={4}><DataItem label="พนักงานขับรถ" value={record.driverName} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="โรงงาน" value={record.factoryName} /></Grid>
+                  <Grid item xs={12} sm={6} md={4}><DataItem label="บริษัท" value={record.factoryName} /></Grid>
                   <Grid item xs={12} sm={6} md={4}>
                     <Typography className={classes.label}>ทะเบียน</Typography>
                     <RegistrationPlate

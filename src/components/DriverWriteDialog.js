@@ -41,6 +41,8 @@ const fields = [
   ['DRIVER_LC_TYPE', 'ประเภทใบขับขี่', 50],
   ['DRIVER_LC_EXP', 'วันหมดอายุใบขับขี่', 0]
 ];
+// NOT NULL text columns the backend stores as '' when left blank; BDATE and REGISTOR stay required (NOT NULL dates).
+const BLANKABLE_FIELDS = ['TITLE_NAME', 'DEPT', 'TEL', 'ADDRESS', 'DISTRICTS', 'AMPHURES', 'PROVINCES', 'ZIPCODE'];
 const optionalFields = [
   ['EnglishTitlename', 'คำนำหน้า (อังกฤษ)', 5],
   ['EnglishFirstname', 'ชื่อ (อังกฤษ)', 50],
@@ -161,7 +163,8 @@ export default function DriverWriteDialog({
     }
   };
   const visibleFields = fields.concat(optionalFields);
-  const isRequired = (name) => !name.startsWith('DRIVER_LC_') && !optionalFields.some(([key]) => key === name);
+  const isRequired = (name) => !name.startsWith('DRIVER_LC_') && !BLANKABLE_FIELDS.includes(name)
+    && !optionalFields.some(([key]) => key === name);
   const valueOf = (name) => changes[name] ?? (driver && driver[name]) ?? '';
   const setField = (name, value) => setChanges((current) => ({ ...current, [name]: value }));
   const locked = (name) => (action === 'update' && ['EMPLOYEE_CODE', 'EMPLOYEE_TYPE'].includes(name))

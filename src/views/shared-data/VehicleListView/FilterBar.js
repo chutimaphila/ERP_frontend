@@ -222,9 +222,12 @@ function FilterBar({
   const [customerSearch, setCustomerSearch] = useState('');
   const matchingCustomers = useMemo(() => {
     const query = customerSearch.trim().toLowerCase();
+    const sorted = [...customers].sort((a, b) => (
+      String(a.label || '').localeCompare(String(b.label || ''), 'th', { sensitivity: 'base' })
+    ));
     return query
-      ? customers.filter((option) => String(option.label || '').toLowerCase().includes(query))
-      : customers;
+      ? sorted.filter((option) => String(option.label || '').toLowerCase().includes(query))
+      : sorted;
   }, [customerSearch, customers]);
   const hasFilters = Boolean(keyword.trim())
     || filters.customer !== 'ALL'

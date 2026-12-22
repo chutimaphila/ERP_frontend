@@ -16,7 +16,7 @@ export const toCustomerOption = (row) => ({
   code: row.CODE, shortName: row.SHORT_NAME, fullName: row.FULL_NAME
 });
 
-export const factoryName = (factory) => factory.shortName || factory.fullName || factory.code || 'ไม่ระบุโรงงาน';
+export const factoryName = (factory) => factory.shortName || factory.fullName || factory.code || 'ไม่ระบุบริษัท';
 
 /** Day list order: today and later first (soonest on top), then past days (latest on top). */
 export function sortAppointmentsForDayList(appointments, today) {

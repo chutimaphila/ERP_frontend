@@ -70,7 +70,7 @@ function BookingView({ module }) {
                 fullWidth
                 variant="outlined"
                 size="small"
-                placeholder="ค้นหาโรงงาน / ชื่อย่อลูกค้า..."
+                placeholder="ค้นหาบริษัท / ชื่อย่อลูกค้า..."
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> }}
@@ -82,12 +82,12 @@ function BookingView({ module }) {
                 fullWidth
                 variant="outlined"
                 size="small"
-                label="ลูกค้า / โรงงาน"
+                label="บริษัทที่วิ่งงาน"
                 value={customer}
                 onChange={(event) => setCustomer(event.target.value)}
                 SelectProps={{ MenuProps: { PaperProps: { style: { maxHeight: 340 } } } }}
               >
-                <MenuItem value="ALL">ทุกโรงงาน / ลูกค้า</MenuItem>
+                <MenuItem value="ALL">ทุกบริษัท</MenuItem>
                 {customers.map((row) => (
                   <MenuItem key={row.CODE} value={row.CODE}>{row.SHORT_NAME || row.CODE}</MenuItem>
                 ))}
@@ -98,7 +98,7 @@ function BookingView({ module }) {
                 ดูทั้งหมด (
                 {customers.length}
                 {' '}
-                โรงงาน)
+                บริษัท)
               </Button>
               <Button onClick={reset} disabled={!query && customer === 'ALL'}>ล้างตัวกรอง</Button>
             </Grid>
@@ -107,10 +107,10 @@ function BookingView({ module }) {
         {loading && <Box textAlign="center" p={4}><CircularProgress /></Box>}
         {error && (
           <Alert severity="error" action={<Button onClick={() => setReload(reload + 1)}>ลองใหม่</Button>}>
-            ไม่สามารถโหลดข้อมูลโรงงานได้
+            ไม่สามารถโหลดข้อมูลบริษัทได้
           </Alert>
         )}
-        {!loading && !error && shown.length === 0 && <Alert severity="info">ไม่พบข้อมูลโรงงาน</Alert>}
+        {!loading && !error && shown.length === 0 && <Alert severity="info">ไม่พบข้อมูลบริษัท</Alert>}
         {!loading && !error && (
           <Grid container spacing={3}>
             {shown.map((row) => {

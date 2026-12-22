@@ -232,7 +232,7 @@ function FilterBar({
             fullWidth
             size="small"
             variant="outlined"
-            label="ลูกค้า / โรงงาน"
+            label="บริษัทที่วิ่งงาน"
             value={filters.factory}
             onChange={(e) => onChangeFilter('factory', e.target.value)}
             SelectProps={{
@@ -254,7 +254,7 @@ function FilterBar({
                 size="small"
                 fullWidth
                 variant="outlined"
-                placeholder="พิมพ์ค้นหาโรงงาน..."
+                placeholder="พิมพ์ค้นหาบริษัท..."
                 value={factorySearch}
                 onChange={(e) => setFactorySearch(e.target.value)}
                 onClick={(e) => e.stopPropagation()}
@@ -271,10 +271,10 @@ function FilterBar({
               />
             </ListSubheader>
 
-            <MenuItem value="ALL">ทุกโรงงาน / ลูกค้า</MenuItem>
+            <MenuItem value="ALL">ทุกบริษัท</MenuItem>
 
             {filteredFactories.length === 0 ? (
-              <MenuItem disabled>ไม่พบโรงงานที่ค้นหา</MenuItem>
+              <MenuItem disabled>ไม่พบบริษัทที่ค้นหา</MenuItem>
             ) : (
               filteredFactories.map((customer) => (
                 <MenuItem key={customer.code} value={customer.code}>

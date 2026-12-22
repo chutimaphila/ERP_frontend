@@ -4,12 +4,12 @@ import { describeAudience, stampOf, timeOf } from './checkinLabels';
 describe('checkin labels', () => {
   it('describes who a round checks, with the driver factory filter', () => {
     expect(describeAudience({ audience: 'staff', customerCodes: [] })).toBe('พนักงานบริษัท');
-    expect(describeAudience({ audience: 'driver', customerCodes: [] })).toBe('พนักงานขับรถ (พขร.) · ทุกโรงงาน');
+    expect(describeAudience({ audience: 'driver', customerCodes: [] })).toBe('พนักงานขับรถ (พขร.) · ทุกบริษัท');
     expect(describeAudience({ audience: 'all', customerCodes: ['CL075', 'CL037'] }))
       .toBe('พนักงานบริษัท + พขร. · CL075, CL037');
     expect(describeAudience({ audience: 'all', customerCodes: [] })).toBe('พนักงานบริษัท + พขร. · ทุกคน');
     expect(describeAudience({ audience: 'driver', customerCodes: ['CL075', '-'], driverTypes: ['KPN'] }))
-      .toBe('พนักงานขับรถ (พขร.) KPN · CL075, ไม่มีโรงงานประจำ');
+      .toBe('พนักงานขับรถ (พขร.) KPN · CL075, ไม่มีบริษัทประจำ');
   });
 
   it('shows the Bangkok wall-clock time without timezone conversion', () => {

@@ -119,6 +119,18 @@ describe('Vehicle Information filter controls', () => {
     expect(summaryActions.querySelectorAll('button')).toHaveLength(2);
   });
 
+  it('lists the running companies in A-Z order', () => {
+    container = document.createElement('div');
+    const customers = [
+      { value: 'C3', label: 'Zeta' }, { value: 'C1', label: 'alpha' }, { value: 'C2', label: 'Beta' }
+    ];
+    act(() => { ReactDOM.render(<FilterBar {...props} customers={customers} />, container); });
+    const text = container.querySelector('[data-filter-label="บริษัทที่วิ่งงาน"]').textContent;
+    expect(text.indexOf('alpha')).toBeLessThan(text.indexOf('Beta'));
+    expect(text.indexOf('Beta')).toBeLessThan(text.indexOf('Zeta'));
+    expect(customers.map((item) => item.label)).toEqual(['Zeta', 'alpha', 'Beta']);
+  });
+
   it('clears only active supported filters and requests ascending vehicle number order', () => {
     container = document.createElement('div');
     act(() => {

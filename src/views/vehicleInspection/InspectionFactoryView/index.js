@@ -82,7 +82,7 @@ export function InspectionFactoryContent({ records = [], loadState = 'unavailabl
   const visibleLoadState = loadState === 'unavailable' && visibleRecords.length > 0
     ? 'ready' : loadState;
   const factoryName = factory.name || '';
-  const title = factoryName || 'รายการตรวจรายโรงงาน';
+  const title = factoryName || 'รายการตรวจรายบริษัท';
   const roundDescription = Number.isInteger(cycle.year) && Number.isInteger(cycle.roundNumber)
     ? `ปี ${cycle.year} / รอบที่ ${cycle.roundNumber}` : 'รอบการตรวจที่เลือก';
 
@@ -106,7 +106,7 @@ export function InspectionFactoryContent({ records = [], loadState = 'unavailabl
   });
 
   return (
-    <Page className={classes.root} title="รายการผลตรวจรายโรงงาน">
+    <Page className={classes.root} title="รายการผลตรวจรายบริษัท">
       <Box px={{ xs: 2, sm: 3 }}>
         <SectionHeader
           className={classes.header}
@@ -139,7 +139,7 @@ export function InspectionFactoryContent({ records = [], loadState = 'unavailabl
             หรือเตรียมเอกสารจากข้อมูลจริงได้
           </Alert>
         )}
-        {visibleLoadState === 'error' && <Alert severity="error">ไม่สามารถโหลดรายการตรวจของโรงงานนี้ได้</Alert>}
+        {visibleLoadState === 'error' && <Alert severity="error">ไม่สามารถโหลดรายการตรวจของบริษัทนี้ได้</Alert>}
         {(visibleLoadState === 'empty' || (visibleLoadState === 'ready' && visibleRecords.length === 0)) && (
           <Card><CardContent><Typography color="textSecondary">ยังไม่มีรายการตรวจที่บันทึกจริงในรอบนี้</Typography></CardContent></Card>
         )}
@@ -147,11 +147,11 @@ export function InspectionFactoryContent({ records = [], loadState = 'unavailabl
         {visibleLoadState === 'ready' && visibleRecords.length > 0 && (
           <>
             <Box display="flex" justifyContent="flex-end" mb={1.5}>
-              <Button color="primary" variant="contained" onClick={openDocuments}>ส่งออกเอกสารโรงงาน</Button>
+              <Button color="primary" variant="contained" onClick={openDocuments}>ส่งออกเอกสารบริษัท</Button>
             </Box>
             <Hidden smDown>
               <Card className={classes.tableCard}>
-                <Table size="small" aria-label="รายการผลตรวจรายโรงงาน">
+                <Table size="small" aria-label="รายการผลตรวจรายบริษัท">
                   <TableHead>
                     <TableRow>
                       <TableCell>เบอร์รถ (VH_CODE)</TableCell>

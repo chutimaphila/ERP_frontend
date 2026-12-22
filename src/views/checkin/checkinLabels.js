@@ -14,11 +14,11 @@ export const DRIVER_TYPE_OPTIONS = [
 
 /** The ERP's factory code for drivers without a regular factory. */
 export const NO_FACTORY_CODE = '-';
-export const NO_FACTORY_LABEL = 'ไม่มีโรงงานประจำ';
+export const NO_FACTORY_LABEL = 'ไม่มีบริษัทประจำ';
 
 export const factoryLabel = (code) => (code === NO_FACTORY_CODE ? NO_FACTORY_LABEL : code);
 
-/** "พขร. KPN · CL075, ไม่มีโรงงานประจำ", "พขร. · ทุกโรงงาน" or "พนักงานบริษัท + พขร. · ทุกคน" */
+/** "พขร. KPN · CL075, ไม่มีบริษัทประจำ", "พขร. · ทุกบริษัท" or "พนักงานบริษัท + พขร. · ทุกคน" */
 export function describeAudience(session) {
   const label = AUDIENCE_LABELS[session.audience] || session.audience;
   if (session.audience === 'staff') return label;
@@ -26,7 +26,7 @@ export function describeAudience(session) {
   if (session.audience === 'all' && !codes.length) return `${label} · ทุกคน`;
   const types = Array.isArray(session.driverTypes) && session.driverTypes.length
     ? ` ${session.driverTypes.join('/')}` : '';
-  return `${label}${types} · ${codes.length ? codes.join(', ') : 'ทุกโรงงาน'}`;
+  return `${label}${types} · ${codes.length ? codes.join(', ') : 'ทุกบริษัท'}`;
 }
 
 /** Backend datetimes are Bangkok local "YYYY-MM-DD HH:MM:SS"; show HH:MM:SS, no timezone math. */

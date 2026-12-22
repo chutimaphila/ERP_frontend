@@ -37,7 +37,7 @@ const EDITABLE_FIELDS = [
     name: 'VH_CODE', label: 'เบอร์รถ', maxLength: 15
   },
   {
-    name: 'VH_TYPE', label: 'ประเภทรถ', required: true, maxLength: 50
+    name: 'VH_TYPE', label: 'ประเภทรถ', maxLength: 50
   },
   { name: 'VH_GPS', label: 'GPS', maxLength: 50 },
   { name: 'VH_REGIS_DATE', label: 'วันที่จดทะเบียนรถ', type: 'date' },
@@ -100,6 +100,7 @@ const STEPS = [
 ];
 
 // vehicles_data.DRIVER_NAME is stored as "FNAME LNAME", without a title.
+const NOT_NULL_TEXT = ['VH_CODE', 'VH_TYPE'];
 const TITLE_PREFIX = /^(นางสาว|นาย|นาง|น\.ส\.|Mr\.|Mrs\.|Ms\.|Miss)\s+/i;
 const withoutTitle = (name) => name.trim().replace(TITLE_PREFIX, '').replace(/\s+/g, ' ');
 const driverName = (driver) => [driver.FNAME, driver.LNAME]
@@ -339,8 +340,8 @@ export function VehicleForm({ creating = false }) {
     EDITABLE_FIELDS.forEach(({ name, type, required }) => {
       const next = values[name] == null ? '' : String(values[name]);
       const previous = type === 'date' ? dateValue(vehicle[name]) : (vehicle[name] || '');
-      // A blank vehicle number is saved as '': the API rejects null for VH_CODE.
-      if (next !== previous) changes[name] = next === '' && !required && name !== 'VH_CODE' ? null : next;
+      // Blank NOT NULL text columns are saved as '': the API rejects null for them.
+      if (next !== previous) changes[name] = next === '' && !required && !NOT_NULL_TEXT.includes(name) ? null : next;
     });
     return changes;
   }, [values, vehicle]);
@@ -380,7 +381,7 @@ export function VehicleForm({ creating = false }) {
             ...fields,
             VH_CODE: (values.VH_CODE || '').trim(),
             VH_REGIS_PLATE: values.VH_REGIS_PLATE.trim(),
-            VH_REGIS_PROVINCE: values.VH_REGIS_PROVINCE.trim()
+            VH_REGIS_PROVINCE: (values.VH_REGIS_PROVINCE || '').trim()
           },
           files, csrfToken: actualUser.csrfToken
         });
@@ -504,7 +505,7 @@ export function VehicleForm({ creating = false }) {
                 size="small"
                 label={index === 0 ? 'จังหวัด' : 'เลขทะเบียนรถ'}
                 value={(creating ? values[name] : vehicle[name]) || ''}
-                required={creating}
+                required={creating && name === 'VH_REGIS_PLATE'}
                 disabled={saving}
                 inputProps={{ maxLength: 50 }}
                 onChange={(event) => changeField(name, event.target.value)}
@@ -671,7 +672,6 @@ export function VehicleForm({ creating = false }) {
   const missing = (index) => {
     if (index !== 0) return [];
     const empty = [];
-    if (creating && !String(values.VH_REGIS_PROVINCE || '').trim()) empty.push('จังหวัด');
     if (creating && !String(values.VH_REGIS_PLATE || '').trim()) empty.push('เลขทะเบียนรถ');
     EDITABLE_FIELDS.filter((field) => field.required && !String(values[field.name] || '').trim())
       .forEach((field) => empty.push(field.label));

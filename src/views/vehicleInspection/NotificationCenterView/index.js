@@ -34,7 +34,7 @@ export const NOTIFICATION_INBOXES = [
   {
     id: 'plan',
     title: 'แผนตรวจรถ',
-    description: 'นัดตรวจรถของโรงงานที่คุณรับผิดชอบ กดรับทราบเพื่อยืนยันกับ Maintenance',
+    description: 'นัดตรวจรถของบริษัทที่คุณรับผิดชอบ กดรับทราบเพื่อยืนยันกับ Maintenance',
     path: '/app/notifications/vehicle-inspection-plan',
     allowed: canAcknowledgeVehicleInspection,
     load: loadPlanNoticeCount,

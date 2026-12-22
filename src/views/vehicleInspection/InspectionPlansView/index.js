@@ -269,7 +269,7 @@ function InspectionPlansView() {
             <DialogTitle disableTypography>
               <Typography variant="h4">สร้างรอบการตรวจ</Typography>
               <Typography variant="body2" color="textSecondary">
-                สามารถกำหนดโรงงานที่จะตรวจได้หลังจากสร้างรอบตรวจแล้ว
+                สามารถกำหนดบริษัทที่จะตรวจได้หลังจากสร้างรอบตรวจแล้ว
               </Typography>
             </DialogTitle>
             <DialogContent dividers>

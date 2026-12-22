@@ -206,7 +206,7 @@ const ERROR_MESSAGES = {
   CONDUCT_SERVICE_UNAVAILABLE: 'เชื่อมต่อระบบคะแนนไม่ได้ ลองใหม่อีกครั้ง',
   TRIP_SERVICE_UNAVAILABLE: 'เชื่อมต่อระบบ KPN DRIVER ไม่ได้ ลองใหม่อีกครั้ง',
   TRIP_ACCESS_UNAVAILABLE: 'เมนูนี้ยังไม่เปิดใช้งาน',
-  PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์ใช้งานเมนูนี้ หรือไม่ได้ดูแลโรงงานนี้',
+  PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์ใช้งานเมนูนี้ หรือไม่ได้ดูแลบริษัทนี้',
   AUTHENTICATION_REQUIRED: 'กรุณาเข้าสู่ระบบใหม่',
   INVALID_REQUEST: 'ข้อมูลที่ส่งไม่ถูกต้อง'
 };

@@ -172,7 +172,7 @@ export function InspectionHistoryContent({ records = [], loadState = 'unavailabl
           <TextField
             select
             className={classes.filter}
-            label="โรงงาน"
+            label="บริษัท"
             variant="outlined"
             size="small"
             value={filters.factory}
@@ -181,9 +181,9 @@ export function InspectionHistoryContent({ records = [], loadState = 'unavailabl
               ...current,
               factory: event.target.value
             }))}
-            inputProps={{ 'aria-label': 'กรองประวัติตามโรงงาน' }}
+            inputProps={{ 'aria-label': 'กรองประวัติตามบริษัท' }}
           >
-            <MenuItem value="ALL">ทุกโรงงาน</MenuItem>
+            <MenuItem value="ALL">ทุกบริษัท</MenuItem>
             {options.factories.map((factory) => (
               <MenuItem key={factory.id} value={String(factory.id)}>{factory.name}</MenuItem>
             ))}
@@ -265,10 +265,10 @@ export function InspectionHistoryContent({ records = [], loadState = 'unavailabl
                     </Button>
                   </Box>
                   <Card className={classes.tableCard}>
-                    <Table size="small" aria-label={`โรงงานในรอบที่ ${cycle.roundNumber}`}>
+                    <Table size="small" aria-label={`บริษัทในรอบที่ ${cycle.roundNumber}`}>
                       <TableHead>
                         <TableRow>
-                          <TableCell>โรงงาน</TableCell>
+                          <TableCell>บริษัท</TableCell>
                           <TableCell align="right">ตรวจแล้ว</TableCell>
                           <TableCell align="right">ผ่าน</TableCell>
                           <TableCell align="right">ไม่ผ่าน</TableCell>
@@ -343,18 +343,18 @@ export function InspectionHistoryContent({ records = [], loadState = 'unavailabl
                 <Typography>
                   ขอบเขต:
                   {' '}
-                  {exportContext.scope === 'cycle' ? 'ทุกโรงงานในรอบนี้' : 'โรงงานที่เลือก'}
+                  {exportContext.scope === 'cycle' ? 'ทุกบริษัทในรอบนี้' : 'บริษัทที่เลือก'}
                 </Typography>
                 {exportContext.factoryName && (
                 <Typography>
-                  โรงงาน:
+                  บริษัท:
                   {exportContext.factoryName}
                 </Typography>
                 )}
                 <Typography>แบบฟอร์ม: F-MA-008</Typography>
                 {exportContext.factoryCount !== undefined && (
                   <Typography>
-                    จำนวนโรงงาน:
+                    จำนวนบริษัท:
                     {exportContext.factoryCount}
                   </Typography>
                 )}
@@ -367,7 +367,7 @@ export function InspectionHistoryContent({ records = [], loadState = 'unavailabl
               </Box>
               {exportContext.scope === 'cycle' && filters.factory !== 'ALL' && (
                 <Alert className={classes.note} severity="info">
-                  เอกสารจะรวมทุกโรงงานในรอบที่เลือก แม้มีตัวกรองโรงงานอยู่
+                  เอกสารจะรวมทุกบริษัทในรอบที่เลือก แม้มีตัวกรองบริษัทอยู่
                 </Alert>
               )}
             </DialogContent>

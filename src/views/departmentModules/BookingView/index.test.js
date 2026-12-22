@@ -31,7 +31,7 @@ it('enables booking links for package D factories only', async () => {
   ]);
   await render();
   expect(container.textContent).toContain('Company Three');
-  expect(container.textContent).toContain('7 โรงงาน');
+  expect(container.textContent).toContain('7 บริษัท');
   expect(container.querySelector('a[href="https://dev.khungpattana.com/solstice/login"]')).not.toBeNull();
   expect(container.querySelector('a[href="https://dev.khungpattana.com/daikyo/login"]')).not.toBeNull();
   ['agc', 'micheline-laemchabang', 'posco-rayong', 'posco-wellgrow', 'lcmt'].forEach((path) => {
@@ -44,10 +44,10 @@ it('enables booking links for package D factories only', async () => {
 it('handles an empty factory list', async () => {
   fetchBookingCustomers.mockResolvedValue([]);
   await render();
-  expect(container.textContent).toContain('ไม่พบข้อมูลโรงงาน');
+  expect(container.textContent).toContain('ไม่พบข้อมูลบริษัท');
 });
 it('handles a failed factory request', async () => {
   fetchBookingCustomers.mockRejectedValue(new Error('unavailable'));
   await render();
-  expect(container.textContent).toContain('ไม่สามารถโหลดข้อมูลโรงงานได้');
+  expect(container.textContent).toContain('ไม่สามารถโหลดข้อมูลบริษัทได้');
 });

@@ -129,7 +129,7 @@ function InspectionPlanView() {
         setCustomers(rows.map(toCustomerOption));
         setOperators(ops || {});
       })
-      .catch(() => setActionError('โหลดรายชื่อโรงงานไม่สำเร็จ'));
+      .catch(() => setActionError('โหลดรายชื่อบริษัทไม่สำเร็จ'));
   }, [canWrite]);
 
   const openForm = (appointment) => {
@@ -345,7 +345,7 @@ function InspectionPlanView() {
                     </Box>
                     {!open && (
                       <Typography variant="body2" color="textSecondary">
-                        {`${appointment.factories.length} โรงงาน · กดลูกศรเพื่อดูรายละเอียด`}
+                        {`${appointment.factories.length} บริษัท · กดลูกศรเพื่อดูรายละเอียด`}
                       </Typography>
                     )}
                     <Collapse in={open}>
@@ -416,7 +416,7 @@ function InspectionPlanView() {
             <DialogContent>
               {form.id && (
                 <Alert className={classes.field} severity="warning">
-                  ถ้าแก้วันที่ สถานที่ หรือโรงงาน OP ต้องกดรับทราบใหม่
+                  ถ้าแก้วันที่ สถานที่ หรือบริษัท OP ต้องกดรับทราบใหม่
                 </Alert>
               )}
               <TextField
@@ -470,7 +470,7 @@ function InspectionPlanView() {
                 onChange={(event, value) => setForm((current) => ({
                   ...current, customers: value
                 }))}
-                renderInput={(params) => <TextField {...params} label="โรงงาน" placeholder="เลือกโรงงาน" />}
+                renderInput={(params) => <TextField {...params} label="บริษัท" placeholder="เลือกบริษัท" />}
               />
               {form.customers.length > 0 && (
                 <Box mb={2} data-testid="plan-form-operators">

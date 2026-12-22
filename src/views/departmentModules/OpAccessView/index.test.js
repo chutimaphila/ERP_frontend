@@ -82,7 +82,7 @@ describe('OpAccessView', () => {
     expect(container.textContent).toContain('User One');
     expect(container.textContent).toContain('Staff');
     expect(container.textContent).toContain('ALPHA');
-    expect(container.textContent).toContain('เลือกแล้ว 1 จาก 2 โรงงาน');
+    expect(container.textContent).toContain('เลือกแล้ว 1 จาก 2 บริษัท');
     expect(button('บันทึก').disabled).toBe(true);
   });
 

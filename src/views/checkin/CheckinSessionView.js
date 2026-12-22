@@ -406,8 +406,8 @@ function CheckinSessionView({ match }) {
               ส่งออก Excel
             </Button>
             {factories.length > 1 && (
-              <TextField className={classes.factory} select size="small" variant="outlined" label="โรงงาน" value={factoryFilter} onChange={(event) => setFactoryFilter(event.target.value)}>
-                <MenuItem value="ALL">ทุกโรงงาน</MenuItem>
+              <TextField className={classes.factory} select size="small" variant="outlined" label="บริษัท" value={factoryFilter} onChange={(event) => setFactoryFilter(event.target.value)}>
+                <MenuItem value="ALL">ทุกบริษัท</MenuItem>
                 {factories.map((factory) => (
                   <MenuItem key={factory.code} value={factory.code}>{`${factory.code} ${factory.name || ''}`}</MenuItem>
                 ))}
@@ -422,7 +422,7 @@ function CheckinSessionView({ match }) {
                   <TableCell>รหัส</TableCell>
                   <TableCell>ชื่อ - นามสกุล</TableCell>
                   <TableCell>ตำแหน่ง</TableCell>
-                  <TableCell>โรงงาน</TableCell>
+                  <TableCell>บริษัท</TableCell>
                   <TableCell>เวลาที่เช็ค</TableCell>
                   <TableCell>วิธี</TableCell>
                 </TableRow>

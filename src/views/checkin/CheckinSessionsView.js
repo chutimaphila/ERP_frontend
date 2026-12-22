@@ -160,7 +160,7 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const AUDIENCE_OPTIONS = [
-  { value: 'driver', icon: LocalShippingOutlinedIcon, hint: 'เลือก KPN / SUB และโรงงานได้' },
+  { value: 'driver', icon: LocalShippingOutlinedIcon, hint: 'เลือก KPN / SUB และบริษัทได้' },
   { value: 'staff', icon: BusinessOutlinedIcon, hint: 'พนักงานออฟฟิศทั้งหมด' },
   { value: 'all', icon: PeopleAltOutlinedIcon, hint: 'ทุกคนในฐานข้อมูล' }
 ];
@@ -223,7 +223,7 @@ function CheckinSessionsView() {
     if (factories === null) {
       listFactories()
         .then((items) => setFactories(Array.isArray(items) ? items : []))
-        .catch(() => { setFactories([]); setFormError('โหลดรายชื่อโรงงานไม่สำเร็จ เลือกได้เฉพาะ "ทุกโรงงาน"'); });
+        .catch(() => { setFactories([]); setFormError('โหลดรายชื่อบริษัทไม่สำเร็จ เลือกได้เฉพาะ "ทุกบริษัท"'); });
     }
   };
 
@@ -257,7 +257,7 @@ function CheckinSessionsView() {
       history.push(`/app/checkin/${created.id}`);
     } catch (error) {
       setFormError(error.code === 'INVALID_REQUEST' && /No active employees/.test(error.message)
-        ? 'ไม่พบพนักงานตามกลุ่มหรือโรงงานที่เลือก'
+        ? 'ไม่พบพนักงานตามกลุ่มหรือบริษัทที่เลือก'
         : checkinErrorMessage(error));
       setBusy(false);
     }
@@ -473,8 +473,8 @@ function CheckinSessionsView() {
                   multiple
                   disableCloseOnSelect
                   loading={factories === null}
-                  loadingText="กำลังโหลดรายชื่อโรงงาน…"
-                  noOptionsText="ไม่พบโรงงาน"
+                  loadingText="กำลังโหลดรายชื่อบริษัท…"
+                  noOptionsText="ไม่พบบริษัท"
                   options={factories || []}
                   value={form.factories}
                   onChange={(event, value) => setForm({ ...form, factories: value })}
@@ -522,8 +522,8 @@ function CheckinSessionsView() {
                     <TextField
                       {...params}
                       variant="outlined"
-                      label="โรงงานของ พขร."
-                      placeholder={form.factories.length ? 'เพิ่มโรงงาน' : 'ไม่เลือก = ทุกโรงงาน'}
+                      label="บริษัทของ พขร."
+                      placeholder={form.factories.length ? 'เพิ่มบริษัท' : 'ไม่เลือก = ทุกบริษัท'}
                     />
                   )}
                 />
@@ -532,7 +532,7 @@ function CheckinSessionsView() {
                   <Typography variant="body2">
                     {`จะดึง พขร. ${form.driverTypes.length === 1 ? `${form.driverTypes[0]} ` : ''}`}
                     {`ประมาณ ${driverEstimate} คน`}
-                    {form.factories.length ? ` จาก ${form.factories.length} รายการที่เลือก` : ' จากทุกโรงงาน'}
+                    {form.factories.length ? ` จาก ${form.factories.length} รายการที่เลือก` : ' จากทุกบริษัท'}
                   </Typography>
                 </Box>
               </Box>
@@ -542,8 +542,8 @@ function CheckinSessionsView() {
               <Box className={classes.estimate}>
                 <PeopleAltOutlinedIcon fontSize="small" />
                 <Typography variant="body2">
-                  ดึงทุกคนในฐานข้อมูล: พนักงานบริษัท และ พขร. ทุกประเภท ทุกโรงงาน
-                  รวม พขร. ที่ไม่มีโรงงานประจำ
+                  ดึงทุกคนในฐานข้อมูล: พนักงานบริษัท และ พขร. ทุกประเภท ทุกบริษัท
+                  รวม พขร. ที่ไม่มีบริษัทประจำ
                 </Typography>
               </Box>
             )}

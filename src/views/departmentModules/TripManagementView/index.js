@@ -366,7 +366,7 @@ function TripManagementView({ module }) {
             <Card className={classes.filters}>
               <TextField
                 select
-                label="โรงงาน"
+                label="บริษัท"
                 variant="outlined"
                 size="small"
                 className={classes.factory}
@@ -389,7 +389,7 @@ function TripManagementView({ module }) {
                     size="small"
                     fullWidth
                     variant="outlined"
-                    placeholder="พิมพ์ค้นหาโรงงาน..."
+                    placeholder="พิมพ์ค้นหาบริษัท..."
                     value={factorySearch}
                     onChange={(event) => setFactorySearch(event.target.value)}
                     onClick={(event) => event.stopPropagation()}
@@ -404,7 +404,7 @@ function TripManagementView({ module }) {
                   />
                 </ListSubheader>
                 {filteredCompanies.length === 0 && (
-                  <MenuItem disabled>ไม่พบโรงงานที่ค้นหา</MenuItem>
+                  <MenuItem disabled>ไม่พบบริษัทที่ค้นหา</MenuItem>
                 )}
                 {filteredCompanies.map((name) => (
                   <MenuItem key={name} value={name}>{name}</MenuItem>
@@ -562,7 +562,7 @@ function TripManagementView({ module }) {
               )}
               {!loading && !loaded && !error && (
                 <div className={classes.empty}>
-                  <Typography className={classes.muted}>เลือกโรงงาน</Typography>
+                  <Typography className={classes.muted}>เลือกบริษัท</Typography>
                 </div>
               )}
             </Card>

@@ -521,7 +521,7 @@ function TripSummaryView({ module }) {
             <Card className={classes.filters}>
               <TextField
                 select
-                label="โรงงาน"
+                label="บริษัท"
                 variant="outlined"
                 size="small"
                 className={classes.factory}
@@ -544,7 +544,7 @@ function TripSummaryView({ module }) {
                     size="small"
                     fullWidth
                     variant="outlined"
-                    placeholder="พิมพ์ค้นหาโรงงาน..."
+                    placeholder="พิมพ์ค้นหาบริษัท..."
                     value={factorySearch}
                     onChange={(event) => setFactorySearch(event.target.value)}
                     onClick={(event) => event.stopPropagation()}
@@ -559,7 +559,7 @@ function TripSummaryView({ module }) {
                   />
                 </ListSubheader>
                 {filteredCompanies.length === 0 && (
-                  <MenuItem disabled>ไม่พบโรงงานที่ค้นหา</MenuItem>
+                  <MenuItem disabled>ไม่พบบริษัทที่ค้นหา</MenuItem>
                 )}
                 {filteredCompanies.map((name) => (
                   <MenuItem key={name} value={name}>{name}</MenuItem>
@@ -620,7 +620,7 @@ function TripSummaryView({ module }) {
               )}
               {!loading && !summary && !error && (
                 <div className={classes.empty}>
-                  <Typography className={classes.muted}>เลือกโรงงานและเดือน</Typography>
+                  <Typography className={classes.muted}>เลือกบริษัทและเดือน</Typography>
                 </div>
               )}
               {!loading && summary && (

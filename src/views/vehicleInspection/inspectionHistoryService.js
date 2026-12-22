@@ -29,7 +29,7 @@ export function toHistoryRecord(round, entry) {
     monthName: THAI_MONTH_NAMES[round.month - 1] || '',
     roundStatus: round.roundStatus,
     factoryId: entry.customerCode || NO_FACTORY,
-    factoryName: entry.customerShortName || entry.customerFactory || 'ไม่ระบุโรงงาน',
+    factoryName: entry.customerShortName || entry.customerFactory || 'ไม่ระบุบริษัท',
     vehicleId: entry.vehicleId,
     registrationPlate: entry.registrationPlate,
     vehicleType: entry.formType,

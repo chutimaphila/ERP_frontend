@@ -71,7 +71,7 @@ function PlanDayPanel({ planId }) {
               <Typography variant="body1">{`สถานที่: ${appointment.location}`}</Typography>
               {!expanded && (
                 <Typography variant="body2" color="textSecondary">
-                  {`${appointment.factories.length} โรงงาน · กดลูกศรเพื่อดูรายละเอียด`}
+                  {`${appointment.factories.length} บริษัท · กดลูกศรเพื่อดูรายละเอียด`}
                 </Typography>
               )}
             </Box>

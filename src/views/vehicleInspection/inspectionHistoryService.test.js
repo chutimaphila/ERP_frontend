@@ -67,7 +67,7 @@ describe('inspection history mapping', () => {
     const unlinked = {
       ...entry(), customerCode: null, customerShortName: null, customerFactory: null
     };
-    expect(toHistoryRecord(round, unlinked)).toMatchObject({ factoryId: 'NO_FACTORY', factoryName: 'ไม่ระบุโรงงาน' });
+    expect(toHistoryRecord(round, unlinked)).toMatchObject({ factoryId: 'NO_FACTORY', factoryName: 'ไม่ระบุบริษัท' });
     // saved images sit under their item / Addition
     expect(record.checklistResults[4].attachments)
       .toEqual([expect.objectContaining({ serverId: 31, size: 2048 })]);

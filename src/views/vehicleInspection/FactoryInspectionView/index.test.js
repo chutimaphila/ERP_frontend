@@ -260,7 +260,7 @@ describe('Vehicle Inspection lookup view', () => {
     await submitSearch();
 
     expect(container.querySelector('[data-testid="vehicle-information"]').textContent).toContain('-');
-    expect(container.textContent).toContain('ลูกค้า/โรงงาน');
+    expect(container.textContent).toContain('บริษัทที่วิ่งงาน');
     expect(container.textContent).toContain('ข้อมูลที่เชื่อมโยงยังไม่ครบ');
   });
 
@@ -315,7 +315,7 @@ describe('Vehicle Inspection lookup view', () => {
     expect(container.querySelector('[data-testid="vehicle-information"]').textContent)
       .toContain('-');
     expect(container.textContent).toContain('ข้อมูลที่เชื่อมโยงยังไม่ครบ');
-    expect(container.textContent).toContain('พนักงานขับรถ, ลูกค้า/โรงงาน, ประเภทใบขับขี่');
+    expect(container.textContent).toContain('พนักงานขับรถ, บริษัทที่วิ่งงาน, ประเภทใบขับขี่');
   });
 
   it('shows a generic error state for an unexpected API request failure', async () => {

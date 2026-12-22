@@ -3,7 +3,7 @@ import { XLSX_MIME } from 'src/utils/xlsxExport';
 import { formatThaiInspectionDate } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
 import { describeAudience } from './checkinLabels';
 
-const HEADERS = ['ลำดับ', 'รหัสพนักงาน', 'ชื่อ - นามสกุล', 'ตำแหน่ง', 'โรงงาน', 'เวลาที่เช็ค', 'วิธี', 'บันทึกโดย'];
+const HEADERS = ['ลำดับ', 'รหัสพนักงาน', 'ชื่อ - นามสกุล', 'ตำแหน่ง', 'บริษัท', 'เวลาที่เช็ค', 'วิธี', 'บันทึกโดย'];
 const WIDTHS = [8, 14, 30, 20, 24, 22, 10, 26];
 
 /**

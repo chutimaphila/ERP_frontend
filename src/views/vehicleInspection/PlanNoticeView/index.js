@@ -85,7 +85,7 @@ const useStyles = makeStyles((theme) => ({
   action: { marginTop: theme.spacing(2) }
 }));
 
-const factoryName = (factory) => factory.shortName || factory.fullName || factory.code || 'ไม่ระบุโรงงาน';
+const factoryName = (factory) => factory.shortName || factory.fullName || factory.code || 'ไม่ระบุบริษัท';
 const stateOf = (appointment) => {
   if (!appointment.pending) return 'done';
   return appointment.planChanged ? 'changed' : 'pending';
@@ -141,7 +141,7 @@ function PlanNoticeView() {
         className={classes.header}
         eyebrow="NOTIFICATIONS / VEHICLE INSPECTION PLAN"
         title="แผนตรวจรถ"
-        description="นัดตรวจรถของโรงงานที่คุณดูแล ในรอบการตรวจที่ยังเปิดอยู่ กดรับทราบเพื่อยืนยันกับฝ่ายซ่อมบำรุง"
+        description="นัดตรวจรถของบริษัทที่คุณดูแล ในรอบการตรวจที่ยังเปิดอยู่ กดรับทราบเพื่อยืนยันกับฝ่ายซ่อมบำรุง"
         icon={<NotificationsActiveOutlinedIcon />}
       />
       {loadError && <Alert severity="error" role="alert">{loadError}</Alert>}
@@ -174,7 +174,7 @@ function PlanNoticeView() {
       )}
       {notices && appointments.length === 0 && (
         <Box mt={2}>
-          <Typography color="textSecondary">ยังไม่มีนัดตรวจรถของโรงงานที่คุณดูแล</Typography>
+          <Typography color="textSecondary">ยังไม่มีนัดตรวจรถของบริษัทที่คุณดูแล</Typography>
         </Box>
       )}
       <Box className={classes.list}>

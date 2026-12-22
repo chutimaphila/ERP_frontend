@@ -73,7 +73,7 @@ describe('CheckinSessionsView', () => {
   it('lists rounds with their progress', () => {
     expect(container.textContent).toContain('อบรมขับขี่ปลอดภัย');
     expect(container.textContent).toContain('เช็คแล้ว 10/40');
-    expect(container.textContent).toContain('พนักงานขับรถ (พขร.) · ทุกโรงงาน');
+    expect(container.textContent).toContain('พนักงานขับรถ (พขร.) · ทุกบริษัท');
   });
 
   it('creates a driver round for every factory and opens it', async () => {

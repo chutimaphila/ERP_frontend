@@ -100,7 +100,7 @@ function CorrectionEvent({ item, overdue, canWrite }) {
           {[item.registrationPlate, item.vehicleCode].filter(Boolean).join(' · ')}
         </Typography>
         <Typography variant="body2" color="textSecondary">
-          {`${item.customerShortName || item.customerFactory || item.customerCode || 'ไม่ระบุโรงงาน'} · ต้องแก้ ${item.issueCount} ข้อ`}
+          {`${item.customerShortName || item.customerFactory || item.customerCode || 'ไม่ระบุบริษัท'} · ต้องแก้ ${item.issueCount} ข้อ`}
           {overdue && ` · นัด ${formatThaiInspectionDate(item.date)}`}
         </Typography>
         {canWrite && (

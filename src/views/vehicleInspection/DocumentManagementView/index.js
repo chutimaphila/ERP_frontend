@@ -153,10 +153,10 @@ function DocumentManagementView() {
     scopeDescription = 'รายคัน';
   } else if (scope === DOCUMENT_SCOPES.CYCLE) {
     title = 'จัดการเอกสารทั้งรอบ';
-    scopeDescription = 'ทุกโรงงานในรอบ';
+    scopeDescription = 'ทุกบริษัทในรอบ';
   } else if (scope === DOCUMENT_SCOPES.FACTORY) {
-    title = 'จัดการเอกสารรายโรงงาน';
-    scopeDescription = 'รายโรงงาน';
+    title = 'จัดการเอกสารรายบริษัท';
+    scopeDescription = 'รายบริษัท';
   }
   const contextDescription = context
     ? `${templateCode} · ${scopeDescription}`
@@ -232,7 +232,7 @@ function DocumentManagementView() {
         )}
 
         {context && scope === DOCUMENT_SCOPES.CYCLE && factories.length === 0 && (
-          <Card><CardContent><Typography color="textSecondary">ยังไม่มีข้อมูลโรงงานและรายการตรวจจริงในรอบนี้</Typography></CardContent></Card>
+          <Card><CardContent><Typography color="textSecondary">ยังไม่มีข้อมูลบริษัทและรายการตรวจจริงในรอบนี้</Typography></CardContent></Card>
         )}
       </Box>
     </Page>
@@ -289,8 +289,8 @@ function DocumentPanel({
                   fullWidth
                   size="small"
                   variant="outlined"
-                  placeholder="พิมพ์ค้นหาโรงงาน..."
-                  inputProps={{ ...params.inputProps, 'aria-label': 'ค้นหาโรงงาน' }}
+                  placeholder="พิมพ์ค้นหาบริษัท..."
+                  inputProps={{ ...params.inputProps, 'aria-label': 'ค้นหาบริษัท' }}
                   InputProps={{
                     ...params.InputProps,
                     startAdornment: (

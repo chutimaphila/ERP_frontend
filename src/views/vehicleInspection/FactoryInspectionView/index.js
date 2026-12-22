@@ -91,7 +91,7 @@ const useStyles = makeStyles((theme) => ({
 
 const vehicleFields = [
   { key: 'driverName', label: 'พนักงานขับรถ' },
-  { key: 'customerFactory', label: 'ลูกค้า/โรงงาน' },
+  { key: 'customerFactory', label: 'บริษัทที่วิ่งงาน' },
   { key: 'registrationPlate', label: 'ทะเบียนรถ' },
   { key: 'drivingLicenseType', label: 'ประเภทใบขับขี่' }
 ];

@@ -174,7 +174,7 @@ function OpAccessView({ module }) {
   const countLabel = (id) => {
     const count = (draft[id] || new Set()).size;
     if (count === 0) return 'ยังไม่กำหนด';
-    return count === total ? `ทุกโรงงาน (${total})` : `${count} โรงงาน`;
+    return count === total ? `ทุกบริษัท (${total})` : `${count} บริษัท`;
   };
 
   let body;
@@ -258,7 +258,7 @@ function OpAccessView({ module }) {
         </Grid>
         <Grid item xs={12} md={8} lg={9}>
           <Card className={classes.panel}>
-            <Typography variant="h5">{`จัดการสิทธิ์การเข้าถึงโรงงาน (${total} โรงงาน)`}</Typography>
+            <Typography variant="h5">{`จัดการสิทธิ์การเข้าถึงบริษัท (${total} บริษัท)`}</Typography>
             {selected && (
               <>
                 <Typography className={classes.muted}>
@@ -269,7 +269,7 @@ function OpAccessView({ module }) {
                     className={classes.grow}
                     variant="outlined"
                     size="small"
-                    placeholder="ค้นหาชื่อโรงงาน / อักษรย่อ..."
+                    placeholder="ค้นหาชื่อบริษัท / อักษรย่อ..."
                     value={factoryQuery}
                     onChange={(event) => setFactoryQuery(event.target.value)}
                     InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> }}
@@ -291,9 +291,9 @@ function OpAccessView({ module }) {
                   <Button variant="outlined" color="secondary" onClick={clearAll}>ล้างทั้งหมด</Button>
                 </Box>
                 <Typography className={classes.muted} gutterBottom>
-                  {`เลือกแล้ว ${selectedSet.size} จาก ${total} โรงงาน`}
+                  {`เลือกแล้ว ${selectedSet.size} จาก ${total} บริษัท`}
                 </Typography>
-                {shownFactories.length === 0 && <Alert severity="info">ไม่พบโรงงานที่ตรงกับตัวกรอง</Alert>}
+                {shownFactories.length === 0 && <Alert severity="info">ไม่พบบริษัทที่ตรงกับตัวกรอง</Alert>}
                 <Grid container spacing={1} className={classes.scroll}>
                   {shownFactories.map((row) => {
                     const on = selectedSet.has(row.id);

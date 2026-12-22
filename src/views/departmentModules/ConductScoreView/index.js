@@ -316,7 +316,7 @@ function ConductScoreView({ module }) {
             <Card className={classes.filters}>
               <TextField
                 select
-                label="โรงงาน"
+                label="บริษัท"
                 variant="outlined"
                 size="small"
                 className={classes.factory}
@@ -324,7 +324,7 @@ function ConductScoreView({ module }) {
                 onChange={(event) => setCompany(event.target.value)}
                 SelectProps={{ MenuProps: { PaperProps: { style: { maxHeight: 340 } } } }}
               >
-                {factories.length === 0 && <MenuItem value="" disabled>ไม่มีโรงงานที่ดูแล</MenuItem>}
+                {factories.length === 0 && <MenuItem value="" disabled>ไม่มีบริษัทที่ดูแล</MenuItem>}
                 {factories.map((row) => (
                   <MenuItem key={row.company} value={row.company}>{`${row.company} (${row.drivers} คน)`}</MenuItem>
                 ))}
