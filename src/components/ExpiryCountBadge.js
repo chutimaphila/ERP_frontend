@@ -1,10 +1,15 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Box } from '@material-ui/core';
+import { getSoftStyleByAlertLevel } from 'src/utils/expiryDate';
 
-const TONES = { EXPIRED: '#D32F2F', EXPIRING_SOON: '#F57C00' };
+// Same soft colors as the expiry chips in the tables: light background, dark number.
+const TONES = {
+  EXPIRED: getSoftStyleByAlertLevel('EXPIRED'),
+  EXPIRING_SOON: getSoftStyleByAlertLevel('1_WEEK')
+};
 
-/** A filled circle with the row count: red for expired, orange for expiring soon. */
+/** A circle with the row count: light red for expired, light orange for expiring soon. */
 function ExpiryCountBadge({ status, count }) {
   return (
     <Box
@@ -20,8 +25,7 @@ function ExpiryCountBadge({ status, count }) {
         marginLeft: 12,
         borderRadius: 11,
         boxSizing: 'border-box',
-        background: TONES[status],
-        color: '#FFFFFF',
+        ...TONES[status],
         fontSize: 12,
         fontWeight: 700,
         lineHeight: 1

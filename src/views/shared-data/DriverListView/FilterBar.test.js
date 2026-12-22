@@ -100,8 +100,8 @@ describe('Driver Information sort buttons', () => {
     act(() => { Simulate.mouseDown(field, { button: 0 }); });
     const option = (text) => Array.from(document.querySelectorAll('li'))
       .find((item) => item.textContent.startsWith(text));
-    expect(option('หมดอายุแล้ว').querySelector('[aria-label="3 รายการ"]').style.background).toBe('rgb(211, 47, 47)');
-    expect(option('ใกล้หมดอายุ').querySelector('[aria-label="2 รายการ"]').style.background).toBe('rgb(245, 124, 0)');
+    expect(option('หมดอายุแล้ว').querySelector('[aria-label="3 รายการ"]').style.color).toBe('rgb(185, 28, 28)');
+    expect(option('ใกล้หมดอายุ').querySelector('[aria-label="2 รายการ"]').style.color).toBe('rgb(194, 65, 12)');
     expect(option('ปกติ').querySelector('[aria-label]')).toBeNull();
     act(() => { Simulate.click(option('หมดอายุแล้ว')); });
     expect(baseProps.onChangeFilter).toHaveBeenCalledWith('licenseStatus', 'EXPIRED');
