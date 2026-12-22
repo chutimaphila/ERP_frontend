@@ -41,8 +41,8 @@ const fields = [
   ['DRIVER_LC_TYPE', 'ประเภทใบขับขี่', 50],
   ['DRIVER_LC_EXP', 'วันหมดอายุใบขับขี่', 0]
 ];
-// NOT NULL text columns the backend stores as '' when left blank; BDATE and REGISTOR stay required (NOT NULL dates).
-const BLANKABLE_FIELDS = ['TITLE_NAME', 'DEPT', 'TEL', 'ADDRESS', 'DISTRICTS', 'AMPHURES', 'PROVINCES', 'ZIPCODE'];
+// May be left blank: text columns are stored as '', BDATE and REGISTOR as NULL (needs migration 20261222_employee_blank_dates.sql).
+const BLANKABLE_FIELDS = ['TITLE_NAME', 'DEPT', 'TEL', 'ADDRESS', 'DISTRICTS', 'AMPHURES', 'PROVINCES', 'ZIPCODE', 'BDATE', 'REGISTOR'];
 const optionalFields = [
   ['EnglishTitlename', 'คำนำหน้า (อังกฤษ)', 5],
   ['EnglishFirstname', 'ชื่อ (อังกฤษ)', 50],
