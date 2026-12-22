@@ -10,6 +10,7 @@ import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import { useHistory } from 'react-router-dom';
 import Page from 'src/components/Page';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
+import useSessionState from 'src/hooks/useSessionState';
 import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
 import {
   canExportDriverInformation, canReadSensitiveDriverInformation
@@ -107,12 +108,13 @@ function DriverListView({ registry: registryId, creating }) {
 
   const [drivers, setDrivers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  // Kept for this tab so add/edit dialogs (separate routes) return to the same search and filters.
+  const [filters, setFilters] = useSessionState(`newerp.${registryId}List.filters`, INITIAL_FILTERS);
   const [isSyncing, setIsSyncing] = useState(false);
   const [datasetComplete, setDatasetComplete] = useState(false);
   // null means the default view: employee code for driver.sensitive.read holders
   // (Admin, AdminHR, AdminIT), vehicle number for everyone else. Reset returns to it.
-  const [sortChoice, setSortChoice] = useState(null);
+  const [sortChoice, setSortChoice] = useSessionState(`newerp.${registryId}List.sort`, null);
   // Company employees have no vehicles, so they always sort by employee code.
   const sortKey = sortChoice ? sortChoice.key
     : ((isEmployee || canReadSensitive) && 'employee') || 'vehicle';

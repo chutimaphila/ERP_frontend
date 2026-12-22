@@ -11,8 +11,8 @@ describe('Department Modules navigation configuration', () => {
       'SAFETY',
       'MANAGING DIRECTOR'
     ]);
-    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 5, 4, 1, 3]);
-    expect(departmentModuleItems).toHaveLength(14);
+    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 5, 5, 1, 3]);
+    expect(departmentModuleItems).toHaveLength(15);
     expect(departmentModuleItems.find(({ id }) => id === 'extra-links')).toMatchObject({
       title: 'ลิงก์รถเสริม',
       path: '/app/operation-control/extra-links',

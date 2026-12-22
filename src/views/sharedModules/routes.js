@@ -5,7 +5,8 @@ const ModulePlaceholderPage = lazy(() => import('./ModulePlaceholderPage'));
 
 const sharedModuleRoutes = sharedModuleItems
   .filter((module) => ![
-    'employee-information', 'driver-information', 'vehicle-information'
+    'employee-information', 'driver-information', 'vehicle-information',
+    'resigned-employees', 'deleted-vehicles'
   ].includes(module.id))
   .map((module) => ({
     exact: true,

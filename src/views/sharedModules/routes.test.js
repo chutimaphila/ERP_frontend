@@ -5,7 +5,8 @@ import sharedModuleRoutes from './routes';
 describe('Shared Modules placeholder routes', () => {
   it('registers one route for each new module and leaves Driver Information to its existing route', () => {
     const expectedModules = sharedModuleItems.filter(({ id }) => (
-      !['employee-information', 'driver-information', 'vehicle-information'].includes(id)
+      !['employee-information', 'driver-information', 'vehicle-information',
+        'resigned-employees', 'deleted-vehicles'].includes(id)
     ));
     const routePaths = sharedModuleRoutes.map(({ path }) => path);
 

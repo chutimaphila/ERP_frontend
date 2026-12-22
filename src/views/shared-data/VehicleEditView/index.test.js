@@ -6,7 +6,7 @@ import { MemoryRouter, Route, useLocation } from 'react-router-dom';
 import {
   fetchVehicleDetail, fetchVehicleCustomers, fetchVehicleFilters, fetchVehicleTypes, updateVehicle
 } from 'src/services/vehicleService';
-import { VehicleForm } from './index';
+import { COMPANY_OWNER, VehicleForm } from './index';
 import { fetchDrivers } from 'src/services/driverService';
 
 jest.mock('src/services/vehicleService', () => ({
@@ -46,7 +46,9 @@ jest.mock('@material-ui/core', () => {
     Card: layout('section'),
     CardContent: layout('div'),
     CardHeader: ({ title }) => ReactForMaterial.createElement('header', null, title),
+    Checkbox: ({ color, size, ...props }) => ReactForMaterial.createElement('input', { type: 'checkbox', ...props }),
     CircularProgress: () => ReactForMaterial.createElement('span', null, 'loading'),
+    FormControlLabel: ({ label, control }) => ReactForMaterial.createElement('label', null, control, label),
     Container: layout('div'),
     Dialog: layout('div'),
     DialogActions: layout('div'),
@@ -181,7 +183,7 @@ describe('VehicleEditView', () => {
       csrfToken: 'c'.repeat(64)
     });
     expect(container.querySelector('[data-testid="location"]').textContent)
-      .toBe('/app/master-data/vehicles/17');
+      .toBe('/app/master-data/vehicles');
   });
 
   it('allows AdminHR with the effective update permission', async () => {
@@ -217,6 +219,23 @@ describe('VehicleEditView', () => {
     });
   });
 
+  it('fills the company as owner when ticked and clears it when unticked', async () => {
+    await renderEditor({
+      actualUser: { role: 'Admin', permissions: ['vehicle.read', 'vehicle.update'], csrfToken: 'c'.repeat(64) },
+      profileReady: true
+    });
+    const box = () => [...container.querySelectorAll('input[type="checkbox"]')]
+      .find((input) => input.closest('label').textContent.includes('เจ้าของคือ'));
+    act(() => { Simulate.change(box(), { target: { checked: true } }); });
+    expect(container.querySelector('#OWNER_NAME').value).toBe(COMPANY_OWNER.OWNER_NAME);
+    expect(container.querySelector('#OWNER_ZIPCODE').value).toBe('20130');
+    expect(box().checked).toBe(true);
+    act(() => { Simulate.change(container.querySelector('#OWNER_TEL'), { target: { value: '111-1111' } }); });
+    expect(box().checked).toBe(false);
+    act(() => { Simulate.change(box(), { target: { checked: false } }); });
+    expect(container.querySelector('#OWNER_NAME').value).toBe('');
+  });
+
   it('keeps edits and displays an expired-session error when saving fails', async () => {
     await renderEditor({
       actualUser: { role: 'Admin', permissions: ['vehicle.read', 'vehicle.update'], csrfToken: 'c'.repeat(64) },
@@ -243,8 +262,9 @@ describe('VehicleEditView', () => {
       .find((button) => button.textContent === 'ยกเลิก');
     act(() => Simulate.click(cancel));
     expect(updateVehicle).not.toHaveBeenCalled();
+    // Opened from the list (no fromDetail state): cancel returns to the list.
     expect(container.querySelector('[data-testid="location"]').textContent)
-      .toBe('/app/master-data/vehicles/17');
+      .toBe('/app/master-data/vehicles');
   });
 
   it('shows only the current employee record of the assigned driver code', async () => {

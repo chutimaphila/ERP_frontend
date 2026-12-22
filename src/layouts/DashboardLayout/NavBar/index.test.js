@@ -130,8 +130,8 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
 
-    expect(new Set(navigationPaths)).toHaveProperty('size', 18);
-    expect(navigationPaths).toHaveLength(36);
+    expect(new Set(navigationPaths)).toHaveProperty('size', 19);
+    expect(navigationPaths).toHaveLength(38);
     [
       'MASTER DATA', 'KPI MANAGEMENT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'

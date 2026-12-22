@@ -134,4 +134,18 @@ describe('DriverWriteDialog create', () => {
     expect(combos).toBe(6);
     expect(fetchVehicleCustomers).toHaveBeenCalled();
   });
+
+  it('lists licence types by full name and stores the short form', async () => {
+    await renderCreate('driver');
+    const full = 'ใบอนุญาตเป็นผู้ขับรถทุกประเภทชนิดที่ 2';
+    const select = [...document.querySelectorAll('[aria-haspopup="listbox"]')].find((button) => {
+      act(() => { Simulate.mouseDown(button, { button: 0 }); });
+      const found = [...document.querySelectorAll('li')].some((item) => item.textContent === full);
+      if (!found) act(() => { Simulate.keyDown(document.activeElement, { key: 'Escape' }); });
+      return found;
+    });
+    act(() => { Simulate.click([...document.querySelectorAll('li')].find((item) => item.textContent === full)); });
+    expect(select.parentNode.querySelector('input').value).toBe('ท.2');
+    expect(select.textContent).toBe(full);
+  });
 });

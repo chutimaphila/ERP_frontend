@@ -17,7 +17,7 @@ describe('Vehicle Inspection routes', () => {
   it('uses the persisted workflow as the home and keeps dev-only previews separate', () => {
     const routes = loadRoutesForEnvironment('development');
 
-    expect(routes).toHaveLength(19);
+    expect(routes).toHaveLength(21);
     expect(routes[0].path).toBe('/app/vehicle-inspection');
     expect(routes[0].exact).toBe(true);
     expect(routes[0].guard).toBeDefined();
@@ -29,10 +29,12 @@ describe('Vehicle Inspection routes', () => {
       '/app/vehicle-inspection/registrations',
       '/app/vehicle-inspection/registrations/:registrationId',
       '/app/vehicle-inspection/corrections',
+      '/app/vehicle-inspection/daily-checks',
       '/app/vehicle-inspection/corrections/:inspectionId',
       '/app/notifications',
       '/app/notifications/vehicle-registrations',
       '/app/notifications/vehicle-inspection-plan',
+      '/app/notifications/vehicle-corrections',
       '/app/vehicle-inspection/history',
       '/app/vehicle-inspection/history/cycles/:cycleId/factories/:factoryId',
       '/app/vehicle-inspection/history/factories/:code/rounds/:roundId',
@@ -56,7 +58,7 @@ describe('Vehicle Inspection routes', () => {
     'registers the official and history routes, but no synthetic preview routes for NODE_ENV=%s',
     (environment) => {
       const routes = loadRoutesForEnvironment(environment);
-      expect(routes).toHaveLength(16);
+      expect(routes).toHaveLength(18);
       expect(routes[0].path).toBe('/app/vehicle-inspection');
       expect(routes.map((route) => route.path)).toEqual([
         '/app/vehicle-inspection',
@@ -65,10 +67,12 @@ describe('Vehicle Inspection routes', () => {
         '/app/vehicle-inspection/registrations',
         '/app/vehicle-inspection/registrations/:registrationId',
         '/app/vehicle-inspection/corrections',
+        '/app/vehicle-inspection/daily-checks',
         '/app/vehicle-inspection/corrections/:inspectionId',
         '/app/notifications',
         '/app/notifications/vehicle-registrations',
         '/app/notifications/vehicle-inspection-plan',
+        '/app/notifications/vehicle-corrections',
         '/app/vehicle-inspection/history',
         '/app/vehicle-inspection/history/cycles/:cycleId/factories/:factoryId',
         '/app/vehicle-inspection/history/factories/:code/rounds/:roundId',

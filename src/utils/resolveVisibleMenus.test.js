@@ -58,7 +58,7 @@ describe('resolveVisibleMenus', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
       const permissions = [
         'trip.read', 'conduct.read', 'op_access.manage', 'vehicle_inspection.read',
-        'vehicle_inspection.write', 'employee.read'
+        'vehicle_inspection.write', 'employee.read', 'archive.read'
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);
@@ -80,7 +80,7 @@ describe('resolveVisibleMenus', () => {
     };
     expect(items({ role: 'Account', permissions: [] })).toEqual(['notification-center']);
     expect(items({ role: 'Operation', permissions: ['vehicle_inspection.acknowledge'] }))
-      .toEqual(['notification-center', 'vehicle-inspection-plan-notice']);
+      .toEqual(['notification-center', 'vehicle-inspection-plan-notice', 'vehicle-correction-notice']);
     expect(items({ role: 'AdminHR', permissions: ['vehicle_inspection.registration_receive'] }))
       .toEqual(['notification-center', 'vehicle-registration-notice']);
     expect(items(null)).toEqual([]);
@@ -216,4 +216,13 @@ it('gates vehicle inspection navigation by vehicle_inspection.read, not vehicle.
     .some((section) => section.items.some((item) => item.id === 'vehicle-inspection'));
   expect(visible(['vehicle_inspection.read'])).toBe(true);
   expect(visible(['vehicle.read'])).toBe(false);
+});
+
+it('shows the daily check report to Maintenance viewers, never to OP', () => {
+  const visible = (user) => resolveVisibleMenus(allSections, user)
+    .some((section) => section.items.some((item) => item.id === 'vehicle-inspection-daily-checks'));
+  expect(visible({ role: 'Maintenance', permissions: ['vehicle_inspection.read', 'vehicle_inspection.write'] })).toBe(true);
+  expect(visible({ role: 'Operation', permissions: ['vehicle_inspection.read', 'vehicle_inspection.acknowledge'] }))
+    .toBe(false);
+  expect(visible({ role: 'Account', permissions: [] })).toBe(false);
 });

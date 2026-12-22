@@ -5,6 +5,8 @@ import BusinessOutlinedIcon from '@material-ui/icons/BusinessOutlined';
 import CreateOutlinedIcon from '@material-ui/icons/CreateOutlined';
 import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import PeopleAltOutlinedIcon from '@material-ui/icons/PeopleAltOutlined';
+import PersonAddDisabledOutlinedIcon from '@material-ui/icons/PersonAddDisabledOutlined';
+import RestoreFromTrashOutlinedIcon from '@material-ui/icons/RestoreFromTrashOutlined';
 import RateReviewOutlinedIcon from '@material-ui/icons/RateReviewOutlined';
 import TuneOutlinedIcon from '@material-ui/icons/TuneOutlined';
 
@@ -30,6 +32,18 @@ const sharedModuleSections = [
         title: 'ข้อมูลยานพาหนะ',
         path: '/app/master-data/vehicles',
         icon: AirportShuttleOutlinedIcon
+      },
+      {
+        id: 'resigned-employees',
+        title: 'พนักงานที่ลาออก',
+        path: '/app/master-data/resigned-employees',
+        icon: PersonAddDisabledOutlinedIcon
+      },
+      {
+        id: 'deleted-vehicles',
+        title: 'ยานพาหนะที่ลบแล้ว',
+        path: '/app/master-data/deleted-vehicles',
+        icon: RestoreFromTrashOutlinedIcon
       },
       {
         id: 'customer-information',

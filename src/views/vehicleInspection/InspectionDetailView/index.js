@@ -26,6 +26,7 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { deleteInspection } from 'src/services/vehicleInspectionRecordService';
 import ImageAttachments from '../ImageAttachments';
+import NoticeDelivery from './NoticeDelivery';
 import { INSPECTION_CHECKLIST_ITEMS } from '../inspectionChecklist';
 import RegistrationPlate from '../InspectionHistoryView/RegistrationPlate';
 import { loadInspectionDetail } from '../inspectionHistoryService';
@@ -95,6 +96,7 @@ function InspectionDetailView() {
   const { csrfToken, canWrite } = useInspectionSession();
   const [loadState, setLoadState] = useState('loading');
   const [record, setRecord] = useState(null);
+  const [notices, setNotices] = useState([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -103,7 +105,12 @@ function InspectionDetailView() {
     let active = true;
     setLoadState('loading');
     loadInspectionDetail(Number(inspectionId))
-      .then((detail) => { if (active) { setRecord(detail.record); setLoadState('ready'); } })
+      .then((detail) => {
+        if (!active) return;
+        setRecord(detail.record);
+        setNotices(detail.entry.notices || []);
+        setLoadState('ready');
+      })
       .catch((error) => { if (active) setLoadState(error.code === 'NOT_FOUND' ? 'missing' : 'error'); });
     return () => { active = false; };
   }, [inspectionId]);
@@ -225,6 +232,14 @@ function InspectionDetailView() {
                 </Grid>
               </CardContent>
             </Card>
+
+            <NoticeDelivery
+              key={record.inspectionId}
+              className={classes.card}
+              notices={notices}
+              canWrite={canWrite}
+              csrfToken={csrfToken}
+            />
 
             <Card className={classes.card}>
               <CardContent>

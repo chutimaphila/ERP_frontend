@@ -44,6 +44,12 @@ const vehicleInspectionRoutes = [
     component: lazy(() => import('./InspectionCorrectionsView'))
   },
   {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/vehicle-inspection/daily-checks',
+    component: lazy(() => import('./DailyCheckReportView'))
+  },
+  {
     // opens the re-check window of one vehicle (any entry id of it)
     exact: true,
     guard: VehiclePermissionGuard,
@@ -67,6 +73,12 @@ const vehicleInspectionRoutes = [
     guard: VehiclePermissionGuard,
     path: '/app/notifications/vehicle-inspection-plan',
     component: lazy(() => import('./PlanNoticeView'))
+  },
+  {
+    exact: true,
+    guard: VehiclePermissionGuard,
+    path: '/app/notifications/vehicle-corrections',
+    component: lazy(() => import('./CorrectionNoticeView'))
   },
   {
     exact: true,

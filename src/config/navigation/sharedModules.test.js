@@ -4,14 +4,14 @@ import AssignmentIndOutlinedIcon from '@material-ui/icons/AssignmentIndOutlined'
 import sharedModuleSections, { sharedModuleItems } from './sharedModules';
 
 describe('Shared Modules navigation configuration', () => {
-  it('defines the three shared sections and all nine menu items', () => {
+  it('defines the three shared sections and all eleven menu items', () => {
     expect(sharedModuleSections.map(({ title }) => title)).toEqual([
       'MASTER DATA',
       'DOCUMENT SERVICES',
       'KPI MANAGEMENT'
     ]);
-    expect(sharedModuleSections.map(({ items }) => items.length)).toEqual([4, 2, 3]);
-    expect(sharedModuleItems).toHaveLength(9);
+    expect(sharedModuleSections.map(({ items }) => items.length)).toEqual([6, 2, 3]);
+    expect(sharedModuleItems).toHaveLength(11);
   });
 
   it('keeps the existing Driver Information route and unique paths', () => {

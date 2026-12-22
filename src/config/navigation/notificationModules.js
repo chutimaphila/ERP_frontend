@@ -1,7 +1,8 @@
 import NotificationsActiveOutlinedIcon from '@material-ui/icons/NotificationsActiveOutlined';
 import NotificationsNoneOutlinedIcon from '@material-ui/icons/NotificationsNoneOutlined';
 import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
-import PlanNoticeBadge, { RegistrationNoticeBadge } from 'src/views/vehicleInspection/PlanNoticeBadge';
+import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
+import PlanNoticeBadge, { CorrectionNoticeBadge, RegistrationNoticeBadge } from 'src/views/vehicleInspection/PlanNoticeBadge';
 
 // Notification center: the overview is open to every signed-in role; each inbox is
 // permission-gated in resolveVisibleMenus.
@@ -22,6 +23,13 @@ const notificationModuleSections = [
         path: '/app/notifications/vehicle-inspection-plan',
         icon: NotificationsActiveOutlinedIcon,
         info: PlanNoticeBadge
+      },
+      {
+        id: 'vehicle-correction-notice',
+        title: 'รายการแก้ไขรถ',
+        path: '/app/notifications/vehicle-corrections',
+        icon: BuildOutlinedIcon,
+        info: CorrectionNoticeBadge
       },
       {
         id: 'vehicle-registration-notice',
