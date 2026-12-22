@@ -80,7 +80,7 @@ describe('resolveVisibleMenus', () => {
     };
     expect(items({ role: 'Account', permissions: [] })).toEqual(['notification-center']);
     expect(items({ role: 'Operation', permissions: ['vehicle_inspection.acknowledge'] }))
-      .toEqual(['notification-center', 'vehicle-inspection-plan-notice']);
+      .toEqual(['notification-center', 'vehicle-inspection-plan-notice', 'vehicle-correction-notice']);
     expect(items({ role: 'AdminHR', permissions: ['vehicle_inspection.registration_receive'] }))
       .toEqual(['notification-center', 'vehicle-registration-notice']);
     expect(items(null)).toEqual([]);

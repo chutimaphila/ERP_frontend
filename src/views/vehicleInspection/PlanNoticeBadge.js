@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
 import { Chip } from '@material-ui/core';
-import { getNotices, listRegistrations } from 'src/services/vehicleInspectionRecordService';
+import { getCorrectionNotices, getNotices, listRegistrations } from 'src/services/vehicleInspectionRecordService';
 import { waitingForApproval } from './registrationNotices';
 
 // Dispatched after an acknowledge/receive so every notification badge reloads its count.
@@ -43,6 +43,9 @@ NoticeCountBadge.propTypes = {
 NoticeCountBadge.defaultProps = { className: undefined };
 
 export const loadPlanNoticeCount = () => getNotices().then((data) => data.pendingCount);
+export const loadCorrectionNoticeCount = () => (
+  getCorrectionNotices().then((data) => data.pendingCount)
+);
 export const loadRegistrationNoticeCount = () => (
   listRegistrations(true).then((rows) => rows.length)
 );
@@ -63,6 +66,20 @@ export default function PlanNoticeBadge({ className }) {
 
 PlanNoticeBadge.propTypes = { className: PropTypes.string };
 PlanNoticeBadge.defaultProps = { className: undefined };
+
+/** Correction notices of the user's factories that nobody has acknowledged yet. */
+export function CorrectionNoticeBadge({ className }) {
+  return (
+    <NoticeCountBadge
+      className={className}
+      load={loadCorrectionNoticeCount}
+      describe={(count) => `รายการแก้ไขรถที่ยังไม่รับทราบ ${count} รายการ`}
+    />
+  );
+}
+
+CorrectionNoticeBadge.propTypes = { className: PropTypes.string };
+CorrectionNoticeBadge.defaultProps = { className: undefined };
 
 /** Accepted subcontract vehicles that AdminHR has not entered yet. */
 export function RegistrationNoticeBadge({ className }) {

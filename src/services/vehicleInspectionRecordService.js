@@ -139,6 +139,21 @@ export const getNotices = () => get('/api/vehicle-inspection/notices');
 /** {corrections, appointments} for the notification calendar (scoped by the server). */
 export const getAgenda = () => get('/api/vehicle-inspection/agenda');
 
+/** { enabled }: whether saving a result sends a notice to Driver Support. */
+export const getDriverSupportStatus = () => get('/api/vehicle-inspection/driver-support');
+
+/** Correction notices of the caller's factories (OP): { pendingCount, notices }. */
+export const getCorrectionNotices = () => get('/api/vehicle-inspection/correction-notices');
+
+export const acknowledgeCorrectionNotice = (id, csrfToken) => post(
+  '/api/vehicle-inspection/correction-notices/acknowledge', { id }, csrfToken
+);
+
+/** Sends a notice that did not reach Driver Support again: { deliveryStatus, deliveryError }. */
+export const resendCorrectionNotice = (id, csrfToken) => post(
+  '/api/vehicle-inspection/correction-notices/resend', { id }, csrfToken
+);
+
 export const acknowledgeNotice = (appointmentId, csrfToken) => post(
   '/api/vehicle-inspection/notices/acknowledge', { appointmentId }, csrfToken
 );

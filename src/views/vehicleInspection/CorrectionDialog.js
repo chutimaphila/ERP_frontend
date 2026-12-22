@@ -14,6 +14,7 @@ import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import {
   createInspection, getInspection, uploadInspectionImage
 } from 'src/services/vehicleInspectionRecordService';
+import DriverSupportNotice from './DriverSupportNotice';
 import ImageAttachments from './ImageAttachments';
 import { compressInspectionImage, getImageErrorMessage } from './imageCompression';
 import {
@@ -251,6 +252,9 @@ function CorrectionDialog({ inspectionId, onClose, onSaved }) {
                 {`ผู้ตรวจซ้ำ: ${(user && (user.fullname || user.displayName)) || '-'} · วันที่ตรวจ ${formatThaiInspectionDate(today)}`}
               </Typography>
             </Box>
+            {targets.length > 0 && (
+              <Box mt={2}><DriverSupportNotice unknownDriver passed={!anyFailing} /></Box>
+            )}
             {problems.length > 0 && (
               <Box mt={2}><Alert severity="warning" role="alert">{problems.join(' · ')}</Alert></Box>
             )}

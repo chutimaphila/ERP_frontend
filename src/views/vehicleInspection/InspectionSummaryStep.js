@@ -15,6 +15,7 @@ import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
+import DriverSupportNotice from './DriverSupportNotice';
 import ImageAttachments from './ImageAttachments';
 import { INSPECTION_CHECKLIST_ITEMS } from './inspectionChecklist';
 import {
@@ -334,6 +335,10 @@ function InspectionSummaryStep({
           />
         </CardContent>
       </Card>
+
+      {correctionRequired && !submission && (
+        <DriverSupportNotice className={classes.card} driverName={vehicle.driverName} />
+      )}
 
       {submission && (
         <Alert className={classes.card} severity="success">

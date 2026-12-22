@@ -15,7 +15,8 @@ import {
 import { acknowledgeNotice, getAgenda, listRegistrations } from 'src/services/vehicleInspectionRecordService';
 import AgendaCalendar from '../AgendaCalendar';
 import {
-  PLAN_NOTICE_CHANGED_EVENT, loadApprovalCount, loadPlanNoticeCount, loadRegistrationNoticeCount
+  PLAN_NOTICE_CHANGED_EVENT, loadApprovalCount, loadCorrectionNoticeCount, loadPlanNoticeCount,
+  loadRegistrationNoticeCount
 } from '../PlanNoticeBadge';
 import { recentlyReceived } from '../registrationNotices';
 import useInspectionSession from '../useInspectionSession';
@@ -39,6 +40,15 @@ export const NOTIFICATION_INBOXES = [
     allowed: canAcknowledgeVehicleInspection,
     load: loadPlanNoticeCount,
     unit: 'นัดที่ยังไม่รับทราบ'
+  },
+  {
+    id: 'correction',
+    title: 'รายการแก้ไขรถ',
+    description: 'รถของบริษัทที่คุณรับผิดชอบที่ตรวจไม่ผ่านหรือแก้ไขเรียบร้อยแล้ว กดรับทราบ',
+    path: '/app/notifications/vehicle-corrections',
+    allowed: canAcknowledgeVehicleInspection,
+    load: loadCorrectionNoticeCount,
+    unit: 'รายการที่ยังไม่รับทราบ'
   },
   {
     id: 'approval',
