@@ -136,8 +136,8 @@ function Invoke-RemoteReadOnly {
 }
 
 if (-not $TestConnection) {
-    $pinnedManifest = Join-Path $script:LogRoot 'candidate-blank-fields-frontend.json'
-    $pinnedHash = 'D52CE950840DB028951F4EA75F51B9A8603937558F8429AB0AED5F97E3DC0A1C'
+    $pinnedManifest = Join-Path $script:LogRoot 'candidate-blank-dates-frontend.json'
+    $pinnedHash = '71FDC276B2E314E29BB118EF6EAED4781C3AC56B4808041F710F45A931F9CFE3'
     if ($ApprovedManifestPath -and [IO.Path]::GetFullPath($ApprovedManifestPath) -ine $pinnedManifest) { throw 'Unexpected release manifest path.' }
     if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -ine $pinnedHash) { throw 'Unexpected release manifest hash.' }
     $ApprovedManifestPath = $pinnedManifest
@@ -214,8 +214,8 @@ try {
     $expectedBaselineManifest = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json'
     $expectedBaselineSha256 = '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f'
     if ($script:Config.remoteBaselineManifest -cne $expectedBaselineManifest -or $script:Config.remoteBaselineManifestSha256 -cne $expectedBaselineSha256) { throw 'Trusted remote baseline configuration differs from the pinned Production release.' }
-    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261221T071045Z.json'
-    $expectedPreviousProductionSha256 = '2950b7d4c27ce73434fc91a23365f28a563dc363545e4fe3366ddf381e27e22f'
+    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261222T033040Z.json'
+    $expectedPreviousProductionSha256 = '2d1c65d4c711ba5918ee00d03d1f7e28b2ee1b191505defd08286b1487fa00ef'
     if ($script:Config.previousProductionManifest -cne $expectedPreviousProductionManifest -or $script:Config.previousProductionManifestSha256 -cne $expectedPreviousProductionSha256) { throw 'Previous approved Production manifest differs from the pinned release.' }
     $baselinePath = [IO.Path]::GetFullPath((Join-Path $script:Root $script:Config.remoteBaselineManifest))
     $baselinePrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
