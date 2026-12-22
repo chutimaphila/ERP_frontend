@@ -4,7 +4,8 @@ import React, {
 import PropTypes from 'prop-types';
 import { useHistory, useParams } from 'react-router-dom';
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, Grid, Popper, TextField, Typography, makeStyles
+  Box, Button, Checkbox, Dialog, DialogActions, DialogContent, FormControlLabel, Grid, Popper, TextField,
+  Typography, makeStyles
 } from '@material-ui/core';
 import { Alert, Autocomplete } from '@material-ui/lab';
 import DirectionsCarOutlinedIcon from '@material-ui/icons/DirectionsCarOutlined';
@@ -83,6 +84,17 @@ const SECTIONS = [
   { title: 'คนขับประจำรถ', icon: PersonOutlineOutlinedIcon, fields: [] },
   { title: 'เจ้าของรถ', icon: PersonOutlineOutlinedIcon, fields: ['OWNER_NAME', 'OWNER_TEL', 'OWNER_ADDRESS', 'OWNER_DISTRICTS', 'OWNER_AMPHURES', 'OWNER_PROVINCES', 'OWNER_ZIPCODE'] }
 ];
+
+// Filled in when the vehicle belongs to the company itself.
+export const COMPANY_OWNER = {
+  OWNER_NAME: 'บริษัท กุ้งพัฒนา ทรานสปอร์ต จำกัด',
+  OWNER_TEL: '038-391979',
+  OWNER_ADDRESS: '254 ถนนบางแสนล่าง',
+  OWNER_DISTRICTS: 'แสนสุข',
+  OWNER_AMPHURES: 'เมือง',
+  OWNER_PROVINCES: 'ชลบุรี',
+  OWNER_ZIPCODE: '20130'
+};
 
 // Steps follow the paperwork order: registration, insurance, tax, then people.
 const STEPS = [
@@ -500,6 +512,28 @@ export function VehicleForm({ creating = false }) {
           <Box display="flex" alignItems="center" mb={1.5}>
             <Icon color="action" fontSize="small" />
             <Box ml={1}><Typography variant="subtitle1">{section.title}</Typography></Box>
+            {section.title === 'เจ้าของรถ' && (
+              <Box ml={3}>
+                <FormControlLabel
+                  label={`เจ้าของคือ ${COMPANY_OWNER.OWNER_NAME}`}
+                  control={(
+                    <Checkbox
+                      color="primary"
+                      size="small"
+                      disabled={saving}
+                      // Derived from the fields, so editing any of them unticks it.
+                      checked={Object.keys(COMPANY_OWNER).every((key) => values[key] === COMPANY_OWNER[key])}
+                      onChange={(event) => setValues((current) => ({
+                        ...current,
+                        ...(event.target.checked
+                          ? COMPANY_OWNER
+                          : Object.fromEntries(Object.keys(COMPANY_OWNER).map((key) => [key, ''])))
+                      }))}
+                    />
+                  )}
+                />
+              </Box>
+            )}
           </Box>
         )}
         <Grid container spacing={3}>

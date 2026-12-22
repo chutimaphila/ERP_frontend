@@ -62,6 +62,12 @@ const positions = ['Driver', 'Driver Subcontract', 'Driver Addon', 'Driver Stand
 const DRIVER_EMPLOYEE_TYPES = ['KPN', 'SUB'];
 // EnglishTitlename is varchar(5).
 const ENGLISH_TITLES = ['Mr.', 'Mrs.', 'Miss', 'Ms.'];
+// [stored short value, full name shown in the dropdown].
+export const LICENSE_TYPES = [
+  ['รถยนต์ส่วนบุคคล', 'ใบอนุญาตขับรถยนต์ส่วนบุคคล'],
+  ['รถยนต์ส่วนบุคคลตลอดชีพ', 'ใบอนุญาตขับรถยนต์ส่วนบุคคลตลอดชีพ'],
+  ...[1, 2, 3, 4, 5].map((n) => [`ท.${n}`, `ใบอนุญาตเป็นผู้ขับรถทุกประเภทชนิดที่ ${n}`])
+];
 // Picked from existing values or typed as new ones.
 const FREE_CHOICE_FIELDS = ['DEPT', 'POSIT', 'TITLE_NAME', 'BANK_NAME'];
 const ADDRESS_FIELDS = ['PROVINCES', 'AMPHURES', 'DISTRICTS'];
@@ -253,6 +259,11 @@ export default function DriverWriteDialog({
       const known = !current || ENGLISH_TITLES.includes(current);
       return ['', ...(known ? ENGLISH_TITLES : [current, ...ENGLISH_TITLES])]; // '' clears the optional title
     }
+    if (name === 'DRIVER_LC_TYPE') {
+      const current = valueOf(name);
+      const known = !current || LICENSE_TYPES.some(([value]) => value === current);
+      return known ? LICENSE_TYPES : [[current, current], ...LICENSE_TYPES];
+    }
     return null;
   };
   const renderText = (name, label, length) => (
@@ -273,9 +284,10 @@ export default function DriverWriteDialog({
         ? event.target.value.replace(/[^0-9A-Za-z]/g, '')
         : event.target.value)}
     >
-      {(selectChoices(name) || []).map((choice) => (
-        <MenuItem key={choice || 'none'} value={choice}>{choice || 'ไม่ระบุ'}</MenuItem>
-      ))}
+      {(selectChoices(name) || []).map((choice) => {
+        const [value, text] = Array.isArray(choice) ? choice : [choice, choice || 'ไม่ระบุ'];
+        return <MenuItem key={value || 'none'} value={value}>{text}</MenuItem>;
+      })}
     </TextField>
   );
   const renderField = ([name, label, length]) => (
