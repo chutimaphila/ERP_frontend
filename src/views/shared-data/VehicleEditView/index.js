@@ -396,7 +396,7 @@ export function VehicleForm({ creating = false }) {
       });
       setSaving(false);
       notify({ success: true, message: 'บันทึกการแก้ไขข้อมูลยานพาหนะเรียบร้อยแล้ว' });
-      history.replace(`/app/master-data/vehicles/${vehicle.ID}`);
+      history.replace('/app/master-data/vehicles');
     } catch (requestError) {
       const message = describeSaveError(requestError, {
         403: 'บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลยานพาหนะ',

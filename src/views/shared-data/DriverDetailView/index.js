@@ -782,7 +782,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
             driver={driver}
             refreshPermissions={refreshPermissions}
             onClose={() => history.replace(detailPath)}
-            onSaved={() => history.replace(detailPath)}
+            onSaved={() => history.replace(config.basePath)}
             profileImageUrl={imageState.code === code ? imageState.url : ''}
             profileAction={(
               <DocumentUploadButton

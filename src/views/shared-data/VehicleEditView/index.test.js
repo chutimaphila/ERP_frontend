@@ -181,7 +181,7 @@ describe('VehicleEditView', () => {
       csrfToken: 'c'.repeat(64)
     });
     expect(container.querySelector('[data-testid="location"]').textContent)
-      .toBe('/app/master-data/vehicles/17');
+      .toBe('/app/master-data/vehicles');
   });
 
   it('allows AdminHR with the effective update permission', async () => {
