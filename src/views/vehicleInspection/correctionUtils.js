@@ -72,7 +72,7 @@ export function buildCorrectionBody({
       ? {
         itemNo: item.itemNo,
         result: 'FAIL',
-        problemType: target.problemType || 'แก้ไขยังไม่ผ่าน',
+        problemType: target.problemType || null,
         description: note.trim() || target.description || 'แก้ไขยังไม่ผ่าน'
       }
       : { itemNo: item.itemNo, result: 'PASS', description: note.trim() || null };

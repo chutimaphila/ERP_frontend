@@ -69,20 +69,40 @@ describe('checklist item interactions', () => {
         container
       );
     });
-    expect(container.textContent).toContain('ประเภทปัญหา');
-    expect(container.textContent).toContain('รายละเอียดปัญหา');
+    expect(container.textContent).not.toContain('ประเภทปัญหา');
+    expect(container.textContent).toContain('หมายเหตุ');
+  });
+
+  it('offers an optional note on PASS only for pass-remark items', () => {
+    renderItem({ ...emptyAnswer, result: 'PASS' });
+    expect(container.querySelector('textarea')).toBeNull();
+    ReactDOM.unmountComponentAtNode(container);
+    act(() => {
+      ReactDOM.render(
+        <ChecklistItem
+          item={{ ...item, passRemark: true }}
+          answer={{ ...emptyAnswer, result: 'PASS' }}
+          showValidationErrors={false}
+          onSetResult={jest.fn()}
+          onUpdateFailure={jest.fn()}
+          processing={false}
+        />,
+        container
+      );
+    });
+    expect(container.textContent).toContain('หมายเหตุ (ไม่บังคับ)');
   });
 
   it('confirms clearing existing failed details before changing to PASS', () => {
     const onSetResult = renderItem({
-      ...emptyAnswer, result: 'FAIL', problemType: 'Synthetic defect', description: 'Synthetic detail'
+      ...emptyAnswer, result: 'FAIL', description: 'Synthetic detail'
     });
     act(() => Simulate.click(Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'ผ่าน')));
     expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
     expect(onSetResult).not.toHaveBeenCalled();
     act(() => Simulate.click(Array.from(document.body.querySelectorAll('button'))
-      .find((button) => button.textContent === 'เปลี่ยนเป็นผ่านและล้างข้อมูลปัญหา')));
+      .find((button) => button.textContent === 'เปลี่ยนเป็นผ่านและล้างข้อมูล')));
     expect(onSetResult).toHaveBeenCalledWith(1, 'PASS', true);
   });
 

@@ -1,5 +1,7 @@
 /* global describe, expect, it */
-import { checklistError, toChecklistResults, toItemsBody } from '.';
+import {
+  checklistError, toChecklistResults, toCustomerOption, toItemsBody
+} from '.';
 import { registrationStage } from '../RegistrationsView';
 
 const allItems = (failures = {}) => Array.from({ length: 32 }, (_, index) => {
@@ -19,17 +21,30 @@ describe('registration checklist helpers', () => {
     expect(checklistError(results)).toBeNull();
     const body = toItemsBody(results);
     expect(body).toHaveLength(32);
-    expect(body[4]).toEqual({
-      itemNo: 5, result: 'FAIL', problemType: 'ชำรุด', description: 'ยางสึก'
-    });
+    expect(body[4]).toEqual({ itemNo: 5, result: 'FAIL', description: 'ยางสึก' });
     expect(body[0]).toEqual({ itemNo: 1, result: 'PASS' });
+  });
+
+  it('keeps a pass remark and needs only a note on FAIL (no problem type)', () => {
+    const results = toChecklistResults(allItems({ 5: 'ยางสึก' }));
+    results[14] = { ...results[14], description: ' ดอกยางเหลือน้อย ' };
+    results[5] = { ...results[5], problemType: '' };
+    expect(checklistError(results)).toBeNull();
+    expect(toItemsBody(results)[13]).toEqual({ itemNo: 14, result: 'PASS', description: 'ดอกยางเหลือน้อย' });
+  });
+
+  it('labels factories "short · full" without repeating a same name', () => {
+    expect(toCustomerOption({ CODE: 'C1', SHORT_NAME: 'ABC', FULL_NAME: 'ABC Co., Ltd.' }))
+      .toEqual({ code: 'C1', name: 'ABC · ABC Co., Ltd.' });
+    expect(toCustomerOption({ CODE: 'C2', SHORT_NAME: 'Same', FULL_NAME: 'Same' }).name).toBe('Same');
+    expect(toCustomerOption({ CODE: 'C3', SHORT_NAME: null, FULL_NAME: null }).name).toBe('C3');
   });
 
   it('reports unanswered items and FAIL items without details', () => {
     const results = toChecklistResults(allItems().slice(0, 30));
     expect(checklistError(results)).toBe('ยังตรวจไม่ครบ เหลือ 2 ข้อ');
     const failed = toChecklistResults(allItems({ 7: ' ' }));
-    expect(checklistError(failed)).toBe('ข้อ 7: ระบุประเภทและรายละเอียดปัญหา');
+    expect(checklistError(failed)).toBe('ข้อ 7: ระบุหมายเหตุของข้อที่ไม่ผ่าน');
   });
 
   it('labels the stage: fix, Supervisor, HR, done or rejected', () => {

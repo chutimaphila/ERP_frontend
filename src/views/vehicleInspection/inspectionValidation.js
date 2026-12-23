@@ -27,8 +27,7 @@ export function getChecklistGroupProgress(group, results = {}) {
   }).length;
   const hasIncompleteFailure = group.items.some((item) => {
     const answer = results[item.id];
-    return answer && answer.result === 'FAIL'
-      && (!isMeaningfulText(answer.problemType) || !isMeaningfulText(answer.description));
+    return answer && answer.result === 'FAIL' && !isMeaningfulText(answer.description);
   });
   return {
     total: group.items.length,
@@ -57,8 +56,7 @@ export function validateChecklistProgress({
     const answer = results[item.id];
     if (!answer || !resultValues.includes(answer.result)) {
       incompleteItemIds.push(item.id);
-    } else if (answer.result === 'FAIL'
-      && (!isMeaningfulText(answer.problemType) || !isMeaningfulText(answer.description))) {
+    } else if (answer.result === 'FAIL' && !isMeaningfulText(answer.description)) {
       incompleteItemIds.push(item.id);
     }
   });
@@ -114,9 +112,8 @@ export function validateFinalSubmission(data = {}) {
       errors.push(`กรุณาระบุผลตรวจข้อ ${item.id}`);
       return;
     }
-    if (answer.result === 'FAIL'
-      && (!isMeaningfulText(answer.problemType) || !isMeaningfulText(answer.description))) {
-      errors.push(`กรุณาระบุประเภทและรายละเอียดปัญหาของข้อ ${item.id}`);
+    if (answer.result === 'FAIL' && !isMeaningfulText(answer.description)) {
+      errors.push(`กรุณาระบุหมายเหตุของข้อ ${item.id}`);
     }
   });
 
@@ -159,7 +156,7 @@ export function describeChecklistGaps(validation, results = {}) {
     gaps.push(`ยังไม่ได้เลือกผลตรวจ ${unanswered.length} ข้อ: ข้อ ${unanswered.join(', ')}`);
   }
   if (missingDetail.length) {
-    gaps.push(`ข้อที่ไม่ผ่านยังไม่ได้เลือกประเภทปัญหาหรือกรอกรายละเอียด: ข้อ ${missingDetail.join(', ')}`);
+    gaps.push(`ข้อที่ไม่ผ่านยังไม่ได้กรอกหมายเหตุ: ข้อ ${missingDetail.join(', ')}`);
   }
   if (validation.incompleteAdditionIds.length) {
     gaps.push(`Addition ยังกรอกชื่อหรือรายละเอียดไม่ครบ ${validation.incompleteAdditionIds.length} รายการ`);

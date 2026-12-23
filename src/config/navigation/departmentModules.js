@@ -93,7 +93,7 @@ const departmentModuleSections = [
       },
       {
         id: 'vehicle-inspection-registrations',
-        title: 'ลงทะเบียนรถร่วมใหม่',
+        title: 'ลงทะเบียนรถเข้าใหม่',
         path: '/app/vehicle-inspection/registrations',
         icon: LocalShippingOutlinedIcon
       }

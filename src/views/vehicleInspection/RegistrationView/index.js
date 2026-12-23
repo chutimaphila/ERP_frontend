@@ -5,7 +5,7 @@ import {
   Dialog, DialogActions, DialogContent, DialogTitle,
   MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
-import { Alert } from '@material-ui/lab';
+import { Alert, Autocomplete } from '@material-ui/lab';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
 import Page from 'src/components/Page';
@@ -13,6 +13,7 @@ import SectionHeader from 'src/components/SectionHeader';
 import {
   decideRegistration, deleteRegistration, getRegistration, receiveRegistration, saveRegistration
 } from 'src/services/vehicleInspectionRecordService';
+import { fetchVehicleCustomers } from 'src/services/vehicleService';
 import { ChecklistGroup } from '../ChecklistItem';
 import {
   INSPECTION_CHECKLIST_GROUPS, INSPECTION_CHECKLIST_ITEMS, createEmptyChecklistResults
@@ -37,9 +38,20 @@ const emptyFields = () => ({
   province: '',
   driverName: '',
   formType: 'VAN',
+  mileage: '',
+  customer: null,
   inspectionDate: getBangkokDateString(),
   remarks: ''
 });
+
+/** Factory master row -> { code, name } with the "short · full" label used across the app. */
+export const toCustomerOption = (row) => ({
+  code: row.CODE,
+  name: [row.SHORT_NAME || row.CODE, row.FULL_NAME]
+    .filter((name, index, all) => name && all.indexOf(name) === index).join(' · ')
+});
+
+const validMileage = (value) => /^[0-9]{1,7}$/.test(String(value).trim());
 
 /** API items -> checklist answers (no photos for registrations). */
 export function toChecklistResults(items) {
@@ -55,22 +67,20 @@ export function toChecklistResults(items) {
   return results;
 }
 
-/** null when every item is answered and each FAIL has a problem type and description. */
+/** null when every item is answered and each FAIL has a note. */
 export function checklistError(results) {
   const missing = INSPECTION_CHECKLIST_ITEMS.filter((item) => !results[item.id].result);
   if (missing.length > 0) return `ยังตรวจไม่ครบ เหลือ ${missing.length} ข้อ`;
   const incomplete = INSPECTION_CHECKLIST_ITEMS.find((item) => results[item.id].result === 'FAIL'
-    && (!isMeaningfulText(results[item.id].problemType)
-      || !isMeaningfulText(results[item.id].description)));
-  return incomplete ? `ข้อ ${incomplete.id}: ระบุประเภทและรายละเอียดปัญหา` : null;
+    && !isMeaningfulText(results[item.id].description));
+  return incomplete ? `ข้อ ${incomplete.id}: ระบุหมายเหตุของข้อที่ไม่ผ่าน` : null;
 }
 
 export const toItemsBody = (results) => INSPECTION_CHECKLIST_ITEMS.map((item) => {
   const answer = results[item.id];
-  return answer.result === 'FAIL'
-    ? {
-      itemNo: item.id, result: 'FAIL', problemType: answer.problemType.trim(), description: answer.description.trim()
-    }
+  const note = answer.description.trim();
+  return answer.result === 'FAIL' || note
+    ? { itemNo: item.id, result: answer.result, description: note }
     : { itemNo: item.id, result: 'PASS' };
 });
 
@@ -78,7 +88,7 @@ export const toItemsBody = (results) => INSPECTION_CHECKLIST_ITEMS.map((item) =>
 // (same rule as the inspection workflow draft).
 let newRegistrationDraft = null;
 
-/** /registrations/new and /registrations/:id: new subcontract vehicle check and decision. */
+/** /registrations/new and /registrations/:id: a new vehicle's check before it is taken on. */
 function RegistrationView() {
   const classes = useStyles();
   const page = usePageStyles();
@@ -101,6 +111,14 @@ function RegistrationView() {
   const [actionError, setActionError] = useState('');
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [customers, setCustomers] = useState([]);
+  const [customerError, setCustomerError] = useState('');
+
+  useEffect(() => {
+    fetchVehicleCustomers()
+      .then((rows) => setCustomers(rows.map(toCustomerOption)))
+      .catch(() => setCustomerError('โหลดรายชื่อบริษัทไม่สำเร็จ รีเฟรชหน้าเพื่อลองใหม่'));
+  }, []);
 
   useEffect(() => {
     if (isNew) return;
@@ -112,6 +130,10 @@ function RegistrationView() {
           province: loaded.province || '',
           driverName: loaded.driverName,
           formType: loaded.formType,
+          mileage: loaded.mileage === null || loaded.mileage === undefined ? '' : String(loaded.mileage),
+          customer: loaded.customerCode
+            ? { code: loaded.customerCode, name: loaded.customerName || loaded.customerCode }
+            : null,
           inspectionDate: loaded.inspectionDate,
           remarks: loaded.remarks || ''
         });
@@ -137,7 +159,7 @@ function RegistrationView() {
       after();
     } catch (error) {
       if (error.code === 'CONFLICT') {
-        setActionError('รายการนี้ถูกพิจารณาไปแล้ว หรือยังตรวจไม่ผ่านครบ 32 ข้อ รีเฟรชหน้าเพื่อดูสถานะล่าสุด');
+        setActionError('รายการนี้ถูกพิจารณาไปแล้ว รีเฟรชหน้าเพื่อดูสถานะล่าสุด');
       } else if (error.status === 403) setActionError('บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้');
       else setActionError('บันทึกไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่');
       setConfirm(null);
@@ -149,9 +171,10 @@ function RegistrationView() {
   const save = (event) => {
     event.preventDefault();
     const problem = checklistError(results);
-    if (problem || !fields.registrationPlate.trim() || !fields.driverName.trim()) {
+    if (problem || !fields.registrationPlate.trim() || !fields.driverName.trim()
+      || !validMileage(fields.mileage) || !fields.customer) {
       setShowErrors(true);
-      setActionError(problem || 'กรอกทะเบียนรถและชื่อพนักงานขับรถ');
+      setActionError(problem || 'กรอกทะเบียนรถ ชื่อพนักงานขับรถ เลขไมล์ และบริษัทที่จะวิ่งงาน');
       return;
     }
     const body = {
@@ -160,6 +183,9 @@ function RegistrationView() {
       province: fields.province.trim() || null,
       driverName: fields.driverName.trim(),
       formType: fields.formType,
+      mileage: Number(fields.mileage.trim()),
+      customerCode: fields.customer.code,
+      customerName: fields.customer.name,
       inspectionDate: fields.inspectionDate,
       remarks: fields.remarks.trim() || null,
       items: toItemsBody(results)
@@ -177,7 +203,9 @@ function RegistrationView() {
     receive: () => run(() => receiveRegistration(record.id, csrfToken), backToList)
   };
   const confirmTexts = {
-    accepted: 'ยืนยันรับรถคันนี้? ระบบจะส่งให้ AdminHR บันทึกรถเข้าระบบ และจะแก้ไขรายการนี้ไม่ได้อีก',
+    accepted: record && record.result !== 'PASSED'
+      ? 'รถคันนี้ยังมีข้อที่ไม่ผ่าน ยืนยันส่งให้ AdminHR บันทึกรถเข้าระบบเลย? จะแก้ไขรายการนี้ไม่ได้อีก'
+      : 'ยืนยันรับรถคันนี้? ระบบจะส่งให้ AdminHR บันทึกรถเข้าระบบ และจะแก้ไขรายการนี้ไม่ได้อีก',
     rejected: 'ไม่รับรถคันนี้? จะแก้ไขรายการนี้ไม่ได้อีก',
     delete: 'ลบรายการตรวจนี้?',
     receive: 'ยืนยันว่าบันทึกรถคันนี้เข้าระบบข้อมูลรถแล้ว?'
@@ -203,7 +231,7 @@ function RegistrationView() {
 
   if (!isNew && !record) {
     return (
-      <Page title="ลงทะเบียนรถร่วมใหม่">
+      <Page title="ลงทะเบียนรถเข้าใหม่">
         <Box p={3} display="flex" justifyContent="center">
           {loadError ? <Alert severity="error">{loadError}</Alert> : <CircularProgress aria-label="กำลังโหลด" />}
         </Box>
@@ -212,12 +240,12 @@ function RegistrationView() {
   }
 
   return (
-    <Page className={page.root} title="ลงทะเบียนรถร่วมใหม่">
+    <Page className={page.root} title="ลงทะเบียนรถเข้าใหม่">
       <Container maxWidth="md" disableGutters>
         <SectionHeader
           className={classes.header}
-          eyebrow="VEHICLE INSPECTION / NEW SUBCONTRACT"
-          title={isNew ? 'ลงทะเบียนรถร่วมใหม่' : `รถร่วม ${record.registrationPlate}`}
+          eyebrow="VEHICLE INSPECTION / NEW VEHICLE"
+          title={isNew ? 'ตรวจสภาพรถก่อนรับเข้าใช้งาน' : `รถเข้าใหม่ ${record.registrationPlate}`}
           description={record ? `${registrationStage(record)} · ผลตรวจ ${RESULT_LABELS[record.result]}` : 'กรอกข้อมูลรถและเช็คลิสต์ 32 ข้อ'}
           icon={<LocalShippingOutlinedIcon />}
           actions={(
@@ -236,11 +264,19 @@ function RegistrationView() {
             ระบบบันทึกแบบร่างอัตโนมัติ โดยจะหายไปเมื่อรีเฟรชหน้าจอ
           </Typography>
         )}
-        {pending && !canApprove && record.result === 'PASSED' && (
-          <Box mb={2}><Alert severity="info">ตรวจผ่านครบแล้ว รอหัวหน้า (Supervisor ขึ้นไป) ยืนยันก่อนส่งให้ AdminHR</Alert></Box>
+        {pending && !canApprove && (
+          <Box mb={2}><Alert severity="info">รอหัวหน้า (Supervisor ขึ้นไป) ยืนยันก่อนส่งให้ AdminHR</Alert></Box>
         )}
         {pending && record.result !== 'PASSED' && (
-          <Box mb={2}><Alert severity="warning">ยังไม่ผ่านบางข้อ แก้ไขรถแล้วบันทึกผลตรวจใหม่ จึงจะส่งให้หัวหน้ายืนยันได้</Alert></Box>
+          <Box mb={2}>
+            <Alert severity="warning">
+              ยังมีข้อที่ไม่ผ่าน หัวหน้ายืนยันส่งให้ AdminHR ได้เลย
+              หรือแก้ไขรถแล้วบันทึกผลตรวจใหม่ก่อนก็ได้
+            </Alert>
+          </Box>
+        )}
+        {record && record.decision === 'accepted' && record.result !== 'PASSED' && (
+          <Box mb={2}><Alert severity="warning">รถคันนี้ถูกส่งให้ AdminHR ทั้งที่ยังมีข้อที่ไม่ผ่าน ดูรายการด้านล่าง</Alert></Box>
         )}
         {actionError && !confirm && <Box mb={2}><Alert severity="error" role="alert">{actionError}</Alert></Box>}
         <form onSubmit={save}>
@@ -274,6 +310,37 @@ function RegistrationView() {
               </TextField>
               <TextField
                 className={classes.field}
+                label="เลขไมล์ (กม.)"
+                value={fields.mileage}
+                onChange={setField('mileage')}
+                inputProps={{ inputMode: 'numeric', maxLength: 7 }}
+                error={showErrors && !validMileage(fields.mileage)}
+                helperText={showErrors && !validMileage(fields.mileage) ? 'กรอกเลขไมล์เป็นตัวเลข' : ''}
+                disabled={!editable}
+                fullWidth
+                required
+              />
+              <Autocomplete
+                className={classes.field}
+                options={customers}
+                value={fields.customer}
+                onChange={(event, value) => setFields({ ...fields, customer: value })}
+                getOptionLabel={(option) => option.name}
+                getOptionSelected={(option, value) => option.code === value.code}
+                noOptionsText="ไม่พบบริษัท"
+                disabled={!editable}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="บริษัทที่จะวิ่งงาน"
+                    required
+                    error={Boolean(customerError) || (showErrors && !fields.customer)}
+                    helperText={customerError || (showErrors && !fields.customer ? 'เลือกบริษัทที่จะวิ่งงาน' : '')}
+                  />
+                )}
+              />
+              <TextField
+                className={classes.field}
                 label="วันที่ตรวจ"
                 type="date"
                 value={fields.inspectionDate}
@@ -293,11 +360,23 @@ function RegistrationView() {
                 <Typography variant="h6" gutterBottom>ข้อที่ไม่ผ่าน</Typography>
                 {INSPECTION_CHECKLIST_ITEMS.filter((item) => results[item.id].result === 'FAIL').map((item) => (
                   <Typography key={item.id} variant="body2">
-                    {`${item.id}. ${item.label}: ${results[item.id].problemType} · ${results[item.id].description}`}
+                    {`${item.id}. ${item.label}: ${results[item.id].description}`}
                   </Typography>
                 ))}
                 {INSPECTION_CHECKLIST_ITEMS.every((item) => results[item.id].result !== 'FAIL') && (
                   <Typography color="textSecondary">ผ่านทุกข้อ</Typography>
+                )}
+                {INSPECTION_CHECKLIST_ITEMS.some((item) => results[item.id].result === 'PASS' && results[item.id].description) && (
+                  <Box mt={2}>
+                    <Typography variant="subtitle2" gutterBottom>หมายเหตุข้อที่ผ่าน</Typography>
+                    {INSPECTION_CHECKLIST_ITEMS
+                      .filter((item) => results[item.id].result === 'PASS' && results[item.id].description)
+                      .map((item) => (
+                        <Typography key={item.id} variant="body2">
+                          {`${item.id}. ${item.label}: ${results[item.id].description}`}
+                        </Typography>
+                      ))}
+                  </Box>
                 )}
               </CardContent>
             </Card>
@@ -330,7 +409,7 @@ function RegistrationView() {
                 <Button
                   variant="contained"
                   color="primary"
-                  disabled={busy || record.result !== 'PASSED'}
+                  disabled={busy}
                   onClick={() => setConfirm('accepted')}
                 >
                   ยืนยัน (ส่ง AdminHR)

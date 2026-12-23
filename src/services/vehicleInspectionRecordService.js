@@ -202,10 +202,10 @@ export function toInspectionBody(snapshot) {
     inspectionDate: snapshot.startDate,
     items: Object.keys(results).map((id) => {
       const answer = results[id];
-      return answer.result === 'FAIL'
-        ? {
-          itemNo: Number(id), result: 'FAIL', problemType: answer.problemType, description: answer.description
-        }
+      const note = (answer.description || '').trim();
+      // FAIL needs its note; PASS sends one only when given (pass remark or re-check note)
+      return answer.result === 'FAIL' || note
+        ? { itemNo: Number(id), result: answer.result, description: note }
         : { itemNo: Number(id), result: answer.result };
     }),
     additions: (snapshot.additions || []).map((addition) => ({

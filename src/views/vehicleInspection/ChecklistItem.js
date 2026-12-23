@@ -8,7 +8,6 @@ import {
   Dialog, DialogActions, DialogContent, DialogTitle, Divider, TextField,
   Typography, makeStyles
 } from '@material-ui/core';
-import Autocomplete from '@material-ui/lab/Autocomplete';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import ExpandLessIcon from '@material-ui/icons/ExpandLess';
 import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
@@ -24,10 +23,6 @@ import WarningOutlinedIcon from '@material-ui/icons/WarningOutlined';
 import GpsFixedOutlinedIcon from '@material-ui/icons/GpsFixedOutlined';
 import ImageAttachments from './ImageAttachments';
 import { getChecklistGroupProgress, isMeaningfulText } from './inspectionValidation';
-
-const problemTypeSuggestions = [
-  'ชำรุด', 'เสื่อมสภาพ', 'ไม่สามารถใช้งานได้', 'อุปกรณ์ไม่ครบ', 'ไม่ตรงตามมาตรฐาน', 'อื่น ๆ'
-];
 
 const checklistGroupIcons = {
   'engine-transmission': SettingsOutlinedIcon,
@@ -136,9 +131,9 @@ function ChecklistItem({
 }) {
   const classes = useStyles();
   const [confirmPass, setConfirmPass] = useState(false);
-  const hasDefectData = Boolean(isMeaningfulText(answer.problemType)
-    || isMeaningfulText(answer.description) || answer.attachments.length);
+  const hasDefectData = Boolean(isMeaningfulText(answer.description) || answer.attachments.length);
   const setPass = () => {
+    if (answer.result === 'PASS') return; // a second tap must not wipe the pass remark
     if (answer.result === 'FAIL' && hasDefectData) setConfirmPass(true);
     else onSetResult(item.id, 'PASS', true);
   };
@@ -179,28 +174,6 @@ function ChecklistItem({
       {answer.result === 'FAIL' && (
         <Box className={classes.defectForm}>
           <Typography variant="subtitle2" gutterBottom>รายละเอียดข้อที่ไม่ผ่าน</Typography>
-          <Autocomplete
-            freeSolo
-            options={problemTypeSuggestions}
-            value={answer.problemType}
-            onChange={(event, value) => onUpdateFailure(item.id, { problemType: value || '' })}
-            onInputChange={(event, value, reason) => {
-              if (reason === 'input' || reason === 'clear') onUpdateFailure(item.id, { problemType: value });
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                fullWidth
-                size="small"
-                variant="outlined"
-                label="ประเภทปัญหา"
-                margin="dense"
-                error={showValidationErrors && !isMeaningfulText(answer.problemType)}
-                helperText={showValidationErrors && !isMeaningfulText(answer.problemType)
-                  ? 'กรุณาระบุประเภทปัญหา' : 'เลือกจากรายการหรือพิมพ์ประเภทปัญหา'}
-              />
-            )}
-          />
           <TextField
             fullWidth
             multiline
@@ -208,12 +181,12 @@ function ChecklistItem({
             size="small"
             variant="outlined"
             margin="dense"
-            label="รายละเอียดปัญหา"
+            label="หมายเหตุ"
             value={answer.description}
             onChange={(event) => onUpdateFailure(item.id, { description: event.target.value })}
             error={showValidationErrors && !isMeaningfulText(answer.description)}
             helperText={showValidationErrors && !isMeaningfulText(answer.description)
-              ? 'กรุณาระบุรายละเอียดปัญหา' : ''}
+              ? 'กรุณาระบุหมายเหตุของข้อที่ไม่ผ่าน' : ''}
           />
           {onAddAttachments && (
             <Box mt={1.5}>
@@ -228,18 +201,31 @@ function ChecklistItem({
           )}
         </Box>
       )}
+      {answer.result === 'PASS' && item.passRemark && (
+        <TextField
+          fullWidth
+          multiline
+          size="small"
+          variant="outlined"
+          margin="dense"
+          label="หมายเหตุ (ไม่บังคับ)"
+          value={answer.description}
+          onChange={(event) => onUpdateFailure(item.id, { description: event.target.value })}
+          inputProps={{ maxLength: 2000 }}
+        />
+      )}
       <Dialog open={confirmPass} onClose={() => setConfirmPass(false)}>
         <DialogTitle>เปลี่ยนผลตรวจเป็นผ่าน?</DialogTitle>
         <DialogContent>
           <Typography color="textSecondary">
-            รายละเอียดปัญหาและรูปภาพของข้อนี้จะถูกล้าง เพื่อไม่ให้ข้อมูลข้อบกพร่อง
+            หมายเหตุและรูปภาพของข้อนี้จะถูกล้าง เพื่อไม่ให้ข้อมูลข้อบกพร่อง
             ที่ซ่อนอยู่ถูกส่งในผลตรวจ
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmPass(false)}>ยกเลิก</Button>
           <Button color="primary" onClick={() => { onSetResult(item.id, 'PASS', true); setConfirmPass(false); }}>
-            เปลี่ยนเป็นผ่านและล้างข้อมูลปัญหา
+            เปลี่ยนเป็นผ่านและล้างข้อมูล
           </Button>
         </DialogActions>
       </Dialog>

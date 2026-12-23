@@ -47,7 +47,7 @@ export const registrationStage = (registration) => (
   REGISTRATION_TABS.find((tab) => tab.value === registrationTab(registration)).label
 );
 
-/** "ลงทะเบียนรถร่วมใหม่": subcontract vehicles checked before they are taken on, by stage. */
+/** "ลงทะเบียนรถเข้าใหม่": vehicles checked before they are taken on, by stage. */
 function RegistrationsView() {
   const classes = useStyles();
   const page = usePageStyles();
@@ -67,12 +67,12 @@ function RegistrationsView() {
   const count = (value) => (rows || []).filter((row) => registrationTab(row) === value).length;
 
   return (
-    <Page className={page.root} title="ลงทะเบียนรถร่วมใหม่">
+    <Page className={page.root} title="ลงทะเบียนรถเข้าใหม่">
       <Container maxWidth="xl" disableGutters>
         <SectionHeader
-          eyebrow="VEHICLE INSPECTION / NEW SUBCONTRACT"
-          title="ลงทะเบียนรถร่วมใหม่"
-          description="ตรวจรถร่วมก่อนรับเข้าทำงาน หัวหน้ายืนยันแล้วส่งให้ AdminHR บันทึกเข้าระบบ"
+          eyebrow="VEHICLE INSPECTION / NEW VEHICLE"
+          title="ตรวจสภาพรถก่อนรับเข้าใช้งาน"
+          description="ตรวจสภาพรถ 32 ข้อก่อนรับเข้าวิ่งงาน หัวหน้ายืนยันแล้วส่งให้ AdminHR บันทึกเข้าระบบ"
           icon={<LocalShippingOutlinedIcon />}
           actions={canWrite && (
             <Button
@@ -81,7 +81,7 @@ function RegistrationsView() {
               startIcon={<AddIcon />}
               onClick={() => history.push('/app/vehicle-inspection/registrations/new')}
             >
-              ลงทะเบียนรถร่วมใหม่
+              เพิ่มรถเข้าใหม่
             </Button>
           )}
         />
@@ -117,6 +117,9 @@ function RegistrationsView() {
                 <Typography variant="body2" color="textSecondary">
                   {`พขร. ${row.driverName} · ${row.formType} · ผู้ตรวจ ${row.recordedBy}`}
                 </Typography>
+                {row.customerName && (
+                  <Typography variant="body2" color="textSecondary">{`บริษัทที่จะวิ่งงาน ${row.customerName}`}</Typography>
+                )}
                 <Chip
                   className={classes.chip}
                   size="small"
@@ -136,8 +139,8 @@ function RegistrationsView() {
 const HR_TABS = [{ value: 'waiting', label: 'รอยืนยัน' }, { value: 'done', label: 'ยืนยันแล้ว' }];
 
 /**
- * "รถร่วมใหม่รอบันทึก" (AdminHR, AdminIT): vehicles a Supervisor accepted. HR enters each into the
- * vehicle data by hand, then confirms here; the inspection team sees the confirmation.
+ * "รถร่วมใหม่รอบันทึก" (Admin, AdminHR, AdminIT): vehicles a Supervisor accepted. HR enters each
+ * into the vehicle data by hand, then confirms here; the inspection team sees the confirmation.
  */
 export function HrRegistrationInboxView() {
   const classes = useStyles();
@@ -184,7 +187,7 @@ export function HrRegistrationInboxView() {
         <SectionHeader
           eyebrow="NOTIFICATIONS / NEW SUBCONTRACT"
           title="รถร่วมใหม่รอบันทึก"
-          description="รถร่วมใหม่ที่ผ่านการตรวจและหัวหน้า Maintenance ยืนยันแล้ว กรอกเข้าระบบข้อมูลรถ แล้วกดยืนยัน"
+          description="รถเข้าใหม่ที่หัวหน้า Maintenance ยืนยันแล้ว กรอกเข้าระบบข้อมูลรถ แล้วกดยืนยัน"
           icon={<LocalShippingOutlinedIcon />}
         />
         <Tabs className={classes.tabs} value={tab} onChange={(event, value) => setTab(value)} indicatorColor="primary" textColor="primary" variant="fullWidth">
@@ -212,9 +215,17 @@ export function HrRegistrationInboxView() {
               <Typography variant="body2" color="textSecondary">
                 {`พขร. ${row.driverName} · ${row.formType} · ผู้ตรวจ ${row.recordedBy}`}
               </Typography>
+              {row.customerName && (
+                <Typography variant="body2" color="textSecondary">
+                  {`บริษัทที่จะวิ่งงาน ${row.customerName}${row.mileage === null || row.mileage === undefined ? '' : ` · เลขไมล์ ${row.mileage.toLocaleString('th-TH')} กม.`}`}
+                </Typography>
+              )}
               <Typography variant="body2" color="textSecondary">
                 {`หัวหน้ายืนยัน ${row.decidedBy || '-'}${row.decidedAt ? ` · ${formatThaiInspectionDateTime(row.decidedAt)}` : ''}`}
               </Typography>
+              {row.result !== 'PASSED' && (
+                <Chip className={classes.chip} size="small" color="secondary" label="ยังมีข้อที่ไม่ผ่าน" />
+              )}
               {row.hrReceivedAt && (
                 <Chip
                   className={classes.chip}

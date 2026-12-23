@@ -85,9 +85,7 @@ describe('inspection history mapping', () => {
       remarks: 'note'
     });
     expect(body.items).toHaveLength(32);
-    expect(body.items[4]).toEqual({
-      itemNo: 5, result: 'FAIL', problemType: 'Tyre', description: 'Worn'
-    });
+    expect(body.items[4]).toEqual({ itemNo: 5, result: 'FAIL', description: 'Worn' });
     expect(body.items[0]).toEqual({ itemNo: 1, result: 'PASS' });
     // the saved Addition keeps its server id, so the backend updates it instead of replacing it
     expect(body.additions).toEqual([{ id: 21, name: 'Seat', description: 'Torn' }]);

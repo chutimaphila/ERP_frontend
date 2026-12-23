@@ -1,3 +1,4 @@
+// passRemark: a passed item may still carry an optional note (e.g. tyre wear, a loose seat belt)
 export const INSPECTION_CHECKLIST_GROUPS = [
   {
     id: 'engine-transmission',
@@ -22,7 +23,9 @@ export const INSPECTION_CHECKLIST_GROUPS = [
       { id: 11, label: 'ไฟเตือนหน้าปัด' },
       { id: 12, label: 'ระบบไฟส่องสว่าง ไฟถอย ไฟเบรก ไฟเลี้ยว ไฟส่องป้าย' },
       { id: 13, label: 'แตร' },
-      { id: 14, label: 'สภาพยาง', criteria: 'อายุการใช้งานไม่เกิน 2 ปี' },
+      {
+        id: 14, label: 'สภาพยาง', criteria: 'อายุการใช้งานไม่เกิน 2 ปี', passRemark: true
+      },
       { id: 15, label: 'แรงดันลม', criteria: 'Bus 120–130 PSI / Van 40–50 PSI' }
     ]
   },
@@ -35,9 +38,9 @@ export const INSPECTION_CHECKLIST_GROUPS = [
       { id: 18, label: 'แบตเตอรี่', criteria: 'อายุการใช้งานไม่เกิน 2 ปี' },
       { id: 19, label: 'ระบบเบรก' },
       { id: 20, label: 'ยางปัดน้ำฝน' },
-      { id: 21, label: 'ที่นั่งผู้โดยสารมั่นคงแข็งแรง' },
-      { id: 22, label: 'เข็มขัดนิรภัย' },
-      { id: 23, label: 'กระจกรอบรถ มองข้าง' }
+      { id: 21, label: 'ที่นั่งผู้โดยสารมั่นคงแข็งแรง', passRemark: true },
+      { id: 22, label: 'เข็มขัดนิรภัย', passRemark: true },
+      { id: 23, label: 'กระจกรอบรถ มองข้าง', passRemark: true }
     ]
   },
   {
