@@ -21,6 +21,11 @@ jest.mock('src/context/StandaloneErpAuthContext', () => ({
 jest.mock('src/context/LocalAccountProfileContext', () => ({
   useLocalAccountProfile: () => ({ profile: null })
 }));
+const mockDialog = jest.fn();
+jest.mock('src/views/vehicleInspection/SignDocumentDialog', () => (props) => {
+  mockDialog(props);
+  return null;
+});
 jest.mock('src/services/checkinService', () => ({
   ...jest.requireActual('src/services/checkinService'),
   getSession: jest.fn(),
@@ -121,7 +126,7 @@ describe('CheckinSessionView', () => {
     await act(async () => { Simulate.change(checkbox('นายหนึ่ง ใจดี'), { target: { checked: true } }); });
     expect(markParticipant).toHaveBeenCalledWith(1, true, 'b'.repeat(64));
     expect(checkbox('นายหนึ่ง ใจดี').checked).toBe(true);
-    expect(container.textContent).toContain('ติ๊กเอง');
+    expect(container.textContent).toContain('เจ้าหน้าที่เช็ค');
   });
 
   it('hides the scan box and locks the list when the round is closed', async () => {
@@ -139,6 +144,56 @@ describe('CheckinSessionView', () => {
     expect(checkbox('นายหนึ่ง ใจดี').disabled).toBe(true);
     expect(container.textContent).toContain('ดูได้อย่างเดียว');
     expect(container.textContent).not.toContain('ปิดรอบ');
+  });
+
+  it('exports only the filtered names, signable by the creator alone', async () => {
+    getSession.mockResolvedValue(session({
+      createdByMe: false,
+      participants: [person(1, 'นายหนึ่ง ใจดี', { checkedInAt: '2026-12-18 08:05:00' }), person(2, 'นายสอง ใจงาม')]
+    }));
+    await render();
+    const tab = [...container.querySelectorAll('button')].find((node) => node.textContent.startsWith('เช็คแล้ว'));
+    await act(async () => { Simulate.click(tab); });
+    const exportButton = [...container.querySelectorAll('button')].find((node) => node.textContent === 'ส่งออก PDF');
+    await act(async () => { Simulate.click(exportButton); });
+
+    const props = mockDialog.mock.calls[mockDialog.mock.calls.length - 1][0];
+    expect(props.data.rows.map((row) => row.fullName)).toEqual(['นายหนึ่ง ใจดี']);
+    expect(props.data.filterText).toBe('เช็คแล้ว');
+    expect(props.data.showCheckedCount).toBe(false);
+    expect(props.form.slots[0].allowed).toBe(false);
+    expect(props.form.slots[0].defaultName).toBe('Tester');
+  });
+
+  it('lets a user the round is shared with scan, but not close, delete or share it', async () => {
+    getSession.mockResolvedValue(session({
+      createdByMe: false, canEdit: false, canCheck: true, sharedWith: [{ userId: 9, name: 'Synthetic Helper' }]
+    }));
+    await render();
+    expect(container.querySelector('input[aria-label="เลขบัตร RFID"]')).not.toBeNull();
+    expect(checkbox('นายหนึ่ง ใจดี').disabled).toBe(false);
+    expect(container.textContent).toContain('แชร์รอบนี้ให้คุณ');
+    expect(container.textContent).toContain('แชร์ให้เช็คชื่อได้: Synthetic Helper');
+    expect(container.textContent).not.toContain('ปิดรอบ');
+    expect(container.textContent).not.toContain('แชร์รอบ (');
+  });
+
+  it('shows department, affiliation and the check method labels', async () => {
+    getSession.mockResolvedValue(session({
+      participants: [
+        person(1, 'นายหนึ่ง ใจดี', {
+          position: 'Staff', isDriver: false, department: 'HR', customerCode: null
+        }),
+        person(2, 'นายสอง ใจงาม', {
+          isDriver: true, factoryFullName: 'Alpha Synthetic Co., Ltd.', checkedInAt: '2026-12-18 08:05:00', checkMethod: 'rfid'
+        })
+      ]
+    }));
+    await render();
+    const rows = [...container.querySelectorAll('tbody tr')].map((row) => [...row.cells].map((cell) => cell.textContent));
+    expect(rows[0].slice(1, 6)).toEqual(['E001', 'นายหนึ่ง ใจดี', 'HR', 'Staff', 'Office']);
+    expect(rows[1].slice(3, 6)).toEqual(['-', 'Driver', 'ALPHA · Alpha Synthetic Co., Ltd.']);
+    expect(rows[1][7]).toBe('RFID');
   });
 
   it('tells the user to switch the keyboard to English instead of sending Thai input', async () => {

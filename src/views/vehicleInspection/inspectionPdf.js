@@ -9,13 +9,13 @@ import { formatThaiInspectionDate } from './vehicleInspectionDateUtils';
  * shapes the Thai text, then placed in an A4 page. No font file or extra library is needed.
  * shortcut: PDF text is an image (not selectable); embed a Thai font if search is needed.
  */
-const PAGE = {
+export const PAGE = {
   width: 794, height: 1123, margin: 38, scale: 2
 };
-const FONT = '"Sarabun", "Leelawadee UI", "Noto Sans Thai", "Sukhumvit Set", "Thonburi", '
+export const FONT = '"Sarabun", "Leelawadee UI", "Noto Sans Thai", "Sukhumvit Set", "Thonburi", '
   + 'Tahoma, sans-serif';
 const LINE = 14;
-const BOTTOM = PAGE.height - PAGE.margin;
+export const BOTTOM = PAGE.height - PAGE.margin;
 
 // Thai vowels and tone marks stay with their consonant when a long word is cut
 const CLUSTERS = /[\u0E40-\u0E44]?[\s\S][\u0E31\u0E33-\u0E3A\u0E47-\u0E4E]*/g;
@@ -44,7 +44,7 @@ function wrap(ctx, value, width) {
   return lines;
 }
 
-function createDocument(createCanvas) {
+export function createDocument(createCanvas) {
   const pages = [];
   let ctx;
   const font = (size = 11, bold = false) => { ctx.font = `${bold ? '700 ' : ''}${size}px ${FONT}`; };
@@ -163,7 +163,10 @@ function createDocument(createCanvas) {
   };
 }
 
-const HEAD = { bold: true, fill: '#f1f5f9' };
+export const HEAD = { bold: true, fill: '#f1f5f9' };
+
+/** "นางสาวสมใจ ใจดี (HR)": the signer's name with the position they typed, if any. */
+export const signerLine = (name, position) => [name, position && `(${position})`].filter(Boolean).join(' ');
 const F008_WIDTHS = [42, 84, 46, 24, 24, 24, 30, 30, 324, 90];
 
 function f008Header(doc, sheet, image) {
@@ -200,9 +203,10 @@ function f008Header(doc, sheet, image) {
 
 /**
  * F-MA-008 pages for buildCorrectionSheets() output; each factory and date starts a new page.
- * signatures: { checker?, acknowledger?, approver? } as loaded images, put on every sheet.
+ * signatures: { checker?, acknowledger?, approver? } as loaded images, put on every sheet;
+ * signers: the same keys with { name, position } typed in the signing window.
  */
-export function drawF008(sheets, createCanvas, image, signatures = {}) {
+export function drawF008(sheets, createCanvas, image, signatures = {}, signers = {}) {
   const doc = createDocument(createCanvas);
   const tick = (on) => ({ text: on ? '/' : '', size: 14 });
   sheets.forEach((sheet) => {
@@ -235,8 +239,12 @@ export function drawF008(sheets, createCanvas, image, signatures = {}) {
       cells.forEach((cell, index) => doc.box(x + index * 130, top, 130, height, cell));
       top += height;
     });
-    [signatures.checker, signatures.acknowledger, signatures.approver]
-      .forEach((signed, index) => doc.signature(signed, x + index * 130 + 4, y + 18, 122, 52));
+    ['checker', 'acknowledger', 'approver'].forEach((key, index) => {
+      const signer = signers[key] || {};
+      const line = signerLine(signer.name, signer.position);
+      doc.signature(signatures[key], x + index * 130 + 4, y + 18, 122, line ? 40 : 52);
+      if (line) doc.text(line, x + index * 130 + 65, y + 64, { size: 9, align: 'center' });
+    });
     doc.text('F-MA-008', PAGE.width - PAGE.margin, y + 24, { align: 'right' });
   });
   return doc.pages;
@@ -260,7 +268,7 @@ const F003_HEADER = ['ที่', 'รายการ', 'ผ่าน', 'ไม�
  * F-MA-003 Rev.05 of one entry (GET /inspection). Driver name and licence type are not recorded,
  * so they stay blank lines.
  */
-export function drawF003(entry, createCanvas, image, signatures = {}) {
+export function drawF003(entry, createCanvas, image, signatures = {}, signers = {}) {
   const doc = createDocument(createCanvas);
   const { margin } = PAGE;
   doc.addPage();
@@ -337,13 +345,13 @@ export function drawF003(entry, createCanvas, image, signatures = {}) {
   }
   if (entry.remarks) doc.text(`หมายเหตุ: ${entry.remarks}`, margin, y + 46);
   [
-    [margin + 60, 'ผู้ตรวจ', entry.recordedBy || '', signatures.checker],
-    [480, 'ผู้รับทราบ/อนุมัติ', '', signatures.approver]
+    [margin + 60, 'ผู้ตรวจ', entry.recordedBy || '', signatures.checker, signers.checker],
+    [480, 'ผู้รับทราบ/อนุมัติ', '', signatures.approver, signers.approver]
   ]
-    .forEach(([x, label, name, signed]) => {
+    .forEach(([x, label, name, signed, signer = {}]) => {
       doc.signature(signed, x + 20, y + 52, 170, 36);
       doc.rule(x, x + 210, y + 90);
-      doc.text(name, x + 105, y + 104, { align: 'center' });
+      doc.text(signerLine(signer.name || name, signer.position), x + 105, y + 104, { align: 'center' });
       doc.text(label, x + 105, y + 120, { bold: true, align: 'center' });
     });
   doc.text('F-MA-003 Rev.05', PAGE.width - margin, y + 144, { align: 'right' });

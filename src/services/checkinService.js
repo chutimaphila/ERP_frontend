@@ -65,11 +65,17 @@ export const scanCard = (sessionId, rfid, csrfToken) => post('/api/checkin/scan'
 
 export const markParticipant = (participantId, checked, csrfToken) => post('/api/checkin/mark', { participantId, checked }, csrfToken);
 
+/** Users a round can be shared with: [{ userId, name, role }]. */
+export const listShareCandidates = () => get('/api/checkin/share-candidates');
+
+/** Replaces who may scan and tick the round; resolves to the new [{ userId, name }]. */
+export const shareSession = (id, userIds, csrfToken) => post('/api/checkin/sessions/share', { id, userIds }, csrfToken);
+
 /** Maps backend codes to Thai messages for the views. */
 export function checkinErrorMessage(error) {
   const messages = {
     SESSION_REQUIRED: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
-    NOT_CREATOR: 'คุณดูรอบนี้ได้อย่างเดียว เฉพาะผู้สร้างรอบ (หรือ Admin/AdminHR ในรอบของกันและกัน) ที่แก้ไขได้',
+    NOT_CREATOR: 'คุณไม่มีสิทธิ์ทำรายการนี้ในรอบนี้: เช็คชื่อได้เฉพาะผู้สร้างรอบและคนที่ได้รับแชร์ ส่วนปิด ลบ และแชร์รอบเป็นของผู้สร้างรอบ',
     NOT_FOUND: 'ไม่พบรอบเช็คชื่อนี้ (อาจถูกลบแล้ว)',
     CONFLICT: 'รอบนี้ปิดแล้ว เปิดรอบก่อนจึงจะเช็คชื่อได้',
     INVALID_CSRF: 'เซสชันหมดอายุ กรุณาโหลดหน้าใหม่',

@@ -8,7 +8,7 @@ const checkinModuleSections = [
     items: [
       {
         id: 'employee-checkin',
-        title: 'เช็คชื่อพนักงาน',
+        title: 'เช็คชื่อเข้าร่วมกิจกรรม',
         path: '/app/checkin',
         icon: HowToRegOutlinedIcon
       }

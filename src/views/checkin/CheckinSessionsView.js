@@ -315,12 +315,12 @@ function CheckinSessionsView() {
   }
 
   return (
-    <Page className={classes.root} title="เช็คชื่อพนักงาน">
+    <Page className={classes.root} title="เช็คชื่อเข้าร่วมกิจกรรม">
       <Box px={{ xs: 2, sm: 3 }}>
         <SectionHeader
           className={classes.pageHeader}
           eyebrow="CHECK-IN / ROUNDS"
-          title="เช็คชื่อพนักงาน"
+          title="สร้างเอกสารใบตอบรับการเข้าร่วมกิจกรรม"
           description="สร้างรอบเช็คชื่อ เลือกรายชื่อ แล้วให้พนักงานแตะบัตร RFID"
           icon={<HowToRegOutlinedIcon />}
           actions={(

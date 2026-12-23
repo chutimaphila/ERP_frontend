@@ -1,7 +1,7 @@
 /* eslint-env jest */
 import React from 'react';
 import ReactDOM from 'react-dom';
-import { act } from 'react-dom/test-utils';
+import { act, Simulate } from 'react-dom/test-utils';
 import { getUserSignature } from 'src/services/userSignatureService';
 import SignDocumentDialog from './SignDocumentDialog';
 import { savePdf } from './inspectionPdf';
@@ -12,13 +12,15 @@ jest.mock('src/auth/useCurrentAppUser', () => () => ({
 jest.mock('src/services/userSignatureService', () => ({ getUserSignature: jest.fn() }));
 jest.mock('src/components/HandwrittenSignatureDialog', () => () => null);
 jest.mock('src/components/DocumentScanner/DocumentScannerDialog', () => () => null);
+const mockDraw = jest.fn(() => [{ toDataURL: () => 'data:image/jpeg;base64,AA==' }]);
 jest.mock('./inspectionPdf', () => ({
   loadImage: jest.fn(),
   savePdf: jest.fn(),
+  signerLine: jest.requireActual('./inspectionPdf').signerLine,
   DOCUMENTS: {
     f003: {
       title: 'F-MA-003',
-      draw: () => [{ toDataURL: () => 'data:image/jpeg;base64,AA==' }],
+      draw: (...args) => mockDraw(...args),
       slots: [{ key: 'checker', label: 'ผู้ตรวจ' }]
     }
   }
@@ -28,7 +30,7 @@ const flush = () => act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
 const button = (label) => [...document.querySelectorAll('button')]
-  .find((node) => node.textContent === label);
+  .find((node) => node.textContent === label || node.getAttribute('aria-label') === label);
 const click = async (label) => {
   act(() => { button(label).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   await flush();
@@ -49,7 +51,14 @@ it('signs with the saved signature, removes it, and saves the previewed pages', 
   await flush();
 
   await click('ใช้ลายเซ็นที่บันทึกไว้');
-  expect(document.body.textContent).toContain('Synthetic Signer');
+  expect(document.body.textContent).toContain('แสดงในเอกสาร: Synthetic Signer');
+  const position = [...document.querySelectorAll('input')].find((node) => node.placeholder === 'เช่น HR');
+  act(() => { Simulate.change(position, { target: { value: 'HR' } }); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+  await flush();
+  expect(document.body.textContent).toContain('แสดงในเอกสาร: Synthetic Signer (HR)');
+  expect(mockDraw.mock.calls[mockDraw.mock.calls.length - 1][4])
+    .toEqual({ checker: { name: 'Synthetic Signer', position: 'HR' } });
   await click('นำลายเซ็นออกจากเอกสาร');
   expect(document.body.textContent).toContain('ยังไม่มีลายเซ็น');
 

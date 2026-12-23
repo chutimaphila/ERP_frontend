@@ -18,6 +18,22 @@ export const NO_FACTORY_LABEL = 'ไม่มีบริษัทประจ�
 
 export const factoryLabel = (code) => (code === NO_FACTORY_CODE ? NO_FACTORY_LABEL : code);
 
+export const METHOD_LABELS = { rfid: 'RFID', manual: 'เจ้าหน้าที่เช็ค' };
+export const MANUAL_METHOD_NOTE = 'เจ้าหน้าที่เช็ค คือเจ้าหน้าที่ทำการเช็คชื่อให้พนักงานด้วยตนเอง';
+
+/** "ALPHA · Alpha Co., Ltd.": short name (or code) and full name of a factory. */
+export function factoryDisplayName(code, shortName, fullName) {
+  return [shortName || code, fullName].filter(Boolean).join(' · ');
+}
+
+/** Company staff belong to "Office"; drivers to their factory, or to no regular factory. */
+export function affiliationOf(row) {
+  if (!row.isDriver) return 'Office';
+  return row.customerCode
+    ? factoryDisplayName(row.customerCode, row.factoryName, row.factoryFullName)
+    : NO_FACTORY_LABEL;
+}
+
 /** "พขร. KPN · CL075, ไม่มีบริษัทประจำ", "พขร. · ทุกบริษัท" or "พนักงานบริษัท + พขร. · ทุกคน" */
 export function describeAudience(session) {
   const label = AUDIENCE_LABELS[session.audience] || session.audience;

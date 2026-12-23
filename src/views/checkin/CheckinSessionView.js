@@ -5,19 +5,22 @@ import PropTypes from 'prop-types';
 import { Link as RouterLink, useHistory } from 'react-router-dom';
 import {
   Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText,
-  DialogTitle, LinearProgress, MenuItem, Paper, Tab, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Tabs,
+  DialogTitle, InputAdornment, LinearProgress, ListSubheader, MenuItem, Paper, Tab, Table,
+  TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Tabs,
   TextField, Tooltip, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
-import GetAppIcon from '@material-ui/icons/GetApp';
+import PictureAsPdfOutlinedIcon from '@material-ui/icons/PictureAsPdfOutlined';
 import LockOpenOutlinedIcon from '@material-ui/icons/LockOpenOutlined';
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 import NfcIcon from '@material-ui/icons/Nfc';
 import RefreshIcon from '@material-ui/icons/Refresh';
+import SearchOutlinedIcon from '@material-ui/icons/SearchOutlined';
+import ShareOutlinedIcon from '@material-ui/icons/ShareOutlined';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import Label from 'src/components/Label';
@@ -26,9 +29,12 @@ import {
 } from 'src/services/checkinService';
 import useInspectionSession from 'src/views/vehicleInspection/useInspectionSession';
 import { formatThaiInspectionDate } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
-import { downloadWorkbook } from 'src/utils/xlsxExport';
-import { describeAudience, stampOf, timeOf } from './checkinLabels';
-import { checkinFileName, checkinWorkbookBlob } from './checkinExcel';
+import SignDocumentDialog from 'src/views/vehicleInspection/SignDocumentDialog';
+import {
+  METHOD_LABELS, affiliationOf, describeAudience, factoryDisplayName, stampOf, timeOf
+} from './checkinLabels';
+import { checkinDocument, checkinPdfFileName, exportStamp } from './checkinPdf';
+import ShareSessionDialog from './ShareSessionDialog';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -100,7 +106,9 @@ const useStyles = makeStyles((theme) => ({
     '& > *': { margin: theme.spacing(0, 2, 1, 0) }
   },
   search: { minWidth: 240, flexGrow: 1 },
-  factory: { minWidth: 200 },
+  factory: { minWidth: 260 },
+  factoryMenu: { maxHeight: 340 },
+  factorySearch: { backgroundColor: theme.palette.background.paper, padding: theme.spacing(1, 2) },
   checkedRow: { backgroundColor: 'rgba(76, 175, 80, 0.08)' },
   lastRow: { backgroundColor: 'rgba(76, 175, 80, 0.28)', transition: 'background-color 0.6s' },
   state: { padding: theme.spacing(6, 2), textAlign: 'center' },
@@ -135,7 +143,9 @@ function CheckinSessionView({ match }) {
   const [factoryFilter, setFactoryFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [documentData, setDocumentData] = useState(null);
+  const [factorySearch, setFactorySearch] = useState('');
+  const [sharing, setSharing] = useState(false);
   const scanInput = useRef(null);
   const rowRefs = useRef({});
 
@@ -224,26 +234,20 @@ function CheckinSessionView({ match }) {
     }
   };
 
-  // Exports the whole round (not the current filter) as three sheets.
-  const handleExport = async () => {
-    setExporting(true);
-    setActionError('');
-    try {
-      downloadWorkbook(await checkinWorkbookBlob(session), checkinFileName(session));
-    } catch (error) {
-      setActionError('ส่งออก Excel ไม่สำเร็จ กรุณาลองใหม่');
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const factories = useMemo(() => {
     const names = {};
     (session ? session.participants : []).forEach((row) => {
-      if (row.customerCode) names[row.customerCode] = row.factoryName;
+      if (!row.customerCode) return;
+      const { customerCode, factoryName, factoryFullName } = row;
+      names[customerCode] = factoryDisplayName(customerCode, factoryName, factoryFullName);
     });
-    return Object.keys(names).sort().map((code) => ({ code, name: names[code] }));
+    return Object.keys(names).map((code) => ({ code, label: names[code] }))
+      .sort((a, b) => a.label.localeCompare(b.label));
   }, [session]);
+  const factoryTerm = factorySearch.trim().toLowerCase();
+  const shownFactories = factories.filter((factory) => !factoryTerm
+    || `${factory.code} ${factory.label}`.toLowerCase().includes(factoryTerm));
 
   const visibleRows = useMemo(() => {
     if (!session) return [];
@@ -253,9 +257,23 @@ function CheckinSessionView({ match }) {
       && (!term || `${row.employeeCode || ''} ${row.fullName}`.toLowerCase().includes(term)));
   }, [session, keyword, tab, factoryFilter]);
 
+  // The document lists exactly the rows the filters show, frozen when the window opens.
+  const openDocument = () => {
+    const factory = factories.find((item) => item.code === factoryFilter);
+    const filterText = [
+      { all: 'ทั้งหมด', unchecked: 'ยังไม่เช็ค', checked: 'เช็คแล้ว' }[tab],
+      factory ? `บริษัท ${factory.label}` : '',
+      keyword.trim() ? `ค้นหา "${keyword.trim()}"` : ''
+    ].filter(Boolean).join(' · ');
+    setDocumentData({
+      // the checked count only adds something when both groups are listed
+      session, rows: visibleRows, filterText, showCheckedCount: tab === 'all', exportedAt: exportStamp()
+    });
+  };
+
   if (loadState !== 'ready') {
     return (
-      <Page className={classes.root} title="เช็คชื่อพนักงาน">
+      <Page className={classes.root} title="เช็คชื่อเข้าร่วมกิจกรรม">
         <Box px={{ xs: 2, sm: 3 }} className={classes.state}>
           {loadState === 'loading' && <CircularProgress />}
           {loadState === 'not_found' && <Alert severity="warning">ไม่พบรอบเช็คชื่อนี้ (อาจถูกลบแล้ว)</Alert>}
@@ -269,6 +287,9 @@ function CheckinSessionView({ match }) {
   const isOpen = session.status === 'open';
   // Creator, or Admin/AdminHR on each other's rounds; the backend enforces the same rule.
   const { canEdit } = session;
+  // scan and tick: editors and users the round is shared with (older backends send canEdit only)
+  const canCheck = session.canCheck === undefined ? canEdit : session.canCheck;
+  const sharedWith = session.sharedWith || [];
   const percent = session.total ? Math.round((session.checked / session.total) * 100) : 0;
 
   return (
@@ -299,6 +320,15 @@ function CheckinSessionView({ match }) {
               {canEdit && (
                 <>
                   <span className={classes.actionDivider} />
+                  <Button
+                    className={classes.headerButton}
+                    variant="outlined"
+                    color="primary"
+                    onClick={() => setSharing(true)}
+                    startIcon={<ShareOutlinedIcon />}
+                  >
+                    {sharedWith.length ? `แชร์รอบ (${sharedWith.length})` : 'แชร์รอบ'}
+                  </Button>
                   <Button
                     className={classes.headerButton}
                     variant="contained"
@@ -334,16 +364,30 @@ function CheckinSessionView({ match }) {
           </Box>
           <LinearProgress className={classes.progress} variant="determinate" value={percent} />
           {session.remarks && <Box mt={1}><Typography variant="body2" color="textSecondary">{`หมายเหตุ: ${session.remarks}`}</Typography></Box>}
+          {sharedWith.length > 0 && (
+            <Box mt={1}>
+              <Typography variant="body2" color="textSecondary">
+                {`แชร์ให้เช็คชื่อได้: ${sharedWith.map((user) => user.name).join(', ')}`}
+              </Typography>
+            </Box>
+          )}
         </Paper>
 
-        {!canEdit && (
+        {!canCheck && (
           <Box mb={2}>
             <Alert severity="info">
-              {`ดูได้อย่างเดียว: เฉพาะผู้สร้างรอบ (${session.createdByName}) ที่เช็คชื่อและแก้ไขรอบนี้ได้`}
+              {`ดูได้อย่างเดียว: เฉพาะผู้สร้างรอบ (${session.createdByName}) และคนที่ได้รับแชร์ที่เช็คชื่อรอบนี้ได้`}
             </Alert>
           </Box>
         )}
-        {canEdit && isOpen && (
+        {canCheck && !canEdit && (
+          <Box mb={2}>
+            <Alert severity="info">
+              {`${session.createdByName} แชร์รอบนี้ให้คุณ: สแกนบัตรและติ๊กชื่อได้ ส่วนปิดหรือลบรอบเป็นของผู้สร้างรอบ`}
+            </Alert>
+          </Box>
+        )}
+        {canCheck && isOpen && (
           <Paper className={`${classes.scanPanel} ${scanFocused ? classes.scanReady : ''}`}>
             <Alert severity="warning" className={classes.scanNotice}>
               <strong>ก่อนเริ่มเช็ค</strong>
@@ -379,9 +423,13 @@ function CheckinSessionView({ match }) {
             )}
           </Paper>
         )}
-        {canEdit && !isOpen && (
+        {canCheck && !isOpen && (
           <Box mb={2}>
-            <Alert severity="info">รอบนี้ปิดแล้ว ดูผลได้อย่างเดียว กดปุ่ม เปิดรอบอีกครั้ง เพื่อเช็คชื่อต่อ</Alert>
+            <Alert severity="info">
+              {canEdit
+                ? 'รอบนี้ปิดแล้ว ดูผลได้อย่างเดียว กดปุ่ม เปิดรอบอีกครั้ง เพื่อเช็คชื่อต่อ'
+                : 'รอบนี้ปิดแล้ว ดูผลได้อย่างเดียว ผู้สร้างรอบต้องเปิดรอบก่อนจึงจะเช็คชื่อต่อได้'}
+            </Alert>
           </Box>
         )}
 
@@ -399,17 +447,52 @@ function CheckinSessionView({ match }) {
               className={classes.exportButton}
               variant="outlined"
               color="primary"
-              startIcon={exporting ? <CircularProgress size={16} /> : <GetAppIcon />}
-              onClick={handleExport}
-              disabled={exporting}
+              startIcon={<PictureAsPdfOutlinedIcon />}
+              onClick={openDocument}
+              disabled={!visibleRows.length}
             >
-              ส่งออก Excel
+              ส่งออก PDF
             </Button>
             {factories.length > 1 && (
-              <TextField className={classes.factory} select size="small" variant="outlined" label="บริษัท" value={factoryFilter} onChange={(event) => setFactoryFilter(event.target.value)}>
+              <TextField
+                className={classes.factory}
+                select
+                size="small"
+                variant="outlined"
+                label="สังกัด"
+                value={factoryFilter}
+                onChange={(event) => setFactoryFilter(event.target.value)}
+                SelectProps={{
+                  MenuProps: {
+                    PaperProps: { className: classes.factoryMenu },
+                    autoFocus: false,
+                    onExited: () => setFactorySearch('')
+                  }
+                }}
+              >
+                <ListSubheader
+                  className={classes.factorySearch}
+                  disableSticky
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <TextField
+                    size="small"
+                    fullWidth
+                    variant="outlined"
+                    placeholder="พิมพ์ค้นหาบริษัท..."
+                    value={factorySearch}
+                    onChange={(event) => setFactorySearch(event.target.value)}
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    InputProps={{
+                      startAdornment: <InputAdornment position="start"><SearchOutlinedIcon fontSize="small" color="action" /></InputAdornment>
+                    }}
+                  />
+                </ListSubheader>
                 <MenuItem value="ALL">ทุกบริษัท</MenuItem>
-                {factories.map((factory) => (
-                  <MenuItem key={factory.code} value={factory.code}>{`${factory.code} ${factory.name || ''}`}</MenuItem>
+                {shownFactories.length === 0 && <MenuItem disabled>ไม่พบบริษัทที่ค้นหา</MenuItem>}
+                {shownFactories.map((factory) => (
+                  <MenuItem key={factory.code} value={factory.code}>{factory.label}</MenuItem>
                 ))}
               </TextField>
             )}
@@ -421,10 +504,11 @@ function CheckinSessionView({ match }) {
                   <TableCell padding="checkbox">เช็ค</TableCell>
                   <TableCell>รหัส</TableCell>
                   <TableCell>ชื่อ - นามสกุล</TableCell>
+                  <TableCell>แผนก</TableCell>
                   <TableCell>ตำแหน่ง</TableCell>
-                  <TableCell>บริษัท</TableCell>
+                  <TableCell>สังกัด</TableCell>
                   <TableCell>เวลาที่เช็ค</TableCell>
-                  <TableCell>วิธี</TableCell>
+                  <TableCell>วิธีเช็ค</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -442,20 +526,21 @@ function CheckinSessionView({ match }) {
                         <Checkbox
                           color="primary"
                           checked={Boolean(row.checkedInAt)}
-                          disabled={!canEdit || !isOpen || pendingIds.includes(row.id)}
+                          disabled={!canCheck || !isOpen || pendingIds.includes(row.id)}
                           onChange={() => handleMark(row)}
                           inputProps={{ 'aria-label': `เช็คชื่อ ${row.fullName}` }}
                         />
                       </TableCell>
                       <TableCell>{row.employeeCode || '-'}</TableCell>
                       <TableCell>{row.fullName}</TableCell>
+                      <TableCell>{row.department || '-'}</TableCell>
                       <TableCell>{row.position || '-'}</TableCell>
-                      <TableCell>{row.customerCode ? `${row.customerCode} ${row.factoryName || ''}` : '-'}</TableCell>
+                      <TableCell>{affiliationOf(row)}</TableCell>
                       <TableCell>{stampOf(row.checkedInAt)}</TableCell>
                       <TableCell>
                         {row.checkMethod && (
                           <Tooltip title={row.checkedByName ? `บันทึกโดย ${row.checkedByName}` : ''}>
-                            <span>{row.checkMethod === 'rfid' ? 'RFID' : 'ติ๊กเอง'}</span>
+                            <span>{METHOD_LABELS[row.checkMethod] || row.checkMethod}</span>
                           </Tooltip>
                         )}
                       </TableCell>
@@ -463,7 +548,7 @@ function CheckinSessionView({ match }) {
                   );
                 })}
                 {!visibleRows.length && (
-                  <TableRow><TableCell colSpan={7} align="center">ไม่พบรายชื่อตามตัวกรอง</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} align="center">ไม่พบรายชื่อตามตัวกรอง</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
@@ -483,6 +568,25 @@ function CheckinSessionView({ match }) {
           <Button onClick={handleDelete} disabled={busy} className={classes.danger}>ลบรอบ</Button>
         </DialogActions>
       </Dialog>
+      {sharing && (
+        <ShareSessionDialog
+          session={session}
+          csrfToken={csrfToken}
+          onClose={() => setSharing(false)}
+          onShared={(shares) => {
+            setSession((current) => ({ ...current, sharedWith: shares }));
+            setSharing(false);
+          }}
+        />
+      )}
+      {documentData && (
+        <SignDocumentDialog
+          form={checkinDocument(session)}
+          data={documentData}
+          fileName={checkinPdfFileName(session)}
+          onClose={() => setDocumentData(null)}
+        />
+      )}
     </Page>
   );
 }

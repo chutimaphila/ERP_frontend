@@ -2,10 +2,15 @@ import React, { useEffect, useLayoutEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
-  Paper, Typography, makeStyles
+  Paper, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import AddPhotoAlternateOutlinedIcon from '@material-ui/icons/AddPhotoAlternateOutlined';
+import BookmarkBorderIcon from '@material-ui/icons/BookmarkBorder';
+import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import CloseIcon from '@material-ui/icons/Close';
+import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
+import GestureIcon from '@material-ui/icons/Gesture';
 import DocumentScannerDialog from 'src/components/DocumentScanner/DocumentScannerDialog';
 import HandwrittenSignatureDialog from 'src/components/HandwrittenSignatureDialog';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
@@ -13,7 +18,9 @@ import {
   canAcknowledgeVehicleInspection, canApproveVehicleRegistration, canWriteVehicleInspection
 } from 'src/utils/permissions';
 import { getUserSignature } from 'src/services/userSignatureService';
-import { DOCUMENTS, loadImage, savePdf } from './inspectionPdf';
+import {
+  DOCUMENTS, loadImage, savePdf, signerLine
+} from './inspectionPdf';
 
 // same layout as the driver history document window (DriverHistoryDocumentDialog)
 const useStyles = makeStyles((theme) => ({
@@ -66,14 +73,40 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 16,
     boxShadow: '0 1px 2px rgba(16, 24, 40, 0.08)'
   },
+  slotHeader: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.spacing(1)
+  },
+  ready: {
+    display: 'flex', alignItems: 'center', color: theme.palette.success.main, '& svg': { marginRight: 4 }
+  },
+  step: { display: 'block', margin: theme.spacing(1.5, 0, 0.75), fontWeight: 600 },
+  // flex gap does not render in this app; use child margins
+  sources: { display: 'flex', margin: theme.spacing(0, -0.5) },
+  source: {
+    flex: '1 1 0',
+    minWidth: 0,
+    margin: theme.spacing(0, 0.5),
+    padding: theme.spacing(1, 0.5),
+    flexDirection: 'column',
+    lineHeight: 1.3,
+    fontSize: theme.typography.pxToRem(13),
+    '& .MuiButton-label': { flexDirection: 'column' },
+    '& svg': { marginBottom: 2 }
+  },
+  remove: {
+    position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(255, 255, 255, 0.9)'
+  },
+  field: { marginTop: theme.spacing(1.5) },
   preview: {
+    position: 'relative',
+    marginTop: theme.spacing(1.5),
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 92,
+    minHeight: 120,
     border: '1px dashed #38a9d1',
     backgroundColor: '#f1f8fa',
-    '& img': { maxWidth: '100%', maxHeight: 84, objectFit: 'contain' }
+    '& img': { maxWidth: '100%', maxHeight: 108, objectFit: 'contain' }
   },
   checkerboard: {
     backgroundColor: '#fff',
@@ -84,8 +117,13 @@ const useStyles = makeStyles((theme) => ({
     backgroundSize: '16px 16px',
     backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0'
   },
-  buttons: { '& > *': { marginRight: theme.spacing(1), marginTop: theme.spacing(1) } }
 }));
+
+const SOURCES = [
+  { key: 'saved', label: 'ใช้ลายเซ็นที่บันทึกไว้', icon: BookmarkBorderIcon },
+  { key: 'draw', label: 'เซ็นสด', icon: GestureIcon },
+  { key: 'upload', label: 'อัปโหลดรูป', icon: AddPhotoAlternateOutlinedIcon }
+];
 
 /**
  * Preview of an F-MA-003 / F-MA-008 document. Each signature box can be signed on screen or filled
@@ -93,10 +131,12 @@ const useStyles = makeStyles((theme) => ({
  * window only; nothing is uploaded.
  */
 function SignDocumentDialog({
-  type, data, fileName, onClose
+  type, form, data, fileName, onClose
 }) {
   const classes = useStyles();
-  const { title, draw, slots: allSlots } = DOCUMENTS[type];
+  const {
+    title, draw, slots: allSlots, signsLastPage
+  } = form || DOCUMENTS[type];
   const user = useCurrentAppUser();
   // a person signs only their own box; the backend permissions decide which one that is
   const maySign = {
@@ -104,8 +144,15 @@ function SignDocumentDialog({
     acknowledger: canAcknowledgeVehicleInspection(user),
     approver: canApproveVehicleRegistration(user)
   };
-  const slots = allSlots.filter((slot) => maySign[slot.key]);
+  // a slot of a custom form carries its own rule in allowed
+  const slots = allSlots.filter((slot) => ('allowed' in slot ? slot.allowed : maySign[slot.key]));
   const [signatures, setSignatures] = useState({});
+  // the way each signature was added, and the name and position typed under it
+  const [sources, setSources] = useState({});
+  const [signers, setSigners] = useState(() => Object.fromEntries(
+    slots.map((slot) => [slot.key, { name: slot.defaultName || '', position: '' }])
+  ));
+  const [drawnSigners, setDrawnSigners] = useState(signers);
   const [signing, setSigning] = useState('');
   const [scanning, setScanning] = useState('');
   const [saved, setSaved] = useState(null);
@@ -141,6 +188,12 @@ function SignDocumentDialog({
     return () => { active = false; };
   }, []);
 
+  // redraw shortly after typing stops: a long document has many pages
+  useEffect(() => {
+    const timer = setTimeout(() => setDrawnSigners(signers), 300);
+    return () => clearTimeout(timer);
+  }, [signers]);
+
   useEffect(() => {
     if (logo === undefined) return undefined;
     let active = true;
@@ -149,23 +202,41 @@ function SignDocumentDialog({
       .then(async (images) => {
         if (document.fonts) await document.fonts.ready;
         const byKey = Object.fromEntries(entries.map(([key], index) => [key, images[index]]));
-        const canvases = draw(data, () => document.createElement('canvas'), logo, byKey);
+        const canvases = draw(data, () => document.createElement('canvas'), logo, byKey, drawnSigners);
         if (active) setPages(canvases);
       })
       .catch(() => { if (active) setError('สร้างตัวอย่างเอกสารไม่สำเร็จ'); });
     return () => { active = false; };
-  }, [data, draw, logo, signatures]);
+  }, [data, draw, drawnSigners, logo, signatures]);
 
   const previews = React.useMemo(
     () => (pages || []).map((canvas) => canvas.toDataURL('image/jpeg', 0.92)), [pages]
   );
 
-  const sign = (key, image) => setSignatures((current) => ({ ...current, [key]: image }));
-  const clear = (key) => setSignatures((current) => {
-    const next = { ...current };
-    delete next[key];
-    return next;
-  });
+  const setSigner = (key, field, value) => setSigners((current) => ({
+    ...current, [key]: { ...current[key], [field]: value }
+  }));
+  const sign = (key, image, source) => {
+    setSignatures((current) => ({ ...current, [key]: image }));
+    setSources((current) => ({ ...current, [key]: source }));
+  };
+  const applySaved = (key) => {
+    sign(key, saved.signatureImage, 'saved');
+    if (!signers[key].name.trim()) setSigner(key, 'name', saved.signatureName || '');
+  };
+  const clear = (key) => {
+    setSignatures((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    setSources((current) => ({ ...current, [key]: '' }));
+  };
+  const chooseSource = (key, source) => {
+    if (source === 'saved') applySaved(key);
+    if (source === 'draw') setSigning(key);
+    if (source === 'upload') setScanning(key);
+  };
   const stepZoom = (step) => setZoom((value) => (
     Math.min(2.5, Math.max(0.6, Number((value + step).toFixed(1))))
   ));
@@ -236,7 +307,11 @@ function SignDocumentDialog({
             </Typography>
             {pages && pages.length > 1 && (
               <Box mt={1}>
-                <Alert severity="info">{`เอกสารมี ${pages.length} หน้า ลายเซ็นจะใส่เหมือนกันทุกหน้า`}</Alert>
+                <Alert severity="info">
+                  {signsLastPage
+                    ? `เอกสารมี ${pages.length} หน้า ลายเซ็นอยู่ท้ายตารางในหน้าสุดท้าย`
+                    : `เอกสารมี ${pages.length} หน้า ลายเซ็นจะใส่เหมือนกันทุกหน้า`}
+                </Alert>
               </Box>
             )}
             {slots.length === 0 && (
@@ -244,33 +319,80 @@ function SignDocumentDialog({
             )}
             {slots.map((slot) => {
               const image = signatures[slot.key];
-              const isSaved = Boolean(image && saved && image === saved.signatureImage);
+              const signer = signers[slot.key];
               return (
                 <Paper className={classes.panel} elevation={0} key={slot.key}>
-                  <Typography variant="subtitle1" gutterBottom>{slot.label}</Typography>
+                  <Box className={classes.slotHeader}>
+                    <Typography variant="subtitle1">{slot.label}</Typography>
+                    {image
+                      ? (
+                        <Typography variant="body2" className={classes.ready}>
+                          <CheckCircleIcon fontSize="small" />
+                          พร้อมแล้ว
+                        </Typography>
+                      )
+                      : <Typography variant="body2" color="textSecondary">ยังไม่ได้เซ็น</Typography>}
+                  </Box>
+                  <Typography variant="caption" className={classes.step}>1. เลือกวิธีใส่ลายเซ็น</Typography>
+                  <Box className={classes.sources}>
+                    {SOURCES.map(({ key, label, icon: Icon }) => (
+                      <Button
+                        key={key}
+                        className={classes.source}
+                        variant={sources[slot.key] === key ? 'contained' : 'outlined'}
+                        color={sources[slot.key] === key ? 'primary' : 'default'}
+                        disableElevation
+                        disabled={key === 'saved' && !saved}
+                        onClick={() => chooseSource(slot.key, key)}
+                      >
+                        <Icon fontSize="small" />
+                        {label}
+                      </Button>
+                    ))}
+                  </Box>
                   <Box className={`${classes.preview} ${image ? classes.checkerboard : ''}`}>
                     {image
                       ? <img src={image} alt={`ลายเซ็น ${slot.label}`} />
                       : <Typography variant="body2" color="textSecondary">ยังไม่มีลายเซ็น</Typography>}
-                  </Box>
-                  {isSaved && (
-                    <>
-                      <Typography variant="body1">{saved.signatureName}</Typography>
-                      <Box mt={1}><Alert severity="success">ใช้ลายเซ็นที่บันทึกไว้</Alert></Box>
-                    </>
-                  )}
-                  <Box className={classes.buttons}>
-                    {saved && !isSaved && (
-                      <Button variant="contained" color="primary" onClick={() => sign(slot.key, saved.signatureImage)}>
-                        ใช้ลายเซ็นที่บันทึกไว้
-                      </Button>
-                    )}
-                    <Button variant="outlined" onClick={() => setSigning(slot.key)}>เซ็นด้วยมือ</Button>
-                    <Button variant="outlined" onClick={() => setScanning(slot.key)}>เพิ่มรูปภาพลายเซ็น</Button>
                     {image && (
-                      <Button color="secondary" onClick={() => clear(slot.key)}>นำลายเซ็นออกจากเอกสาร</Button>
+                      <IconButton
+                        size="small"
+                        className={classes.remove}
+                        aria-label="นำลายเซ็นออกจากเอกสาร"
+                        onClick={() => clear(slot.key)}
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
                     )}
                   </Box>
+                  <Typography variant="caption" className={classes.step}>2. ชื่อและตำแหน่งใต้ลายเซ็น</Typography>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    variant="outlined"
+                    label="ชื่อ - นามสกุล"
+                    value={signer.name}
+                    inputProps={{ maxLength: 120 }}
+                    onChange={(event) => setSigner(slot.key, 'name', event.target.value)}
+                  />
+                  <TextField
+                    className={classes.field}
+                    fullWidth
+                    size="small"
+                    variant="outlined"
+                    label="ตำแหน่ง (ไม่บังคับ)"
+                    placeholder="เช่น HR"
+                    value={signer.position}
+                    inputProps={{ maxLength: 60 }}
+                    onChange={(event) => setSigner(slot.key, 'position', event.target.value)}
+                  />
+                  {signer.name.trim() && (
+                    <Box mt={1}>
+                      <Typography variant="body2" color="textSecondary">
+                        {`แสดงในเอกสาร: ${signerLine(signer.name.trim(), signer.position.trim())}`}
+                      </Typography>
+                    </Box>
+                  )}
                 </Paper>
               );
             })}
@@ -286,23 +408,37 @@ function SignDocumentDialog({
       <DocumentScannerDialog
         open={Boolean(scanning)}
         onClose={() => setScanning('')}
-        onConfirm={({ dataUri }) => sign(scanning, dataUri)}
+        onConfirm={({ dataUri }) => sign(scanning, dataUri, 'upload')}
       />
       <HandwrittenSignatureDialog
         open={Boolean(signing)}
         sessionKey={signing}
         onClose={() => setSigning('')}
-        onConfirm={(image) => sign(signing, image)}
+        onConfirm={(image) => sign(signing, image, 'draw')}
       />
     </Dialog>
   );
 }
 
 SignDocumentDialog.propTypes = {
-  type: PropTypes.oneOf(['f003', 'f008']).isRequired,
+  /** A form of inspectionPdf DOCUMENTS, or pass form instead. */
+  type: PropTypes.oneOf(['f003', 'f008']),
+  form: PropTypes.shape({
+    title: PropTypes.string.isRequired,
+    draw: PropTypes.func.isRequired,
+    signsLastPage: PropTypes.bool,
+    slots: PropTypes.arrayOf(PropTypes.shape({
+      key: PropTypes.string.isRequired,
+      label: PropTypes.string.isRequired,
+      allowed: PropTypes.bool,
+      defaultName: PropTypes.string
+    })).isRequired
+  }),
   data: PropTypes.oneOfType([PropTypes.array, PropTypes.object]).isRequired,
   fileName: PropTypes.string.isRequired,
   onClose: PropTypes.func.isRequired
 };
+
+SignDocumentDialog.defaultProps = { type: undefined, form: undefined };
 
 export default SignDocumentDialog;
