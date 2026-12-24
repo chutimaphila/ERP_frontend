@@ -1,6 +1,6 @@
 /* global describe, expect, it */
 import {
-  checklistError, toChecklistResults, toCustomerOption, toItemsBody
+  DRIVING_LICENSE_TYPES, checklistError, toChecklistResults, toCustomerOption, toItemsBody
 } from '.';
 import { registrationStage } from '../RegistrationsView';
 
@@ -31,6 +31,13 @@ describe('registration checklist helpers', () => {
     results[5] = { ...results[5], problemType: '' };
     expect(checklistError(results)).toBeNull();
     expect(toItemsBody(results)[13]).toEqual({ itemNo: 14, result: 'PASS', description: 'ดอกยางเหลือน้อย' });
+  });
+
+  it('offers the seven licence types and stores their short form', () => {
+    expect(DRIVING_LICENSE_TYPES.map((type) => type.value)).toEqual([
+      'รถยนต์ส่วนบุคคล', 'รถยนต์ส่วนบุคคลตลอดชีพ', 'ท.1', 'ท.2', 'ท.3', 'ท.4', 'ท.5'
+    ]);
+    expect(DRIVING_LICENSE_TYPES[3].label).toBe('ใบอนุญาตเป็นผู้ขับรถทุกประเภทชนิดที่ 2');
   });
 
   it('labels factories "short · full" without repeating a same name', () => {

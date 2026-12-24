@@ -80,8 +80,13 @@ export const deleteInspection = (id, csrfToken) => post('/api/vehicle-inspection
  * firstOnly, findings
  * (failed items, additions, latest correction). Booleans are sent as '1'.
  */
-export const searchInspections = ({ firstOnly, findings, ...filters }) => get('/api/vehicle-inspection/inspections', {
-  ...filters, ...(firstOnly ? { firstOnly: '1' } : {}), ...(findings ? { findings: '1' } : {})
+export const searchInspections = ({
+  firstOnly, findings, noCustomer, ...filters
+}) => get('/api/vehicle-inspection/inspections', {
+  ...filters,
+  ...(firstOnly ? { firstOnly: '1' } : {}),
+  ...(findings ? { findings: '1' } : {}),
+  ...(noCustomer ? { noCustomer: '1' } : {})
 });
 
 /** Subcontract vehicle registrations; waitingForHr = accepted, not yet received by AdminHR. */

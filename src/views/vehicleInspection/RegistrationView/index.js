@@ -37,6 +37,7 @@ const emptyFields = () => ({
   registrationPlate: '',
   province: '',
   driverName: '',
+  drivingLicenseType: '',
   formType: 'VAN',
   mileage: '',
   customer: null,
@@ -50,6 +51,13 @@ export const toCustomerOption = (row) => ({
   name: [row.SHORT_NAME || row.CODE, row.FULL_NAME]
     .filter((name, index, all) => name && all.indexOf(name) === index).join(' · ')
 });
+
+/** Licence types shown in full; the short value is what the API stores. */
+export const DRIVING_LICENSE_TYPES = [
+  { value: 'รถยนต์ส่วนบุคคล', label: 'ใบอนุญาตขับรถยนต์ส่วนบุคคล' },
+  { value: 'รถยนต์ส่วนบุคคลตลอดชีพ', label: 'ใบอนุญาตขับรถยนต์ส่วนบุคคลตลอดชีพ' },
+  ...[1, 2, 3, 4, 5].map((type) => ({ value: `ท.${type}`, label: `ใบอนุญาตเป็นผู้ขับรถทุกประเภทชนิดที่ ${type}` }))
+];
 
 const validMileage = (value) => /^[0-9]{1,7}$/.test(String(value).trim());
 
@@ -129,6 +137,7 @@ function RegistrationView() {
           registrationPlate: loaded.registrationPlate,
           province: loaded.province || '',
           driverName: loaded.driverName,
+          drivingLicenseType: loaded.drivingLicenseType || '',
           formType: loaded.formType,
           mileage: loaded.mileage === null || loaded.mileage === undefined ? '' : String(loaded.mileage),
           customer: loaded.customerCode
@@ -172,9 +181,10 @@ function RegistrationView() {
     event.preventDefault();
     const problem = checklistError(results);
     if (problem || !fields.registrationPlate.trim() || !fields.driverName.trim()
-      || !validMileage(fields.mileage) || !fields.customer) {
+      || !fields.drivingLicenseType || !validMileage(fields.mileage) || !fields.customer) {
       setShowErrors(true);
-      setActionError(problem || 'กรอกทะเบียนรถ ชื่อพนักงานขับรถ เลขไมล์ และบริษัทที่จะวิ่งงาน');
+      setActionError(problem
+        || 'กรอกทะเบียนรถ ชื่อพนักงานขับรถ ประเภทใบขับขี่ เลขไมล์ และบริษัทที่จะวิ่งงาน');
       return;
     }
     const body = {
@@ -182,6 +192,7 @@ function RegistrationView() {
       registrationPlate: fields.registrationPlate.trim(),
       province: fields.province.trim() || null,
       driverName: fields.driverName.trim(),
+      drivingLicenseType: fields.drivingLicenseType,
       formType: fields.formType,
       mileage: Number(fields.mileage.trim()),
       customerCode: fields.customer.code,
@@ -305,6 +316,22 @@ function RegistrationView() {
                 fullWidth
                 required
               />
+              <TextField
+                className={classes.field}
+                select
+                label="ประเภทใบขับขี่"
+                value={fields.drivingLicenseType}
+                onChange={setField('drivingLicenseType')}
+                error={showErrors && !fields.drivingLicenseType}
+                helperText={showErrors && !fields.drivingLicenseType ? 'เลือกประเภทใบขับขี่' : ''}
+                disabled={!editable}
+                fullWidth
+                required
+              >
+                {DRIVING_LICENSE_TYPES.map((type) => (
+                  <MenuItem key={type.value} value={type.value}>{type.label}</MenuItem>
+                ))}
+              </TextField>
               <TextField className={classes.field} select label="ประเภทรถ" value={fields.formType} onChange={setField('formType')} disabled={!editable} fullWidth>
                 {FORM_TYPES.map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
               </TextField>

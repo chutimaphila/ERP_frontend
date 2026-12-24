@@ -24,7 +24,8 @@ import { buildCorrectionSheets } from '../correctionSheet';
 import SignDocumentDialog from '../SignDocumentDialog';
 import usePageStyles from '../pageStyles';
 import {
-  HISTORY_EXPORT_COLUMNS, entryOutcome, historyExportRows
+  HISTORY_EXPORT_COLUMNS, OTHER_FACTORY_CODE, OTHER_FACTORY_NOTE, entryOutcome, factoryFilter,
+  historyExportRows
 } from '../historyUtils';
 
 // colour, icon and short label of each result; 'all' is only a filter tile
@@ -75,6 +76,7 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const factoryLabel = (entries, code) => {
+  if (code === OTHER_FACTORY_CODE) return 'อื่นๆ';
   const named = entries.find((entry) => entry.customerShortName || entry.customerFactory);
   return named ? named.customerShortName || named.customerFactory : code;
 };
@@ -109,7 +111,7 @@ function InspectionFactoryHistoryView() {
     Promise.all([
       listInspectionRounds(),
       searchInspections({
-        roundId, customerCode: code, firstOnly: true, findings: true
+        roundId, ...factoryFilter(code), firstOnly: true, findings: true
       })
     ])
       .then(([rounds, entries]) => { if (active) setState({ status: 'ready', rounds, entries }); })
@@ -140,7 +142,8 @@ function InspectionFactoryHistoryView() {
     }
   };
   const sheets = () => buildCorrectionSheets(state.entries, round, vehicleGroup);
-  const fileBase = round ? `${code}_${round.year}_ครั้งที่${round.roundNumber}` : code;
+  const fileCode = code === OTHER_FACTORY_CODE ? 'อื่นๆ' : code;
+  const fileBase = round ? `${fileCode}_${round.year}_ครั้งที่${round.roundNumber}` : fileCode;
   const exportList = async ({ columns }) => {
     const rows = historyExportRows(vehicles, {
       roundTitle: round.title, formatDate: formatThaiInspectionDate
@@ -186,6 +189,7 @@ function InspectionFactoryHistoryView() {
         )}
         {state.status === 'error' && <Alert severity="error">โหลดประวัติไม่สำเร็จ กรุณาลองใหม่</Alert>}
         {error && <Box mb={2}><Alert severity="error" role="alert">{error}</Alert></Box>}
+        {code === OTHER_FACTORY_CODE && <Box mb={2}><Alert severity="info">{OTHER_FACTORY_NOTE}</Alert></Box>}
 
         {state.status === 'ready' && (
           <>

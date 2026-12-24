@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import {
-  entryOutcome, factoryCards, roundCards, summarize
+  entryOutcome, factoryCards, factoryFilter, roundCards, summarize
 } from './historyUtils';
 
 const entry = (id, fields) => ({
@@ -26,8 +26,15 @@ describe('history helpers', () => {
       [passed, pending, correction, entry(5, { customerCode: 'C03', customerShortName: 'GAMMA' })]
     );
     expect(cards.map((card) => [card.code, card.shortName, card.summary.total])).toEqual([
-      ['A01', 'ALPHA', 2], ['C03', 'GAMMA', 1], ['B02', 'ZETA', 0]
+      ['A01', 'ALPHA', 2], ['C03', 'GAMMA', 1], ['B02', 'ZETA', 0], ['-', 'อื่นๆ', 0]
     ]);
+  });
+
+  it('puts entries without a factory in the last "อื่นๆ" card', () => {
+    const cards = factoryCards([], [entry(7, { customerCode: null })]);
+    expect(cards.map((card) => [card.code, card.summary.total])).toEqual([['-', 1]]);
+    expect(factoryFilter('-')).toEqual({ noCustomer: true });
+    expect(factoryFilter('A01')).toEqual({ customerCode: 'A01' });
   });
 
   it('keeps only rounds with inspections, newest first', () => {

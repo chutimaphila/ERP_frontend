@@ -15,7 +15,7 @@ import SectionHeader from 'src/components/SectionHeader';
 import { fetchBookingCustomers } from 'src/services/vehicleService';
 import { searchInspections } from 'src/services/vehicleInspectionRecordService';
 import { listInspectionRounds } from '../inspectionRoundService';
-import { factoryCards, roundCards } from '../historyUtils';
+import { factoryCards, factoryFilter, roundCards } from '../historyUtils';
 import { THAI_MONTH_NAMES } from '../vehicleInspectionDateUtils';
 import usePageStyles from '../pageStyles';
 
@@ -72,7 +72,7 @@ function RoundPickerDialog({
 
   useEffect(() => {
     let active = true;
-    searchInspections({ customerCode: card.code, firstOnly: true, findings: true })
+    searchInspections({ ...factoryFilter(card.code), firstOnly: true, findings: true })
       .then((entries) => { if (active) setItems(roundCards(rounds, entries)); })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };

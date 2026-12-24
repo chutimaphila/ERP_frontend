@@ -25,6 +25,16 @@ const firstsOf = (entries) => entries.filter((entry) => entry.parentId === null)
  * Factory cards: the booking customer list (CODE, SHORT_NAME, FULL_NAME, already scoped for
  * Operation) plus any factory code seen in the latest round, each with that round's summary.
  */
+/** Route code of the "อื่นๆ" card: entries whose vehicle has no factory yet (never a real code). */
+export const OTHER_FACTORY_CODE = '-';
+export const OTHER_FACTORY_NOTE = 'รถตกหล่นจากระบบ: รถคันนี้ยังไม่มีบริษัทที่วิ่งงานประจำในระบบ '
+  + 'เมื่อ Admin เพิ่มข้อมูลบริษัทที่วิ่งงานของรถคันนี้ รถคันนี้จะย้ายไปอยู่ในประวัติของบริษัทดังกล่าวอัตโนมัติ';
+
+/** Search filter of one card: the "อื่นๆ" card asks for entries without a factory. */
+export const factoryFilter = (code) => (
+  code === OTHER_FACTORY_CODE ? { noCustomer: true } : { customerCode: code }
+);
+
 export function factoryCards(customers, latestEntries) {
   const firsts = firstsOf(latestEntries);
   const cards = new Map();
@@ -44,7 +54,13 @@ export function factoryCards(customers, latestEntries) {
     .map((card) => ({
       ...card, summary: summarize(firsts.filter((entry) => entry.customerCode === card.code))
     }))
-    .sort((a, b) => a.shortName.localeCompare(b.shortName, 'th'));
+    .sort((a, b) => a.shortName.localeCompare(b.shortName, 'th'))
+    .concat({
+      code: OTHER_FACTORY_CODE,
+      shortName: 'อื่นๆ',
+      fullName: OTHER_FACTORY_NOTE,
+      summary: summarize(firsts.filter((entry) => !entry.customerCode))
+    });
 }
 
 /** Rounds (newest first) in which the factory has first inspections, with their summary. */
