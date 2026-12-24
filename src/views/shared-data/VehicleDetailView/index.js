@@ -20,6 +20,7 @@ import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import VehicleIcon from '@material-ui/icons/AirportShuttleOutlined';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import InfoField from 'src/components/InfoField';
+import DocumentTile from 'src/components/DocumentTile';
 import { evaluateExpiryDate, ExpiryBadge } from 'src/utils/expiryDate';
 import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
@@ -27,6 +28,7 @@ import { fetchVehicleDetail } from 'src/services/vehicleService';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { hasPermission } from 'src/utils/permissions';
 import VehicleDeleteDialog from '../VehicleDeleteDialog';
+import useVehicleDocument from '../useVehicleDocument';
 
 
 const useStyles = makeStyles((theme) => ({
@@ -149,14 +151,14 @@ const useStyles = makeStyles((theme) => ({
   contentGrid: { marginTop: theme.spacing(2) }
 }));
 
-// Document viewers live in the vehicle list; this row only records that a checkup file exists.
+// The document API has no checkup type, so this row only records that the file exists.
 function CheckupDocumentStatus() {
   const classes = useStyles();
   return (
     <Box className={classes.docRow}>
       <Box className={classes.docLabel}>
         <Box className={classes.fileIcon}><DescriptionOutlinedIcon /></Box>
-        <Typography variant="body1">เอกสารตรวจสภาพรถ</Typography>
+        <Typography variant="body1">ไฟล์เอกสารตรวจสภาพรถ</Typography>
       </Box>
     </Box>
   );
@@ -190,6 +192,13 @@ function HeaderDatum({ label, children }) {
 
 HeaderDatum.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
 
+const DOCUMENT_TITLES = {
+  registration: 'ไฟล์เอกสารทะเบียนรถ',
+  insurance: 'ไฟล์เอกสารประกันภัย',
+  act: 'ไฟล์เอกสาร พ.ร.บ.',
+  tax: 'ไฟล์เอกสารภาษี'
+};
+
 function VehicleDetailView() {
   const classes = useStyles();
   const history = useHistory();
@@ -202,6 +211,10 @@ function VehicleDetailView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const { documentLoading, documentError, openDocument } = useVehicleDocument(actualUser);
+  const [openedType, setOpenedType] = useState('');
+  const canViewDocuments = canRead
+    && hasPermission(actualUser.permissions, 'vehicle.document.read');
 
   const loadVehicle = useCallback(() => {
     if (!profileReady) return undefined;
@@ -237,6 +250,24 @@ function VehicleDetailView() {
     value ? formatDateToAD(value, { preserveTime }) : '-'
   );
   const documents = vehicle && vehicle.DOCUMENTS ? vehicle.DOCUMENTS : {};
+  const renderDocument = (type) => {
+    if (!canViewDocuments) return null;
+    return (
+      <DocumentTile
+        alignRight
+        title={DOCUMENT_TITLES[type]}
+        icon={<DescriptionOutlinedIcon />}
+        available={Boolean(documents[type])}
+        opening={documentLoading === `${vehicle.ID}:${type}`}
+        disabled={Boolean(documentLoading)}
+        error={openedType === type ? documentError : ''}
+        onClick={() => {
+          setOpenedType(type);
+          openDocument(vehicle, type);
+        }}
+      />
+    );
+  };
 
   return (
     <Page className={classes.root} title={`รายละเอียดยานพาหนะ - ${vehicle ? vehicle.VH_CODE || vehicle.ID : id}`}>
@@ -322,6 +353,7 @@ function VehicleDetailView() {
                       <Grid item xs={6}>
                         <HeaderDatum label="วันที่จดทะเบียน">{formatDate(vehicle.VH_REGIS_DATE)}</HeaderDatum>
                       </Grid>
+                      <Grid item xs={12}>{renderDocument('registration')}</Grid>
                     </Grid>
                   </Box>
                 </Box>
@@ -342,6 +374,7 @@ function VehicleDetailView() {
                       <InfoField label="เลขที่กรมธรรม์" value={vehicle.INRC_POLICY_NO} />
                       <InfoField label="วันสิ้นสุดความคุ้มครอง" value={<ExpiryBadge status={evaluateExpiryDate(vehicle.INRC_EXP_DATE)} />} />
                     </Grid>
+                    {renderDocument('insurance')}
                   </CardContent>
                 </Card>
               </Grid>
@@ -358,6 +391,7 @@ function VehicleDetailView() {
                       <InfoField label="เลขที่กรมธรรม์" value={vehicle.ACT_POLICY_NO} />
                       <InfoField label="วันสิ้นสุดความคุ้มครอง" value={<ExpiryBadge status={evaluateExpiryDate(vehicle.ACT_EXP_DATE)} />} />
                     </Grid>
+                    {renderDocument('act')}
                   </CardContent>
                 </Card>
               </Grid>
@@ -375,6 +409,7 @@ function VehicleDetailView() {
                       <InfoField label="วันที่ยื่นชำระภาษี" value={formatDate(vehicle.TAX_PAY_DATE)} />
                       <InfoField label="เลขที่อ้างอิง" value={vehicle.TAX_REF_NO} />
                     </Grid>
+                    {renderDocument('tax')}
                   </CardContent>
                 </Card>
               </Grid>
