@@ -14,9 +14,11 @@ const dayHead = (day) => ({ text: String(day.day).padStart(2, '0'), sub: day.wee
 /**
  * level: 'factory' | 'vehicle' | 'round'
  * table: the matching table of summaryTables (factoryTable / vehicleTable / roundTable)
+ * billingRow: the factory table's last row "คนขับยืนยันรอบบิล" (2026-12-24): ready-made cells,
+ * or null
  */
 export default function summarySheet({
-  level, table, company, title, periodText, facts, logoUrl, fileName
+  level, table, company, title, periodText, facts, logoUrl, fileName, billingRow
 }) {
   let head;
   let rows;
@@ -41,6 +43,7 @@ export default function summarySheet({
       ...table.buses.map((bus) => totalCell(table.columnTotal(bus.busNo))),
       totalCell(table.total)
     ]);
+    if (billingRow) rows.push(billingRow);
   } else {
     const rowKeys = level === 'vehicle'
       ? table.routes.map((route) => ({ key: route, label: route }))
