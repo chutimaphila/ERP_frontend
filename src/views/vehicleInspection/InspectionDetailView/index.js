@@ -6,16 +6,11 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Grid,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   Typography,
   makeStyles
 } from '@material-ui/core';
@@ -43,31 +38,83 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down('xs')]: { paddingTop: theme.spacing(2) }
   },
   header: { marginBottom: theme.spacing(2) },
-  action: { minHeight: 40, [theme.breakpoints.down('xs')]: { width: '100%' } },
+  // child margins: flex gap does not render in this app
+  actions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    margin: theme.spacing(-0.5),
+    '& > *': { margin: theme.spacing(0.5), minHeight: 40 },
+    [theme.breakpoints.down('xs')]: {
+      width: `calc(100% + ${theme.spacing(1)}px)`,
+      '& > *': { flex: '1 1 40%' }
+    }
+  },
   card: { marginBottom: theme.spacing(2) },
-  title: { marginBottom: theme.spacing(1.5) },
-  dataItem: { minWidth: 0 },
-  label: { color: theme.palette.text.secondary, fontSize: 12, marginBottom: theme.spacing(0.25) },
-  value: { overflowWrap: 'anywhere' },
-  statusPass: { color: theme.palette.success.dark, fontWeight: 600 },
-  statusFail: { color: theme.palette.error.main, fontWeight: 600 },
+  cardContent: {
+    [theme.breakpoints.down('xs')]: { padding: theme.spacing(1.5), '&:last-child': { paddingBottom: theme.spacing(1.5) } }
+  },
+  summary: {
+    display: 'flex',
+    alignItems: 'center',
+    paddingBottom: theme.spacing(1.5),
+    borderBottom: `1px solid ${theme.palette.divider}`
+  },
+  summaryText: { flex: '1 1 0', minWidth: 0, margin: theme.spacing(0, 1.5) },
+  company: { fontWeight: 600, overflowWrap: 'anywhere' },
+  facts: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    columnGap: theme.spacing(2),
+    margin: 0,
+    '& > *': { marginTop: theme.spacing(1.5) },
+    [theme.breakpoints.down('sm')]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }
+  },
+  label: { color: theme.palette.text.secondary, fontSize: 12 },
+  value: { margin: 0, fontSize: 14, overflowWrap: 'anywhere' },
+  pass: { color: '#1b5e20', backgroundColor: '#e8f5e9', fontWeight: 600 },
+  fail: { color: '#b71c1c', backgroundColor: '#ffebee', fontWeight: 600 },
+  listHeader: {
+    display: 'flex', alignItems: 'center', flexWrap: 'wrap', marginBottom: theme.spacing(1), '& > *': { marginRight: theme.spacing(1) }
+  },
+  // two columns read top to bottom on wide screens, one on phones
+  checklist: {
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
+    columnCount: 2,
+    columnGap: theme.spacing(4),
+    [theme.breakpoints.down('sm')]: { columnCount: 1 }
+  },
+  item: {
+    breakInside: 'avoid',
+    padding: theme.spacing(0.75, 1),
+    borderBottom: `1px solid ${theme.palette.divider}`
+  },
+  itemFail: { backgroundColor: '#fff8f8' },
+  itemRow: { display: 'flex', alignItems: 'center' },
+  itemNo: { flex: '0 0 28px', color: theme.palette.text.secondary, fontSize: 13 },
+  itemLabel: {
+    flex: '1 1 0', minWidth: 0, fontSize: 14, marginRight: theme.spacing(1)
+  },
+  itemNote: {
+    marginLeft: 28, fontSize: 13, overflowWrap: 'anywhere', color: theme.palette.text.secondary
+  },
+  section: { marginTop: theme.spacing(2) },
   addition: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }
 }));
 
-function DataItem({ label, value, className }) {
+function DataItem({ label, value }) {
   const classes = useStyles();
   return (
-    <Box className={`${classes.dataItem} ${className || ''}`}>
-      <Typography className={classes.label}>{label}</Typography>
-      <Typography className={classes.value}>{value || '—'}</Typography>
-    </Box>
+    <div>
+      <dt className={classes.label}>{label}</dt>
+      <dd className={classes.value}>{value || '—'}</dd>
+    </div>
   );
 }
-DataItem.propTypes = {
-  label: PropTypes.string.isRequired,
-  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  className: PropTypes.string
-};
+DataItem.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string };
+DataItem.defaultProps = { value: '' };
 
 function getChecklistResult(record, id) {
   const results = record.checklistResults || record.results || {};
@@ -83,11 +130,16 @@ function getResultLabel(result) {
   return value || '—';
 }
 
-function getOverallStatusClass(result, classes) {
-  if (result === 'PASSED' || result === 'PASS') return classes.statusPass;
-  if (result === 'FAILED' || result === 'FAIL') return classes.statusFail;
-  return undefined;
+function ResultChip({ result }) {
+  const classes = useStyles();
+  const label = getResultLabel(result);
+  const className = { ผ่าน: classes.pass, ไม่ผ่าน: classes.fail }[label];
+  return <Chip size="small" label={label} className={className} />;
 }
+ResultChip.propTypes = {
+  result: PropTypes.oneOfType([PropTypes.string, PropTypes.shape({ result: PropTypes.string })])
+};
+ResultChip.defaultProps = { result: '' };
 
 function InspectionDetailView() {
   const classes = useStyles();
@@ -126,6 +178,10 @@ function InspectionDetailView() {
       setDeleting(false);
     }
   };
+  const failedCount = record
+    ? INSPECTION_CHECKLIST_ITEMS.filter((item) => (
+      getResultLabel(getChecklistResult(record, item.id)) === 'ไม่ผ่าน'
+    )).length : 0;
   const correctionCount = record && !record.isCorrection ? record.correctionIds.length : 0;
 
   const openDocuments = () => history.push('/app/vehicle-inspection/documents', {
@@ -144,9 +200,8 @@ function InspectionDetailView() {
             : `Inspection ID: ${inspectionId}`}
           icon={<EventOutlinedIcon />}
           actions={(
-            <Box display="flex" gridGap={8} flexWrap="wrap">
+            <Box className={classes.actions}>
               <Button
-                className={classes.action}
                 variant="outlined"
                 startIcon={<ArrowBackIcon />}
                 onClick={() => history.goBack()}
@@ -155,7 +210,6 @@ function InspectionDetailView() {
               </Button>
               {record && canWrite && record.result !== 'PASSED' && (
                 <Button
-                  className={classes.action}
                   color="primary"
                   variant="contained"
                   onClick={() => history.push(`/app/vehicle-inspection/corrections/${record.inspectionId}`)}
@@ -165,7 +219,6 @@ function InspectionDetailView() {
               )}
               {record && canWrite && (
                 <Button
-                  className={classes.action}
                   variant="outlined"
                   onClick={() => history.push(`/app/vehicle-inspection/history/${record.inspectionId}/edit`)}
                 >
@@ -173,12 +226,12 @@ function InspectionDetailView() {
                 </Button>
               )}
               {record && canWrite && (
-                <Button className={classes.action} variant="outlined" onClick={() => setConfirmDelete(true)}>
+                <Button variant="outlined" onClick={() => setConfirmDelete(true)}>
                   ลบ
                 </Button>
               )}
               {record && (
-                <Button className={classes.action} color="primary" variant="contained" onClick={openDocuments}>
+                <Button color="primary" variant="contained" onClick={openDocuments}>
                   ส่งออกเอกสาร
                 </Button>
               )}
@@ -194,42 +247,39 @@ function InspectionDetailView() {
         {record && (
           <>
             <Card className={classes.card}>
-              <CardContent>
-                <Grid container spacing={2}>
-                  <Grid item xs={12} sm={6} md={4}>
-                    <DataItem
-                      label="รอบการตรวจ"
-                      value={record.cycleTitle || `ปี ${record.year || '—'} รอบที่ ${record.roundNumber || '—'}`}
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="วันที่ตรวจ" value={formatThaiInspectionDate(record.inspectionDate)} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="พนักงานขับรถ" value={record.driverName} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="บริษัท" value={record.factoryName} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}>
-                    <Typography className={classes.label}>ทะเบียน</Typography>
-                    <RegistrationPlate
-                      registrationPlate={record.registrationPlate}
-                      province={record.province}
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="เบอร์รถ (VH_CODE)" value={record.vehicleCode} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="ประเภทใบขับขี่" value={record.drivingLicenseType} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="ประเภทรถ" value={record.vehicleType} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="เลขไมล์" value={record.mileage} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="ผู้ตรวจ" value={record.inspectorName} /></Grid>
-                  <Grid item xs={12} sm={6} md={4}><DataItem label="กำหนดตรวจใหม่" value={record.reinspectionDate ? formatThaiInspectionDate(record.reinspectionDate) : ''} /></Grid>
-                  {record.updatedAt && (
-                    <Grid item xs={12} sm={6} md={4}>
-                      <DataItem label="แก้ไขล่าสุด" value={`${formatThaiInspectionDateTime(`${record.updatedAt.replace(' ', 'T')}+07:00`)} โดย ${record.updatedBy || '—'}`} />
-                    </Grid>
+              <CardContent className={classes.cardContent}>
+                <Box className={classes.summary}>
+                  <RegistrationPlate
+                    registrationPlate={record.registrationPlate}
+                    province={record.province}
+                  />
+                  <Box className={classes.summaryText}>
+                    <Typography className={classes.company}>{record.factoryName}</Typography>
+                    {record.customerFactory && record.customerFactory !== record.factoryName && (
+                      <Typography variant="caption" color="textSecondary">{record.customerFactory}</Typography>
+                    )}
+                  </Box>
+                  <ResultChip result={record.result} />
+                </Box>
+                <dl className={classes.facts}>
+                  <DataItem
+                    label="รอบการตรวจ"
+                    value={record.cycleTitle || `ปี ${record.year || '—'} รอบที่ ${record.roundNumber || '—'}`}
+                  />
+                  <DataItem label="วันที่ตรวจ" value={formatThaiInspectionDate(record.inspectionDate)} />
+                  <DataItem label="ผู้ตรวจ" value={record.inspectorName} />
+                  <DataItem label="เลขไมล์" value={typeof record.mileage === 'number' ? `${record.mileage.toLocaleString('en-US')} กม.` : ''} />
+                  <DataItem label="ประเภทรถ" value={record.vehicleType} />
+                  <DataItem label="เบอร์รถ" value={record.vehicleCode} />
+                  <DataItem label="พขร. ประจำรถ (ปัจจุบัน)" value={record.driverName} />
+                  <DataItem label="ประเภทใบขับขี่" value={record.drivingLicenseType} />
+                  {record.reinspectionDate && (
+                    <DataItem label="กำหนดตรวจใหม่" value={formatThaiInspectionDate(record.reinspectionDate)} />
                   )}
-                  <Grid item xs={12} sm={6} md={4}>
-                    <Typography className={classes.label}>ผลตรวจรวม</Typography>
-                    <Typography className={getOverallStatusClass(record.result, classes)}>
-                      {getResultLabel(record.result)}
-                    </Typography>
-                  </Grid>
-                </Grid>
+                  {record.updatedAt && (
+                    <DataItem label="แก้ไขล่าสุด" value={`${formatThaiInspectionDateTime(`${record.updatedAt.replace(' ', 'T')}+07:00`)} โดย ${record.updatedBy || '—'}`} />
+                  )}
+                </dl>
               </CardContent>
             </Card>
 
@@ -242,47 +292,43 @@ function InspectionDetailView() {
             />
 
             <Card className={classes.card}>
-              <CardContent>
-                <Typography className={classes.title} variant="h5">รายการตรวจ 32 ข้อ</Typography>
-                <Box overflow="auto">
-                  <Table size="small" aria-label="ผลตรวจรายการตรวจ 32 ข้อ">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>ข้อ</TableCell>
-                        <TableCell>รายการ</TableCell>
-                        <TableCell>ผล</TableCell>
-                        <TableCell>หมายเหตุ</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {INSPECTION_CHECKLIST_ITEMS.map((item) => {
-                        const result = getChecklistResult(record, item.id);
-                        return (
-                          <TableRow key={item.id}>
-                            <TableCell>{item.id}</TableCell>
-                            <TableCell>{item.label}</TableCell>
-                            <TableCell>{getResultLabel(result)}</TableCell>
-                            <TableCell>
-                              {result && typeof result === 'object'
-                                ? result.description || result.remark || '—' : '—'}
-                              {result && result.attachments && result.attachments.length > 0 && (
-                                <ImageAttachments attachments={result.attachments} readOnly />
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+              <CardContent className={classes.cardContent}>
+                <Box className={classes.listHeader}>
+                  <Typography variant="h5">รายการตรวจ 32 ข้อ</Typography>
+                  {failedCount > 0 && <Chip size="small" className={classes.fail} label={`ไม่ผ่าน ${failedCount} ข้อ`} />}
                 </Box>
+                <ol className={classes.checklist} aria-label="ผลตรวจรายการตรวจ 32 ข้อ">
+                  {INSPECTION_CHECKLIST_ITEMS.map((item) => {
+                    const result = getChecklistResult(record, item.id);
+                    const note = result && typeof result === 'object'
+                      ? result.description || result.remark : '';
+                    const failed = getResultLabel(result) === 'ไม่ผ่าน';
+                    return (
+                      <li key={item.id} className={`${classes.item} ${failed ? classes.itemFail : ''}`}>
+                        <Box className={classes.itemRow}>
+                          <span className={classes.itemNo}>{item.id}</span>
+                          <span className={classes.itemLabel}>{item.label}</span>
+                          <ResultChip result={result} />
+                        </Box>
+                        {note && <Box className={classes.itemNote}>{`หมายเหตุ: ${note}`}</Box>}
+                        {result && result.attachments && result.attachments.length > 0 && (
+                          <Box ml={3.5}>
+                            <ImageAttachments attachments={result.attachments} readOnly />
+                          </Box>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
                 {record.remarks && (
-                  <Typography className={classes.addition} paragraph>
-                    {record.remarks}
-                  </Typography>
+                  <Box className={classes.section}>
+                    <Typography variant="subtitle1">หมายเหตุรวม</Typography>
+                    <Typography className={classes.addition}>{record.remarks}</Typography>
+                  </Box>
                 )}
                 {Array.isArray(record.additions) && record.additions.length > 0 && (
-                  <>
-                    <Typography variant="subtitle1">Addition</Typography>
+                  <Box className={classes.section}>
+                    <Typography variant="subtitle1">รายการเพิ่มเติม</Typography>
                     {record.additions.map((item, index) => (
                       <Box key={item.id || index}>
                         <Typography className={classes.addition}>
@@ -293,7 +339,7 @@ function InspectionDetailView() {
                         )}
                       </Box>
                     ))}
-                  </>
+                  </Box>
                 )}
               </CardContent>
             </Card>

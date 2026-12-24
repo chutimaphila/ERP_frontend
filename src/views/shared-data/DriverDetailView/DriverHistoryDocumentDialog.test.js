@@ -625,7 +625,7 @@ describe('DriverHistoryDocumentDialog shared signature workflow', () => {
 
     expect(container.textContent).toContain('บริการลายเซ็นขัดข้อง');
     expect(container.querySelector('img[alt="ตัวอย่างลายเซ็นที่กำลังแก้ไข"]')).not.toBeNull();
-    expect(container.textContent).toContain('ลายเซ็นเดิมยังคงบันทึกอยู่');
+    expect(container.textContent).toContain('ลายเซ็นเดิมจะถูกลบและแทนที่');
     expect(container.textContent).not.toContain('บันทึกและใช้ลายเซ็นกับเอกสารแล้ว');
   });
 

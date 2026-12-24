@@ -29,11 +29,17 @@ export function toHistoryRecord(round, entry) {
     monthName: THAI_MONTH_NAMES[round.month - 1] || '',
     roundStatus: round.roundStatus,
     factoryId: entry.customerCode || NO_FACTORY,
+    customerFactory: entry.customerFactory || '',
     factoryName: entry.customerShortName || entry.customerFactory || 'ไม่ระบุบริษัท',
     vehicleId: entry.vehicleId,
     registrationPlate: entry.registrationPlate,
     vehicleType: entry.formType,
     formType: entry.formType,
+    // current vehicle data, sent with one entry (GET inspection) only
+    vehicleCode: entry.vehicleCode || '',
+    province: entry.province || '',
+    driverName: entry.driverName || '',
+    drivingLicenseType: entry.drivingLicenseType || '',
     // history views treat anything but PASSED as needing correction
     result: entry.status === 'PASSED' ? 'PASSED' : 'FAILED',
     status: entry.status,
