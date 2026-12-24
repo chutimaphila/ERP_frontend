@@ -136,8 +136,8 @@ function Invoke-RemoteReadOnly {
 }
 
 if (-not $TestConnection) {
-    $pinnedManifest = Join-Path $script:LogRoot 'candidate-signature-inspection-detail-frontend.json'
-    $pinnedHash = '19226BDE36E69556139F5C1F9B5923B22055B8A5B18F965E257207DC8A04D02A'
+    $pinnedManifest = Join-Path $script:LogRoot 'candidate-trip-billing-confirm-frontend.json'
+    $pinnedHash = '7E821D099EC4528A0326F6DB333E8253028244A6994779E079AB775D4F346D88'
     if ($ApprovedManifestPath -and [IO.Path]::GetFullPath($ApprovedManifestPath) -ine $pinnedManifest) { throw 'Unexpected release manifest path.' }
     if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -ine $pinnedHash) { throw 'Unexpected release manifest hash.' }
     $ApprovedManifestPath = $pinnedManifest
@@ -189,7 +189,7 @@ try {
         }
         $buildRoot = $script:BuildRoot
         $manifest = Get-AllowedBuildManifest -RepositoryRoot $script:Root -BuildRoot $buildRoot
-        if ($manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current production build does not match the explicitly configured 127-file release candidate. No remote files were modified.' }
+        if ($manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current production build does not match the explicitly configured 130-file release candidate. No remote files were modified.' }
         if (-not [string]::IsNullOrWhiteSpace($ApprovedManifestPath)) {
             $approvedFullPath = [IO.Path]::GetFullPath($ApprovedManifestPath)
             $approvedPrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
@@ -198,7 +198,7 @@ try {
             $approved = Get-Content -LiteralPath $approvedFullPath -Raw | ConvertFrom-Json
             $approvedEntries = @($approved.files | ForEach-Object { '{0}|{1}|{2}' -f $_.path, $_.size, $_.sha256 } | Sort-Object)
             $currentEntries = @($manifest | ForEach-Object { '{0}|{1}|{2}' -f $_.path, $_.size, $_.sha256 } | Sort-Object)
-            if (($approvedEntries -join "`n") -cne ($currentEntries -join "`n") -or $manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current build artifacts differ from the approved 127-file release candidate manifest. No remote files were modified.' }
+            if (($approvedEntries -join "`n") -cne ($currentEntries -join "`n") -or $manifest.Count -ne [int]$script:Config.releaseCandidateArtifactCount) { throw 'Current build artifacts differ from the approved 130-file release candidate manifest. No remote files were modified.' }
             Write-DeployLog 'Current build matches the exact approved manifest file list and SHA-256.'
         }
         $manifestRecord = [ordered]@{ application = 'NEWERP'; runId = $script:RunId; productionUrl = $script:Config.productionUrl; build = [ordered]@{ node = $nodeVersion; npm = $npmVersion }; files = $manifest }
@@ -214,8 +214,8 @@ try {
     $expectedBaselineManifest = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json'
     $expectedBaselineSha256 = '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f'
     if ($script:Config.remoteBaselineManifest -cne $expectedBaselineManifest -or $script:Config.remoteBaselineManifestSha256 -cne $expectedBaselineSha256) { throw 'Trusted remote baseline configuration differs from the pinned Production release.' }
-    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261224T080516Z.json'
-    $expectedPreviousProductionSha256 = '19347ddd6d5cbcfa5d195b5f246175f8f0b36bfb1c099df27a023475dce97212'
+    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261224T091040Z.json'
+    $expectedPreviousProductionSha256 = 'a6662103405e1be6d6bbce02aea1802c45f65cbe0f4d621f7171bc367fdeac90'
     if ($script:Config.previousProductionManifest -cne $expectedPreviousProductionManifest -or $script:Config.previousProductionManifestSha256 -cne $expectedPreviousProductionSha256) { throw 'Previous approved Production manifest differs from the pinned release.' }
     $baselinePath = [IO.Path]::GetFullPath((Join-Path $script:Root $script:Config.remoteBaselineManifest))
     $baselinePrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
@@ -326,7 +326,7 @@ try {
             $actualOverwrite = @($plan | Where-Object { $_.action -eq 'backup then overwrite' } | ForEach-Object path | Sort-Object)
             $actualNew = @($plan | Where-Object { $_.action -eq 'upload' } | ForEach-Object path | Sort-Object)
             $invalidActions = @($plan | Where-Object { $_.action -notin @('upload', 'backup then overwrite') })
-            if ($plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount -or ($actualNew.Count + $actualOverwrite.Count) -ne $plan.Count -or $invalidActions.Count -ne 0 -or $plan[-1].path -cne 'index.html') { throw 'Remote plan differs from the exact approved 127-file release candidate manifest or index-last order. No remote files were modified.' }
+            if ($plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount -or ($actualNew.Count + $actualOverwrite.Count) -ne $plan.Count -or $invalidActions.Count -ne 0 -or $plan[-1].path -cne 'index.html') { throw 'Remote plan differs from the exact approved 130-file release candidate manifest or index-last order. No remote files were modified.' }
             Write-DeployLog ("Remote plan contains only the exact approved manifest paths: {0} new uploads and {1} backed-up overwrites; index.html is last." -f $actualNew.Count, $actualOverwrite.Count)
         }
         if (-not $Deploy) {
