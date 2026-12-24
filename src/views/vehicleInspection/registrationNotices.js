@@ -33,7 +33,7 @@ export function registrationAlerts(rows, today, { approves, receives, inspects }
   if (receives) {
     const count = waitingForHr(rows).length;
     total += count;
-    if (count) parts.push(`รถร่วมใหม่รอบันทึก ${count} คัน`);
+    if (count) parts.push(`รถเข้าใหม่รอบันทึก ${count} คัน`);
   }
   if (inspects) {
     const count = recentlyReceived(rows, today).length;

@@ -33,7 +33,7 @@ const notificationModuleSections = [
       },
       {
         id: 'vehicle-registration-notice',
-        title: 'รถร่วมใหม่รอบันทึก',
+        title: 'รถเข้าใหม่รอบันทึก',
         path: '/app/notifications/vehicle-registrations',
         icon: LocalShippingOutlinedIcon,
         info: RegistrationNoticeBadge

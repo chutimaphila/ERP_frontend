@@ -139,7 +139,7 @@ function RegistrationsView() {
 const HR_TABS = [{ value: 'waiting', label: 'รอยืนยัน' }, { value: 'done', label: 'ยืนยันแล้ว' }];
 
 /**
- * "รถร่วมใหม่รอบันทึก" (Admin, AdminHR, AdminIT): vehicles a Supervisor accepted. HR enters each
+ * "รถเข้าใหม่รอบันทึก" (Admin, AdminHR, AdminIT): vehicles a Supervisor accepted. HR enters each
  * into the vehicle data by hand, then confirms here; the inspection team sees the confirmation.
  */
 export function HrRegistrationInboxView() {
@@ -182,11 +182,11 @@ export function HrRegistrationInboxView() {
   };
 
   return (
-    <Page className={page.root} title="รถร่วมใหม่รอบันทึก">
+    <Page className={page.root} title="รถเข้าใหม่รอบันทึกเข้าระบบ">
       <Container maxWidth="xl" disableGutters>
         <SectionHeader
           eyebrow="NOTIFICATIONS / NEW SUBCONTRACT"
-          title="รถร่วมใหม่รอบันทึก"
+          title="รถเข้าใหม่รอบันทึกเข้าระบบ"
           description="รถเข้าใหม่ที่หัวหน้า Maintenance ยืนยันแล้ว กรอกเข้าระบบข้อมูลรถ แล้วกดยืนยัน"
           icon={<LocalShippingOutlinedIcon />}
         />

@@ -61,7 +61,9 @@ export const INSPECTION_CHECKLIST_GROUPS = [
     items: [
       { id: 30, label: 'GPS เครื่องรูด' },
       { id: 31, label: 'กล้องหน้ารถ และกล้องส่องคนขับ' },
-      { id: 32, label: 'อายุรถไม่เกิน', criteria: 'Van 10 ปี / Bus 20 ปี' }
+      {
+        id: 32, label: 'อายุรถไม่เกิน', criteria: 'Van 10 ปี / Bus 20 ปี', passRemark: true
+      }
     ]
   }
 ];

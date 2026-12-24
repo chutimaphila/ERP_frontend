@@ -61,7 +61,7 @@ export const NOTIFICATION_INBOXES = [
   },
   {
     id: 'registration',
-    title: 'รถร่วมใหม่รอบันทึก',
+    title: 'รถเข้าใหม่รอบันทึก',
     description: 'รถร่วมใหม่ที่ผ่านการตรวจและหัวหน้า Maintenance ยืนยันแล้ว กรอกเข้าระบบข้อมูลรถแล้วกดยืนยัน',
     path: '/app/notifications/vehicle-registrations',
     allowed: canReceiveVehicleRegistration,

@@ -24,7 +24,7 @@ describe('registration notices', () => {
       total: 1, parts: ['รถร่วมใหม่รอหัวหน้ายืนยัน 1 คัน', 'รถร่วมใหม่ยืนยันแล้ว 2 คัน']
     });
     expect(registrationAlerts(rows, '2026-12-20', { approves: false, receives: true, inspects: false })).toEqual({
-      total: 1, parts: ['รถร่วมใหม่รอบันทึก 1 คัน']
+      total: 1, parts: ['รถเข้าใหม่รอบันทึก 1 คัน']
     });
     expect(registrationAlerts([], '2026-12-20', { approves: true, receives: true, inspects: true })).toEqual({
       total: 0, parts: []
