@@ -4,7 +4,9 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { Router } from 'react-router-dom';
 import { createMemoryHistory } from 'history';
-import { createSession, listFactories, listSessions } from 'src/services/checkinService';
+import {
+  createSession, listFactories, listSessions, updateSession
+} from 'src/services/checkinService';
 import CheckinSessionsView from './CheckinSessionsView';
 
 jest.mock('src/components/Page', () => {
@@ -26,7 +28,8 @@ jest.mock('src/services/checkinService', () => ({
   ...jest.requireActual('src/services/checkinService'),
   listSessions: jest.fn(),
   listFactories: jest.fn(),
-  createSession: jest.fn()
+  createSession: jest.fn(),
+  updateSession: jest.fn()
 }));
 
 let container;
@@ -48,6 +51,7 @@ beforeEach(async () => {
     status: 'open',
     createdByName: 'Tester',
     createdByMe: true,
+    canEdit: true,
     total: 40,
     checked: 10
   }]);
@@ -105,5 +109,25 @@ describe('CheckinSessionsView', () => {
     expect(createSession).toHaveBeenCalledWith(expect.objectContaining({
       audience: 'driver', driverTypes: ['KPN']
     }), 'b'.repeat(64));
+  });
+
+  it('edits only the title and location of a round from ?edit=', async () => {
+    updateSession.mockResolvedValue({ id: 3 });
+    await act(async () => { history.push('/app/checkin?edit=3'); });
+    expect(history.location.search).toBe('');
+    expect(document.body.textContent).toContain('แก้ไขรอบเช็คชื่อ');
+    expect(document.querySelector('form input[type="date"]').disabled).toBe(true);
+    expect(Array.from(document.querySelectorAll('form input[type="radio"]')).every((radio) => radio.disabled)).toBe(true);
+    expect(Array.from(document.querySelectorAll('form input[type="checkbox"]')).every((box) => box.disabled)).toBe(true);
+
+    const [title, place] = document.querySelectorAll('form input[maxlength="255"]');
+    expect(title.value).toBe('อบรมขับขี่ปลอดภัย');
+    await act(async () => { Simulate.change(title, { target: { value: 'อบรมใหม่' } }); });
+    await act(async () => { Simulate.change(place, { target: { value: '' } }); });
+    await act(async () => { Simulate.submit(title.closest('form')); });
+
+    expect(updateSession).toHaveBeenCalledWith({ id: 3, title: 'อบรมใหม่', location: null }, 'b'.repeat(64));
+    expect(createSession).not.toHaveBeenCalled();
+    expect(history.location.pathname).toBe('/app/checkin/3');
   });
 });

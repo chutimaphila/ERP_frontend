@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, CircularProgress, Dialog,
   DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid, InputAdornment, LinearProgress,
@@ -17,7 +17,7 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import Label from 'src/components/Label';
 import {
-  checkinErrorMessage, createSession, listFactories, listSessions
+  checkinErrorMessage, createSession, listFactories, listSessions, updateSession
 } from 'src/services/checkinService';
 import useInspectionSession from 'src/views/vehicleInspection/useInspectionSession';
 import { formatThaiInspectionDate, getBangkokDateString } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
@@ -191,6 +191,7 @@ const EMPTY_FORM = {
 function CheckinSessionsView() {
   const classes = useStyles();
   const history = useHistory();
+  const location = useLocation();
   const { csrfToken } = useInspectionSession();
   const [sessions, setSessions] = useState([]);
   const [loadState, setLoadState] = useState('loading');
@@ -201,6 +202,8 @@ function CheckinSessionsView() {
   const [factories, setFactories] = useState(null);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  // the round being edited (null = creating); only its title and location can change
+  const [editing, setEditing] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -216,16 +219,45 @@ function CheckinSessionsView() {
       && (!term || `${session.title} ${session.location || ''} ${session.createdByName}`.toLowerCase().includes(term)));
   }, [sessions, keyword, statusFilter]);
 
-  const openDialog = () => {
-    setForm({ ...EMPTY_FORM, sessionDate: getBangkokDateString() });
-    setFormError('');
-    setDialogOpen(true);
+  const loadFactories = () => {
     if (factories === null) {
       listFactories()
         .then((items) => setFactories(Array.isArray(items) ? items : []))
         .catch(() => { setFactories([]); setFormError('โหลดรายชื่อบริษัทไม่สำเร็จ เลือกได้เฉพาะ "ทุกบริษัท"'); });
     }
   };
+
+  const openDialog = () => {
+    setEditing(null);
+    setForm({ ...EMPTY_FORM, sessionDate: getBangkokDateString() });
+    setFormError('');
+    setDialogOpen(true);
+    loadFactories();
+  };
+
+  // "แก้ไข" on the round page links to /app/checkin?edit=<id>
+  const editId = Number(new URLSearchParams(location.search).get('edit'));
+  useEffect(() => {
+    if (!editId || loadState !== 'ready') return;
+    history.replace('/app/checkin');
+    const session = sessions.find((item) => item.id === editId);
+    if (!session || !session.canEdit) return;
+    setEditing(session);
+    setForm({
+      ...EMPTY_FORM,
+      title: session.title || '',
+      sessionDate: session.sessionDate || '',
+      location: session.location || '',
+      remarks: session.remarks || '',
+      audience: session.audience,
+      driverTypes: session.driverTypes && session.driverTypes.length
+        ? session.driverTypes : EMPTY_FORM.driverTypes,
+      factories: (session.customerCodes || []).map((code) => ({ code }))
+    });
+    setFormError('');
+    setDialogOpen(true);
+    loadFactories();
+  }, [editId, loadState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = (field) => (event) => setForm({ ...form, [field]: event.target.value });
   const driversOnly = form.audience === 'driver';
@@ -244,6 +276,17 @@ function CheckinSessionsView() {
     if (!form.title.trim()) { setFormError('กรุณากรอกหัวข้อ'); return; }
     setBusy(true);
     setFormError('');
+    if (editing) {
+      try {
+        const details = { id: editing.id, title: form.title, location: form.location || null };
+        await updateSession(details, csrfToken);
+        history.push(`/app/checkin/${editing.id}`);
+      } catch (error) {
+        setFormError(checkinErrorMessage(error));
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const created = await createSession({
         title: form.title,
@@ -373,9 +416,11 @@ function CheckinSessionsView() {
           <DialogTitle disableTypography className={classes.dialogTitle}>
             <Box className={classes.dialogIcon}><HowToRegOutlinedIcon /></Box>
             <Box>
-              <Typography variant="h4">สร้างรอบเช็คชื่อ</Typography>
+              <Typography variant="h4">{editing ? 'แก้ไขรอบเช็คชื่อ' : 'สร้างรอบเช็คชื่อ'}</Typography>
               <Typography variant="body2" color="textSecondary">
-                กรอกข้อมูลรอบ แล้วเลือกกลุ่มรายชื่อที่ต้องการเช็ค
+                {editing
+                  ? 'แก้ได้เฉพาะหัวข้อและสถานที่ รายชื่อที่ดึงมาแล้วเปลี่ยนไม่ได้'
+                  : 'กรอกข้อมูลรอบ แล้วเลือกกลุ่มรายชื่อที่ต้องการเช็ค'}
               </Typography>
             </Box>
           </DialogTitle>
@@ -402,6 +447,7 @@ function CheckinSessionsView() {
                   variant="outlined"
                   type="date"
                   label="วันที่"
+                  disabled={Boolean(editing)}
                   InputLabelProps={{ shrink: true }}
                   value={form.sessionDate}
                   onChange={update('sessionDate')}
@@ -432,7 +478,7 @@ function CheckinSessionsView() {
                     key={option.value}
                     className={`${classes.audienceCard} ${selected ? classes.audienceSelected : ''}`}
                   >
-                    <Radio className={classes.audienceRadio} color="primary" value={option.value} />
+                    <Radio className={classes.audienceRadio} color="primary" value={option.value} disabled={Boolean(editing)} />
                     <Icon className={classes.audienceIcon} color={selected ? 'primary' : 'action'} />
                     <Typography className={classes.audienceLabel}>
                       {AUDIENCE_LABELS[option.value]}
@@ -456,7 +502,7 @@ function CheckinSessionsView() {
                           color="primary"
                           checked={checked}
                           // at least one type stays chosen
-                          disabled={checked && form.driverTypes.length === 1}
+                          disabled={Boolean(editing) || (checked && form.driverTypes.length === 1)}
                           onChange={() => toggleType(option.value)}
                         />
                       )}
@@ -476,7 +522,9 @@ function CheckinSessionsView() {
                   loadingText="กำลังโหลดรายชื่อบริษัท…"
                   noOptionsText="ไม่พบบริษัท"
                   options={factories || []}
-                  value={form.factories}
+                  value={editing ? form.factories.map((picked) => (factories || [])
+                    .find((factory) => factory.code === picked.code) || picked) : form.factories}
+                  disabled={Boolean(editing)}
                   onChange={(event, value) => setForm({ ...form, factories: value })}
                   getOptionLabel={factoryName}
                   getOptionSelected={(option, value) => option.code === value.code}
@@ -527,6 +575,7 @@ function CheckinSessionsView() {
                     />
                   )}
                 />
+                {!editing && (
                 <Box className={classes.estimate}>
                   <PeopleAltOutlinedIcon fontSize="small" />
                   <Typography variant="body2">
@@ -535,6 +584,7 @@ function CheckinSessionsView() {
                     {form.factories.length ? ` จาก ${form.factories.length} รายการที่เลือก` : ' จากทุกบริษัท'}
                   </Typography>
                 </Box>
+                )}
               </Box>
             )}
 
@@ -555,6 +605,7 @@ function CheckinSessionsView() {
               rows={2}
               variant="outlined"
               placeholder="ไม่บังคับ"
+              disabled={Boolean(editing)}
               value={form.remarks}
               onChange={update('remarks')}
             />
@@ -577,7 +628,8 @@ function CheckinSessionsView() {
               disabled={busy || !form.sessionDate}
               startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <HowToRegOutlinedIcon />}
             >
-              {busy ? 'กำลังสร้าง…' : 'สร้างและเริ่มเช็คชื่อ'}
+              {busy && (editing ? 'กำลังบันทึก…' : 'กำลังสร้าง…')}
+              {!busy && (editing ? 'บันทึก' : 'สร้างและเริ่มเช็คชื่อ')}
             </Button>
           </DialogActions>
         </form>

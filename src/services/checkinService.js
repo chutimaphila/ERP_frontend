@@ -56,6 +56,9 @@ export const getSession = (id) => get('/api/checkin/session', { id });
 /** { title, sessionDate, location, remarks, audience, customerCodes } -> { id, total } */
 export const createSession = (body, csrfToken) => post('/api/checkin/sessions/create', body, csrfToken);
 
+/** { id, title, location } -> { id }; the names and other fields stay as created. */
+export const updateSession = (body, csrfToken) => post('/api/checkin/sessions/update', body, csrfToken);
+
 export const setSessionOpen = (id, open, csrfToken) => post('/api/checkin/sessions/status', { id, open }, csrfToken);
 
 export const deleteSession = (id, csrfToken) => post('/api/checkin/sessions/delete', { id }, csrfToken);

@@ -13,6 +13,7 @@ import {
 import { Alert } from '@material-ui/lab';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
+import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import PictureAsPdfOutlinedIcon from '@material-ui/icons/PictureAsPdfOutlined';
 import LockOpenOutlinedIcon from '@material-ui/icons/LockOpenOutlined';
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
@@ -320,6 +321,16 @@ function CheckinSessionView({ match }) {
               {canEdit && (
                 <>
                   <span className={classes.actionDivider} />
+                  <Button
+                    className={classes.headerButton}
+                    variant="outlined"
+                    color="primary"
+                    component={RouterLink}
+                    to={`/app/checkin?edit=${session.id}`}
+                    startIcon={<EditOutlinedIcon />}
+                  >
+                    แก้ไข
+                  </Button>
                   <Button
                     className={classes.headerButton}
                     variant="outlined"
