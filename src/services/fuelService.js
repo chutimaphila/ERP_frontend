@@ -2,8 +2,9 @@ import createSafetyApiClient from 'src/utils/safetyApiClient';
 import { AUTH_CSRF_HEADER } from 'src/config';
 
 /**
- * "จัดการน้ำมัน" (2026-12-24): the fuel fills drivers save in the K-PATT Driver app, their bills
- * and the fuel cards. The Backend forwards the calls to KPN DRIVER with its server-side token.
+ * "จัดการน้ำมัน" (2026-12-24): the fuel fills drivers save in the K-PATT Driver app, what they
+ * changed afterwards, and the fuel cards. The Backend forwards the calls to KPN DRIVER with its
+ * server-side token.
  */
 const client = createSafetyApiClient({ withCredentials: true });
 const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
@@ -17,6 +18,19 @@ function readEnvelope(response) {
     throw new Error('Fuel service returned an invalid response.');
   }
   return envelope.data || {};
+}
+
+const EDITED_FIELDS = ['filledAt', 'odometer', 'liters', 'amount', 'billNo', 'card'];
+
+function editOf(edit) {
+  if (!edit || !text(edit.at) || !Array.isArray(edit.changes)) return null;
+  const by = edit.by || {};
+  return {
+    at: edit.at,
+    driverName: text(by.name),
+    employeeCode: text(by.employeeCode),
+    changes: edit.changes.filter((change) => change && EDITED_FIELDS.includes(change.field))
+  };
 }
 
 function recordOf(row) {
@@ -39,7 +53,8 @@ function recordOf(row) {
     card: row.card && Number.isInteger(row.card.id)
       ? { id: row.card.id, name: text(row.card.name) } : null,
     billedBy: text(row.billedBy),
-    billedAt: text(row.billedAt)
+    billedAt: text(row.billedAt),
+    edits: (Array.isArray(row.edits) ? row.edits : []).map(editOf).filter(Boolean)
   };
 }
 
@@ -63,10 +78,9 @@ function listOf(value, normalize) {
   return value.map(normalize).filter(Boolean);
 }
 
-/** state 'waiting' (every fill without a bill) or 'done' (from and to, at most 93 days) */
-export async function fetchFuelRecords({ state, from, to }) {
-  const params = state === 'done' ? { state, from, to } : { state };
-  const response = await client.get('/api/fuel/records', { withCredentials: true, params });
+/** The fills of these days (at most 93), newest first */
+export async function fetchFuelRecords({ from, to }) {
+  const response = await client.get('/api/fuel/records', { withCredentials: true, params: { from, to } });
   return listOf(readEnvelope(response).records, recordOf);
 }
 
@@ -86,11 +100,9 @@ async function post(path, body, csrfToken) {
   return readEnvelope(response);
 }
 
-/** replace = the fill already has a bill (Managing Director / Admin only) */
-export async function saveFuelBill({
-  id, billNo, cardId, replace
-}, csrfToken) {
-  await post(replace ? '/api/fuel/rebill' : '/api/fuel/bill', { id, billNo: billNo.trim(), cardId }, csrfToken);
+/** Corrects the receipt number / card the driver typed */
+export async function saveFuelBill({ id, billNo, cardId }, csrfToken) {
+  await post('/api/fuel/bill', { id, billNo: billNo.trim(), cardId }, csrfToken);
 }
 
 /** id null = a new card */
@@ -111,7 +123,6 @@ export async function saveFuelCard({
 const ERROR_MESSAGES = {
   FUEL_NOT_FOUND: 'ไม่พบรายการนี้แล้ว คนขับอาจลบไป กดโหลดใหม่',
   FUEL_CARD_NOT_FOUND: 'ไม่พบบัตรนี้ กดโหลดใหม่แล้วเลือกอีกครั้ง',
-  FUEL_ALREADY_BILLED: 'รายการนี้มีคนใส่บิลไปแล้ว กดโหลดใหม่',
   FUEL_CARD_NAME_TAKEN: 'มีบัตรชื่อนี้แล้ว (VIP3 กับ VIP03 ถือว่าเป็นใบเดียวกัน)',
   INVALID_REQUEST: 'ข้อมูลบางช่องไม่ถูกต้อง ตรวจสอบอีกครั้ง',
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',

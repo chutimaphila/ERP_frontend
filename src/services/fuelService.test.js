@@ -20,29 +20,40 @@ describe('fuelService', () => {
     mockClient.post.mockReset();
   });
 
-  it('asks for the waiting fills without dates and drops rows it cannot read', async () => {
+  it('asks for the fills of the days and drops what it cannot read', async () => {
     mockClient.get.mockResolvedValue(ok({
-      state: 'waiting',
       records: [
         {
-          id: 7, filledAt: '2026-12-24 15:29', driver: { name: 'มานพ', employeeCode: 'KPN030' }, liters: 40.5, amount: 1300, odometer: 1000, previousOdometer: null, billNo: null, card: null
+          id: 7,
+          filledAt: '2026-12-24 15:29',
+          driver: { name: 'มานพ', employeeCode: 'KPN030' },
+          liters: 40.5,
+          amount: 1300,
+          odometer: 1000,
+          previousOdometer: null,
+          billNo: 'R1',
+          card: { id: 3, name: 'VIP03' },
+          edits: [
+            {
+              at: '2026-12-24 15:40',
+              by: { name: 'มานพ', employeeCode: 'KPN030' },
+              changes: [{ field: 'liters', from: 40, to: 40.5 }, { field: 'other', from: 1, to: 2 }]
+            },
+            { at: null }
+          ]
         },
         { id: 'x' }, null
       ]
     }));
-    const rows = await fetchFuelRecords({ state: 'waiting', from: '2026-12-01', to: '' });
-    expect(mockClient.get).toHaveBeenCalledWith('/api/fuel/records', { withCredentials: true, params: { state: 'waiting' } });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      id: 7, driverName: 'มานพ', liters: 40.5, card: null
+    const rows = await fetchFuelRecords({ from: '2026-12-01', to: '2026-12-24' });
+    expect(mockClient.get).toHaveBeenCalledWith('/api/fuel/records', {
+      withCredentials: true, params: { from: '2026-12-01', to: '2026-12-24' }
     });
-  });
-
-  it('sends both dates for the finished fills', async () => {
-    mockClient.get.mockResolvedValue(ok({ records: [] }));
-    await fetchFuelRecords({ state: 'done', from: '2026-12-01', to: '2026-12-24' });
-    expect(mockClient.get.mock.calls[0][1].params)
-      .toEqual({ state: 'done', from: '2026-12-01', to: '2026-12-24' });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 7, driverName: 'มานพ', liters: 40.5 });
+    expect(rows[0].edits).toEqual([{
+      at: '2026-12-24 15:40', driverName: 'มานพ', employeeCode: 'KPN030', changes: [{ field: 'liters', from: 40, to: 40.5 }]
+    }]);
   });
 
   it('refuses an answer that is not a list', async () => {
@@ -50,21 +61,15 @@ describe('fuelService', () => {
     await expect(fetchFuelCards()).rejects.toThrow();
   });
 
-  it('saves a bill, a changed bill and a card with exactly the fields the API takes', async () => {
+  it('saves a corrected bill and a card with exactly the fields the API takes', async () => {
     mockClient.post.mockResolvedValue(ok({}));
-    await saveFuelBill({
-      id: 7, billNo: ' R1 ', cardId: 2, replace: false
-    }, CSRF);
-    await saveFuelBill({
-      id: 7, billNo: 'R2', cardId: 2, replace: true
-    }, CSRF);
+    await saveFuelBill({ id: 7, billNo: ' R1 ', cardId: 2 }, CSRF);
     await saveFuelCard({
       name: 'VIP05 ', number: '1234567890', issuedOn: '2026-01-01', expiresOn: '2027-01-01', amount: 5000, note: ' ', usedThisMonth: 9
     }, CSRF);
     const calls = mockClient.post.mock.calls.map(([path, body]) => [path, body]);
     expect(calls).toEqual([
       ['/api/fuel/bill', { id: 7, billNo: 'R1', cardId: 2 }],
-      ['/api/fuel/rebill', { id: 7, billNo: 'R2', cardId: 2 }],
       ['/api/fuel/card', {
         id: null, name: 'VIP05', number: '1234567890', issuedOn: '2026-01-01', expiresOn: '2027-01-01', amount: 5000, note: null
       }]
@@ -73,9 +78,7 @@ describe('fuelService', () => {
   });
 
   it('sends nothing without a verified session', async () => {
-    await expect(saveFuelBill({
-      id: 7, billNo: 'R1', cardId: 2, replace: false
-    }, null)).rejects.toThrow();
+    await expect(saveFuelBill({ id: 7, billNo: 'R1', cardId: 2 }, null)).rejects.toThrow();
     expect(mockClient.post).not.toHaveBeenCalled();
   });
 

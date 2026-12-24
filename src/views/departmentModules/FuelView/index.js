@@ -1,5 +1,5 @@
 import React, {
-  useCallback, useEffect, useMemo, useState
+  useCallback, useEffect, useMemo, useRef, useState
 } from 'react';
 import PropTypes from 'prop-types';
 import {
@@ -7,23 +7,23 @@ import {
   TableContainer, TableHead, TableRow, Tabs, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
-import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
-import { canReadFuel, canUnlockFuel, canWriteFuel } from 'src/utils/permissions';
+import { canReadFuel, canWriteFuel } from 'src/utils/permissions';
 import {
   fetchFuelCards, fetchFuelRecords, fuelErrorMessage, saveFuelBill, saveFuelCard
 } from 'src/services/fuelService';
 import { bangkokToday, thaiDate } from '../TripManagementView/tripRows';
 import {
-  dayAndTime, distanceOf, excelRows, expiryNote, factoriesOf, filterRecords, isOdometerLower,
-  isPriceOdd, kmPerLiterOf, maskedNumber, money, priceOf, summaryOf
+  dayAndTime, distanceOf, excelRows, expiryNote, factoriesOf, filterRecords, isPriceOdd,
+  kmPerLiterOf, maskedNumber, money, priceOf, summaryOf
 } from './fuelRows';
 import BillDialog from './BillDialog';
 import CardDialog from './CardDialog';
+import EditLogDialog from './EditLogDialog';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -65,14 +65,13 @@ const useStyles = makeStyles((theme) => ({
   empty: { padding: theme.spacing(4), textAlign: 'center', color: theme.palette.text.secondary }
 }));
 
-const WAITING = 'waiting';
-const DONE = 'done';
+const FILLS = 'fills';
 const CARDS = 'cards';
 
 /**
  * "จัดการน้ำมัน" (2026-12-24, replaces Manage Oil of the old ERP): the fills drivers save in the
- * K-PATT Driver app wait here for their bill; with a bill they are locked (only Managing Director /
- * Admin may change it). Third tab: the company fuel cards, never their PIN.
+ * K-PATT Driver app with their receipt number and card, and the log of what the driver changed
+ * afterwards. Second tab: the company fuel cards, never their PIN.
  */
 function FuelView({ module }) {
   const classes = useStyles();
@@ -81,66 +80,61 @@ function FuelView({ module }) {
   const csrfToken = useCsrfToken();
   const canRead = profileReady && canReadFuel(user);
   const canWrite = canRead && canWriteFuel(user) && csrfToken !== null;
-  const canUnlock = canRead && canUnlockFuel(user) && csrfToken !== null;
   const today = bangkokToday();
 
-  const [tab, setTab] = useState(WAITING);
-  const [waiting, setWaiting] = useState([]);
-  const [done, setDone] = useState([]);
+  const [tab, setTab] = useState(FILLS);
+  const [records, setRecords] = useState([]);
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  // waiting: empty = every fill, however old · done: read from the server for these days
-  const [waitingDays, setWaitingDays] = useState({ from: '', to: '' });
-  const [doneDays, setDoneDays] = useState({ from: `${today.slice(0, 8)}01`, to: today });
+  const [days, setDays] = useState({ from: `${today.slice(0, 8)}01`, to: today });
   const [company, setCompany] = useState('');
   const [search, setSearch] = useState('');
   const [bill, setBill] = useState(null);
+  const [log, setLog] = useState(null);
   const [cardForm, setCardForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [exporting, setExporting] = useState(false);
+  const latestLoad = useRef(0);
 
-  const doneProblem = useMemo(() => {
-    if (!doneDays.from || !doneDays.to) return 'เลือกวันที่ให้ครบ';
-    if (doneDays.to < doneDays.from) return 'วันสิ้นสุดต้องไม่อยู่ก่อนวันเริ่มต้น';
-    return Date.parse(doneDays.to) - Date.parse(doneDays.from) > 92 * 86400000 ? 'เลือกได้ไม่เกิน 93 วันต่อครั้ง' : '';
-  }, [doneDays]);
+  const daysProblem = useMemo(() => {
+    if (!days.from || !days.to) return 'เลือกวันที่ให้ครบ';
+    if (days.to < days.from) return 'วันสิ้นสุดต้องไม่อยู่ก่อนวันเริ่มต้น';
+    return Date.parse(days.to) - Date.parse(days.from) > 92 * 86400000 ? 'เลือกได้ไม่เกิน 93 วันต่อครั้ง' : '';
+  }, [days]);
 
   const load = useCallback(async () => {
-    if (!canRead) return;
+    if (!canRead || daysProblem) return;
+    latestLoad.current += 1;
+    const mine = latestLoad.current;
+    // an answer for days picked before must not replace the newer one
+    const isLatest = () => isMountedRef.current && mine === latestLoad.current;
     setLoading(true);
     setError('');
     try {
-      const [waitingRows, doneRows, cardRows] = await Promise.all([
-        fetchFuelRecords({ state: WAITING }),
-        doneProblem ? null : fetchFuelRecords({ state: DONE, ...doneDays }),
-        fetchFuelCards()
-      ]);
-      if (!isMountedRef.current) return;
-      setWaiting(waitingRows);
-      if (doneRows) setDone(doneRows);
+      const [rows, cardRows] = await Promise.all([fetchFuelRecords(days), fetchFuelCards()]);
+      if (!isLatest()) return;
+      setRecords(rows);
       setCards(cardRows);
     } catch (err) {
-      if (isMountedRef.current) setError(fuelErrorMessage(err));
+      if (isLatest()) setError(fuelErrorMessage(err));
     } finally {
-      if (isMountedRef.current) setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [canRead, doneDays, doneProblem, isMountedRef]);
+  }, [canRead, days, daysProblem, isMountedRef]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const isDone = tab === DONE;
-  const all = isDone ? done : waiting;
-  const days = isDone ? doneDays : waitingDays;
-  const setDays = isDone ? setDoneDays : setWaitingDays;
-  const factories = useMemo(() => factoriesOf(waiting.concat(done)), [waiting, done]);
+  const factories = useMemo(() => factoriesOf(records), [records]);
+  // a factory with no fill in the new days would hide every row: then all factories show
+  const factory = factories.includes(company) ? company : '';
   const shown = useMemo(
-    () => filterRecords(all, { ...days, company, search }),
-    [all, days, company, search]
+    () => filterRecords(records, { company: factory, search }),
+    [records, factory, search]
   );
   const summary = useMemo(() => summaryOf(shown), [shown]);
 
@@ -168,7 +162,7 @@ function FuelView({ module }) {
     setExporting(true);
     try {
       const { default: downloadFuelExcel } = await import('./fuelExcel');
-      await downloadFuelExcel(excelRows(shown), `น้ำมัน-${isDone ? 'ครบแล้ว' : 'รอใส่บิล'}-${today}.xlsx`);
+      await downloadFuelExcel(excelRows(shown), `น้ำมัน-${days.from}-${days.to}.xlsx`);
     } catch (err) {
       if (isMountedRef.current) setError('สร้างไฟล์ Excel ไม่สำเร็จ ลองอีกครั้ง');
     } finally {
@@ -200,8 +194,7 @@ function FuelView({ module }) {
         {canRead && (
           <>
             <Tabs className={classes.tabs} value={tab} onChange={(event, value) => setTab(value)} indicatorColor="primary" textColor="primary" variant="scrollable">
-              <Tab value={WAITING} label={tabLabel('รอใส่บิล', waiting.length)} />
-              <Tab value={DONE} label={tabLabel('ครบแล้ว', done.length)} />
+              <Tab value={FILLS} label={tabLabel('รายการเติมน้ำมัน', records.length)} />
               <Tab value={CARDS} label={tabLabel('บัตรน้ำมัน', cards.length)} />
             </Tabs>
             {notice && <Box mt={2}><Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert></Box>}
@@ -231,7 +224,7 @@ function FuelView({ module }) {
                     variant="outlined"
                     label="โรงงาน"
                     className={classes.factory}
-                    value={factories.includes(company) ? company : ''}
+                    value={factory}
                     onChange={(event) => setCompany(event.target.value)}
                     InputLabelProps={{ shrink: true }}
                     SelectProps={{ displayEmpty: true }}
@@ -251,7 +244,7 @@ function FuelView({ module }) {
                   />
                 </>
               )}
-              <Button className={classes.push} variant="outlined" color="primary" onClick={load} disabled={loading}>โหลดใหม่</Button>
+              <Button className={classes.push} variant="outlined" color="primary" onClick={load} disabled={loading || daysProblem !== ''}>โหลดใหม่</Button>
               {tab === CARDS ? canWrite && (
                 <Button variant="contained" color="primary" onClick={() => openDialog(setCardForm, {})}>+ ลงทะเบียนบัตร</Button>
               ) : (
@@ -261,7 +254,7 @@ function FuelView({ module }) {
               )}
               {loading && <CircularProgress size={22} />}
             </Card>
-            {isDone && doneProblem && <Box mt={2}><Alert severity="info">{doneProblem}</Alert></Box>}
+            {tab === FILLS && daysProblem && <Box mt={2}><Alert severity="info">{daysProblem}</Alert></Box>}
 
             {tab === CARDS ? (
               <Card className={classes.table}>
@@ -340,6 +333,7 @@ function FuelView({ module }) {
                           <TableCell align="right">บาท/ลิตร</TableCell>
                           <TableCell align="right">กม./ลิตร</TableCell>
                           <TableCell>ใบเสร็จ / บัตร</TableCell>
+                          <TableCell>คนขับแก้ไข</TableCell>
                           <TableCell />
                         </TableRow>
                       </TableHead>
@@ -366,7 +360,6 @@ function FuelView({ module }) {
                               </TableCell>
                               <TableCell align="right">
                                 {row.odometer === null ? none : money(row.odometer, 0)}
-                                {isOdometerLower(row) && <span className={`${classes.small} ${classes.bad}`}>น้อยกว่าครั้งก่อน</span>}
                               </TableCell>
                               <TableCell align="right">{distance === null ? none : money(distance, 0)}</TableCell>
                               <TableCell align="right">{money(row.liters)}</TableCell>
@@ -377,24 +370,19 @@ function FuelView({ module }) {
                               </TableCell>
                               <TableCell align="right">{kmPerLiter === null ? none : money(kmPerLiter)}</TableCell>
                               <TableCell>
-                                {row.billNo ? (
-                                  <span title={`ใส่บิลโดย ${row.billedBy || '-'}`}>
-                                    {row.billNo}
-                                    <span className={classes.small}>{row.card ? row.card.name : '-'}</span>
-                                  </span>
-                                ) : <span className={classes.none}>ยังไม่ใส่</span>}
+                                {row.billNo || '-'}
+                                <span className={classes.small}>{row.card ? row.card.name : '-'}</span>
+                                {row.billedBy && <span className={classes.small}>{`ออฟฟิศแก้: ${row.billedBy}`}</span>}
                               </TableCell>
                               <TableCell>
-                                {!row.billNo && canWrite && (
-                                  <Button size="small" variant="contained" color="primary" onClick={() => openDialog(setBill, row)}>ใส่บิล</Button>
+                                {row.edits.length === 0 ? none : (
+                                  <Button size="small" className={classes.warn} onClick={() => setLog(row)}>{`แก้ ${row.edits.length} ครั้ง`}</Button>
                                 )}
-                                {row.billNo && (canUnlock ? (
-                                  <Button size="small" variant="outlined" color="primary" startIcon={<LockOutlinedIcon />} onClick={() => openDialog(setBill, row)}>ปลดล็อก</Button>
-                                ) : (
-                                  <span title="แก้ได้เฉพาะ Managing Director / Admin">
-                                    <LockOutlinedIcon fontSize="small" color="disabled" titleAccess="ล็อกแล้ว" />
-                                  </span>
-                                ))}
+                              </TableCell>
+                              <TableCell>
+                                {canWrite && (
+                                  <Button size="small" variant="outlined" color="primary" onClick={() => openDialog(setBill, row)}>แก้ใบเสร็จ</Button>
+                                )}
                               </TableCell>
                             </TableRow>
                           );
@@ -419,13 +407,12 @@ function FuelView({ module }) {
         error={actionError}
         onClose={() => setBill(null)}
         onSubmit={({ billNo, cardId }) => act(
-          () => saveFuelBill({
-            id: bill.id, billNo, cardId, replace: bill.billNo !== null
-          }, csrfToken),
-          `บันทึกบิล ${billNo.trim()} ของ ${bill.plate || bill.busNo} แล้ว`,
+          () => saveFuelBill({ id: bill.id, billNo, cardId }, csrfToken),
+          `แก้ใบเสร็จ ${billNo.trim()} ของ ${bill.plate || bill.busNo} แล้ว`,
           setBill
         )}
       />
+      <EditLogDialog record={log} onClose={() => setLog(null)} />
       <CardDialog
         card={cardForm}
         busy={busy}

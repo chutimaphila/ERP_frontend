@@ -73,8 +73,6 @@ export const canReadConduct = (user) => hasPermission(user && user.permissions, 
 export const canWriteConduct = (user) => hasPermission(user && user.permissions, 'conduct.write');
 export const canReadFuel = (user) => hasPermission(user && user.permissions, 'fuel.read');
 export const canWriteFuel = (user) => hasPermission(user && user.permissions, 'fuel.write');
-// change a bill already in (Managing Director / Admin)
-export const canUnlockFuel = (user) => hasPermission(user && user.permissions, 'fuel.unlock');
 
 export const canReadArchive = (user) => (
   hasPermission(user && user.permissions, ARCHIVE_READ_PERMISSION)

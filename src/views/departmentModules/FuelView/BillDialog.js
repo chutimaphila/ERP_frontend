@@ -19,7 +19,7 @@ const useStyles = makeStyles((theme) => ({
   field: { marginTop: theme.spacing(2) }
 }));
 
-/** Puts the bill into a fill, or changes the one already in (record.billNo set). */
+/** Corrects the receipt number / card the driver typed. */
 export default function BillDialog({
   record, cards, today, busy, error, onClose, onSubmit
 }) {
@@ -45,7 +45,7 @@ export default function BillDialog({
   return (
     <Dialog open onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth aria-labelledby="fuel-bill-title">
       <form onSubmit={submit}>
-        <DialogTitle id="fuel-bill-title">{`${record.billNo ? 'แก้บิล' : 'ใส่บิล'} · ${record.plate || record.busNo || '-'}`}</DialogTitle>
+        <DialogTitle id="fuel-bill-title">{`แก้ใบเสร็จ / บัตร · ${record.plate || record.busNo || '-'}`}</DialogTitle>
         <DialogContent>
           <div className={classes.facts}>
             {facts.map(([label, value]) => (
@@ -55,9 +55,9 @@ export default function BillDialog({
               </div>
             ))}
           </div>
-          {record.billNo && (
+          {record.billedBy && (
             <Box mt={2}>
-              <Alert severity="warning">{`รายการนี้ใส่บิลแล้วโดย ${record.billedBy || '-'} ถ้าบันทึกจะแทนของเดิม`}</Alert>
+              <Alert severity="info">{`ออฟฟิศแก้ล่าสุดโดย ${record.billedBy} · ${dayAndTime(record.billedAt).join(' ')} น.`}</Alert>
             </Box>
           )}
           <TextField

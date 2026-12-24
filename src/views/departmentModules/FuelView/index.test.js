@@ -39,14 +39,22 @@ const record = (extra) => ({
   previousOdometer: 1000,
   liters: 50,
   amount: 1600,
-  billNo: null,
-  card: null,
+  billNo: 'R099',
+  card: { id: 3, name: 'VIP03' },
   billedBy: null,
   billedAt: null,
+  edits: [],
   ...extra
 });
+const by = { driverName: 'มานพ ศรีสุข', employeeCode: 'KPN030' };
+const edited = record({
+  edits: [
+    { ...by, at: '2026-12-24 15:40', changes: [{ field: 'liters', from: 45, to: 50 }] },
+    { ...by, at: '2026-12-24 16:20', changes: [{ field: 'card', from: 'VIP01', to: 'VIP03' }] }
+  ]
+});
 const billed = record({
-  id: 8, plate: '30-2222', billNo: 'R100', card: { id: 3, name: 'VIP03' }, billedBy: 'บัญชี เอ'
+  id: 8, plate: '30-2222', billNo: 'R100', billedBy: 'บัญชี เอ', billedAt: '2026-12-24 17:00'
 });
 const card = {
   id: 3, name: 'VIP03', number: '1234567890123456', issuedOn: '2026-01-01', expiresOn: '2030-01-01', amount: 5000, note: '', usedThisMonth: 1600, fillsThisMonth: 1
@@ -66,7 +74,7 @@ describe('FuelView', () => {
   beforeEach(() => {
     container = document.createElement('div');
     document.body.appendChild(container);
-    fetchFuelRecords.mockImplementation(async ({ state }) => (state === 'done' ? [billed] : [record()]));
+    fetchFuelRecords.mockResolvedValue([edited, billed]);
     fetchFuelCards.mockResolvedValue([card]);
     saveFuelBill.mockResolvedValue(undefined);
     saveFuelCard.mockResolvedValue(undefined);
@@ -105,56 +113,50 @@ describe('FuelView', () => {
     expect(fetchFuelRecords).not.toHaveBeenCalled();
   });
 
-  it('lists the fills waiting for a bill, read-only without fuel.write', async () => {
+  it('lists the fills of this month with receipt and card, read-only without fuel.write', async () => {
     await render(['fuel.read']);
+    expect(fetchFuelRecords.mock.calls[0][0].from).toMatch(/-01$/);
     expect(container.textContent).toContain('30-1111');
     expect(container.textContent).toContain('24 ธ.ค. 2569 15:29 น.');
-    expect(container.textContent).toContain('ยังไม่ใส่');
-    expect(container.textContent).not.toContain('30-2222');
-    expect(button('ใส่บิล')).toBeUndefined();
+    expect(container.textContent).toContain('R099');
+    expect(container.textContent).toContain('ออฟฟิศแก้: บัญชี เอ');
+    expect(button('แก้ใบเสร็จ')).toBeUndefined();
+    expect(container.textContent).not.toContain('ปลดล็อก');
   });
 
-  it('opens the bill dialog empty and does not save without a card', async () => {
+  it('shows what the driver changed, newest first', async () => {
+    await render(['fuel.read']);
+    await click(button('แก้ 2 ครั้ง'));
+    const { textContent } = document.querySelector('.MuiDialog-root');
+    expect(textContent).toContain('คนขับแก้ไข 2 ครั้ง · 30-1111');
+    expect(textContent).toContain('ลิตร: 45.00 → 50.00');
+    expect(textContent).toContain('มานพ ศรีสุข KPN030');
+    expect(textContent.indexOf('16:20')).toBeLessThan(textContent.indexOf('15:40'));
+  });
+
+  it('corrects a receipt with fuel.write, then reloads', async () => {
     await render(['fuel.read', 'fuel.write']);
-    await click(button('ใส่บิล'));
+    await click(Array.from(container.querySelectorAll('button')).filter((item) => item.textContent === 'แก้ใบเสร็จ')[1]);
     const dialog = document.querySelector('.MuiDialog-root');
-    expect(dialog.textContent).toContain('ใส่บิล · 30-1111');
-    await type('เลขที่ใบเสร็จ', 'R200');
-    expect(button('บันทึก', dialog).disabled).toBe(true);
-    await act(async () => { Simulate.submit(dialog.querySelector('form')); });
-    expect(saveFuelBill).not.toHaveBeenCalled();
-  });
-
-  it('locks a finished fill for fuel.write alone', async () => {
-    await render(['fuel.read', 'fuel.write']);
-    await click(tab('ครบแล้ว'));
-    expect(container.textContent).toContain('R100');
-    expect(container.textContent).toContain('VIP03');
-    expect(button('ปลดล็อก')).toBeUndefined();
-  });
-
-  it('changes a bill already in with fuel.unlock, then reloads', async () => {
-    await render(['fuel.read', 'fuel.write', 'fuel.unlock']);
-    await click(tab('ครบแล้ว'));
-    await click(button('ปลดล็อก'));
-    const dialog = document.querySelector('.MuiDialog-root');
-    expect(dialog.textContent).toContain('ใส่บิลแล้วโดย บัญชี เอ');
+    expect(dialog.textContent).toContain('ออฟฟิศแก้ล่าสุดโดย บัญชี เอ');
     await type('เลขที่ใบเสร็จ', 'R101');
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
     await flush();
-    expect(saveFuelBill).toHaveBeenCalledWith({
-      id: 8, billNo: 'R101', cardId: 3, replace: true
-    }, CSRF);
-    expect(container.textContent).toContain('บันทึกบิล R101 ของ 30-2222 แล้ว');
-    expect(fetchFuelCards).toHaveBeenCalledTimes(2);
+    expect(saveFuelBill).toHaveBeenCalledWith({ id: 8, billNo: 'R101', cardId: 3 }, CSRF);
+    expect(container.textContent).toContain('แก้ใบเสร็จ R101 ของ 30-2222 แล้ว');
+    expect(fetchFuelRecords).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the dialog open with the reason when the save is refused', async () => {
+  it('does not save an empty receipt and keeps the dialog open when the save is refused', async () => {
     saveFuelBill.mockRejectedValue({ response: { data: { data: { code: 'FUEL_NOT_FOUND' } } } });
-    await render(['fuel.read', 'fuel.write', 'fuel.unlock']);
-    await click(tab('ครบแล้ว'));
-    await click(button('ปลดล็อก'));
+    await render(['fuel.read', 'fuel.write']);
+    await click(button('แก้ใบเสร็จ'));
     const dialog = document.querySelector('.MuiDialog-root');
+    await type('เลขที่ใบเสร็จ', ' ');
+    expect(button('บันทึก', dialog).disabled).toBe(true);
+    await act(async () => { Simulate.submit(dialog.querySelector('form')); });
+    expect(saveFuelBill).not.toHaveBeenCalled();
+    await type('เลขที่ใบเสร็จ', 'R1');
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
     await flush();
     expect(dialog.textContent).toContain('ไม่พบรายการนี้แล้ว');
