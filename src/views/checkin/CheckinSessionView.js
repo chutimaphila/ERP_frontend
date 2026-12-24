@@ -32,7 +32,7 @@ import useInspectionSession from 'src/views/vehicleInspection/useInspectionSessi
 import { formatThaiInspectionDate } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
 import SignDocumentDialog from 'src/views/vehicleInspection/SignDocumentDialog';
 import {
-  METHOD_LABELS, affiliationOf, describeAudience, factoryDisplayName, stampOf, timeOf
+  affiliationOf, describeAudience, factoryDisplayName, methodLabel, stampOf, timeOf
 } from './checkinLabels';
 import { checkinDocument, checkinPdfFileName, exportStamp } from './checkinPdf';
 import ShareSessionDialog from './ShareSessionDialog';
@@ -147,6 +147,9 @@ function CheckinSessionView({ match }) {
   const [documentData, setDocumentData] = useState(null);
   const [factorySearch, setFactorySearch] = useState('');
   const [sharing, setSharing] = useState(false);
+  // the participant being ticked by hand, waiting for an optional remark
+  const [remarkFor, setRemarkFor] = useState(null);
+  const [remarkText, setRemarkText] = useState('');
   const scanInput = useRef(null);
   const rowRefs = useRef({});
 
@@ -198,11 +201,12 @@ function CheckinSessionView({ match }) {
     }
   };
 
-  const handleMark = async (participant) => {
+  const handleMark = async (participant, remark = null) => {
     setPendingIds((ids) => ids.concat(participant.id));
     setActionError('');
     try {
-      applyParticipant(await markParticipant(participant.id, !participant.checkedInAt, csrfToken));
+      const checked = !participant.checkedInAt;
+      applyParticipant(await markParticipant(participant.id, checked, csrfToken, remark));
     } catch (error) {
       setActionError(checkinErrorMessage(error));
     } finally {
@@ -538,7 +542,11 @@ function CheckinSessionView({ match }) {
                           color="primary"
                           checked={Boolean(row.checkedInAt)}
                           disabled={!canCheck || !isOpen || pendingIds.includes(row.id)}
-                          onChange={() => handleMark(row)}
+                          onChange={() => {
+                            if (row.checkedInAt) { handleMark(row); return; }
+                            setRemarkText('');
+                            setRemarkFor(row);
+                          }}
                           inputProps={{ 'aria-label': `เช็คชื่อ ${row.fullName}` }}
                         />
                       </TableCell>
@@ -551,7 +559,7 @@ function CheckinSessionView({ match }) {
                       <TableCell>
                         {row.checkMethod && (
                           <Tooltip title={row.checkedByName ? `บันทึกโดย ${row.checkedByName}` : ''}>
-                            <span>{METHOD_LABELS[row.checkMethod] || row.checkMethod}</span>
+                            <span>{methodLabel(row)}</span>
                           </Tooltip>
                         )}
                       </TableCell>
@@ -578,6 +586,34 @@ function CheckinSessionView({ match }) {
           <Button onClick={() => setConfirmDelete(false)} disabled={busy}>ยกเลิก</Button>
           <Button onClick={handleDelete} disabled={busy} className={classes.danger}>ลบรอบ</Button>
         </DialogActions>
+      </Dialog>
+      <Dialog open={Boolean(remarkFor)} onClose={() => setRemarkFor(null)} fullWidth maxWidth="xs">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const participant = remarkFor;
+            setRemarkFor(null);
+            handleMark(participant, remarkText.trim() || null);
+          }}
+        >
+          <DialogTitle>{remarkFor ? `เช็คชื่อ ${remarkFor.fullName}` : ''}</DialogTitle>
+          <DialogContent>
+            <TextField
+              fullWidth
+              autoFocus
+              variant="outlined"
+              label="หมายเหตุ (ไม่บังคับ)"
+              placeholder="เช่น ลืมบัตร"
+              inputProps={{ maxLength: 255, 'aria-label': 'หมายเหตุการเช็คชื่อ' }}
+              value={remarkText}
+              onChange={(event) => setRemarkText(event.target.value)}
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setRemarkFor(null)}>ยกเลิก</Button>
+            <Button type="submit" color="primary" variant="contained" disableElevation>เช็คชื่อ</Button>
+          </DialogActions>
+        </form>
       </Dialog>
       {sharing && (
         <ShareSessionDialog

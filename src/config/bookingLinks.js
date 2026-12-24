@@ -35,7 +35,8 @@ const BOOKING_PATHS = {
   AGC: DEFAULT,
   JFE: DEFAULT,
   KMCT: DEFAULT,
-  GKN: DEFAULT,
+  // Opens at /home instead of /login.
+  GKN: [{ path: 'gkn-ra', label: 'RA', page: 'home' }, { path: 'gkn-rt', label: 'RT', page: 'home' }],
   TFI: DEFAULT,
   TAIYO: DEFAULT,
   TMPE: DEFAULT,
@@ -86,5 +87,7 @@ export default function getBookingLinks(shortName) {
   }
   if (!Object.prototype.hasOwnProperty.call(BOOKING_PATHS, key)) return [];
   const entries = BOOKING_PATHS[key] || [{ path: key.toLowerCase() }];
-  return entries.map(({ path, label = null }) => ({ label, url: `${BASE_URL}/${path}/login` }));
+  return entries.map(({ path, label = null, page = 'login' }) => ({
+    label, url: `${BASE_URL}/${path}/${page}`
+  }));
 }

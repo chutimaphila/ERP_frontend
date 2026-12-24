@@ -120,13 +120,30 @@ describe('CheckinSessionView', () => {
     expect(container.textContent).toContain('0 / 2');
   });
 
-  it('checks a name by hand', async () => {
-    markParticipant.mockResolvedValue(person(1, 'นายหนึ่ง ใจดี', { checkedInAt: '2026-12-18 09:00:00', checkMethod: 'manual' }));
+  it('checks a name by hand with an optional remark', async () => {
+    markParticipant.mockResolvedValue(person(1, 'นายหนึ่ง ใจดี', {
+      checkedInAt: '2026-12-18 09:00:00', checkMethod: 'manual', checkRemark: 'ลืมบัตร'
+    }));
     await render();
     await act(async () => { Simulate.change(checkbox('นายหนึ่ง ใจดี'), { target: { checked: true } }); });
-    expect(markParticipant).toHaveBeenCalledWith(1, true, 'b'.repeat(64));
+    expect(markParticipant).not.toHaveBeenCalled();
+    const remark = document.querySelector('input[aria-label="หมายเหตุการเช็คชื่อ"]');
+    await act(async () => { Simulate.change(remark, { target: { value: ' ลืมบัตร ' } }); });
+    await act(async () => { Simulate.submit(remark.closest('form')); });
+    expect(markParticipant).toHaveBeenCalledWith(1, true, 'b'.repeat(64), 'ลืมบัตร');
     expect(checkbox('นายหนึ่ง ใจดี').checked).toBe(true);
-    expect(container.textContent).toContain('เจ้าหน้าที่เช็ค');
+    expect(container.textContent).toContain('เจ้าหน้าที่เช็ค (ลืมบัตร)');
+  });
+
+  it('unticks without asking for a remark', async () => {
+    getSession.mockResolvedValue(session({
+      participants: [person(1, 'นายหนึ่ง ใจดี', { checkedInAt: '2026-12-18 09:00:00', checkMethod: 'manual' })]
+    }));
+    markParticipant.mockResolvedValue(person(1, 'นายหนึ่ง ใจดี'));
+    await render();
+    await act(async () => { Simulate.change(checkbox('นายหนึ่ง ใจดี'), { target: { checked: false } }); });
+    expect(markParticipant).toHaveBeenCalledWith(1, false, 'b'.repeat(64), null);
+    expect(document.querySelector('input[aria-label="หมายเหตุการเช็คชื่อ"]')).toBeNull();
   });
 
   it('hides the scan box and locks the list when the round is closed', async () => {

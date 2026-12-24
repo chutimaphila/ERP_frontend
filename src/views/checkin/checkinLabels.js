@@ -19,6 +19,11 @@ export const NO_FACTORY_LABEL = 'ไม่มีบริษัทประจ�
 export const factoryLabel = (code) => (code === NO_FACTORY_CODE ? NO_FACTORY_LABEL : code);
 
 export const METHOD_LABELS = { rfid: 'RFID', manual: 'เจ้าหน้าที่เช็ค' };
+/** "เจ้าหน้าที่เช็ค (ลืมบัตร)": the method, then the manual tick's remark when there is one. */
+export const methodLabel = (row) => {
+  const label = METHOD_LABELS[row.checkMethod] || row.checkMethod || '';
+  return label && row.checkRemark ? `${label} (${row.checkRemark})` : label;
+};
 export const MANUAL_METHOD_NOTE = 'เจ้าหน้าที่เช็ค คือเจ้าหน้าที่ทำการเช็คชื่อให้พนักงานด้วยตนเอง';
 
 /** "ALPHA · Alpha Co., Ltd.": short name (or code) and full name of a factory. */
