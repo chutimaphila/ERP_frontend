@@ -57,11 +57,20 @@ describe('resolveVisibleMenus', () => {
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
       const permissions = [
-        'trip.read', 'conduct.read', 'op_access.manage', 'vehicle_inspection.read',
+        'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
         'vehicle_inspection.write', 'employee.read', 'archive.read'
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);
+    });
+  });
+
+  it('shows fuel management to any office role holding fuel.read, and to nobody without it', () => {
+    const ids = (role, permissions) => resolveVisibleMenus(allSections, { role, permissions })
+      .flatMap((section) => section.items.map((item) => item.id));
+    ['Account', 'Admin', 'AdminHR', 'Managing Director', 'AdminIT'].forEach((role) => {
+      expect(ids(role, ['fuel.read'])).toContain('fuel-management');
+      expect(ids(role, [])).not.toContain('fuel-management');
     });
   });
 
@@ -111,9 +120,9 @@ describe('resolveVisibleMenus', () => {
 
     const visible = resolveVisibleMenus(sections, { role: 'AdminIT', posit: 'Staff' });
 
-    // 9 sections minus MAINTENANCE: its only item is permission-gated and this profile
-    // has no permissions, so the section would render as an empty header
-    expect(visible).toHaveLength(8);
+    // 9 sections minus MAINTENANCE and HR & GA: every item in them is permission-gated and
+    // this profile has no permissions, so the sections would render as empty headers
+    expect(visible).toHaveLength(7);
     expect(visible.map(({ id }) => id)).not.toContain('maintenance');
     expect(visible[0].items[visible[0].items.length - 1].id).toBe('future-master-item');
     expect(visible[visible.length - 1].items[0].id).toBe('future-item');

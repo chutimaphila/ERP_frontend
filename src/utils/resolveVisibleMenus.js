@@ -1,7 +1,7 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
 import {
   canAcknowledgeVehicleInspection, canManageOpAccess, canReadArchive, canReadConduct,
-  canReadEmployeeInformation,
+  canReadEmployeeInformation, canReadFuel,
   canReadTrips, canReadVehicleInspection,
   canReceiveVehicleRegistration, canUseCheckin, canWriteVehicleInspection
 } from './permissions';
@@ -43,6 +43,7 @@ export default function resolveVisibleMenus(
     && (canWriteVehicleInspection(user) || !canAcknowledgeVehicleInspection(user));
   const permissionGated = {
     'employee-information': !profileLoading && canReadEmployeeInformation(user),
+    'fuel-management': !profileLoading && canReadFuel(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
     'extra-links': !profileLoading && canReadTrips(user),
