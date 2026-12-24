@@ -40,6 +40,7 @@ import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
 import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
 import { canReadSensitiveDriverInformation } from 'src/utils/permissions';
 import { deleteUserSignature, getUserSignature, saveUserSignature } from 'src/services/userSignatureService';
+import signatureRequestErrorMessage from 'src/utils/signatureRequestErrorMessage';
 import {
   A4_PREVIEW_WIDTH_PX,
   buildDriverHistoryDocumentHtml
@@ -69,17 +70,6 @@ function validateSignatureDataUri(dataUri) {
   if (byteSize === null || byteSize === 0) return 'ไฟล์ลายเซ็นต้องเป็น PNG หรือ JPEG ที่ถูกต้อง';
   if (byteSize > MAX_SIGNATURE_BYTES) return 'ไฟล์ลายเซ็นต้องมีขนาดไม่เกิน 1 MiB';
   return '';
-}
-
-function signatureRequestErrorMessage(error) {
-  const status = error && error.response && error.response.status;
-  if (status === 401) return 'เซสชันหมดอายุหรือยังไม่ได้ยืนยันบัญชี Microsoft';
-  if (status === 403) return 'ยืนยันคำขอไม่สำเร็จ กรุณาลองโหลดข้อมูลบัญชีแล้วลองใหม่';
-  if (status === 413) return 'ภาพลายเซ็นมีขนาดใหญ่เกินกว่าที่ระบบรองรับ';
-  if (status === 415) return 'รองรับเฉพาะภาพ PNG และ JPEG';
-  if (status === 422) return 'ชื่อหรือภาพลายเซ็นไม่ผ่านการตรวจสอบ';
-  if (status >= 500) return 'บริการลายเซ็นขัดข้อง กรุณาลองอีกครั้ง';
-  return 'ไม่สามารถเชื่อมต่อบริการลายเซ็นได้ กรุณาลองอีกครั้ง';
 }
 
 const useStyles = makeStyles((theme) => ({
@@ -937,7 +927,9 @@ function DriverHistoryDocumentDialog({
                 <Box>
                   {savedSignature && signatureLoadState === 'ready' && (
                     <Typography variant="body2" color="textSecondary" gutterBottom>
-                      ลายเซ็นเดิมยังคงบันทึกอยู่ จนกว่าจะบันทึกลายเซ็นใหม่สำเร็จ
+                      *หมายเหตุ: คุณมีลายเซ็นที่บันทึกไว้แล้ว
+                      {' '}
+                      หากบันทึกลายเซ็นใหม่ ลายเซ็นเดิมจะถูกลบและแทนที่
                     </Typography>
                   )}
                   <Box className={`${classes.signaturePreview} ${draftSignatureHasTransparency

@@ -27,8 +27,8 @@ const firstsOf = (entries) => entries.filter((entry) => entry.parentId === null)
  */
 /** Route code of the "อื่นๆ" card: entries whose vehicle has no factory yet (never a real code). */
 export const OTHER_FACTORY_CODE = '-';
-export const OTHER_FACTORY_NOTE = 'รถตกหล่นจากระบบ: รถคันนี้ยังไม่มีบริษัทที่วิ่งงานประจำในระบบ '
-  + 'เมื่อ Admin เพิ่มข้อมูลบริษัทที่วิ่งงานของรถคันนี้ รถคันนี้จะย้ายไปอยู่ในประวัติของบริษัทดังกล่าวอัตโนมัติ';
+export const OTHER_FACTORY_NOTE = 'รถที่ยังไม่ระบุบริษัทที่วิ่งงาน '
+  + 'เมื่อ Admin ระบุแล้วจะย้ายไปบริษัทนั้นอัตโนมัติ';
 
 /** Search filter of one card: the "อื่นๆ" card asks for entries without a factory. */
 export const factoryFilter = (code) => (

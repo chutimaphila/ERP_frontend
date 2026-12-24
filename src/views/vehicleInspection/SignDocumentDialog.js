@@ -11,13 +11,15 @@ import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import CloseIcon from '@material-ui/icons/Close';
 import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
 import GestureIcon from '@material-ui/icons/Gesture';
+import SaveOutlinedIcon from '@material-ui/icons/SaveOutlined';
 import DocumentScannerDialog from 'src/components/DocumentScanner/DocumentScannerDialog';
 import HandwrittenSignatureDialog from 'src/components/HandwrittenSignatureDialog';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import {
   canAcknowledgeVehicleInspection, canApproveVehicleRegistration, canWriteVehicleInspection
 } from 'src/utils/permissions';
-import { getUserSignature } from 'src/services/userSignatureService';
+import { getUserSignature, saveUserSignature } from 'src/services/userSignatureService';
+import signatureRequestErrorMessage from 'src/utils/signatureRequestErrorMessage';
 import {
   DOCUMENTS, loadImage, savePdf, signerLine
 } from './inspectionPdf';
@@ -120,15 +122,15 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const SOURCES = [
-  { key: 'saved', label: 'ใช้ลายเซ็นที่บันทึกไว้', icon: BookmarkBorderIcon },
+  { key: 'saved', label: 'ที่บันทึกไว้', icon: BookmarkBorderIcon },
   { key: 'draw', label: 'เซ็นสด', icon: GestureIcon },
   { key: 'upload', label: 'อัปโหลดรูป', icon: AddPhotoAlternateOutlinedIcon }
 ];
 
 /**
  * Preview of an F-MA-003 / F-MA-008 document. Each signature box can be signed on screen or filled
- * with the user's saved signature, then the signed PDF is downloaded. Signatures stay in this
- * window only; nothing is uploaded.
+ * with the user's saved signature, then the signed PDF is downloaded. A new signature stays in this
+ * window unless the user saves it, which replaces their one saved signature.
  */
 function SignDocumentDialog({
   type, form, data, fileName, onClose
@@ -156,6 +158,12 @@ function SignDocumentDialog({
   const [signing, setSigning] = useState('');
   const [scanning, setScanning] = useState('');
   const [saved, setSaved] = useState(null);
+  // loading | ready | error (error: an earlier signature may exist, we cannot tell)
+  const [savedState, setSavedState] = useState('loading');
+  // saved signature's name, or the account's full name when there is none
+  const [accountName, setAccountName] = useState('');
+  const [storing, setStoring] = useState('');
+  const [storeResult, setStoreResult] = useState({});
   const [zoom, setZoom] = useState(1);
   const [logo, setLogo] = useState(undefined);
   const [pages, setPages] = useState(null);
@@ -183,8 +191,14 @@ function SignDocumentDialog({
     let active = true;
     loadImage('static/K-PATT-logo.svg').then((image) => { if (active) setLogo(image); });
     getUserSignature()
-      .then((signature) => { if (active && signature.hasSignature) setSaved(signature); })
-      .catch(() => { /* no saved signature offered; signing on screen still works */ });
+      .then((signature) => {
+        if (!active) return;
+        if (signature.hasSignature) setSaved(signature);
+        setAccountName((signature.signatureName || '').trim());
+        setSavedState('ready');
+      })
+      // no saved signature offered; signing on screen still works
+      .catch(() => { if (active) setSavedState('error'); });
     return () => { active = false; };
   }, []);
 
@@ -219,6 +233,7 @@ function SignDocumentDialog({
   const sign = (key, image, source) => {
     setSignatures((current) => ({ ...current, [key]: image }));
     setSources((current) => ({ ...current, [key]: source }));
+    setStoreResult({});
   };
   const applySaved = (key) => {
     sign(key, saved.signatureImage, 'saved');
@@ -231,6 +246,26 @@ function SignDocumentDialog({
       return next;
     });
     setSources((current) => ({ ...current, [key]: '' }));
+  };
+  // the backend keeps one signature per account, so this replaces the old one
+  const store = async (key) => {
+    const signatureImage = signatures[key];
+    const signatureName = signers[key].name.trim() || accountName;
+    setStoring(key);
+    setStoreResult({});
+    try {
+      await saveUserSignature(
+        { signature_name: signatureName, signature_image: signatureImage }, user.csrfToken
+      );
+      setSaved({ hasSignature: true, signatureName, signatureImage });
+      setSavedState('ready');
+      setSources((current) => ({ ...current, [key]: 'saved' }));
+      setStoreResult({ key, severity: 'success', text: 'บันทึกลายเซ็นแล้ว ใช้ได้กับเอกสารครั้งต่อไป' });
+    } catch (storeError) {
+      setStoreResult({ key, severity: 'error', text: signatureRequestErrorMessage(storeError) });
+    } finally {
+      setStoring('');
+    }
   };
   const chooseSource = (key, source) => {
     if (source === 'saved') applySaved(key);
@@ -303,7 +338,7 @@ function SignDocumentDialog({
           <Box className={classes.column}>
             <Typography variant="h6" gutterBottom>ลายเซ็นเอกสาร</Typography>
             <Typography variant="body2" color="textSecondary">
-              แนบภาพลายเซ็น ถ่ายภาพ หรือเซ็นด้วยมือ ลายเซ็นจะแสดงบนเอกสารตัวอย่าง
+              เลือกวิธีใส่ลายเซ็น แล้วตรวจดูบนเอกสารตัวอย่างก่อนบันทึก PDF
             </Typography>
             {pages && pages.length > 1 && (
               <Box mt={1}>
@@ -320,6 +355,7 @@ function SignDocumentDialog({
             {slots.map((slot) => {
               const image = signatures[slot.key];
               const signer = signers[slot.key];
+              const isNew = Boolean(image) && ['draw', 'upload'].includes(sources[slot.key]);
               return (
                 <Paper className={classes.panel} elevation={0} key={slot.key}>
                   <Box className={classes.slotHeader}>
@@ -365,6 +401,31 @@ function SignDocumentDialog({
                       </IconButton>
                     )}
                   </Box>
+                  {isNew && user && user.csrfToken && (
+                    <Box mt={1.5}>
+                      <Button
+                        fullWidth
+                        variant="outlined"
+                        color="primary"
+                        startIcon={<SaveOutlinedIcon />}
+                        disabled={Boolean(storing) || savedState === 'loading' || !(signer.name.trim() || accountName)}
+                        onClick={() => store(slot.key)}
+                      >
+                        {storing === slot.key ? 'กำลังบันทึก…' : 'บันทึกลายเซ็นใหม่'}
+                      </Button>
+                      <Box mt={0.5}>
+                        <Typography variant="caption" color="textSecondary">
+                          {!signer.name.trim() && !accountName && 'กรอกชื่อ - นามสกุลด้านล่างก่อนบันทึก '}
+                          {saved && '*หมายเหตุ: คุณมีลายเซ็นที่บันทึกไว้แล้ว หากบันทึกลายเซ็นใหม่ ลายเซ็นเดิมจะถูกลบและแทนที่'}
+                          {!saved && savedState === 'error' && '*หมายเหตุ: หากเคยบันทึกลายเซ็นไว้ ลายเซ็นเดิมจะถูกลบและแทนที่'}
+                          {!saved && savedState === 'ready' && 'บันทึกไว้ใช้กับเอกสารครั้งต่อไป'}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  )}
+                  {storeResult.key === slot.key && (
+                    <Box mt={1}><Alert severity={storeResult.severity} role="status">{storeResult.text}</Alert></Box>
+                  )}
                   <Typography variant="caption" className={classes.step}>2. ชื่อและตำแหน่งใต้ลายเซ็น</Typography>
                   <TextField
                     fullWidth
