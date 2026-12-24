@@ -40,7 +40,6 @@ import {
 } from 'react-feather';
 import InfoField from 'src/components/InfoField';
 import DriverWriteDialog from 'src/components/DriverWriteDialog';
-import DocumentPreview from 'src/components/DocumentPreview';
 import DocumentUploadButton from 'src/components/DocumentUploadButton';
 import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import Page from 'src/components/Page';
@@ -353,9 +352,8 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
   const [healthDocumentAvailable, setHealthDocumentAvailable] = useState(null);
   const [documentLoading, setDocumentLoading] = useState('');
   const [documentErrors, setDocumentErrors] = useState({});
-  const [viewer, setViewer] = useState({ url: '', mimeType: '', title: '' });
   const documentRequest = useRef('');
-  const viewerUrl = useRef('');
+  const documentUrlsRef = useRef([]);
   const driverRef = useRef(null);
   driverRef.current = driver;
   const activeCode = useRef(code);
@@ -444,11 +442,8 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
     documentRequest.current = '';
     setDocumentLoading('');
     setDocumentErrors({});
-    if (viewerUrl.current) {
-      URL.revokeObjectURL(viewerUrl.current);
-      viewerUrl.current = '';
-    }
-    setViewer({ url: '', mimeType: '', title: '' });
+    documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    documentUrlsRef.current = [];
   }, [canReadSensitive, canReadBank]);
 
   useEffect(() => {
@@ -463,11 +458,8 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
     setDocumentErrors({});
     setDocumentLoading('');
     documentRequest.current = '';
-    if (viewerUrl.current) {
-      URL.revokeObjectURL(viewerUrl.current);
-      viewerUrl.current = '';
-    }
-    setViewer({ url: '', mimeType: '', title: '' });
+    documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    documentUrlsRef.current = [];
 
     if (!profileImageReference) {
       setImageState({ code, url: '', loading: false });
@@ -489,7 +481,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
   }, [code, config.id, profileImageReference]);
 
   useEffect(() => () => {
-    if (viewerUrl.current) URL.revokeObjectURL(viewerUrl.current);
+    documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
   const handleDocument = async (type) => {
@@ -497,16 +489,20 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
     const requestId = { code, type };
     const currentDriver = driverRef.current;
     if (!currentDriver) return;
+    // Open the tab inside the click; Safari blocks window.open after an await.
+    const tab = window.open('', '_blank');
+    if (!tab) {
+      setDocumentErrors((current) => ({
+        ...current, [type]: 'เบราว์เซอร์บล็อกการเปิดแท็บใหม่ กรุณาอนุญาตป๊อปอัปแล้วลองอีกครั้ง'
+      }));
+      return;
+    }
+    tab.opener = null;
+    let opened = false;
     documentRequest.current = requestId;
     setDocumentLoading(type);
     setDocumentErrors((current) => ({ ...current, [type]: '' }));
 
-    const documentConfig = {
-      health: { title: 'ใบตรวจสุขภาพ' },
-      drivinglicense: { title: 'ใบขับขี่' },
-      criminalrecord: { title: 'ประวัติอาชญากรรม' },
-      idcard: { title: 'บัตรประชาชน' }
-    };
     let profileRevision = null;
     let verified = false;
     try {
@@ -534,14 +530,12 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
         || !canReadSensitiveDriverInformation(getCurrentProfile())
         || (profileRevision !== null && getProfileRevision() !== profileRevision)
       ) return;
-      const url = URL.createObjectURL(blob);
-      viewerUrl.current = url;
       if (type === 'health') setHealthDocumentAvailable(true);
-      setViewer({
-        url,
-        mimeType: String(blob.type || '').split(';')[0].toLowerCase(),
-        title: documentConfig[type].title
-      });
+      if (tab.closed) return;
+      const url = URL.createObjectURL(blob);
+      documentUrlsRef.current.push(url);
+      tab.location.href = url;
+      opened = true;
     } catch (error) {
       if (!verified && isMountedRef.current && documentRequest.current === requestId && activeCode.current === code) {
         setPermissionsVerified(false);
@@ -567,19 +561,12 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
         setDocumentErrors((current) => ({ ...current, [type]: message }));
       }
     } finally {
+      if (!opened && !tab.closed) tab.close();
       if (documentRequest.current === requestId) {
         documentRequest.current = '';
         if (activeCode.current === code) setDocumentLoading('');
       }
     }
-  };
-
-  const closeDocumentViewer = () => {
-    if (viewerUrl.current) {
-      URL.revokeObjectURL(viewerUrl.current);
-      viewerUrl.current = '';
-    }
-    setViewer({ url: '', mimeType: '', title: '' });
   };
 
   const handleBack = () => history.push(config.basePath);
@@ -755,7 +742,6 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
       <>
         <DriverListView registry={registryId} />
         {editDialog}
-        {canReadSensitive && <DocumentPreview viewer={viewer} onClose={closeDocumentViewer} />}
       </>
     );
   }
@@ -1038,8 +1024,6 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
             {formatDateToAD(driver.UDATE, { preserveTime: true })}
           </Typography>
         </Box>
-
-        {canReadSensitive && <DocumentPreview viewer={viewer} onClose={closeDocumentViewer} />}
       </Container>
     </Page>
   );
