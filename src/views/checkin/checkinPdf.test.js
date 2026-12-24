@@ -60,12 +60,15 @@ it('repeats the table header on every page and signs once under the table', () =
 });
 
 it('adds the staff-check note and leaves the checked count out of a filtered list', () => {
-  const rows = [person(1, '2026-12-18 08:05:12')].map((row) => ({ ...row, checkMethod: 'manual', isDriver: true }));
+  const rows = [person(1, '2026-12-18 08:05:12')]
+    .map((row) => ({
+      ...row, checkMethod: 'manual', checkRemark: 'ลืมบัตร', isDriver: true
+    }));
   const { pages, createCanvas } = fakeCanvasFactory();
   drawCheckin({ ...data(rows), filterText: 'เช็คแล้ว', showCheckedCount: false }, createCanvas, null);
   const all = pages.flatMap((page) => page.texts);
   expect(all).toContain('เช็คแล้ว · 1 คน');
-  expect(all.join('')).toContain('เจ้าหน้าที่เช็ค');
+  expect(all.join('')).toContain('เจ้าหน้าที่เช็ค (ลืมบัตร)');
   expect(all).toContain('ALPHA');
   expect(all.some((text) => text.startsWith('หมายเหตุ: เจ้าหน้าที่เช็ค คือ'))).toBe(true);
 });

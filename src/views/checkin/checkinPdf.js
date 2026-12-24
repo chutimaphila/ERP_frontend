@@ -3,7 +3,7 @@ import {
 } from 'src/views/vehicleInspection/inspectionPdf';
 import { formatThaiInspectionDate } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
 import {
-  MANUAL_METHOD_NOTE, METHOD_LABELS, affiliationOf, describeAudience, stampOf
+  MANUAL_METHOD_NOTE, affiliationOf, describeAudience, methodLabel, stampOf
 } from './checkinLabels';
 
 const TITLE = 'ใบตอบรับการเข้าร่วมกิจกรรม';
@@ -99,7 +99,7 @@ export function drawCheckin(data, createCanvas, logo, signatures = {}, signers =
       { text: row.position || '-', align: 'left' },
       { text: affiliationOf(row), align: 'left' },
       { text: row.checkedInAt ? stampOf(row.checkedInAt) : 'ยังไม่เช็ค' },
-      { text: METHOD_LABELS[row.checkMethod] || '-' }
+      { text: methodLabel(row) || '-' }
     ].map((cell) => ({ ...cell, size: 10 }));
     const height = doc.rowHeight(cells, TABLE_WIDTHS, 22);
     if (y + height > BOTTOM) y = tableHeader(startPage());

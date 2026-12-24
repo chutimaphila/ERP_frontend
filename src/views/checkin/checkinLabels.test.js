@@ -1,5 +1,7 @@
 /* global describe, expect, it */
-import { describeAudience, stampOf, timeOf } from './checkinLabels';
+import {
+  describeAudience, methodLabel, stampOf, timeOf
+} from './checkinLabels';
 
 describe('checkin labels', () => {
   it('describes who a round checks, with the driver factory filter', () => {
@@ -10,6 +12,13 @@ describe('checkin labels', () => {
     expect(describeAudience({ audience: 'all', customerCodes: [] })).toBe('พนักงานบริษัท + พขร. · ทุกคน');
     expect(describeAudience({ audience: 'driver', customerCodes: ['CL075', '-'], driverTypes: ['KPN'] }))
       .toBe('พนักงานขับรถ (พขร.) KPN · CL075, ไม่มีบริษัทประจำ');
+  });
+
+  it('adds the manual remark after the method', () => {
+    expect(methodLabel({ checkMethod: 'manual', checkRemark: 'ลืมบัตร' })).toBe('เจ้าหน้าที่เช็ค (ลืมบัตร)');
+    expect(methodLabel({ checkMethod: 'manual', checkRemark: null })).toBe('เจ้าหน้าที่เช็ค');
+    expect(methodLabel({ checkMethod: 'rfid' })).toBe('RFID');
+    expect(methodLabel({ checkMethod: null, checkRemark: 'x' })).toBe('');
   });
 
   it('shows the Bangkok wall-clock time without timezone conversion', () => {

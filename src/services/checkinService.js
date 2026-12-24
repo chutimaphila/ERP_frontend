@@ -66,7 +66,10 @@ export const deleteSession = (id, csrfToken) => post('/api/checkin/sessions/dele
 /** -> { result: checked|already|not_in_list|unknown|ambiguous, participant?, name? } */
 export const scanCard = (sessionId, rfid, csrfToken) => post('/api/checkin/scan', { sessionId, rfid }, csrfToken);
 
-export const markParticipant = (participantId, checked, csrfToken) => post('/api/checkin/mark', { participantId, checked }, csrfToken);
+/** remark: optional note on a manual tick (e.g. "ลืมบัตร"); ignored on undo. */
+export const markParticipant = (participantId, checked, csrfToken, remark = null) => post(
+  '/api/checkin/mark', { participantId, checked, remark }, csrfToken
+);
 
 /** Users a round can be shared with: [{ userId, name, role }]. */
 export const listShareCandidates = () => get('/api/checkin/share-candidates');
