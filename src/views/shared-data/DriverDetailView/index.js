@@ -6,6 +6,7 @@ import React, {
 } from 'react';
 import PropTypes from 'prop-types';
 import { useParams, useHistory } from 'react-router-dom';
+import clsx from 'clsx';
 import {
   Avatar,
   Box,
@@ -34,11 +35,16 @@ import LocalHospitalOutlinedIcon from '@material-ui/icons/LocalHospitalOutlined'
 import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
 import AirportShuttleOutlinedIcon from '@material-ui/icons/AirportShuttleOutlined';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
+import CreditCardOutlinedIcon from '@material-ui/icons/CreditCardOutlined';
+import DriveEtaOutlinedIcon from '@material-ui/icons/DriveEtaOutlined';
+import GavelOutlinedIcon from '@material-ui/icons/GavelOutlined';
 import {
   ArrowLeft as BackIcon,
+  Download as DownloadIcon,
   User as UserIcon
 } from 'react-feather';
 import InfoField from 'src/components/InfoField';
+import DocumentTile from 'src/components/DocumentTile';
 import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import DocumentUploadButton from 'src/components/DocumentUploadButton';
 import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
@@ -64,6 +70,15 @@ import {
 } from 'src/utils/permissions';
 import DriverListView from '../DriverListView';
 import REGISTRIES from '../DriverListView/registries';
+import { DRIVER_DOCUMENT_COLUMNS } from '../DriverListView/driverRegistryUtils';
+import DriverHistoryDocumentDialog from './DriverHistoryDocumentDialog';
+
+const DOCUMENT_ICONS = {
+  idcard: <CreditCardOutlinedIcon />,
+  drivinglicense: <DriveEtaOutlinedIcon />,
+  health: <LocalHospitalOutlinedIcon />,
+  criminalrecord: <GavelOutlinedIcon />
+};
 
 const vehicleKeys = new WeakMap();
 let nextVehicleKey = 0;
@@ -261,6 +276,12 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 12,
     height: '100%'
   },
+  wrappingHeader: {
+    [theme.breakpoints.down('xs')]: {
+      flexWrap: 'wrap',
+      '& .MuiCardHeader-action': { flex: '1 0 100%', margin: theme.spacing(1.5, 0, 0) }
+    }
+  },
   contentDivider: {
     marginTop: theme.spacing(1),
     marginBottom: theme.spacing(1)
@@ -335,6 +356,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
     user, profileReady, refreshPermissions, getCurrentProfile, getProfileRevision
   } = useDriverPermissionFreshness();
   const [writeAction, setWriteAction] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
   const [permissionsVerified, setPermissionsVerified] = useState(false);
   const canReadSensitive = permissionsVerified && profileReady
     && canReadSensitiveDriverInformation(user);
@@ -643,6 +665,24 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
     </TableRow>
   ));
 
+  const renderDocument = (documentType) => {
+    if (!canReadSensitive) return null;
+    const { type, title, field } = DRIVER_DOCUMENT_COLUMNS
+      .find((column) => column.type === documentType);
+    return (
+      <DocumentTile
+        title={`ไฟล์เอกสาร${title}`}
+        icon={DOCUMENT_ICONS[type]}
+        available={Boolean(String(driver[field] || '').trim())
+          && !(type === 'health' && healthDocumentAvailable === false)}
+        opening={documentLoading === type}
+        disabled={Boolean(documentLoading)}
+        error={documentErrors[type]}
+        onClick={() => handleDocument(type)}
+      />
+    );
+  };
+
   const detailPath = `${config.basePath}/${encodeURIComponent(code)}`;
   // Permissions follow the registry: driver.* for drivers, employee.* for company employees.
   const registryId = isEmployee ? 'employee' : 'driver';
@@ -713,7 +753,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
                           disabled={available === false || Boolean(documentLoading)}
                           onClick={() => handleDocument(type)}
                         >
-                          ดู
+                          ดูไฟล์เอกสาร
                         </Button>
                       )}
                       <DocumentUploadButton
@@ -767,11 +807,16 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
         )}
         <Card className={classes.profileCard}>
           <CardHeader
-            className={classes.profileCardHeader}
+            className={clsx(classes.profileCardHeader, classes.wrappingHeader)}
             avatar={<AssignmentIndOutlinedIcon color="primary" />}
             title={editing ? editTitle : config.title}
-            action={!editing && (mayEdit || mayResign) && (
+            action={!editing && (canReadSensitive || mayResign) && (
               <Box display="flex" flexWrap="wrap">
+                {canReadSensitive && (
+                  <Box mr={1} mb={{ xs: 1, sm: 0 }}>
+                    <Button variant="outlined" color="primary" startIcon={<DownloadIcon size={18} />} onClick={() => setExportOpen(true)}>ส่งออกเอกสารพนักงาน</Button>
+                  </Box>
+                )}
                 {mayEdit && <Button variant="contained" color="primary" onClick={() => history.push(`${detailPath}/edit`, { fromDetail: true })}>แก้ไขข้อมูล</Button>}
                 {mayResign && <Box ml={1}><Button style={{ backgroundColor: '#fff' }} variant="outlined" color="primary" onClick={() => setWriteAction('resign')} aria-label="Resign employee">ลบพนักงาน</Button></Box>}
               </Box>
@@ -861,17 +906,24 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
                 <Divider />
                 <CardContent>
                   <Grid container spacing={1}>
-                    <InfoField label="เลขบัตรประจำตัวประชาชน" value={driver.IDENNO} />
-                    <InfoField label="RFID" value={driver.RFID} />
-                    <InfoField
-                      label="วันเกิด"
-                      value={formatDriverDate(driver.BDATE)}
-                    />
-                    <InfoField label="ที่อยู่" value={driverAddress} />
-                    <InfoField
-                      label="วันหมดอายุบัตรประจำตัวประชาชน"
-                      value={<ExpiryBadge status={idCardExpiryStatus} />}
-                    />
+                    <Grid item xs={12} sm={6}>
+                      <Grid container spacing={1}>
+                        <InfoField label="เลขบัตรประจำตัวประชาชน" value={driver.IDENNO} sm={12} />
+                        <InfoField label="วันเกิด" value={formatDriverDate(driver.BDATE)} sm={12} />
+                        <InfoField label="ที่อยู่" value={driverAddress} sm={12} />
+                      </Grid>
+                    </Grid>
+                    <Grid item xs={12} sm={6}>
+                      <Grid container spacing={1}>
+                        <InfoField label="RFID" value={driver.RFID} sm={12} />
+                        <InfoField
+                          label="วันหมดอายุบัตรประจำตัวประชาชน"
+                          value={<ExpiryBadge status={idCardExpiryStatus} />}
+                          sm={12}
+                        />
+                      </Grid>
+                      {renderDocument('idcard')}
+                    </Grid>
                   </Grid>
                 </CardContent>
               </Card>
@@ -911,6 +963,7 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
                     />
                     <InfoField label="นายทะเบียนประจำจังหวัด" value={driver.DRIVER_LC_ISSUE_LOCA} />
                   </Grid>
+                  {renderDocument('drivinglicense')}
                 </CardContent>
               </Card>
             </Grid>
@@ -929,6 +982,8 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
                       value={formatDriverDate(driver.HEALTHCHECKUP_DATE)}
                     />
                   </Grid>
+                  {renderDocument('health')}
+                  {renderDocument('criminalrecord')}
                 </CardContent>
               </Card>
             </Grid>
@@ -1024,6 +1079,14 @@ function DriverDetailView({ editing = false, registry = 'driver' }) {
             {formatDateToAD(driver.UDATE, { preserveTime: true })}
           </Typography>
         </Box>
+        {canReadSensitive && (
+          <DriverHistoryDocumentDialog
+            open={exportOpen}
+            driver={driver}
+            photoUrl={imageState.code === code ? imageState.url : ''}
+            onClose={() => setExportOpen(false)}
+          />
+        )}
       </Container>
     </Page>
   );

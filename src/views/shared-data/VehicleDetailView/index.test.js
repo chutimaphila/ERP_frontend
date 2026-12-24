@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import { MemoryRouter, Route } from 'react-router-dom';
-import { deleteVehicle, fetchVehicleDetail } from 'src/services/vehicleService';
+import { deleteVehicle, fetchVehicleDetail, fetchVehicleDocument } from 'src/services/vehicleService';
 import VehicleDetailView, { formatVehicleAddress } from './index';
 
 jest.mock('notistack', () => ({
@@ -11,7 +11,9 @@ jest.mock('notistack', () => ({
     enqueueSnackbar: (...args) => (global.mockEnqueueSnackbar || (() => {}))(...args)
   })
 }));
-jest.mock('src/services/vehicleService', () => ({ deleteVehicle: jest.fn(), fetchVehicleDetail: jest.fn() }));
+jest.mock('src/services/vehicleService', () => ({
+  deleteVehicle: jest.fn(), fetchVehicleDetail: jest.fn(), fetchVehicleDocument: jest.fn()
+}));
 jest.mock('src/context/NavigationPreviewContext', () => ({
   useNavigationPreview: () => global.mockVehicleDetailProfile
 }));
@@ -32,6 +34,7 @@ jest.mock('@material-ui/core', () => {
   return {
     Box: layout('div'),
     Button: button,
+    ButtonBase: button,
     Card: layout('section'),
     CardContent: layout('div'),
     CardHeader: ({ title, action }) => ReactForMaterial.createElement('header', null, title, action),
@@ -189,18 +192,44 @@ describe('VehicleDetailView', () => {
     expect(container.querySelector('[role="dialog"]')).toBeTruthy();
   });
 
-  it('no longer shows document viewers; they moved to the vehicle list', async () => {
-    await renderDetail({
-      actualUser: { role: 'Account', permissions: ['vehicle.read', 'vehicle.document.read'] },
-      profileReady: true
-    }, {
-      ...vehicle,
-      DOCUMENTS: {
-        registration: true, insurance: true, act: true, tax: true, checkup: true
-      }
-    });
-    expect(container.querySelectorAll('[aria-label^="ดูเอกสาร"]')).toHaveLength(0);
-    expect(container.textContent).toContain('เอกสารตรวจสภาพรถ');
+  const tiles = () => Array.from(container.querySelectorAll('button'))
+    .filter((button) => button.textContent.includes('ไฟล์เอกสาร'));
+
+  it('hides document tiles without vehicle.document.read', async () => {
+    await renderDetail({ actualUser: { permissions: ['vehicle.read'] }, profileReady: true });
+    expect(tiles()).toHaveLength(0);
+  });
+
+  it('opens a stored vehicle document in a new tab from its card', async () => {
+    const originalOpen = window.open;
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    const tab = {
+      opener: 'parent', closed: false, location: { href: '' }, close: jest.fn()
+    };
+    window.open = jest.fn(() => tab);
+    URL.createObjectURL = jest.fn(() => 'blob:vehicle');
+    URL.revokeObjectURL = jest.fn();
+    fetchVehicleDocument.mockResolvedValue(new Blob(['x'], { type: 'application/pdf' }));
+    try {
+      await renderDetail({
+        actualUser: { permissions: ['vehicle.read', 'vehicle.document.read'] }, profileReady: true
+      });
+      expect(tiles().map((tile) => tile.disabled)).toEqual([false, false, true, false]);
+      await act(async () => {
+        tiles()[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(fetchVehicleDocument).toHaveBeenCalledWith(17, 'insurance');
+      expect(tab.location.href).toBe('blob:vehicle');
+      expect(tab.opener).toBeNull();
+    } finally {
+      // Unmount while revokeObjectURL is still mocked.
+      ReactDOM.unmountComponentAtNode(container);
+      window.open = originalOpen;
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
   });
 
   it('does not request details without vehicle.read', async () => {
