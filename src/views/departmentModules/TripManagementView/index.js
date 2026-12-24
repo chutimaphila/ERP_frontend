@@ -30,9 +30,7 @@ import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
-import { localMsalAuthEnabled, productionErpAuthEnabled } from 'src/auth/developmentAuth';
-import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
-import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
+import useCsrfToken from 'src/hooks/useCsrfToken';
 import {
   canConfirmTrips, canCutTrips, canReadTrips, canUnlockTrips
 } from 'src/utils/permissions';
@@ -157,15 +155,6 @@ const useStyles = makeStyles((theme) => ({
     }
   }
 }));
-
-function useCsrfToken() {
-  const localProfile = useLocalAccountProfile();
-  const erpAuth = useStandaloneErpAuth();
-  let currentUser = null;
-  if (productionErpAuthEnabled) currentUser = erpAuth.user;
-  else if (localMsalAuthEnabled) currentUser = localProfile.profile;
-  return currentUser && typeof currentUser.csrfToken === 'string' ? currentUser.csrfToken : null;
-}
 
 const ratio = ({ done, of }) => `${done}/${of}`;
 

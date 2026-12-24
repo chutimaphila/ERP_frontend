@@ -4,7 +4,8 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
-import { fetchTripCompanies } from 'src/services/tripService';
+import { confirmTripsForDriver, fetchTripBilling } from 'src/services/tripBillingService';
+import { cutTrip, fetchTripCompanies } from 'src/services/tripService';
 import { fetchTripSummary } from 'src/services/tripSummaryService';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
 import TripSummaryView from './index';
@@ -15,7 +16,13 @@ jest.mock('src/components/Page', () => {
   return ({ children }) => ReactForPage.createElement('div', null, children);
 });
 jest.mock('src/hooks/useNavigationProfile', () => jest.fn());
+jest.mock('src/hooks/useCsrfToken', () => () => 'c'.repeat(64));
+jest.mock('src/services/tripBillingService', () => ({
+  fetchTripBilling: jest.fn(),
+  confirmTripsForDriver: jest.fn()
+}));
 jest.mock('src/services/tripService', () => ({
+  cutTrip: jest.fn(),
   fetchTripCompanies: jest.fn(),
   tripErrorCode: (error) => (error && error.code) || null
 }));
@@ -47,6 +54,70 @@ const base = {
   cut: null
 };
 
+const cycle = {
+  start: '2026-11-26', end: '2026-12-25', until: '2026-12-28', state: 'open', editable: true
+};
+const runningCycle = {
+  start: '2026-12-26', end: '2027-01-25', until: '2027-01-28', state: 'running', editable: true
+};
+const missedTrip = {
+  date: '2026-12-01',
+  shiftDate: '2026-12-01',
+  busNo: 'BE01',
+  roundTime: '07:10',
+  direction: 'in',
+  route: 'บางแสน',
+  status: 'missed',
+  by: null
+};
+const billing = {
+  company: 'ESSILOR',
+  source: 'factory',
+  available: true,
+  cycles: [runningCycle, cycle],
+  cycle,
+  extra: { received: 0, counted: 0 },
+  drivers: [
+    {
+      name: 'Driver A',
+      employeeCode: 'KPN001',
+      busNos: ['BE01'],
+      received: 4,
+      counted: 2,
+      unconfirmed: 2,
+      state: 'waiting',
+      confirmed: null,
+      appCount: null,
+      confirmsAt: null,
+      trips: [
+        missedTrip,
+        { ...missedTrip, direction: 'out', roundTime: '17:00' },
+        {
+          ...missedTrip, date: '2026-12-02', status: 'confirmed', by: 'driver'
+        },
+        {
+          ...missedTrip, date: '2026-12-03', status: 'confirmed', by: 'op'
+        }
+      ]
+    },
+    {
+      name: 'Driver B',
+      employeeCode: 'SUB002',
+      busNos: ['VE17'],
+      received: 1,
+      counted: 1,
+      unconfirmed: 0,
+      state: 'confirmed',
+      confirmed: { count: 1, at: '2026-12-26T02:12:00Z' },
+      appCount: 1,
+      confirmsAt: null,
+      trips: [{
+        ...missedTrip, busNo: 'VE17', status: 'confirmed', by: 'driver'
+      }]
+    }
+  ]
+};
+
 const flush = async () => {
   await act(async () => {
     await Promise.resolve();
@@ -61,6 +132,8 @@ describe('TripSummaryView', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     fetchTripCompanies.mockResolvedValue(['ESSILOR']);
+    // most tests look at the calendar month: a Backend without the billing cycles
+    fetchTripBilling.mockRejectedValue(new Error('no billing'));
     fetchTripSummary.mockResolvedValue({
       company: 'ESSILOR',
       from: '2026-12-01',
@@ -105,6 +178,17 @@ describe('TripSummaryView', () => {
     await act(async () => { Simulate.click(target); });
   };
 
+  const buttonIn = (root, text) => Array.from(root.querySelectorAll('button'))
+    .find((element) => element.textContent.trim() === text);
+
+  const type = async (input, value) => {
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    await act(async () => {
+      setValue.call(input, value);
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+  };
+
   it('shows a warning and calls nothing without trip.read', async () => {
     await render(['driver.read']);
     expect(container.textContent).toContain('ไม่มีสิทธิ์');
@@ -118,6 +202,8 @@ describe('TripSummaryView', () => {
     const { from, to } = fetchTripSummary.mock.calls[0][0];
     expect(from.slice(8)).toBe('01');
     expect(from.slice(0, 7)).toBe(to.slice(0, 7));
+    expect(container.textContent).toContain('อ่านรอบบิลไม่ได้ตอนนี้ แสดงเป็นรายเดือนไปก่อน');
+    expect(container.textContent).not.toContain('ยืนยันรอบบิล');
 
     // level 1: route × vehicle, a vehicle with no trip still has a column,
     // the cut round does not count
@@ -160,5 +246,122 @@ describe('TripSummaryView', () => {
     expect(vehicleSheet.head[1]).toEqual({ text: '01', sub: 'อ.' });
     expect(vehicleSheet.rows[vehicleSheet.rows.length - 1][0].text).toBe('รวม');
     expect(vehicleSheet.fileName).toBe('สรุปเที่ยววิ่ง-ESSILOR-BE01-2026-12');
+  });
+
+  describe('by billing cycle (2026-12-24)', () => {
+    const all = ['trip.read', 'trip.confirm', 'trip.cut'];
+
+    beforeEach(() => {
+      fetchTripBilling.mockResolvedValue(billing);
+    });
+
+    it('shows the factory cycle, the number to follow and the drivers under the table', async () => {
+      await render(all);
+      expect(fetchTripBilling).toHaveBeenCalledWith({ company: 'ESSILOR', start: null });
+      expect(fetchTripSummary).toHaveBeenCalledTimes(1);
+      expect(fetchTripSummary).toHaveBeenCalledWith({
+        company: 'ESSILOR', from: '2026-11-26', to: '2026-12-25', by: 'shift'
+      });
+      expect(container.textContent).toContain('แก้เที่ยวของรอบบิลนี้ได้ถึง 28 ธ.ค. 69');
+      expect(container.querySelector('[title="คนที่ยังต้องตาม"]').textContent).toBe('1');
+      const rows = container.querySelectorAll('tbody tr');
+      expect(rows[rows.length - 1].textContent).toBe('คนขับยืนยันรอบบิลรอคนขับกด✓ 26 ธ.ค.1 / 2 คน');
+
+      await clickText('ส่งออก PDF');
+      const sheet = printSheet.mock.calls[0][0];
+      expect(sheet.rows[sheet.rows.length - 1].map((cell) => cell.text))
+        .toEqual(['คนขับยืนยันรอบบิล', 'รอคนขับกด', '✓ 26 ธ.ค.', '1 / 2 คน']);
+      expect(sheet.fileName).toBe('สรุปเที่ยววิ่ง-ESSILOR-2026-12-01-2026-12-31');
+
+      // the other cycle, then the calendar month
+      await act(async () => { Simulate.click(container.querySelector('[aria-label="รอบบิลถัดไป"]')); });
+      await flush();
+      expect(fetchTripBilling).toHaveBeenLastCalledWith({ company: 'ESSILOR', start: '2026-12-26' });
+      await clickText('เดือน');
+      await flush();
+      expect(container.textContent).not.toContain('ยืนยันรอบบิล');
+    });
+
+    it('confirms the ticked rounds with one reason and loads the new numbers', async () => {
+      confirmTripsForDriver.mockResolvedValue({
+        confirmed: 1,
+        failed: [{
+          date: '2026-12-01', busNo: 'BE01', roundTime: '17:00', direction: 'out', code: 'TRIP_ALREADY_CONFIRMED'
+        }]
+      });
+      await render(all);
+      await clickText('ยืนยันรอบบิล1');
+      expect(container.textContent).toContain('คนขับยืนยันแล้ว 1 / 2 คน');
+      expect(container.textContent).toContain('26 ธ.ค. 69 · 09:12 น.');
+      await clickText('ต้องตาม 1');
+      expect(container.textContent).not.toContain('Driver B');
+      await clickText('ดูและยืนยันแทน');
+
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog.textContent).toContain('Driver A (KPN001) · BE01');
+      expect(dialog.querySelectorAll('tbody tr').length).toBe(2);
+      expect(buttonIn(dialog, '✓ ยืนยันแทน 0 เที่ยว').disabled).toBe(true);
+      await act(async () => { dialog.querySelector('[aria-label="เลือกทุกเที่ยวที่ยังไม่ยืนยัน"]').click(); });
+      // a reason is required
+      expect(buttonIn(dialog, '✓ ยืนยันแทน 2 เที่ยว').disabled).toBe(true);
+      await type(dialog.querySelector('input[type="text"]'), 'คนขับยังไม่ได้เริ่มใช้แอป');
+      await act(async () => { Simulate.click(buttonIn(dialog, '✓ ยืนยันแทน 2 เที่ยว')); });
+      await flush();
+
+      expect(confirmTripsForDriver).toHaveBeenCalledWith({
+        company: 'ESSILOR',
+        reason: 'คนขับยังไม่ได้เริ่มใช้แอป',
+        rounds: billing.drivers[0].trips.slice(0, 2)
+      }, 'c'.repeat(64));
+      expect(dialog.textContent).toContain('ยืนยันแทนแล้ว 1 เที่ยว');
+      expect(dialog.textContent).toContain('คนขับยืนยันรอบนี้แล้ว');
+      expect(fetchTripBilling).toHaveBeenCalledTimes(2);
+      expect(fetchTripSummary).toHaveBeenCalledTimes(2);
+    });
+
+    it('cuts one round only after a reason in a second step', async () => {
+      cutTrip.mockResolvedValue({ cut: {} });
+      await render(all);
+      await clickText('ยืนยันรอบบิล1');
+      await clickText('ดูและยืนยันแทน');
+      const dialog = document.querySelector('[role="dialog"]');
+      await act(async () => { Simulate.click(buttonIn(dialog, 'ตัดเที่ยว')); });
+      expect(cutTrip).not.toHaveBeenCalled();
+      const second = document.querySelectorAll('[role="dialog"]')[1];
+      expect(second.textContent).toContain('ยกเลิกไม่ได้');
+      expect(buttonIn(second, 'ยืนยันตัดเที่ยว').disabled).toBe(true);
+      await type(second.querySelector('input'), 'วิ่งซ้ำ');
+      await act(async () => { Simulate.click(buttonIn(second, 'ยืนยันตัดเที่ยว')); });
+      await flush();
+      expect(cutTrip).toHaveBeenCalledWith(
+        { ...missedTrip, company: 'ESSILOR', reason: 'วิ่งซ้ำ' },
+        'c'.repeat(64)
+      );
+      expect(fetchTripBilling).toHaveBeenCalledTimes(2);
+    });
+
+    it('is view only without the permissions and once the cycle is closed', async () => {
+      await render(['trip.read']);
+      await clickText('ยืนยันรอบบิล1');
+      expect(container.textContent).not.toContain('ดูและยืนยันแทน');
+      await clickText('ดูรายวัน');
+      let dialog = document.querySelector('[role="dialog"]');
+      expect(dialog.textContent).not.toContain('ตัดเที่ยว');
+      expect(dialog.querySelector('input')).toBeNull();
+      ReactDOM.unmountComponentAtNode(container);
+
+      const closed = { ...cycle, state: 'closed', editable: false };
+      fetchTripBilling.mockResolvedValue({
+        ...billing, cycle: closed, cycles: [closed], drivers: [{ ...billing.drivers[0], state: 'missed' }]
+      });
+      await render(all);
+      expect(container.textContent).toContain('รอบบิลนี้ปิดแล้ว ดูได้อย่างเดียว');
+      await clickText('ยืนยันรอบบิล');
+      expect(container.textContent).toContain('ไม่ได้ยืนยัน');
+      await clickText('ดูรายวัน');
+      dialog = document.querySelector('[role="dialog"]');
+      expect(dialog.querySelector('input')).toBeNull();
+      expect(buttonIn(dialog, 'ตัดเที่ยว')).toBeUndefined();
+    });
   });
 });

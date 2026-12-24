@@ -1,11 +1,12 @@
 import React, {
-  useCallback, useEffect, useMemo, useState
+  useCallback, useEffect, useMemo, useRef, useState
 } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box,
   Breadcrumbs,
   Button,
+  ButtonGroup,
   Card,
   CircularProgress,
   Container,
@@ -13,27 +14,34 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
   InputAdornment,
   Link,
   ListSubheader,
   MenuItem,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   Typography,
   makeStyles
 } from '@material-ui/core';
+import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
+import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
+import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
-import { canReadTrips } from 'src/utils/permissions';
+import { canConfirmTrips, canCutTrips, canReadTrips } from 'src/utils/permissions';
+import { fetchTripBilling } from 'src/services/tripBillingService';
 import { fetchTripCompanies, tripErrorCode } from 'src/services/tripService';
 import { fetchTripSummary } from 'src/services/tripSummaryService';
 import { factoryLogoPath } from 'src/utils/factoryLogos';
@@ -44,6 +52,11 @@ import {
   tripDetail, vehicleTable
 } from './summaryTables';
 import summarySheet from './summarySheet';
+import BillingDialog from './BillingDialog';
+import BillingPanel from './BillingPanel';
+import {
+  billingSheet, billingSummary, busState, cycleLabel, shortDate
+} from './billing';
 import CountModeToggle from '../TripManagementView/CountModeToggle';
 import { NIGHT_SHIFT } from '../TripManagementView/dayGrid';
 
@@ -121,6 +134,39 @@ const useStyles = makeStyles((theme) => ({
     fontSize: 11
   },
   empty: { padding: theme.spacing(4), textAlign: 'center' },
+  cycle: { display: 'flex', alignItems: 'center' },
+  cycleSelect: { minWidth: 230 },
+  tabs: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: theme.spacing(2),
+    borderBottom: '2px solid #D9E4EB'
+  },
+  badge: {
+    marginLeft: theme.spacing(1),
+    padding: '0 8px',
+    borderRadius: 12,
+    backgroundColor: '#dc2626',
+    color: '#fff',
+    fontSize: 12,
+    lineHeight: '20px'
+  },
+  until: {
+    margin: theme.spacing(0.5, 0),
+    padding: theme.spacing(0.5, 2),
+    border: '1px solid #fcd34d',
+    borderRadius: 6,
+    backgroundColor: '#fffbeb',
+    color: '#92400e',
+    fontSize: 13,
+    fontWeight: 600
+  },
+  closed: { borderColor: '#cbd5e1', backgroundColor: '#f8fafc', color: '#475569' },
+  billingRow: {
+    '& > td': { borderTop: `3px solid ${theme.palette.primary.main} !important`, fontWeight: 600 }
+  },
   // the night shift's round of the next morning on a shift day (2026-12-18): stands out
   nightRow: { '& > td': { borderTop: `3px solid ${NIGHT_SHIFT.border} !important` } },
   nightLabel: {
@@ -133,6 +179,19 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const currentMonth = (today) => today.slice(0, 7);
+
+// KPN DRIVER answers at most this many days of rounds per call
+const MAX_TABLE_DAYS = 31;
+
+const BILLING_ROW_LABEL = 'คนขับยืนยันรอบบิล';
+
+/** "2 / 5 คน", or "-" when nobody is asked yet. */
+const billingRatio = (billing) => {
+  const summary = billingSummary(billing);
+  return summary.asked ? `${summary.confirmed} / ${summary.people} คน` : '-';
+};
+
+const personKey = (driver) => driver.employeeCode || `bus|${driver.busNos.join()}`;
 
 const personText = (person) => [person.name, person.employeeCode && `(${person.employeeCode})`]
   .filter(Boolean).join(' ');
@@ -207,7 +266,7 @@ TotalRow.propTypes = {
 };
 
 /** Level 1: route × every vehicle of the factory. A vehicle's column header opens its sheet. */
-function FactorySheet({ table, onOpenBus }) {
+function FactorySheet({ table, billing, onOpenBus }) {
   const classes = useStyles();
   return (
     <TableContainer>
@@ -246,6 +305,24 @@ function FactorySheet({ table, onOpenBus }) {
             totalOf={table.columnTotal}
             total={table.total}
           />
+          {billing && (
+            <TableRow className={classes.billingRow}>
+              <TableCell className={classes.first}>{BILLING_ROW_LABEL}</TableCell>
+              {table.buses.map((bus) => {
+                const state = busState(billing, bus.busNo);
+                return state ? (
+                  <TableCell
+                    key={bus.busNo}
+                    title={state.title}
+                    style={{ color: state.color, background: state.background }}
+                  >
+                    {state.short}
+                  </TableCell>
+                ) : <TableCell key={bus.busNo}><Count value={0} /></TableCell>;
+              })}
+              <TableCell>{billingRatio(billing)}</TableCell>
+            </TableRow>
+          )}
         </TableBody>
       </Table>
     </TableContainer>
@@ -254,8 +331,11 @@ function FactorySheet({ table, onOpenBus }) {
 
 FactorySheet.propTypes = {
   table: PropTypes.object.isRequired,
+  billing: PropTypes.object,
   onOpenBus: PropTypes.func.isRequired
 };
+
+FactorySheet.defaultProps = { billing: null };
 
 /** Level 2: one vehicle, route × day. A route with trips opens its rounds. */
 function VehicleSheet({ table, onOpenRoute }) {
@@ -376,6 +456,20 @@ function TripSummaryView({ module }) {
   const [route, setRoute] = useState(null);
   const [cell, setCell] = useState(null);
   const [exporting, setExporting] = useState(false);
+  // by billing cycle (2026-12-24) or by calendar month
+  const [periodMode, setPeriodMode] = useState('cycle');
+  const [cycleStart, setCycleStart] = useState(null);
+  const [billing, setBilling] = useState(null);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingFailed, setBillingFailed] = useState(false);
+  const [tab, setTab] = useState('table');
+  const [openPerson, setOpenPerson] = useState(null);
+  // only the latest request's answer is shown (the factory or period may change meanwhile)
+  const billingRequest = useRef(0);
+  const summaryRequest = useRef(0);
+  const csrfToken = useCsrfToken();
+  const canConfirm = profileReady && canConfirmTrips(user) && csrfToken !== null;
+  const canCut = profileReady && canCutTrips(user) && csrfToken !== null;
 
   useEffect(() => {
     if (!canRead) return;
@@ -390,28 +484,96 @@ function TripSummaryView({ module }) {
       });
   }, [canRead, isMountedRef]);
 
-  const period = monthPeriod(month);
+  // the billing cycles can't be read (e.g. an older Backend): calendar months, as before
+  const cycleMode = periodMode === 'cycle' && !billingFailed;
+  let period = null;
+  if (!cycleMode) period = monthPeriod(month);
+  else if (billing) period = { from: billing.cycle.start, to: billing.cycle.end };
+  const from = period ? period.from : null;
+  const to = period ? period.to : null;
 
-  const loadSummary = useCallback(async () => {
-    const range = monthPeriod(month);
-    if (!canRead || !company || !range) return;
-    setLoading(true);
+  /** silent = after confirming / cutting: what is on screen stays until the new numbers arrive */
+  const loadBilling = useCallback(async (silent = false) => {
+    if (!canRead || !company || periodMode !== 'cycle') return;
+    billingRequest.current += 1;
+    const request = billingRequest.current;
+    const isCurrent = () => isMountedRef.current && request === billingRequest.current;
+    if (!silent) setBillingLoading(true);
+    try {
+      const result = await fetchTripBilling({ company, start: cycleStart });
+      if (!isCurrent()) return;
+      setBilling(result);
+      setBillingFailed(false);
+    } catch (err) {
+      if (!isCurrent()) return;
+      if (silent) {
+        setError('บันทึกแล้ว แต่โหลดตัวเลขใหม่ไม่ได้ กด "โหลดใหม่" อีกครั้ง');
+      } else {
+        setBilling(null);
+        setBillingFailed(true);
+      }
+    } finally {
+      if (isCurrent()) setBillingLoading(false);
+    }
+  }, [canRead, company, cycleStart, periodMode, isMountedRef]);
+
+  useEffect(() => {
+    loadBilling();
+  }, [loadBilling]);
+
+  const loadSummary = useCallback(async (silent = false) => {
+    if (!canRead || !company || !from || !to) return;
+    summaryRequest.current += 1;
+    const request = summaryRequest.current;
+    const isCurrent = () => isMountedRef.current && request === summaryRequest.current;
     setError('');
+    if (daysOf(from, to).length > MAX_TABLE_DAYS) {
+      setSummary(null);
+      setLoading(false);
+      setError(`รอบบิลนี้ยาวเกิน ${MAX_TABLE_DAYS} วัน ดูตารางเที่ยววิ่งแบบเดือนแทน`);
+      return;
+    }
+    if (!silent) setLoading(true);
     try {
       const result = await fetchTripSummary({
-        company, from: range.from, to: range.to, by
+        company, from, to, by
       });
-      if (!isMountedRef.current) return;
+      if (!isCurrent()) return;
       setSummary(result);
     } catch (err) {
-      if (isMountedRef.current) {
+      if (isCurrent()) {
         setSummary(null);
         setError(errorMessage(tripErrorCode(err)));
       }
     } finally {
-      if (isMountedRef.current) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [canRead, company, month, by, isMountedRef]);
+  }, [canRead, company, from, to, by, isMountedRef]);
+
+  const reload = () => {
+    if (periodMode === 'cycle') loadBilling();
+    loadSummary();
+  };
+
+  const afterAction = () => {
+    loadBilling(true);
+    loadSummary(true);
+  };
+
+  const chooseCompany = (next) => {
+    setCompany(next);
+    setCycleStart(null);
+    setBilling(null);
+    setSummary(null);
+    setBillingFailed(false);
+    setOpenPerson(null);
+  };
+
+  const choosePeriodMode = (next) => {
+    setPeriodMode(next);
+    setBillingFailed(false);
+    if (next === 'month') setTab('table');
+  };
 
   useEffect(() => {
     setBusNo(null);
@@ -449,6 +611,25 @@ function TripSummaryView({ module }) {
     ? vehicle.drivers.map(personText).join(', ')
     : '-';
 
+  const shownBilling = cycleMode ? billing : null;
+  const activeTab = shownBilling ? tab : 'table';
+  const follow = shownBilling && shownBilling.cycle.state === 'open'
+    ? billingSummary(shownBilling).follow : 0;
+  const cycles = shownBilling ? shownBilling.cycles : [];
+  const cycleIndex = cycles.findIndex((item) => item.start === shownBilling.cycle.start);
+  const busy = loading || billingLoading;
+  const person = shownBilling && openPerson
+    ? shownBilling.drivers.find((driver) => personKey(driver) === openPerson) : null;
+
+  const billingRow = () => (shownBilling ? [
+    { text: BILLING_ROW_LABEL, first: true },
+    ...factory.buses.map((item) => {
+      const state = busState(shownBilling, item.busNo);
+      return state ? { text: state.short, color: state.color, background: state.background } : { text: '-' };
+    }),
+    { text: billingRatio(shownBilling), total: true }
+  ] : null);
+
   /** The table on screen as an export sheet (2026-12-16): only the level being looked at. */
   const exportSheet = () => {
     let level = 'factory';
@@ -470,14 +651,16 @@ function TripSummaryView({ module }) {
         + `${summary.by === 'shift' ? ' (นับตามวันกะ)' : ''}`,
       facts,
       logoUrl: factoryLogoPath(company),
-      fileName: ['สรุปเที่ยววิ่ง', company, busNo, route, summary.from.slice(0, 7)].filter(Boolean).join('-')
+      billingRow: billingRow(),
+      fileName: ['สรุปเที่ยววิ่ง', company, busNo, route, cycleMode ? `${summary.from}-${summary.to}` : summary.from.slice(0, 7)]
+        .filter(Boolean).join('-')
     });
   };
 
-  const exportExcel = async () => {
+  const exportExcel = async (sheetOf) => {
     setExporting(true);
     try {
-      await downloadSheetExcel(exportSheet());
+      await downloadSheetExcel(sheetOf());
     } catch (err) {
       if (isMountedRef.current) setError('ส่งออก Excel ไม่สำเร็จ ลองใหม่อีกครั้ง');
     } finally {
@@ -496,7 +679,7 @@ function TripSummaryView({ module }) {
   } else if (vehicle) {
     sheet = <VehicleSheet table={vehicle} onOpenRoute={setRoute} />;
   } else if (factory) {
-    sheet = <FactorySheet table={factory} onOpenBus={openBus} />;
+    sheet = <FactorySheet table={factory} billing={shownBilling} onOpenBus={openBus} />;
   }
 
   return (
@@ -526,7 +709,7 @@ function TripSummaryView({ module }) {
                 size="small"
                 className={classes.factory}
                 value={companies.includes(company) ? company : ''}
-                onChange={(event) => setCompany(event.target.value)}
+                onChange={(event) => chooseCompany(event.target.value)}
                 SelectProps={{
                   autoFocus: false,
                   MenuProps: {
@@ -565,37 +748,154 @@ function TripSummaryView({ module }) {
                   <MenuItem key={name} value={name}>{name}</MenuItem>
                 ))}
               </TextField>
-              <TextField
-                type="month"
-                label="รอบ (เดือน)"
-                variant="outlined"
-                size="small"
-                value={month}
-                onChange={(event) => setMonth(event.target.value)}
-                InputLabelProps={{ shrink: true }}
-                inputProps={{ max: currentMonth(bangkokToday()) }}
-              />
-              <CountModeToggle value={by} onChange={setBy} disabled={loading} />
+              <ButtonGroup size="small" color="primary" aria-label="ดูตาม" disabled={busy}>
+                {[['cycle', 'รอบบิล'], ['month', 'เดือน']].map(([value, label]) => {
+                  const active = cycleMode === (value === 'cycle');
+                  return (
+                    <Button
+                      key={value}
+                      variant={active ? 'contained' : 'outlined'}
+                      aria-pressed={active}
+                      onClick={() => choosePeriodMode(value)}
+                    >
+                      {label}
+                    </Button>
+                  );
+                })}
+              </ButtonGroup>
+              {cycleMode ? (
+                <div className={classes.cycle}>
+                  <IconButton
+                    size="small"
+                    aria-label="รอบบิลก่อนหน้า"
+                    disabled={busy || cycleIndex < 0 || cycleIndex >= cycles.length - 1}
+                    onClick={() => setCycleStart(cycles[cycleIndex + 1].start)}
+                  >
+                    <ChevronLeftIcon />
+                  </IconButton>
+                  <TextField
+                    select
+                    label="รอบบิล"
+                    variant="outlined"
+                    size="small"
+                    className={classes.cycleSelect}
+                    disabled={busy || cycles.length === 0}
+                    value={cycleIndex >= 0 ? cycles[cycleIndex].start : ''}
+                    onChange={(event) => setCycleStart(event.target.value)}
+                  >
+                    {cycles.map((item) => (
+                      <MenuItem key={item.start} value={item.start}>{cycleLabel(item)}</MenuItem>
+                    ))}
+                  </TextField>
+                  <IconButton
+                    size="small"
+                    aria-label="รอบบิลถัดไป"
+                    disabled={busy || cycleIndex <= 0}
+                    onClick={() => setCycleStart(cycles[cycleIndex - 1].start)}
+                  >
+                    <ChevronRightIcon />
+                  </IconButton>
+                </div>
+              ) : (
+                <TextField
+                  type="month"
+                  label="รอบ (เดือน)"
+                  variant="outlined"
+                  size="small"
+                  value={month}
+                  onChange={(event) => setMonth(event.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  inputProps={{ max: currentMonth(bangkokToday()) }}
+                />
+              )}
+              <CountModeToggle value={by} onChange={setBy} disabled={busy || activeTab === 'billing'} />
               <Button
                 variant="outlined"
                 color="primary"
-                onClick={loadSummary}
-                disabled={loading || !company || !period}
+                onClick={reload}
+                disabled={busy || !company || (!cycleMode && !period)}
               >
                 โหลดใหม่
               </Button>
               <Typography className={classes.muted}>
                 นับเฉพาะเที่ยวที่ยืนยันแล้ว (คนขับสแกน หรือ OP ยืนยันแทน)
                 {' · เที่ยวที่ OP ตัดไม่นับ'}
-                {by === 'shift' ? ' · วันกะ: รอบออกก่อน 12:00 นับเป็นของวันก่อนหน้า' : ''}
+                {activeTab === 'billing' && ' · แท็บยืนยันรอบบิลนับตามวันกะเสมอ ตรงกับแอปคนขับ'}
+                {activeTab !== 'billing' && by === 'shift' ? ' · วันกะ: รอบออกก่อน 12:00 นับเป็นของวันก่อนหน้า' : ''}
               </Typography>
             </Card>
+
+            {periodMode === 'cycle' && billingFailed && (
+              <Box mt={2}>
+                <Alert severity="info">อ่านรอบบิลไม่ได้ตอนนี้ แสดงเป็นรายเดือนไปก่อน (กด &quot;รอบบิล&quot; เพื่อลองใหม่)</Alert>
+              </Box>
+            )}
+            {shownBilling && !shownBilling.available && (
+              <Box mt={2}>
+                <Alert severity="warning">
+                  อ่านวันตัดรอบของโรงนี้ไม่ได้ตอนนี้ แสดงเป็นเดือนปฏิทิน
+                  อาจไม่ตรงรอบบิลจริง
+                </Alert>
+              </Box>
+            )}
 
             {error && (
               <Box mt={2}><Alert severity="error">{error}</Alert></Box>
             )}
 
-            {summary && (
+            {shownBilling && (
+              <div className={classes.tabs}>
+                <Tabs value={activeTab} onChange={(event, next) => setTab(next)} indicatorColor="primary" textColor="primary">
+                  <Tab value="table" label="ตารางเที่ยววิ่ง" />
+                  <Tab
+                    value="billing"
+                    label={(
+                      <span>
+                        ยืนยันรอบบิล
+                        {follow > 0 && <span className={classes.badge} title="คนที่ยังต้องตาม">{follow}</span>}
+                      </span>
+                    )}
+                  />
+                </Tabs>
+                <div className={`${classes.until} ${shownBilling.cycle.editable ? '' : classes.closed}`}>
+                  {shownBilling.cycle.editable
+                    ? `แก้เที่ยวของรอบบิลนี้ได้ถึง ${shortDate(shownBilling.cycle.until)}`
+                    : 'รอบบิลนี้ปิดแล้ว ดูได้อย่างเดียว'}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'billing' && (billingLoading ? (
+              <Card className={classes.sheet}>
+                <div className={classes.empty}><CircularProgress size={28} /></div>
+              </Card>
+            ) : (
+              <BillingPanel
+                key={`${company}|${shownBilling.cycle.start}`}
+                billing={shownBilling}
+                canConfirm={canConfirm && shownBilling.cycle.editable}
+                exporting={exporting}
+                onOpen={(driver) => setOpenPerson(personKey(driver))}
+                onExport={() => exportExcel(() => (
+                  billingSheet(shownBilling, company, factoryLogoPath(company))
+                ))}
+              />
+            ))}
+            {person && (
+              <BillingDialog
+                key={`${openPerson}|${shownBilling.cycle.start}`}
+                company={company}
+                cycle={shownBilling.cycle}
+                driver={person}
+                canConfirm={canConfirm}
+                canCut={canCut}
+                csrfToken={csrfToken}
+                onChanged={afterAction}
+                onClose={() => setOpenPerson(null)}
+              />
+            )}
+
+            {activeTab === 'table' && summary && (
               <Breadcrumbs className={classes.breadcrumbs}>
                 {busNo ? (
                   <Link component="button" variant="body2" onClick={() => openBus(null)}>
@@ -614,16 +914,17 @@ function TripSummaryView({ module }) {
               </Breadcrumbs>
             )}
 
+            {activeTab === 'table' && (
             <Card className={classes.sheet}>
-              {loading && (
+              {busy && (
                 <div className={classes.empty}><CircularProgress size={28} /></div>
               )}
-              {!loading && !summary && !error && (
+              {!busy && !summary && !error && (
                 <div className={classes.empty}>
-                  <Typography className={classes.muted}>เลือกบริษัทและเดือน</Typography>
+                  <Typography className={classes.muted}>เลือกบริษัทและช่วงเวลา</Typography>
                 </div>
               )}
-              {!loading && summary && (
+              {!busy && summary && (
                 <>
                   <div className={classes.sheetHead}>
                     <div className={classes.sheetTop}>
@@ -633,7 +934,7 @@ function TripSummaryView({ module }) {
                           <Button variant="outlined" size="small" onClick={() => printSheet(exportSheet())}>
                             ส่งออก PDF
                           </Button>
-                          <Button variant="outlined" size="small" onClick={exportExcel} disabled={exporting}>
+                          <Button variant="outlined" size="small" onClick={() => exportExcel(exportSheet)} disabled={exporting}>
                             {exporting ? 'กำลังสร้างไฟล์…' : 'ส่งออก Excel'}
                           </Button>
                         </div>
@@ -659,12 +960,13 @@ function TripSummaryView({ module }) {
                   </div>
                   {hasRoutes ? sheet : (
                     <div className={classes.empty}>
-                      <Typography className={classes.muted}>ไม่มีรอบวิ่งในเดือนนี้</Typography>
+                      <Typography className={classes.muted}>ไม่มีรอบวิ่งในช่วงนี้</Typography>
                     </div>
                   )}
                 </>
               )}
             </Card>
+            )}
 
             <Dialog open={cell !== null} onClose={() => setCell(null)} fullWidth maxWidth="sm">
               {cell && (
