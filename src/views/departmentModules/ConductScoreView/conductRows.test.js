@@ -1,51 +1,47 @@
 /* global describe, expect, it */
 import {
-  caseRangeText, changeText, clamp, filterDrivers, pointsAfter, pointsRange, reasonOf, scoreColor,
-  scoreText, summaryOf
+  amountOf, amountRange, changeText, clamp, filterDrivers, rangeText, reasonOf, scoreAfter,
+  scoreColor, summaryOf
 } from './conductRows';
 
 const drivers = [
-  { employeeCode: 'SUB901', name: 'สมชาย ใจดี', points: 31 },
-  { employeeCode: 'SUB902', name: 'วิชัย มั่นคง', points: 45 },
-  { employeeCode: 'KPN030', name: 'มานพ ศรีสุข', points: 50 }
+  { employeeCode: 'SUB901', name: 'สมชาย ใจดี', score: 62 },
+  { employeeCode: 'SUB902', name: 'วิชัย มั่นคง', score: 91 },
+  { employeeCode: 'KPN030', name: 'มานพ ศรีสุข', score: 100 }
 ];
 
 describe('conductRows', () => {
-  it('turns OP points into the driver score: 50 = 10, 1 point = 0.2', () => {
-    expect(scoreText(50)).toBe('10');
-    expect(scoreText(49)).toBe('9.8');
-    expect(scoreText(45)).toBe('9');
-    expect(scoreText(31)).toBe('6.2');
-    expect(scoreText(0)).toBe('0');
-    expect(changeText('deduct', 6)).toBe('−1.2');
-    expect(changeText('add', 1)).toBe('+0.2');
+  it('writes a change with its sign', () => {
+    expect(changeText('deduct', 12)).toBe('−12');
+    expect(changeText('add', 1)).toBe('+1');
   });
 
-  it('keeps the balance between 0 and 50 like KPN DRIVER', () => {
-    expect(pointsAfter(45, 'deduct', 6)).toBe(39);
-    expect(pointsAfter(3, 'deduct', 13)).toBe(0);
-    expect(pointsAfter(45, 'add', 10)).toBe(50);
+  it('keeps the balance between 0 and 100 like KPN DRIVER', () => {
+    expect(scoreAfter(91, 'deduct', 12)).toBe(79);
+    expect(scoreAfter(3, 'deduct', 26)).toBe(0);
+    expect(scoreAfter(91, 'add', 10)).toBe(100);
   });
 
-  it('limits the points to the chosen case, and an add to what was lost', () => {
-    const speeding = {
-      key: 'speeding', label: 'ขับเร็ว', min: 5, max: 7
-    };
-    expect(pointsRange('deduct', speeding, 45)).toEqual({ min: 5, max: 7 });
-    expect(pointsRange('deduct', null, 45)).toEqual({ min: 1, max: 50 });
-    expect(pointsRange('add', null, 45)).toEqual({ min: 1, max: 5 });
-    expect(clamp(9, { min: 5, max: 7 })).toBe(7);
-    expect(clamp(1, { min: 5, max: 7 })).toBe(5);
-    expect(caseRangeText(speeding)).toBe('5–7 แต้ม · −1.0–1.4');
-    expect(caseRangeText({ min: 1, max: 1 })).toBe('1 แต้ม · −0.2');
-    expect(caseRangeText({ min: 13, max: 17 })).toBe('13–17 แต้ม · −2.6–3.4');
+  it('limits a deduction to 1–100, and an add to what was lost', () => {
+    expect(amountRange('deduct', 91)).toEqual({ min: 1, max: 100 });
+    expect(amountRange('add', 91)).toEqual({ min: 1, max: 9 });
+    expect(clamp(15, { min: 10, max: 14 })).toBe(14);
+    expect(clamp(1, { min: 10, max: 14 })).toBe(10);
+    expect(rangeText({ min: 1, max: 100 })).toBe('1–100');
+    expect(rangeText({ min: 1, max: 1 })).toBe('1');
   });
 
-  it('writes the reason the driver reads: the case, then the detail', () => {
-    const late = { key: 'late', label: 'มาสาย' };
-    expect(reasonOf(late, '  20 นาที   รอบ 07:00 ')).toBe('มาสาย · 20 นาที รอบ 07:00');
-    expect(reasonOf(late, '')).toBe('มาสาย');
-    expect(reasonOf(null, 'ลูกค้าชม')).toBe('ลูกค้าชม');
+  it('takes a typed amount only when it is allowed, never a changed one', () => {
+    const range = { min: 10, max: 14 };
+    expect(amountOf('12', range)).toBe(12);
+    ['', '9', '15', '1.5', '-12', 'x', '0012'].forEach((typed) => {
+      expect(amountOf(typed, range)).toBeNull();
+    });
+  });
+
+  it('cleans the reason the driver reads', () => {
+    expect(reasonOf('  มาสาย 20 นาที \n  รอบ 07:00 ')).toBe('มาสาย 20 นาที รอบ 07:00');
+    expect(reasonOf('  ')).toBe('');
   });
 
   it('counts and filters the drivers', () => {
@@ -56,8 +52,8 @@ describe('conductRows', () => {
     expect(filterDrivers(drivers, { filter: 'low' }).map((d) => d.employeeCode)).toEqual(['SUB901']);
     expect(filterDrivers(drivers, { search: 'kpn' }).map((d) => d.employeeCode)).toEqual(['KPN030']);
     expect(filterDrivers(drivers, { search: 'วิชัย' }).map((d) => d.employeeCode)).toEqual(['SUB902']);
-    expect(scoreColor(31)).toBe('#DC2626');
-    expect(scoreColor(45)).toBe('#D97706');
-    expect(scoreColor(50)).toBe('#16A34A');
+    expect(scoreColor(69)).toBe('#DC2626');
+    expect(scoreColor(70)).toBe('#D97706');
+    expect(scoreColor(100)).toBe('#16A34A');
   });
 });

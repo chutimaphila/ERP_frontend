@@ -12,7 +12,7 @@ import {
 import CloseIcon from '@material-ui/icons/Close';
 import { Alert } from '@material-ui/lab';
 import { thaiDate, thaiDateTime } from '../TripManagementView/tripRows';
-import { changeText, scoreColor, scoreText } from './conductRows';
+import { changeText, scoreColor } from './conductRows';
 
 const useStyles = makeStyles((theme) => ({
   paper: { width: 440, maxWidth: '100vw', padding: theme.spacing(2.5, 3) },
@@ -47,7 +47,7 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 /**
- * One driver's points and every entry, newest first; an entry recorded by mistake can be
+ * One driver's score and every entry, newest first; an entry recorded by mistake can be
  * cancelled.
  */
 function HistoryPanel({
@@ -60,7 +60,7 @@ function HistoryPanel({
     setConfirming(null);
   }, [driver, history]);
 
-  const points = history ? history.points : (driver && driver.points);
+  const score = history ? history.score : (driver && driver.score);
 
   return (
     <Drawer anchor="right" open={Boolean(driver)} onClose={busy ? undefined : onClose} classes={{ paper: classes.paper }}>
@@ -72,10 +72,10 @@ function HistoryPanel({
           <Typography variant="h5">ประวัติคะแนน</Typography>
           <Typography className={classes.muted}>{`${driver.employeeCode} · ${driver.name}`}</Typography>
           <Box mt={1.5} mb={1.5}>
-            <span className={classes.big} style={{ color: scoreColor(points) }}>
-              {scoreText(points)}
+            <span className={classes.big} style={{ color: scoreColor(score) }}>
+              {score}
             </span>
-            <span className={classes.muted}>{` / 10 คะแนน · เหลือ ${points} / 50 แต้ม`}</span>
+            <span className={classes.muted}>{' / 100 คะแนน'}</span>
           </Box>
 
           {loading && <Box textAlign="center" p={3}><CircularProgress size={26} /></Box>}
@@ -91,11 +91,11 @@ function HistoryPanel({
                   className={classes.change}
                   style={add ? { background: '#DCFCE7', color: '#16A34A' } : { background: '#FEE2E2', color: '#DC2626' }}
                 >
-                  {changeText(entry.kind, entry.points)}
+                  {changeText(entry.kind, entry.score)}
                 </div>
                 <div>
                   <Typography variant="body2">
-                    <strong>{`${add ? 'เพิ่ม' : 'หัก'} ${entry.points} แต้ม`}</strong>
+                    <strong>{`${add ? 'เพิ่ม' : 'หัก'} ${entry.score} คะแนน`}</strong>
                   </Typography>
                   <div className={classes.reason}>{entry.reason || '-'}</div>
                   <div className={classes.muted}>
@@ -121,7 +121,7 @@ function HistoryPanel({
             );
           })}
           <div className={classes.note}>
-            {'เพิ่มคะแนนได้แค่คืนแต้มที่เสียไป ไม่เกิน 10 · '}
+            {'เพิ่มคะแนนได้แค่คืนที่เสียไป ไม่เกิน 100 · '}
             {'“ยกเลิก” = ลบรายการนั้นออก คะแนนคำนวณใหม่ทันที '}
             {'ใช้เมื่อบันทึกผิดคน / ผิดเหตุการณ์ · '}
             {'คนขับเห็นวันที่ คะแนน และเหตุผล แต่ไม่เห็นชื่อผู้บันทึก'}
@@ -136,14 +136,14 @@ HistoryPanel.propTypes = {
   driver: PropTypes.shape({
     employeeCode: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
-    points: PropTypes.number.isRequired
+    score: PropTypes.number.isRequired
   }),
   history: PropTypes.shape({
-    points: PropTypes.number.isRequired,
+    score: PropTypes.number.isRequired,
     entries: PropTypes.arrayOf(PropTypes.shape({
       ref: PropTypes.string.isRequired,
       kind: PropTypes.string.isRequired,
-      points: PropTypes.number.isRequired,
+      score: PropTypes.number.isRequired,
       reason: PropTypes.string,
       date: PropTypes.string,
       givenBy: PropTypes.string,

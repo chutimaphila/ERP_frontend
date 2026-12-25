@@ -16,10 +16,9 @@ import AddIcon from '@material-ui/icons/Add';
 import RemoveIcon from '@material-ui/icons/Remove';
 import { Alert } from '@material-ui/lab';
 import {
-  caseRangeText, changeText, clamp, pointsAfter, pointsRange, reasonOf, scoreColor, scoreText
+  FULL_SCORE, amountOf, amountRange, clamp, rangeText, reasonOf, scoreAfter, scoreColor
 } from './conductRows';
 
-const OTHER = 'other';
 const DEDUCT_RED = '#DC2626';
 const ADD_GREEN = '#16A34A';
 
@@ -46,36 +45,28 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   label: { fontWeight: 600, fontSize: 14, margin: theme.spacing(1, 0, 0.75) },
-  cases: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-    gridGap: theme.spacing(1)
-  },
-  caseButton: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    border: '1px solid #CBD5E1',
-    borderRadius: 8,
-    background: '#fff',
-    padding: theme.spacing(1, 1.5),
-    cursor: 'pointer',
-    fontSize: 13,
-    textAlign: 'left',
-    '& > span:last-child': { color: DEDUCT_RED, whiteSpace: 'nowrap', marginLeft: theme.spacing(1) }
-  },
-  chosen: { borderColor: theme.palette.primary.main, boxShadow: `0 0 0 1px ${theme.palette.primary.main}`, background: '#F0F9FF' },
-  row: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    '& > *': { flex: '1 1 220px', margin: theme.spacing(0, 2, 1, 0) }
-  },
+  bigLabel: { fontWeight: 700, fontSize: 18, margin: theme.spacing(1, 0, 0.75) },
   stepper: {
     display: 'flex',
     alignItems: 'center',
-    border: '1px solid #CBD5E1',
-    borderRadius: 8,
-    height: 40,
-    '& > div': { flex: 1, textAlign: 'center', fontWeight: 700 }
+    border: '2px solid #CBD5E1',
+    borderRadius: 12,
+    height: 96,
+    padding: theme.spacing(0, 1),
+    '& svg': { fontSize: 40 },
+    '& > input': {
+      flex: 1,
+      minWidth: 0,
+      height: '100%',
+      border: 0,
+      outline: 'none',
+      background: 'transparent',
+      textAlign: 'center',
+      fontFamily: 'inherit',
+      fontSize: 56,
+      lineHeight: 1,
+      fontWeight: 700
+    }
   },
   after: {
     display: 'flex',
@@ -94,17 +85,16 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 /**
- * The deduct / add dialog: a suggested incident (or "อื่น ๆ"), the date, the points and the
- * detail. The driver sees
- * the date, the score change and the reason in the LINE app (never who recorded it).
+ * The deduct / add dialog: how much, the date and the reason, no fixed incidents (the user,
+ * 2026-12-25). The driver sees the date, the score change and the reason in the LINE app
+ * (never who recorded it).
  */
 function ConductDialog({
-  open, driver, initialKind, cases, today, busy, error, onClose, onSubmit
+  open, driver, initialKind, today, busy, error, onClose, onSubmit
 }) {
   const classes = useStyles();
   const [kind, setKind] = useState(initialKind);
-  const [caseKey, setCaseKey] = useState(OTHER);
-  const [points, setPoints] = useState(1);
+  const [typed, setTyped] = useState('');
   const [date, setDate] = useState(today);
   const [detail, setDetail] = useState('');
   const [localError, setLocalError] = useState('');
@@ -112,8 +102,7 @@ function ConductDialog({
   useEffect(() => {
     if (!open) return;
     setKind(initialKind);
-    setCaseKey(OTHER);
-    setPoints(1);
+    setTyped('');
     setDate(today);
     setDetail('');
     setLocalError('');
@@ -121,28 +110,35 @@ function ConductDialog({
 
   if (!driver) return null;
 
-  const deductCases = cases.filter((item) => item.kind === 'deduct');
-  const chosenCase = kind === 'deduct' ? deductCases.find((item) => item.key === caseKey) || null : null;
-  const range = pointsRange(kind, chosenCase, driver.points);
-  const value = clamp(points, range);
-  const after = pointsAfter(driver.points, kind, value);
-  const nothingToAdd = kind === 'add' && driver.points >= 50;
-  const reason = reasonOf(chosenCase, detail);
+  const range = amountRange(kind, driver.score);
+  const amount = amountOf(typed, range); // null = not a number OP may give here
+  const after = amount === null ? null : scoreAfter(driver.score, kind, amount);
+  const nothingToAdd = kind === 'add' && driver.score >= FULL_SCORE;
+  const outOfRange = typed !== '' && amount === null;
+  const reason = reasonOf(detail);
   const color = kind === 'add' ? ADD_GREEN : DEDUCT_RED;
+  const verb = kind === 'add' ? 'เพิ่ม' : 'หัก';
+  const amountText = amount === null ? '' : ` ${amount} คะแนน`;
+  const confirmText = `ยืนยัน${verb}${amountText}`;
 
-  const chooseCase = (key) => {
-    setCaseKey(key);
-    const next = deductCases.find((item) => item.key === key);
-    if (next) setPoints(next.min);
+  const chooseKind = (next) => {
+    setKind(next);
+    setTyped('');
   };
 
+  const step = (change) => setTyped(String(clamp((Number(typed) || 0) + change, range)));
+
   const submit = () => {
-    if (detail.trim() === '') {
-      setLocalError('กรุณาใส่รายละเอียด (คนขับจะเห็นข้อความนี้)');
+    if (amount === null) {
+      setLocalError(`ใส่ว่าจะ${verb}กี่คะแนน (${rangeText(range)})`);
+      return;
+    }
+    if (reason === '') {
+      setLocalError('กรุณาใส่เหตุผล (คนขับจะเห็นข้อความนี้)');
       return;
     }
     if (reason.length > 255) {
-      setLocalError('รายละเอียดยาวเกินไป (ไม่เกิน 255 ตัวอักษรรวมชื่อเหตุการณ์)');
+      setLocalError('เหตุผลยาวเกินไป (ไม่เกิน 255 ตัวอักษร)');
       return;
     }
     if (!date || date > today) {
@@ -151,7 +147,7 @@ function ConductDialog({
     }
     setLocalError('');
     onSubmit({
-      kind, points: value, reason, date
+      kind, score: amount, reason, date
     });
   };
 
@@ -166,61 +162,74 @@ function ConductDialog({
           </div>
           <div style={{ textAlign: 'right' }}>
             <Typography className={classes.muted}>คะแนนตอนนี้</Typography>
-            <span className={classes.big} style={{ color: scoreColor(driver.points) }}>
-              {scoreText(driver.points)}
+            <span className={classes.big} style={{ color: scoreColor(driver.score) }}>
+              {driver.score}
             </span>
-            <span className={classes.muted}>{` / 10 · ${driver.points} / 50 แต้ม`}</span>
+            <span className={classes.muted}>{` / ${FULL_SCORE}`}</span>
           </div>
         </div>
 
         <div className={classes.modes}>
           <button
             type="button"
-            onClick={() => setKind('deduct')}
+            onClick={() => chooseKind('deduct')}
             style={kind === 'deduct' ? { background: '#FEE2E2', color: DEDUCT_RED, fontWeight: 700 } : null}
           >
             − หักคะแนน
           </button>
           <button
             type="button"
-            onClick={() => setKind('add')}
+            onClick={() => chooseKind('add')}
             style={kind === 'add' ? { background: '#DCFCE7', color: ADD_GREEN, fontWeight: 700 } : null}
           >
             + เพิ่มคะแนน
           </button>
         </div>
 
-        {kind === 'deduct' && (
-          <>
-            <Typography className={classes.label}>เหตุการณ์ *</Typography>
-            <div className={classes.cases}>
-              {deductCases.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`${classes.caseButton} ${caseKey === item.key ? classes.chosen : ''}`}
-                  onClick={() => chooseCase(item.key)}
-                >
-                  <span>{item.label}</span>
-                  <span>{caseRangeText(item)}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`${classes.caseButton} ${caseKey === OTHER ? classes.chosen : ''}`}
-                onClick={() => chooseCase(OTHER)}
-              >
-                <span>อื่น ๆ (ระบุเอง)</span>
-                <span>1–50 แต้ม</span>
-              </button>
-            </div>
-          </>
-        )}
         {nothingToAdd && (
-          <Box mt={1}><Alert severity="info">คะแนนเต็มอยู่แล้ว เพิ่มไม่ได้ (เพิ่มได้แค่คืนแต้มที่เสียไป ไม่เกิน 10)</Alert></Box>
+          <Box mt={1}><Alert severity="info">คะแนนเต็ม 100 อยู่แล้ว เพิ่มไม่ได้</Alert></Box>
         )}
 
-        <div className={classes.row}>
+        <div>
+          <div>
+            <Typography className={classes.bigLabel}>
+              {`${verb}กี่คะแนน (${rangeText(range)}) *`}
+            </Typography>
+            <div
+              className={classes.stepper}
+              style={outOfRange ? { borderColor: DEDUCT_RED } : null}
+            >
+              <IconButton
+                aria-label="ลดจำนวน"
+                disabled={amount === range.min}
+                onClick={() => step(-1)}
+              >
+                <RemoveIcon />
+              </IconButton>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={3}
+                aria-label="กี่คะแนน"
+                style={{ color }}
+                value={typed}
+                onChange={(event) => setTyped(event.target.value.replace(/\D/g, ''))}
+                onFocus={(event) => event.target.select()}
+              />
+              <IconButton
+                aria-label="เพิ่มจำนวน"
+                disabled={amount === range.max}
+                onClick={() => step(1)}
+              >
+                <AddIcon />
+              </IconButton>
+            </div>
+            {outOfRange && (
+              <Typography style={{ color: DEDUCT_RED, fontSize: 12 }}>
+                {`ใส่ได้ ${rangeText(range)}`}
+              </Typography>
+            )}
+          </div>
           <div>
             <Typography className={classes.label}>วันที่เกิดเหตุ *</Typography>
             <TextField
@@ -233,26 +242,9 @@ function ConductDialog({
               inputProps={{ max: today, 'aria-label': 'วันที่เกิดเหตุ' }}
             />
           </div>
-          <div>
-            <Typography className={classes.label}>
-              {`${kind === 'add' ? 'เพิ่ม' : 'หัก'}กี่แต้ม (${range.min === range.max ? range.min : `${range.min}–${range.max}`}) *`}
-            </Typography>
-            <div className={classes.stepper}>
-              <IconButton size="small" aria-label="ลดแต้ม" disabled={value <= range.min} onClick={() => setPoints(value - 1)}>
-                <RemoveIcon fontSize="small" />
-              </IconButton>
-              <div data-testid="points">
-                {`${value} แต้ม `}
-                <span style={{ color, fontWeight: 400 }}>{`= ${changeText(kind, value)}`}</span>
-              </div>
-              <IconButton size="small" aria-label="เพิ่มแต้ม" disabled={value >= range.max} onClick={() => setPoints(value + 1)}>
-                <AddIcon fontSize="small" />
-              </IconButton>
-            </div>
-          </div>
         </div>
 
-        <Typography className={classes.label}>รายละเอียด * (คนขับเห็นข้อความนี้)</Typography>
+        <Typography className={classes.label}>{`เหตุผลที่${verb} * (คนขับเห็นข้อความนี้)`}</Typography>
         <TextField
           variant="outlined"
           multiline
@@ -260,14 +252,18 @@ function ConductDialog({
           fullWidth
           value={detail}
           onChange={(event) => setDetail(event.target.value)}
-          placeholder={kind === 'add' ? 'เช่น ลูกค้าชมการบริการ' : 'เช่น GPS 108 กม./ชม. ถนนสาย 36 ช่วงรอบ 17:00 ขาออก'}
-          inputProps={{ maxLength: 255, 'aria-label': 'รายละเอียด' }}
+          placeholder={kind === 'add' ? 'เช่น ลูกค้าชมการบริการ' : 'เช่น มาสาย 20 นาที รอบ 07:00'}
+          inputProps={{ maxLength: 255, 'aria-label': 'เหตุผล' }}
         />
 
         <div className={classes.after}>
           <span className={classes.muted}>คะแนนหลังบันทึก</span>
-          <span className={classes.big} style={{ color: scoreColor(after) }}>{`${scoreText(after)} / 10`}</span>
-          <span className={classes.muted}>{`${after} / 50 แต้ม`}</span>
+          <span
+            className={classes.big}
+            style={after === null ? null : { color: scoreColor(after) }}
+          >
+            {`${after === null ? '-' : after} / ${FULL_SCORE}`}
+          </span>
         </div>
         {(localError || error) && (
           <Box mt={1.5}><Alert severity="error">{localError || error}</Alert></Box>
@@ -285,30 +281,21 @@ function ConductDialog({
           disabled={busy || nothingToAdd}
           style={busy || nothingToAdd ? null : { background: color, color: '#fff' }}
         >
-          {busy ? 'กำลังบันทึก…' : `ยืนยัน${kind === 'add' ? 'เพิ่ม' : 'หัก'} ${value} แต้ม`}
+          {busy ? 'กำลังบันทึก…' : confirmText}
         </Button>
       </DialogActions>
     </Dialog>
   );
 }
 
-const caseShape = PropTypes.shape({
-  key: PropTypes.string.isRequired,
-  label: PropTypes.string.isRequired,
-  kind: PropTypes.string.isRequired,
-  min: PropTypes.number.isRequired,
-  max: PropTypes.number.isRequired
-});
-
 ConductDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   driver: PropTypes.shape({
     employeeCode: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
-    points: PropTypes.number.isRequired
+    score: PropTypes.number.isRequired
   }),
   initialKind: PropTypes.oneOf(['deduct', 'add']).isRequired,
-  cases: PropTypes.arrayOf(caseShape).isRequired,
   today: PropTypes.string.isRequired,
   busy: PropTypes.bool.isRequired,
   error: PropTypes.string,
