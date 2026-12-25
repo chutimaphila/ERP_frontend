@@ -45,17 +45,15 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   label: { fontWeight: 600, fontSize: 14, margin: theme.spacing(1, 0, 0.75) },
-  row: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    '& > *': { flex: '1 1 220px', margin: theme.spacing(0, 2, 1, 0) }
-  },
+  bigLabel: { fontWeight: 700, fontSize: 18, margin: theme.spacing(1, 0, 0.75) },
   stepper: {
     display: 'flex',
     alignItems: 'center',
-    border: '1px solid #CBD5E1',
-    borderRadius: 8,
-    height: 40,
+    border: '2px solid #CBD5E1',
+    borderRadius: 12,
+    height: 96,
+    padding: theme.spacing(0, 1),
+    '& svg': { fontSize: 40 },
     '& > input': {
       flex: 1,
       minWidth: 0,
@@ -65,7 +63,8 @@ const useStyles = makeStyles((theme) => ({
       background: 'transparent',
       textAlign: 'center',
       fontFamily: 'inherit',
-      fontSize: 18,
+      fontSize: 56,
+      lineHeight: 1,
       fontWeight: 700
     }
   },
@@ -191,9 +190,9 @@ function ConductDialog({
           <Box mt={1}><Alert severity="info">คะแนนเต็ม 100 อยู่แล้ว เพิ่มไม่ได้</Alert></Box>
         )}
 
-        <div className={classes.row}>
+        <div>
           <div>
-            <Typography className={classes.label}>
+            <Typography className={classes.bigLabel}>
               {`${verb}กี่คะแนน (${rangeText(range)}) *`}
             </Typography>
             <div
@@ -201,12 +200,11 @@ function ConductDialog({
               style={outOfRange ? { borderColor: DEDUCT_RED } : null}
             >
               <IconButton
-                size="small"
                 aria-label="ลดจำนวน"
                 disabled={amount === range.min}
                 onClick={() => step(-1)}
               >
-                <RemoveIcon fontSize="small" />
+                <RemoveIcon />
               </IconButton>
               <input
                 type="text"
@@ -219,12 +217,11 @@ function ConductDialog({
                 onFocus={(event) => event.target.select()}
               />
               <IconButton
-                size="small"
                 aria-label="เพิ่มจำนวน"
                 disabled={amount === range.max}
                 onClick={() => step(1)}
               >
-                <AddIcon fontSize="small" />
+                <AddIcon />
               </IconButton>
             </div>
             {outOfRange && (
