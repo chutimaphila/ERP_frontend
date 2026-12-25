@@ -8,7 +8,7 @@ import {
   DialogTitle, InputAdornment, LinearProgress, ListSubheader, MenuItem, Paper, Tab, Table,
   TableBody, TableCell,
   TableContainer, TableHead, TableRow, Tabs,
-  TextField, Tooltip, Typography, makeStyles
+  TextField, Tooltip, Typography, makeStyles, useMediaQuery, useTheme
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
@@ -110,6 +110,14 @@ const useStyles = makeStyles((theme) => ({
   factory: { minWidth: 260 },
   factoryMenu: { maxHeight: 340 },
   factorySearch: { backgroundColor: theme.palette.background.paper, padding: theme.spacing(1, 2) },
+  mobileRow: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    padding: theme.spacing(1.5, 1.5, 1.5, 0.5),
+    borderTop: `1px solid ${theme.palette.divider}`
+  },
+  mobileName: { fontWeight: 600, overflowWrap: 'anywhere' },
+  mobileStamp: { color: theme.palette.success.dark, fontWeight: 500 },
   checkedRow: { backgroundColor: 'rgba(76, 175, 80, 0.08)' },
   lastRow: { backgroundColor: 'rgba(76, 175, 80, 0.28)', transition: 'background-color 0.6s' },
   state: { padding: theme.spacing(6, 2), textAlign: 'center' },
@@ -129,6 +137,7 @@ const RESULT_ALERTS = {
 function CheckinSessionView({ match }) {
   const classes = useStyles();
   const history = useHistory();
+  const isMobile = useMediaQuery(useTheme().breakpoints.down('xs'));
   const sessionId = Number(match.params.sessionId);
   const { csrfToken } = useInspectionSession();
   const [session, setSession] = useState(null);
@@ -296,6 +305,51 @@ function CheckinSessionView({ match }) {
   const canCheck = session.canCheck === undefined ? canEdit : session.canCheck;
   const sharedWith = session.sharedWith || [];
   const percent = session.total ? Math.round((session.checked / session.total) * 100) : 0;
+
+  const rowClassOf = (row) => {
+    if (row.id === lastId) return classes.lastRow;
+    return row.checkedInAt ? classes.checkedRow : '';
+  };
+  const renderCheckbox = (row) => (
+    <Checkbox
+      color="primary"
+      checked={Boolean(row.checkedInAt)}
+      disabled={!canCheck || !isOpen || pendingIds.includes(row.id)}
+      onChange={() => {
+        if (row.checkedInAt) { handleMark(row); return; }
+        setRemarkText('');
+        setRemarkFor(row);
+      }}
+      inputProps={{ 'aria-label': `เช็คชื่อ ${row.fullName}` }}
+    />
+  );
+  // Phones get one block per person; the eight table columns do not fit.
+  const renderMobileList = () => (
+    <Box>
+      {visibleRows.map((row) => (
+        <div
+          key={row.id}
+          className={`${classes.mobileRow} ${rowClassOf(row)}`}
+          ref={(element) => { rowRefs.current[row.id] = element; }}
+        >
+          {renderCheckbox(row)}
+          <Box flexGrow={1} minWidth={0} pt={0.75}>
+            <Typography variant="body1" className={classes.mobileName}>{row.fullName}</Typography>
+            <Typography variant="body2" color="textSecondary">
+              {[row.employeeCode, row.position, row.department].filter(Boolean).join(' · ')}
+            </Typography>
+            <Typography variant="body2" color="textSecondary">{affiliationOf(row)}</Typography>
+            {row.checkedInAt && (
+              <Typography variant="body2" className={classes.mobileStamp}>
+                {[stampOf(row.checkedInAt), row.checkMethod && methodLabel(row)].filter(Boolean).join(' · ')}
+              </Typography>
+            )}
+          </Box>
+        </div>
+      ))}
+      {!visibleRows.length && <Box className={classes.state}>ไม่พบรายชื่อตามตัวกรอง</Box>}
+    </Box>
+  );
 
   return (
     <Page className={classes.root} title={session.title}>
@@ -512,44 +566,29 @@ function CheckinSessionView({ match }) {
               </TextField>
             )}
           </Box>
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell padding="checkbox">เช็ค</TableCell>
-                  <TableCell>รหัส</TableCell>
-                  <TableCell>ชื่อ - นามสกุล</TableCell>
-                  <TableCell>แผนก</TableCell>
-                  <TableCell>ตำแหน่ง</TableCell>
-                  <TableCell>สังกัด</TableCell>
-                  <TableCell>เวลาที่เช็ค</TableCell>
-                  <TableCell>วิธีเช็ค</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {visibleRows.map((row) => {
-                  let rowClass = '';
-                  if (row.id === lastId) rowClass = classes.lastRow;
-                  else if (row.checkedInAt) rowClass = classes.checkedRow;
-                  return (
+          {isMobile ? renderMobileList() : (
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell padding="checkbox">เช็ค</TableCell>
+                    <TableCell>รหัส</TableCell>
+                    <TableCell>ชื่อ - นามสกุล</TableCell>
+                    <TableCell>แผนก</TableCell>
+                    <TableCell>ตำแหน่ง</TableCell>
+                    <TableCell>สังกัด</TableCell>
+                    <TableCell>เวลาที่เช็ค</TableCell>
+                    <TableCell>วิธีเช็ค</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {visibleRows.map((row) => (
                     <TableRow
                       key={row.id}
-                      className={rowClass}
+                      className={rowClassOf(row)}
                       ref={(element) => { rowRefs.current[row.id] = element; }}
                     >
-                      <TableCell padding="checkbox">
-                        <Checkbox
-                          color="primary"
-                          checked={Boolean(row.checkedInAt)}
-                          disabled={!canCheck || !isOpen || pendingIds.includes(row.id)}
-                          onChange={() => {
-                            if (row.checkedInAt) { handleMark(row); return; }
-                            setRemarkText('');
-                            setRemarkFor(row);
-                          }}
-                          inputProps={{ 'aria-label': `เช็คชื่อ ${row.fullName}` }}
-                        />
-                      </TableCell>
+                      <TableCell padding="checkbox">{renderCheckbox(row)}</TableCell>
                       <TableCell>{row.employeeCode || '-'}</TableCell>
                       <TableCell>{row.fullName}</TableCell>
                       <TableCell>{row.department || '-'}</TableCell>
@@ -564,14 +603,14 @@ function CheckinSessionView({ match }) {
                         )}
                       </TableCell>
                     </TableRow>
-                  );
-                })}
-                {!visibleRows.length && (
-                  <TableRow><TableCell colSpan={8} align="center">ไม่พบรายชื่อตามตัวกรอง</TableCell></TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                  ))}
+                  {!visibleRows.length && (
+                    <TableRow><TableCell colSpan={8} align="center">ไม่พบรายชื่อตามตัวกรอง</TableCell></TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
         </Paper>
       </Box>
 
