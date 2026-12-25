@@ -213,6 +213,22 @@ describe('CheckinSessionView', () => {
     expect(rows[1][7]).toBe('RFID');
   });
 
+  it('lists one block per person instead of the table on a phone', async () => {
+    window.matchMedia = () => ({ matches: true, addListener: () => {}, removeListener: () => {} });
+    try {
+      getSession.mockResolvedValue(session({
+        participants: [person(1, 'นายหนึ่ง ใจดี', { checkedInAt: '2026-12-18 08:05:00', checkMethod: 'rfid' })]
+      }));
+      await render();
+      expect(container.querySelector('table')).toBeNull();
+      expect(container.textContent).toContain('E001 · Driver');
+      expect(container.textContent).toContain('08:05:00 · RFID');
+      expect(checkbox('นายหนึ่ง ใจดี').checked).toBe(true);
+    } finally {
+      delete window.matchMedia;
+    }
+  });
+
   it('tells the user to switch the keyboard to English instead of sending Thai input', async () => {
     await render();
     expect(container.textContent).toContain('เสียบเครื่องอ่านบัตร RFID READER');
