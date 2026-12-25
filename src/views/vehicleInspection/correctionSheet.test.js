@@ -92,6 +92,8 @@ describe('F-MA-003 inspection sheet', () => {
       status: 'PENDING_CORRECTION',
       reinspectionDate: '2026-12-10',
       recordedBy: 'Staff A',
+      driverName: 'Driver A',
+      drivingLicenseType: 'ท.2',
       items,
       additions: [{ name: 'กระจก', description: 'ร้าว' }]
     }, canvas.create);
@@ -100,7 +102,7 @@ describe('F-MA-003 inspection sheet', () => {
     expect(drawn).toContain('F-MA-003 Rev.05');
     expect(drawn).toContain('ชำรุด: ไฟ');
     expect(drawn).toContain('กระจก — ร้าว');
-    expect(drawn).toContain('Staff A');
+    ['Staff A', 'Driver A', 'ท.2'].forEach((text) => expect(drawn).toContain(text));
     // 32 item ticks, plus the Van box and the "not passed" box
     expect(canvas.texts.filter((value) => value === '✓')).toHaveLength(34);
   });

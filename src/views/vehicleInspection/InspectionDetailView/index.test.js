@@ -16,8 +16,10 @@ jest.mock('src/services/vehicleInspectionRecordService', () => ({
 }));
 jest.mock('../inspectionRoundService', () => ({ listInspectionRounds: jest.fn() }));
 jest.mock('../useInspectionSession', () => () => ({ csrfToken: 'token', canWrite: true }));
+const mockDialog = jest.fn(() => null);
+jest.mock('../SignDocumentDialog', () => (props) => mockDialog(props));
 
-it('shows the vehicle data, all 32 results and the failed count', async () => {
+it('shows the vehicle data, all 32 results and the failed count, and opens the F-MA-003 PDF', async () => {
   listInspectionRounds.mockImplementation(() => Promise.resolve([{
     id: 7, title: 'Synthetic round', year: 2026, roundNumber: 4, month: 12
   }]));
@@ -54,6 +56,16 @@ it('shows the vehicle data, all 32 results and the failed count', async () => {
   ['Test Province', 'V-99', 'Synthetic Driver', 'ท.2', 'Alpha Company', '261,309 กม.', 'Synthetic Inspector',
     'หมายเหตุ: Synthetic fault', 'ไม่ผ่าน 1 ข้อ'].forEach((text) => expect(root.textContent).toContain(text));
   expect(root.querySelectorAll('ol > li')).toHaveLength(32);
+
+  expect(mockDialog).not.toHaveBeenCalled();
+  const exportButton = Array.from(root.querySelectorAll('button')).find((button) => button.textContent === 'ส่งออกเอกสาร');
+  expect(exportButton.parentNode.textContent).toBe('ส่งออกเอกสารF-MA-003 Rev.05');
+  act(() => { exportButton.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  expect(mockDialog).toHaveBeenLastCalledWith(expect.objectContaining({
+    type: 'f003',
+    data: expect.objectContaining({ id: 1, driverName: 'Synthetic Driver', mileage: 261309 }),
+    fileName: 'F-MA-003_T-1_2026-12-23.pdf'
+  }));
   ReactDOM.unmountComponentAtNode(root);
   root.remove();
 });
