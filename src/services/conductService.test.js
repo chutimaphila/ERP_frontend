@@ -21,26 +21,15 @@ describe('conductService', () => {
     mockClient.post.mockReset();
   });
 
-  it('reads the factories and the suggested cases, dropping bad rows', async () => {
+  it('reads the factories, dropping bad rows', async () => {
     mockClient.get.mockResolvedValue(ok({
       today: '2026-12-18',
       factories: [{ company: 'SOLSTICE', drivers: 14 }, { company: '<x>', drivers: 1 }, null],
-      cases: [
-        {
-          key: 'speeding', label: 'ขับเร็ว', kind: 'deduct', min: 10, max: 14
-        },
-        {
-          key: 'bad', label: 'x', min: 9, max: 2
-        }
-      ]
     }));
     const result = await fetchConductFactories();
     expect(mockClient.get).toHaveBeenCalledWith('/api/conduct/factories', { withCredentials: true });
     expect(result.today).toBe('2026-12-18');
     expect(result.factories).toEqual([{ company: 'SOLSTICE', drivers: 14 }]);
-    expect(result.cases).toEqual([{
-      key: 'speeding', label: 'ขับเร็ว', kind: 'deduct', min: 10, max: 14
-    }]);
   });
 
   it('reads a factory\'s drivers', async () => {

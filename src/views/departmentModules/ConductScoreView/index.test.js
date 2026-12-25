@@ -61,10 +61,7 @@ describe('ConductScoreView', () => {
     document.body.appendChild(container);
     fetchConductFactories.mockResolvedValue({
       today: '2026-12-18',
-      factories: [{ company: 'SOLSTICE', drivers: 2 }],
-      cases: [{
-        key: 'speeding', label: 'ขับเร็ว', kind: 'deduct', min: 10, max: 14
-      }]
+      factories: [{ company: 'SOLSTICE', drivers: 2 }]
     });
     fetchConductDrivers.mockResolvedValue(drivers);
     fetchConductHistory.mockResolvedValue({
@@ -122,36 +119,36 @@ describe('ConductScoreView', () => {
     expect(container.querySelectorAll('[data-testid="driver-row"]')).toHaveLength(1);
   });
 
-  it('deducts with a suggested case and a required detail, then reloads', async () => {
+  it('deducts a typed score with a required reason, then reloads', async () => {
     await render(['conduct.read', 'conduct.write']);
     await click(button('หัก', container.querySelectorAll('[data-testid="driver-row"]')[0]));
     const dialog = document.querySelector('.MuiDialog-root');
     expect(dialog.textContent).toContain('สมชาย ใจดี');
 
-    const speeding = Array.from(dialog.querySelectorAll('button')).find((item) => item.textContent.startsWith('ขับเร็ว'));
-    await click(speeding);
     const amount = dialog.querySelector('input[aria-label="กี่คะแนน"]');
-    expect(amount.value).toBe('10');
+    expect(amount.value).toBe('');
+    await click(button('ยืนยันหัก', dialog));
+    expect(dialog.textContent).toContain('ใส่ว่าจะหักกี่คะแนน (1–100)');
     await click(dialog.querySelector('button[aria-label="เพิ่มจำนวน"]'));
-    expect(amount.value).toBe('11');
+    expect(amount.value).toBe('1');
 
-    // outside the case's range: said so, nothing sent
-    await act(async () => { Simulate.change(amount, { target: { value: '15' } }); });
-    expect(dialog.textContent).toContain('ใส่ได้ 10–14');
+    // more than 100: said so, nothing sent
+    await act(async () => { Simulate.change(amount, { target: { value: '101' } }); });
+    expect(dialog.textContent).toContain('ใส่ได้ 1–100');
     await click(button('ยืนยันหัก', dialog));
     expect(recordConduct).not.toHaveBeenCalled();
 
     await act(async () => { Simulate.change(amount, { target: { value: '12' } }); });
     expect(dialog.textContent).toContain('50 / 100'); // 62 − 12
     await click(button('ยืนยันหัก 12 คะแนน', dialog));
-    expect(dialog.textContent).toContain('กรุณาใส่รายละเอียด');
+    expect(dialog.textContent).toContain('กรุณาใส่เหตุผล');
     expect(recordConduct).not.toHaveBeenCalled();
 
-    const detail = dialog.querySelector('textarea[aria-label="รายละเอียด"]');
-    await act(async () => { Simulate.change(detail, { target: { value: 'GPS 108 กม./ชม.' } }); });
+    const detail = dialog.querySelector('textarea[aria-label="เหตุผล"]');
+    await act(async () => { Simulate.change(detail, { target: { value: 'ขับเร็ว GPS 108 กม./ชม.' } }); });
     await click(button('ยืนยันหัก 12 คะแนน', dialog));
     expect(recordConduct).toHaveBeenCalledWith({
-      employeeCode: 'SUB901', kind: 'deduct', score: 12, reason: 'ขับเร็ว · GPS 108 กม./ชม.', date: '2026-12-18', requestId: 'c'.repeat(32)
+      employeeCode: 'SUB901', kind: 'deduct', score: 12, reason: 'ขับเร็ว GPS 108 กม./ชม.', date: '2026-12-18', requestId: 'c'.repeat(32)
     }, CSRF);
     expect(container.textContent).toContain('หักคะแนน สมชาย ใจดี (SUB901) −12 แล้ว');
     expect(fetchConductDrivers).toHaveBeenCalledTimes(2);

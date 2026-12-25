@@ -19,7 +19,6 @@ import {
   FULL_SCORE, amountOf, amountRange, clamp, rangeText, reasonOf, scoreAfter, scoreColor
 } from './conductRows';
 
-const OTHER = 'other';
 const DEDUCT_RED = '#DC2626';
 const ADD_GREEN = '#16A34A';
 
@@ -46,24 +45,6 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   label: { fontWeight: 600, fontSize: 14, margin: theme.spacing(1, 0, 0.75) },
-  cases: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-    gridGap: theme.spacing(1)
-  },
-  caseButton: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    border: '1px solid #CBD5E1',
-    borderRadius: 8,
-    background: '#fff',
-    padding: theme.spacing(1, 1.5),
-    cursor: 'pointer',
-    fontSize: 13,
-    textAlign: 'left',
-    '& > span:last-child': { color: DEDUCT_RED, whiteSpace: 'nowrap', marginLeft: theme.spacing(1) }
-  },
-  chosen: { borderColor: theme.palette.primary.main, boxShadow: `0 0 0 1px ${theme.palette.primary.main}`, background: '#F0F9FF' },
   row: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -105,17 +86,16 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 /**
- * The deduct / add dialog: a suggested incident (or "อื่น ๆ"), the date, how much and the
- * detail. The driver sees
- * the date, the score change and the reason in the LINE app (never who recorded it).
+ * The deduct / add dialog: how much, the date and the reason, no fixed incidents (the user,
+ * 2026-12-25). The driver sees the date, the score change and the reason in the LINE app
+ * (never who recorded it).
  */
 function ConductDialog({
-  open, driver, initialKind, cases, today, busy, error, onClose, onSubmit
+  open, driver, initialKind, today, busy, error, onClose, onSubmit
 }) {
   const classes = useStyles();
   const [kind, setKind] = useState(initialKind);
-  const [caseKey, setCaseKey] = useState(OTHER);
-  const [typed, setTyped] = useState('1');
+  const [typed, setTyped] = useState('');
   const [date, setDate] = useState(today);
   const [detail, setDetail] = useState('');
   const [localError, setLocalError] = useState('');
@@ -123,8 +103,7 @@ function ConductDialog({
   useEffect(() => {
     if (!open) return;
     setKind(initialKind);
-    setCaseKey(OTHER);
-    setTyped('1');
+    setTyped('');
     setDate(today);
     setDetail('');
     setLocalError('');
@@ -132,42 +111,35 @@ function ConductDialog({
 
   if (!driver) return null;
 
-  const deductCases = cases.filter((item) => item.kind === 'deduct');
-  const chosenCaseOf = (key) => deductCases.find((item) => item.key === key) || null;
-  const chosenCase = kind === 'deduct' ? chosenCaseOf(caseKey) : null;
-  const range = amountRange(kind, chosenCase, driver.score);
+  const range = amountRange(kind, driver.score);
   const amount = amountOf(typed, range); // null = not a number OP may give here
   const after = amount === null ? null : scoreAfter(driver.score, kind, amount);
   const nothingToAdd = kind === 'add' && driver.score >= FULL_SCORE;
-  const reason = reasonOf(chosenCase, detail);
+  const outOfRange = typed !== '' && amount === null;
+  const reason = reasonOf(detail);
   const color = kind === 'add' ? ADD_GREEN : DEDUCT_RED;
+  const verb = kind === 'add' ? 'เพิ่ม' : 'หัก';
   const amountText = amount === null ? '' : ` ${amount} คะแนน`;
-  const confirmText = `ยืนยัน${kind === 'add' ? 'เพิ่ม' : 'หัก'}${amountText}`;
-
-  const chooseCase = (key) => {
-    setCaseKey(key);
-    const next = chosenCaseOf(key);
-    if (next) setTyped(String(next.min));
-  };
+  const confirmText = `ยืนยัน${verb}${amountText}`;
 
   const chooseKind = (next) => {
     setKind(next);
-    setTyped(String(next === 'deduct' && chosenCaseOf(caseKey) ? chosenCaseOf(caseKey).min : 1));
+    setTyped('');
   };
 
   const step = (change) => setTyped(String(clamp((Number(typed) || 0) + change, range)));
 
   const submit = () => {
     if (amount === null) {
-      setLocalError(`ใส่คะแนนเป็นเลขจำนวนเต็ม ${rangeText(range)}`);
+      setLocalError(`ใส่ว่าจะ${verb}กี่คะแนน (${rangeText(range)})`);
       return;
     }
-    if (detail.trim() === '') {
-      setLocalError('กรุณาใส่รายละเอียด (คนขับจะเห็นข้อความนี้)');
+    if (reason === '') {
+      setLocalError('กรุณาใส่เหตุผล (คนขับจะเห็นข้อความนี้)');
       return;
     }
     if (reason.length > 255) {
-      setLocalError('รายละเอียดยาวเกินไป (ไม่เกิน 255 ตัวอักษรรวมชื่อเหตุการณ์)');
+      setLocalError('เหตุผลยาวเกินไป (ไม่เกิน 255 ตัวอักษร)');
       return;
     }
     if (!date || date > today) {
@@ -215,56 +187,18 @@ function ConductDialog({
           </button>
         </div>
 
-        {kind === 'deduct' && (
-          <>
-            <Typography className={classes.label}>เหตุการณ์ *</Typography>
-            <div className={classes.cases}>
-              {deductCases.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`${classes.caseButton} ${caseKey === item.key ? classes.chosen : ''}`}
-                  onClick={() => chooseCase(item.key)}
-                >
-                  <span>{item.label}</span>
-                  <span>{`−${rangeText(item)}`}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`${classes.caseButton} ${caseKey === OTHER ? classes.chosen : ''}`}
-                onClick={() => chooseCase(OTHER)}
-              >
-                <span>อื่น ๆ (ระบุเอง)</span>
-                <span>1–100</span>
-              </button>
-            </div>
-          </>
-        )}
         {nothingToAdd && (
           <Box mt={1}><Alert severity="info">คะแนนเต็ม 100 อยู่แล้ว เพิ่มไม่ได้</Alert></Box>
         )}
 
         <div className={classes.row}>
           <div>
-            <Typography className={classes.label}>วันที่เกิดเหตุ *</Typography>
-            <TextField
-              type="date"
-              variant="outlined"
-              size="small"
-              fullWidth
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              inputProps={{ max: today, 'aria-label': 'วันที่เกิดเหตุ' }}
-            />
-          </div>
-          <div>
             <Typography className={classes.label}>
-              {`${kind === 'add' ? 'เพิ่ม' : 'หัก'}กี่คะแนน (${rangeText(range)}) *`}
+              {`${verb}กี่คะแนน (${rangeText(range)}) *`}
             </Typography>
             <div
               className={classes.stepper}
-              style={amount === null ? { borderColor: DEDUCT_RED } : null}
+              style={outOfRange ? { borderColor: DEDUCT_RED } : null}
             >
               <IconButton
                 size="small"
@@ -293,15 +227,27 @@ function ConductDialog({
                 <AddIcon fontSize="small" />
               </IconButton>
             </div>
-            {amount === null && (
+            {outOfRange && (
               <Typography style={{ color: DEDUCT_RED, fontSize: 12 }}>
                 {`ใส่ได้ ${rangeText(range)}`}
               </Typography>
             )}
           </div>
+          <div>
+            <Typography className={classes.label}>วันที่เกิดเหตุ *</Typography>
+            <TextField
+              type="date"
+              variant="outlined"
+              size="small"
+              fullWidth
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+              inputProps={{ max: today, 'aria-label': 'วันที่เกิดเหตุ' }}
+            />
+          </div>
         </div>
 
-        <Typography className={classes.label}>รายละเอียด * (คนขับเห็นข้อความนี้)</Typography>
+        <Typography className={classes.label}>{`เหตุผลที่${verb} * (คนขับเห็นข้อความนี้)`}</Typography>
         <TextField
           variant="outlined"
           multiline
@@ -309,8 +255,8 @@ function ConductDialog({
           fullWidth
           value={detail}
           onChange={(event) => setDetail(event.target.value)}
-          placeholder={kind === 'add' ? 'เช่น ลูกค้าชมการบริการ' : 'เช่น GPS 108 กม./ชม. ถนนสาย 36 ช่วงรอบ 17:00 ขาออก'}
-          inputProps={{ maxLength: 255, 'aria-label': 'รายละเอียด' }}
+          placeholder={kind === 'add' ? 'เช่น ลูกค้าชมการบริการ' : 'เช่น มาสาย 20 นาที รอบ 07:00'}
+          inputProps={{ maxLength: 255, 'aria-label': 'เหตุผล' }}
         />
 
         <div className={classes.after}>
@@ -345,14 +291,6 @@ function ConductDialog({
   );
 }
 
-const caseShape = PropTypes.shape({
-  key: PropTypes.string.isRequired,
-  label: PropTypes.string.isRequired,
-  kind: PropTypes.string.isRequired,
-  min: PropTypes.number.isRequired,
-  max: PropTypes.number.isRequired
-});
-
 ConductDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   driver: PropTypes.shape({
@@ -361,7 +299,6 @@ ConductDialog.propTypes = {
     score: PropTypes.number.isRequired
   }),
   initialKind: PropTypes.oneOf(['deduct', 'add']).isRequired,
-  cases: PropTypes.arrayOf(caseShape).isRequired,
   today: PropTypes.string.isRequired,
   busy: PropTypes.bool.isRequired,
   error: PropTypes.string,

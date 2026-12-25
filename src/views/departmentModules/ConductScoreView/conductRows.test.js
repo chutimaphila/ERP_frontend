@@ -22,17 +22,13 @@ describe('conductRows', () => {
     expect(scoreAfter(91, 'add', 10)).toBe(100);
   });
 
-  it('limits the amount to the chosen case, and an add to what was lost', () => {
-    const speeding = {
-      key: 'speeding', label: 'ขับเร็ว', min: 10, max: 14
-    };
-    expect(amountRange('deduct', speeding, 91)).toEqual({ min: 10, max: 14 });
-    expect(amountRange('deduct', null, 91)).toEqual({ min: 1, max: 100 });
-    expect(amountRange('add', null, 91)).toEqual({ min: 1, max: 9 });
+  it('limits a deduction to 1–100, and an add to what was lost', () => {
+    expect(amountRange('deduct', 91)).toEqual({ min: 1, max: 100 });
+    expect(amountRange('add', 91)).toEqual({ min: 1, max: 9 });
     expect(clamp(15, { min: 10, max: 14 })).toBe(14);
     expect(clamp(1, { min: 10, max: 14 })).toBe(10);
-    expect(rangeText(speeding)).toBe('10–14');
-    expect(rangeText({ min: 2, max: 2 })).toBe('2');
+    expect(rangeText({ min: 1, max: 100 })).toBe('1–100');
+    expect(rangeText({ min: 1, max: 1 })).toBe('1');
   });
 
   it('takes a typed amount only when it is allowed, never a changed one', () => {
@@ -43,11 +39,9 @@ describe('conductRows', () => {
     });
   });
 
-  it('writes the reason the driver reads: the case, then the detail', () => {
-    const late = { key: 'late', label: 'มาสาย' };
-    expect(reasonOf(late, '  20 นาที   รอบ 07:00 ')).toBe('มาสาย · 20 นาที รอบ 07:00');
-    expect(reasonOf(late, '')).toBe('มาสาย');
-    expect(reasonOf(null, 'ลูกค้าชม')).toBe('ลูกค้าชม');
+  it('cleans the reason the driver reads', () => {
+    expect(reasonOf('  มาสาย 20 นาที \n  รอบ 07:00 ')).toBe('มาสาย 20 นาที รอบ 07:00');
+    expect(reasonOf('  ')).toBe('');
   });
 
   it('counts and filters the drivers', () => {

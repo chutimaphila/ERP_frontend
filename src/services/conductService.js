@@ -36,20 +36,6 @@ export function scoreOf(value) {
   return value;
 }
 
-function normalizeCase(value) {
-  if (!value || typeof value !== 'object') return null;
-  const { key, label } = value;
-  const { min } = value;
-  const { max } = value;
-  if (typeof key !== 'string' || typeof label !== 'string' || !Number.isInteger(min)
-    || !Number.isInteger(max) || min < 1 || max < min || max > FULL_SCORE) {
-    return null;
-  }
-  return {
-    key, label, kind: value.kind === 'add' ? 'add' : 'deduct', min, max
-  };
-}
-
 export function normalizeEntry(value) {
   if (!value || typeof value !== 'object' || typeof value.ref !== 'string' || !Number.isInteger(value.score)) {
     return null;
@@ -75,8 +61,7 @@ export async function fetchConductFactories() {
     today: date(data.today),
     factories: data.factories
       .filter((row) => row && typeof row.company === 'string' && COMPANY_PATTERN.test(row.company))
-      .map((row) => ({ company: row.company, drivers: count(row.drivers) })),
-    cases: (Array.isArray(data.cases) ? data.cases : []).map(normalizeCase).filter(Boolean)
+      .map((row) => ({ company: row.company, drivers: count(row.drivers) }))
   };
 }
 

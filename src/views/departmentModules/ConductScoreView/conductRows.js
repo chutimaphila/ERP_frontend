@@ -32,16 +32,10 @@ export function scoreAfter(score, kind, amount) {
   return kind === 'add' ? Math.min(FULL_SCORE, score + amount) : Math.max(0, score - amount);
 }
 
-/**
- * The allowed amount of the dialog: a suggested case's range, else 1–100
- * (an add: at most what was lost).
- */
-export function amountRange(kind, chosenCase, currentScore) {
+/** The allowed amount of the dialog: 1–100 (an add: at most what was lost). */
+export function amountRange(kind, currentScore) {
   if (kind === 'add') {
     return { min: 1, max: Math.max(1, FULL_SCORE - currentScore) };
-  }
-  if (chosenCase) {
-    return { min: chosenCase.min, max: chosenCase.max };
   }
   return { min: 1, max: FULL_SCORE };
 }
@@ -58,16 +52,14 @@ export function amountOf(typed, { min, max }) {
   return amount >= min && amount <= max ? amount : null;
 }
 
-/** "10–14" / "2" */
+/** "1–100" / "1" */
 export function rangeText({ min, max }) {
   return min === max ? String(min) : `${min}–${max}`;
 }
 
-/** The reason sent to KPN DRIVER (the driver reads it): the case's name, then the detail. */
-export function reasonOf(chosenCase, detail) {
-  const text = (detail || '').trim().replace(/\s+/g, ' ');
-  if (!chosenCase) return text;
-  return text === '' ? chosenCase.label : `${chosenCase.label} · ${text}`;
+/** The reason sent to KPN DRIVER (the driver reads it), without extra spaces or line breaks. */
+export function reasonOf(typed) {
+  return (typed || '').trim().replace(/\s+/g, ' ');
 }
 
 export function summaryOf(drivers) {

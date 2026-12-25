@@ -119,7 +119,6 @@ function ConductScoreView({ module }) {
   const canWrite = canRead && canWriteConduct(user) && csrfToken !== null;
 
   const [factories, setFactories] = useState([]);
-  const [cases, setCases] = useState([]);
   const [today, setToday] = useState(bangkokToday());
   const [company, setCompany] = useState('');
   const [drivers, setDrivers] = useState([]);
@@ -146,7 +145,6 @@ function ConductScoreView({ module }) {
       .then((result) => {
         if (!isMountedRef.current) return;
         setFactories(result.factories);
-        setCases(result.cases);
         if (result.today) setToday(result.today);
         setCompany((current) => current || (result.factories[0] ? result.factories[0].company : ''));
       })
@@ -465,7 +463,6 @@ function ConductScoreView({ module }) {
           open={Boolean(dialog)}
           driver={dialog ? dialog.driver : null}
           initialKind={dialog ? dialog.kind : 'deduct'}
-          cases={cases}
           today={today}
           busy={busy}
           error={actionError}
