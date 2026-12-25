@@ -265,8 +265,8 @@ const F003_HEADER = ['ที่', 'รายการ', 'ผ่าน', 'ไม�
   .map((label) => ({ ...HEAD, text: label }));
 
 /**
- * F-MA-003 Rev.05 of one entry (GET /inspection). Driver name and licence type are not recorded,
- * so they stay blank lines.
+ * F-MA-003 Rev.05 of one entry (GET /inspection). Driver name and licence type are the vehicle's
+ * current ones: the entry does not record them.
  */
 export function drawF003(entry, createCanvas, image, signatures = {}, signers = {}) {
   const doc = createDocument(createCanvas);
@@ -281,11 +281,11 @@ export function drawF003(entry, createCanvas, image, signatures = {}, signers = 
   };
   const company = entry.customerShortName || entry.customerFactory || entry.customerCode || '';
   const mileage = entry.mileage === null || entry.mileage === undefined ? '' : String(entry.mileage);
-  field('ชื่อ พขร.', '', margin, 92);
+  field('ชื่อ พขร.', entry.driverName || '', margin, 92);
   field('วันที่', formatThaiInspectionDate(entry.inspectionDate), 414, 92);
   field('ชื่อบริษัทที่วิ่งงาน', company, margin, 114);
   field('ทะเบียน', entry.registrationPlate, 414, 114);
-  field('ประเภทใบขับขี่', '', margin, 136);
+  field('ประเภทใบขับขี่', entry.drivingLicenseType || '', margin, 136);
   field('เลขไมล์', mileage, 414, 136);
   [['BUS', 'Bus'], ['VAN', 'Van'], ['MINIBUS', 'Minibus']].forEach(([type, label], index) => {
     doc.checkbox(margin + 20 + index * 100, 166, entry.formType === type, label);

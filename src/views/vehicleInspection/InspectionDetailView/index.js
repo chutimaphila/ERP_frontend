@@ -15,12 +15,15 @@ import {
   makeStyles
 } from '@material-ui/core';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import DeleteForeverOutlinedIcon from '@material-ui/icons/DeleteForeverOutlined';
+import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { deleteInspection } from 'src/services/vehicleInspectionRecordService';
 import ImageAttachments from '../ImageAttachments';
+import SignDocumentDialog from '../SignDocumentDialog';
 import NoticeDelivery from './NoticeDelivery';
 import { INSPECTION_CHECKLIST_ITEMS } from '../inspectionChecklist';
 import RegistrationPlate from '../InspectionHistoryView/RegistrationPlate';
@@ -43,6 +46,7 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex',
     flexWrap: 'wrap',
     justifyContent: 'flex-end',
+    alignItems: 'flex-start',
     margin: theme.spacing(-0.5),
     '& > *': { margin: theme.spacing(0.5), minHeight: 40 },
     [theme.breakpoints.down('xs')]: {
@@ -50,6 +54,7 @@ const useStyles = makeStyles((theme) => ({
       '& > *': { flex: '1 1 40%' }
     }
   },
+  document: { textAlign: 'center', '& > button': { minHeight: 40 } },
   card: { marginBottom: theme.spacing(2) },
   cardContent: {
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(1.5), '&:last-child': { paddingBottom: theme.spacing(1.5) } }
@@ -147,8 +152,9 @@ function InspectionDetailView() {
   const { inspectionId } = useParams();
   const { csrfToken, canWrite } = useInspectionSession();
   const [loadState, setLoadState] = useState('loading');
-  const [record, setRecord] = useState(null);
-  const [notices, setNotices] = useState([]);
+  // entry: the API answer, as the F-MA-003 document needs it; record: the same for this page
+  const [{ record, entry }, setDetail] = useState({ record: null, entry: null });
+  const [signing, setSigning] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -159,8 +165,7 @@ function InspectionDetailView() {
     loadInspectionDetail(Number(inspectionId))
       .then((detail) => {
         if (!active) return;
-        setRecord(detail.record);
-        setNotices(detail.entry.notices || []);
+        setDetail(detail);
         setLoadState('ready');
       })
       .catch((error) => { if (active) setLoadState(error.code === 'NOT_FOUND' ? 'missing' : 'error'); });
@@ -183,10 +188,6 @@ function InspectionDetailView() {
       getResultLabel(getChecklistResult(record, item.id)) === 'ไม่ผ่าน'
     )).length : 0;
   const correctionCount = record && !record.isCorrection ? record.correctionIds.length : 0;
-
-  const openDocuments = () => history.push('/app/vehicle-inspection/documents', {
-    documentContext: { scope: 'individual', inspectionId, record }
-  });
 
   return (
     <Page className={classes.root} title="รายละเอียดผลตรวจ">
@@ -220,20 +221,28 @@ function InspectionDetailView() {
               {record && canWrite && (
                 <Button
                   variant="outlined"
+                  startIcon={<EditOutlinedIcon />}
                   onClick={() => history.push(`/app/vehicle-inspection/history/${record.inspectionId}/edit`)}
                 >
                   แก้ไข
                 </Button>
               )}
               {record && canWrite && (
-                <Button variant="outlined" onClick={() => setConfirmDelete(true)}>
+                <Button
+                  variant="outlined"
+                  startIcon={<DeleteForeverOutlinedIcon />}
+                  onClick={() => setConfirmDelete(true)}
+                >
                   ลบ
                 </Button>
               )}
               {record && (
-                <Button color="primary" variant="contained" onClick={openDocuments}>
-                  ส่งออกเอกสาร
-                </Button>
+                <Box className={classes.document}>
+                  <Button fullWidth color="primary" variant="contained" onClick={() => setSigning(true)}>
+                    ส่งออกเอกสาร
+                  </Button>
+                  <Typography variant="caption" color="textSecondary" component="p">F-MA-003 Rev.05</Typography>
+                </Box>
               )}
             </Box>
           )}
@@ -286,7 +295,7 @@ function InspectionDetailView() {
             <NoticeDelivery
               key={record.inspectionId}
               className={classes.card}
-              notices={notices}
+              notices={entry.notices || []}
               canWrite={canWrite}
               csrfToken={csrfToken}
             />
@@ -364,6 +373,14 @@ function InspectionDetailView() {
           <Button color="secondary" variant="contained" onClick={handleDelete} disabled={deleting}>ยืนยัน</Button>
         </DialogActions>
       </Dialog>
+      {signing && (
+        <SignDocumentDialog
+          type="f003"
+          data={entry}
+          fileName={`F-MA-003_${entry.registrationPlate}_${entry.inspectionDate}.pdf`}
+          onClose={() => setSigning(false)}
+        />
+      )}
     </Page>
   );
 }
