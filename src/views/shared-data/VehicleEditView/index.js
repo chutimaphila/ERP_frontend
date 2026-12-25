@@ -684,7 +684,7 @@ export function VehicleForm({ creating = false }) {
                   disabled={Boolean(SAFETY_API_CONFIGURATION_ERROR)}
                   href={SAFETY_API_CONFIGURATION_ERROR ? undefined : `${SAFETY_API_BASE_URL}/api/vehicle/document?id=${vehicle.ID}&type=${section.document}`}
                 >
-                  ดูเอกสาร
+                  ดูไฟล์เอกสาร
                 </Button>
               )}
             </Box>

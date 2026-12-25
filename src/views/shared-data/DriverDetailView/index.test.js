@@ -9,7 +9,7 @@ import {
   getDriverProfileImage
 } from 'src/services/driverService';
 import { evaluateLicense } from 'src/utils/expiryDate';
-import DriverDetailView from './index';
+import DriverDetailView, { DriverEditView } from './index';
 
 const mockHistoryPush = jest.fn();
 let mockPermissions = ['driver.read', 'driver.sensitive.read'];
@@ -109,6 +109,13 @@ jest.mock('src/components/Page', () => {
   return PageMock;
 });
 jest.mock('src/components/Label', () => () => null);
+jest.mock('../DriverListView', () => () => null);
+jest.mock('./DriverHistoryDocumentDialog', () => ({ open, driver }) => {
+  const ReactForDialog = jest.requireActual('react');
+  return open ? ReactForDialog.createElement('div', { 'data-testid': 'history-dialog' }, driver.CODE) : null;
+});
+jest.mock('src/components/DocumentUploadButton', () => () => null);
+jest.mock('src/components/DriverWriteDialog', () => ({ documentActions }) => documentActions(['idcard']));
 jest.mock('@material-ui/core', () => {
   const actualReact = jest.requireActual('react');
   const element = (tag) => ({ children, ...props }) => (
@@ -191,6 +198,7 @@ jest.mock('@material-ui/core', () => {
     Avatar: AvatarMock,
     Box: BoxMock,
     Button: ButtonMock,
+    ButtonBase: element('button'),
     Checkbox: element('input'),
     Card: element('section'),
     CardContent: element('div'),
@@ -322,8 +330,8 @@ describe('DriverDetailView approved data presentation', () => {
     mockPermissions = ['driver.read', 'driver.sensitive.read', 'driver.update', 'driver.delete'];
     await renderResolved({ CODE: mockCode, EMPLOYEE_CODE: '000123', vehicles: [] });
     const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
-    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล', 'ลบพนักงาน']);
-    act(() => Simulate.click(buttons[0]));
+    expect(buttons.map((button) => button.textContent)).toEqual(['ส่งออกเอกสารพนักงาน', 'แก้ไขข้อมูล', 'ลบพนักงาน']);
+    act(() => Simulate.click(buttons[1]));
     expect(mockHistoryPush)
       .toHaveBeenCalledWith(`/app/master-data/drivers/${mockCode}/edit`, { fromDetail: true });
   });
@@ -332,8 +340,8 @@ describe('DriverDetailView approved data presentation', () => {
     mockPermissions = ['employee.read', 'driver.sensitive.read', 'employee.update', 'employee.delete'];
     await renderResolved({ ...fixture, POSIT: 'Staff' }, { registry: 'employee' });
     const buttons = Array.from(container.querySelector('header').querySelectorAll('button'));
-    expect(buttons.map((button) => button.textContent)).toEqual(['แก้ไขข้อมูล', 'ลบพนักงาน']);
-    act(() => Simulate.click(buttons[0]));
+    expect(buttons.map((button) => button.textContent)).toEqual(['ส่งออกเอกสารพนักงาน', 'แก้ไขข้อมูล', 'ลบพนักงาน']);
+    act(() => Simulate.click(buttons[1]));
     expect(mockHistoryPush)
       .toHaveBeenCalledWith(`/app/master-data/employees/${mockCode}/edit`, { fromDetail: true });
   });
@@ -433,13 +441,25 @@ describe('DriverDetailView approved data presentation', () => {
       .forEach((label) => expect(container.textContent).not.toContain(label));
   });
 
-  it('leaves document actions to the driver list and shows linked vehicle details', async () => {
+  it('shows document tiles, an export button and linked vehicle details', async () => {
     await renderResolved(fixture);
-    [
-      'View ID card document', 'View driving license document',
-      'View health-check document', 'View criminal record document'
-    ].forEach((label) => expect(container.querySelector(`[aria-label="${label}"]`)).toBeNull());
-    expect(container.textContent).not.toContain('ออกเอกสารประวัติผู้ประจำรถ');
+    const tile = (title) => Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent.includes(title));
+    expect(tile('บัตรประชาชน').disabled).toBe(true);
+    expect(tile('บัตรประชาชน').textContent).toContain('ยังไม่มีเอกสาร');
+    ['ไฟล์เอกสารใบขับขี่', 'ไฟล์เอกสารใบตรวจสุขภาพ', 'ไฟล์เอกสารประวัติอาชญากรรม'].forEach((title) => {
+      expect(tile(title).disabled).toBe(false);
+      expect(tile(title).textContent).toContain('เปิดดูในแท็บใหม่');
+    });
+    const card = (heading) => Array.from(container.querySelectorAll('section'))
+      .find((section) => section.querySelector('h2').textContent === heading).textContent;
+    expect(card('ข้อมูลบัตรประจำตัวประชาชน')).toContain('ยังไม่มีเอกสาร');
+    expect(card('ข้อมูลใบอนุญาตขับขี่')).toContain('เปิดดูในแท็บใหม่');
+    expect(card('ข้อมูลสุขภาพ')).toContain('ใบตรวจสุขภาพ');
+    expect(card('ข้อมูลสุขภาพ')).toContain('ประวัติอาชญากรรม');
+    expect(container.querySelector('[data-testid="history-dialog"]')).toBeNull();
+    act(() => Simulate.click(tile('ส่งออกเอกสารพนักงาน')));
+    expect(container.querySelector('[data-testid="history-dialog"]').textContent).toBe(mockCode);
     const licenseCard = Array.from(container.querySelectorAll('section')).find(
       (section) => section.textContent.includes(fixture.DRIVER_LC_NO)
     );
@@ -604,6 +624,27 @@ describe('DriverDetailView approved data presentation', () => {
     expect(mockHistoryPush).toHaveBeenCalledWith('/app/master-data/drivers');
   });
 
+  it('opens a document from the detail page in a new tab', async () => {
+    const originalOpen = window.open;
+    const tab = {
+      opener: 'parent', closed: false, location: { href: '' }, close: jest.fn()
+    };
+    window.open = jest.fn(() => tab);
+    getDriverHealthCheckDocument.mockResolvedValue(new Blob(['x'], { type: 'application/pdf' }));
+    try {
+      await renderResolved({ ...fixture, POSIT: 'Staff' });
+      await act(async () => {
+        Simulate.click(Array.from(container.querySelectorAll('button'))
+          .find((button) => button.textContent.includes('ใบตรวจสุขภาพ')));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(getDriverHealthCheckDocument).toHaveBeenCalledWith('SENTINEL_HEALTHCHECKUP_NAME', 'driver');
+      expect(tab.location.href).toBe('blob:synthetic-file');
+    } finally {
+      window.open = originalOpen;
+    }
+  });
+
   it('hides sensitive cards and restricted document controls without sensitive permission', async () => {
     mockPermissions = ['driver.read'];
     await renderResolved({
@@ -619,6 +660,8 @@ describe('DriverDetailView approved data presentation', () => {
 
     expect(container.textContent).not.toContain('SYNTHETIC_ID_NUMBER');
     expect(container.textContent).not.toContain('SYNTHETIC_RFID');
+    expect(container.textContent).not.toContain('เอกสารพนักงาน');
+    expect(container.textContent).not.toContain('เปิดดูในแท็บใหม่');
     expect(container.textContent).not.toContain('SYNTHETIC_HOME_ADDRESS');
     expect(container.textContent).not.toContain('SYNTHETIC_BANK_ACCOUNT');
     expect(container.textContent).not.toContain('SYNTHETIC_BANK_NAME');
@@ -718,6 +761,66 @@ describe('DriverDetailView approved data presentation', () => {
     expect(container.textContent).not.toContain('SYNTHETIC_REVOKED_ID');
     expect(container.querySelector('iframe[title="ตัวอย่างแบบประวัติผู้ประจำรถ"]')).toBeNull();
     expect(container.querySelector('[aria-label="View ID card document"]')).toBeNull();
+  });
+
+  describe('document tabs in the edit form', () => {
+    const originalOpen = window.open;
+    let tab;
+
+    beforeEach(async () => {
+      mockPermissions = ['driver.read', 'driver.sensitive.read', 'driver.update'];
+      tab = {
+        opener: 'parent', closed: false, location: { href: '' }, close: jest.fn()
+      };
+      window.open = jest.fn(() => tab);
+      getDriverEmployeeDocument.mockResolvedValue(new Blob(['x'], { type: 'application/pdf' }));
+      getDriverByCode.mockResolvedValue({ ...fixture, IDCARD_NAME: 'synthetic-id.pdf' });
+      await act(async () => {
+        ReactDOM.render(<DriverEditView />, container);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    });
+
+    afterEach(() => { window.open = originalOpen; });
+
+    const clickView = () => act(async () => {
+      Simulate.click(Array.from(container.querySelectorAll('button'))
+        .find((button) => button.textContent === 'ดูไฟล์เอกสาร'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    it('opens the document in a new tab, not in a dialog', async () => {
+      await clickView();
+      expect(window.open).toHaveBeenCalledWith('', '_blank');
+      expect(tab.opener).toBeNull();
+      expect(getDriverEmployeeDocument).toHaveBeenCalledWith('synthetic-id.pdf', 'idcard', 'driver');
+      expect(tab.location.href).toBe('blob:synthetic-file');
+      expect(tab.close).not.toHaveBeenCalled();
+      expect(container.querySelector('iframe')).toBeNull();
+      act(() => { ReactDOM.unmountComponentAtNode(container); });
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-file');
+    });
+
+    it('closes the tab and shows an error when the request fails', async () => {
+      getDriverEmployeeDocument.mockRejectedValueOnce({ status: 404 });
+      await clickView();
+      expect(tab.close).toHaveBeenCalled();
+      expect(container.textContent).toContain('ไม่พบหรือไม่สามารถเรียกเอกสารได้');
+    });
+
+    it('closes the tab without loading when sensitive access was revoked', async () => {
+      mockRefreshPermissions.mockImplementationOnce(async () => ({ permissions: ['driver.read'] }));
+      await clickView();
+      expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
+      expect(tab.close).toHaveBeenCalled();
+    });
+
+    it('explains when the browser blocks the new tab', async () => {
+      window.open = jest.fn(() => null);
+      await clickView();
+      expect(getDriverEmployeeDocument).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('เบราว์เซอร์บล็อกการเปิดแท็บใหม่');
+    });
   });
 
   it('renders missing-driver state for a null service result', async () => {
