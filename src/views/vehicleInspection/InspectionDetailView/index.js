@@ -51,7 +51,10 @@ const useStyles = makeStyles((theme) => ({
     '& > *': { margin: theme.spacing(0.5), minHeight: 40 },
     [theme.breakpoints.down('xs')]: {
       width: `calc(100% + ${theme.spacing(1)}px)`,
-      '& > *': { flex: '1 1 40%' }
+      alignItems: 'stretch',
+      '& > *': { flex: '1 1 40%' },
+      // the button beside the export button must not stretch over its form number
+      '& > :nth-last-child(2)': { alignSelf: 'flex-start' }
     }
   },
   document: { textAlign: 'center', '& > button': { minHeight: 40 } },
