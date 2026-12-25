@@ -38,10 +38,10 @@ const moduleInfo = { icon: StarBorderOutlinedIcon, sectionTitle: 'OPERATION CONT
 const CSRF = 'b'.repeat(64);
 const drivers = [
   {
-    employeeCode: 'SUB901', name: 'สมชาย ใจดี', points: 31, deducted: 3, added: 0, lastDate: '2026-12-17'
+    employeeCode: 'SUB901', name: 'สมชาย ใจดี', score: 62, deducted: 3, added: 0, lastDate: '2026-12-17'
   },
   {
-    employeeCode: 'KPN030', name: 'มานพ ศรีสุข', points: 50, deducted: 0, added: 0, lastDate: null
+    employeeCode: 'KPN030', name: 'มานพ ศรีสุข', score: 100, deducted: 0, added: 0, lastDate: null
   }
 ];
 
@@ -63,20 +63,20 @@ describe('ConductScoreView', () => {
       today: '2026-12-18',
       factories: [{ company: 'SOLSTICE', drivers: 2 }],
       cases: [{
-        key: 'speeding', label: 'ขับเร็ว', kind: 'deduct', min: 5, max: 7
+        key: 'speeding', label: 'ขับเร็ว', kind: 'deduct', min: 10, max: 14
       }]
     });
     fetchConductDrivers.mockResolvedValue(drivers);
     fetchConductHistory.mockResolvedValue({
       employeeCode: 'SUB901',
       name: 'สมชาย ใจดี',
-      points: 31,
+      score: 62,
       entries: [{
-        ref: 'erp-1', kind: 'deduct', points: 5, reason: 'ขับเร็ว · GPS 112', date: '2026-12-10', givenBy: 'OP สุพล', createdAt: '2026-12-10T02:12:00Z'
+        ref: 'erp-1', kind: 'deduct', score: 10, reason: 'ขับเร็ว · GPS 112', date: '2026-12-10', givenBy: 'OP สุพล', createdAt: '2026-12-10T02:12:00Z'
       }]
     });
-    recordConduct.mockResolvedValue({ duplicate: false, points: 25, entry: null });
-    cancelConduct.mockResolvedValue({ points: 36 });
+    recordConduct.mockResolvedValue({ duplicate: false, score: 50, entry: null });
+    cancelConduct.mockResolvedValue({ score: 72 });
   });
 
   afterEach(() => {
@@ -111,14 +111,14 @@ describe('ConductScoreView', () => {
     const rows = container.querySelectorAll('[data-testid="driver-row"]');
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('SUB901');
-    expect(rows[0].textContent).toContain('6.2');
+    expect(rows[0].textContent).toContain('62');
     expect(rows[0].textContent).toContain('หัก 3');
-    expect(rows[1].textContent).toContain('10');
+    expect(rows[1].textContent).toContain('100');
     expect(container.textContent).toContain('คนขับทั้งหมด (SOLSTICE)');
     expect(button('หัก', container)).toBeUndefined();
     expect(button('ประวัติ', container)).toBeDefined();
 
-    await click(button('ต่ำกว่า 7', container));
+    await click(button('ต่ำกว่า 70', container));
     expect(container.querySelectorAll('[data-testid="driver-row"]')).toHaveLength(1);
   });
 
@@ -130,26 +130,34 @@ describe('ConductScoreView', () => {
 
     const speeding = Array.from(dialog.querySelectorAll('button')).find((item) => item.textContent.startsWith('ขับเร็ว'));
     await click(speeding);
-    expect(dialog.querySelector('[data-testid="points"]').textContent).toContain('5 แต้ม');
-    await click(dialog.querySelector('button[aria-label="เพิ่มแต้ม"]'));
-    expect(dialog.querySelector('[data-testid="points"]').textContent).toContain('6 แต้ม = −1.2');
-    expect(dialog.textContent).toContain('5 / 10'); // 31 − 6 = 25 points
+    const amount = dialog.querySelector('input[aria-label="กี่คะแนน"]');
+    expect(amount.value).toBe('10');
+    await click(dialog.querySelector('button[aria-label="เพิ่มจำนวน"]'));
+    expect(amount.value).toBe('11');
 
-    await click(button('ยืนยันหัก 6 แต้ม', dialog));
+    // outside the case's range: said so, nothing sent
+    await act(async () => { Simulate.change(amount, { target: { value: '15' } }); });
+    expect(dialog.textContent).toContain('ใส่ได้ 10–14');
+    await click(button('ยืนยันหัก', dialog));
+    expect(recordConduct).not.toHaveBeenCalled();
+
+    await act(async () => { Simulate.change(amount, { target: { value: '12' } }); });
+    expect(dialog.textContent).toContain('50 / 100'); // 62 − 12
+    await click(button('ยืนยันหัก 12 คะแนน', dialog));
     expect(dialog.textContent).toContain('กรุณาใส่รายละเอียด');
     expect(recordConduct).not.toHaveBeenCalled();
 
     const detail = dialog.querySelector('textarea[aria-label="รายละเอียด"]');
     await act(async () => { Simulate.change(detail, { target: { value: 'GPS 108 กม./ชม.' } }); });
-    await click(button('ยืนยันหัก 6 แต้ม', dialog));
+    await click(button('ยืนยันหัก 12 คะแนน', dialog));
     expect(recordConduct).toHaveBeenCalledWith({
-      employeeCode: 'SUB901', kind: 'deduct', points: 6, reason: 'ขับเร็ว · GPS 108 กม./ชม.', date: '2026-12-18', requestId: 'c'.repeat(32)
+      employeeCode: 'SUB901', kind: 'deduct', score: 12, reason: 'ขับเร็ว · GPS 108 กม./ชม.', date: '2026-12-18', requestId: 'c'.repeat(32)
     }, CSRF);
-    expect(container.textContent).toContain('หักคะแนน สมชาย ใจดี (SUB901) −1.2 แล้ว');
+    expect(container.textContent).toContain('หักคะแนน สมชาย ใจดี (SUB901) −12 แล้ว');
     expect(fetchConductDrivers).toHaveBeenCalledTimes(2);
   });
 
-  it('cannot add to a driver at full points', async () => {
+  it('cannot add to a driver at the full score', async () => {
     await render(['conduct.read', 'conduct.write']);
     const full = container.querySelectorAll('[data-testid="driver-row"]')[1];
     expect(button('เพิ่ม', full).disabled).toBe(true);
@@ -162,7 +170,7 @@ describe('ConductScoreView', () => {
     const panel = document.querySelector('.MuiDrawer-paper');
     expect(panel.textContent).toContain('ขับเร็ว · GPS 112');
     expect(panel.textContent).toContain('โดย OP สุพล');
-    expect(panel.textContent).toContain('−1');
+    expect(panel.textContent).toContain('−10');
 
     await click(button('ยกเลิก', panel));
     expect(cancelConduct).not.toHaveBeenCalled();

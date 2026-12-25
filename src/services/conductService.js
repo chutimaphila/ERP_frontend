@@ -4,7 +4,7 @@ import { AUTH_CSRF_HEADER } from 'src/config';
 /**
  * "คะแนนความประพฤติ" (OPERATION CONTROL): the Backend reads the drivers from the ERP
  * and forwards the score calls to KPN DRIVER with its own server-side token.
- * OP works in points (50 = the driver's 10, 1 point = 0.2).
+ * Out of 100: everyone starts at 100, OP and the driver see the same number.
  */
 const client = createSafetyApiClient({ withCredentials: true });
 const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
@@ -13,7 +13,7 @@ const CODE_PATTERN = /^[A-Za-z0-9-]{2,20}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const REF_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
 
-export const FULL_POINTS = 50;
+export const FULL_SCORE = 100;
 
 function readEnvelope(response) {
   const envelope = response && response.data;
@@ -28,15 +28,12 @@ const text = (value) => (typeof value === 'string' && value !== '' ? value : nul
 const date = (value) => (typeof value === 'string' && DATE_PATTERN.test(value) ? value : null);
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 
-/** points 0–50, else the fallback */
-export function pointsOf(value, fallback = FULL_POINTS) {
-  return Number.isInteger(value) && value >= 0 && value <= FULL_POINTS ? value : fallback;
-}
-
-/** OP points → the driver's score out of 10 as text ("9.8", "10") */
-export function scoreText(points) {
-  const score = Math.round(points * 2) / 10;
-  return Number.isInteger(score) ? String(score) : score.toFixed(1);
+/** A score 0–100. Anything else is an invalid answer: never shown as a full score. */
+export function scoreOf(value) {
+  if (!Number.isInteger(value) || value < 0 || value > FULL_SCORE) {
+    throw new Error('Conduct service returned an invalid score.');
+  }
+  return value;
 }
 
 function normalizeCase(value) {
@@ -45,7 +42,7 @@ function normalizeCase(value) {
   const { min } = value;
   const { max } = value;
   if (typeof key !== 'string' || typeof label !== 'string' || !Number.isInteger(min)
-    || !Number.isInteger(max) || min < 1 || max < min || max > FULL_POINTS) {
+    || !Number.isInteger(max) || min < 1 || max < min || max > FULL_SCORE) {
     return null;
   }
   return {
@@ -54,13 +51,13 @@ function normalizeCase(value) {
 }
 
 export function normalizeEntry(value) {
-  if (!value || typeof value !== 'object' || typeof value.ref !== 'string' || !Number.isInteger(value.points)) {
+  if (!value || typeof value !== 'object' || typeof value.ref !== 'string' || !Number.isInteger(value.score)) {
     return null;
   }
   return {
     ref: value.ref,
     kind: value.kind === 'add' ? 'add' : 'deduct',
-    points: value.points,
+    score: value.score,
     reason: typeof value.reason === 'string' ? value.reason : '',
     date: date(value.date),
     givenBy: text(value.givenBy),
@@ -100,7 +97,7 @@ export async function fetchConductDrivers(company) {
     .map((row) => ({
       employeeCode: row.employeeCode,
       name: text(row.name) || '-',
-      points: pointsOf(row.points),
+      score: scoreOf(row.score),
       deducted: count(row.deducted),
       added: count(row.added),
       lastDate: date(row.lastDate)
@@ -119,7 +116,7 @@ export async function fetchConductHistory(employeeCode) {
   return {
     employeeCode: text(data.employeeCode) || employeeCode,
     name: text(data.name),
-    points: pointsOf(data.points),
+    score: scoreOf(data.score),
     entries: (Array.isArray(data.entries) ? data.entries : []).map(normalizeEntry).filter(Boolean)
   };
 }
@@ -148,12 +145,12 @@ export function newRequestId() {
 }
 
 /**
- * Deduct or add points. Who recorded it is taken by the Backend from the signed-in session,
+ * Deduct or add score. Who recorded it is taken by the Backend from the signed-in session,
  * never sent from here.
  * The driver sees the reason (not who recorded it).
  */
 export async function recordConduct({
-  employeeCode, kind, points, reason, date: day, requestId
+  employeeCode, kind, score, reason, date: day, requestId
 }, csrfToken) {
   const headers = csrfHeaders(csrfToken);
   const cleanReason = typeof reason === 'string' ? reason.trim() : '';
@@ -163,13 +160,13 @@ export async function recordConduct({
   if (cleanReason.length > 255) {
     throw new Error('Reason is too long.');
   }
-  if (!Number.isInteger(points) || points < 1 || points > FULL_POINTS) {
-    throw new Error(`Points must be 1-${FULL_POINTS}.`);
+  if (!Number.isInteger(score) || score < 1 || score > FULL_SCORE) {
+    throw new Error(`Score must be 1-${FULL_SCORE}.`);
   }
   const response = await client.post('/api/conduct/record', {
     employeeCode,
     kind: kind === 'add' ? 'add' : 'deduct',
-    points,
+    score,
     reason: cleanReason,
     date: day,
     requestId
@@ -177,7 +174,7 @@ export async function recordConduct({
   const data = readEnvelope(response);
   return {
     duplicate: data.duplicate === true,
-    points: pointsOf(data.points),
+    score: scoreOf(data.score),
     entry: normalizeEntry(data.entry)
   };
 }
@@ -190,7 +187,7 @@ export async function cancelConduct({ employeeCode, ref }, csrfToken) {
   }
   const response = await client.post('/api/conduct/cancel', { employeeCode, ref }, { withCredentials: true, headers });
   const data = readEnvelope(response);
-  return { points: pointsOf(data.points) };
+  return { score: scoreOf(data.score) };
 }
 
 /** The Backend error code of a failed call, or null (network error, invalid answer). */

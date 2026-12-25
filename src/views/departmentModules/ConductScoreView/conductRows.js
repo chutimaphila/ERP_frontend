@@ -1,49 +1,49 @@
 /**
  * Pure helpers for "คะแนนความประพฤติ" (no React, no API), so the rules are easy to test.
- * OP works in points: 50 = the driver's 10, 1 point = 0.2.
+ * Out of 100: everyone starts at 100, OP and the driver see the same number.
  */
-import { FULL_POINTS, scoreText } from 'src/services/conductService';
+import { FULL_SCORE } from 'src/services/conductService';
 
-export { FULL_POINTS, scoreText };
+export { FULL_SCORE };
 
-/** below this many points (= 7/10) a driver is flagged in red */
-export const LOW_POINTS = 35;
+/** below this score a driver is flagged in red */
+export const LOW_SCORE = 70;
 
 export const FILTERS = [
   { key: 'all', label: 'ทั้งหมด' },
   { key: 'deducted', label: 'ถูกหักแล้ว' },
-  { key: 'low', label: 'ต่ำกว่า 7' }
+  { key: 'low', label: 'ต่ำกว่า 70' }
 ];
 
-/** −1.2 / +0.2 as text, for n points */
-export function changeText(kind, points) {
-  return `${kind === 'add' ? '+' : '−'}${scoreText(points)}`;
+/** −12 / +2 as text */
+export function changeText(kind, amount) {
+  return `${kind === 'add' ? '+' : '−'}${amount}`;
 }
 
-/** red below 7, orange below 10, green at 10 */
-export function scoreColor(points) {
-  if (points < LOW_POINTS) return '#DC2626';
-  if (points < FULL_POINTS) return '#D97706';
+/** red below 70, orange below 100, green at 100 */
+export function scoreColor(score) {
+  if (score < LOW_SCORE) return '#DC2626';
+  if (score < FULL_SCORE) return '#D97706';
   return '#16A34A';
 }
 
-/** The points after an entry, clamped 0–50 like KPN DRIVER. */
-export function pointsAfter(points, kind, change) {
-  return kind === 'add' ? Math.min(FULL_POINTS, points + change) : Math.max(0, points - change);
+/** The score after an entry, kept 0–100 like KPN DRIVER. */
+export function scoreAfter(score, kind, amount) {
+  return kind === 'add' ? Math.min(FULL_SCORE, score + amount) : Math.max(0, score - amount);
 }
 
 /**
- * The allowed points of the dialog: a suggested case's range, else 1–50
+ * The allowed amount of the dialog: a suggested case's range, else 1–100
  * (an add: at most what was lost).
  */
-export function pointsRange(kind, chosenCase, currentPoints) {
+export function amountRange(kind, chosenCase, currentScore) {
   if (kind === 'add') {
-    return { min: 1, max: Math.max(1, FULL_POINTS - currentPoints) };
+    return { min: 1, max: Math.max(1, FULL_SCORE - currentScore) };
   }
   if (chosenCase) {
     return { min: chosenCase.min, max: chosenCase.max };
   }
-  return { min: 1, max: FULL_POINTS };
+  return { min: 1, max: FULL_SCORE };
 }
 
 export function clamp(value, { min, max }) {
@@ -51,11 +51,16 @@ export function clamp(value, { min, max }) {
   return Math.min(max, Math.max(min, value));
 }
 
-/** "5–7 แต้ม · −1.0–1.4" / "1 แต้ม · −0.2" */
-export function caseRangeText(chosenCase) {
-  const { min, max } = chosenCase;
-  if (min === max) return `${min} แต้ม · −${scoreText(min)}`;
-  return `${min}–${max} แต้ม · −${(min / 5).toFixed(1)}–${(max / 5).toFixed(1)}`;
+/** The amount typed by OP, or null when it is not a whole number in the range. */
+export function amountOf(typed, { min, max }) {
+  if (!/^\d{1,3}$/.test(typed)) return null;
+  const amount = Number(typed);
+  return amount >= min && amount <= max ? amount : null;
+}
+
+/** "10–14" / "2" */
+export function rangeText({ min, max }) {
+  return min === max ? String(min) : `${min}–${max}`;
 }
 
 /** The reason sent to KPN DRIVER (the driver reads it): the case's name, then the detail. */
@@ -68,17 +73,17 @@ export function reasonOf(chosenCase, detail) {
 export function summaryOf(drivers) {
   return {
     total: drivers.length,
-    full: drivers.filter((driver) => driver.points >= FULL_POINTS).length,
-    deducted: drivers.filter((driver) => driver.points < FULL_POINTS).length,
-    low: drivers.filter((driver) => driver.points < LOW_POINTS).length
+    full: drivers.filter((driver) => driver.score >= FULL_SCORE).length,
+    deducted: drivers.filter((driver) => driver.score < FULL_SCORE).length,
+    low: drivers.filter((driver) => driver.score < LOW_SCORE).length
   };
 }
 
 export function filterDrivers(drivers, { filter = 'all', search = '' } = {}) {
   const needle = search.trim().toLocaleLowerCase();
   return drivers.filter((driver) => {
-    if (filter === 'deducted' && driver.points >= FULL_POINTS) return false;
-    if (filter === 'low' && driver.points >= LOW_POINTS) return false;
+    if (filter === 'deducted' && driver.score >= FULL_SCORE) return false;
+    if (filter === 'low' && driver.score >= LOW_SCORE) return false;
     if (needle === '') return true;
     return driver.employeeCode.toLocaleLowerCase().includes(needle)
       || driver.name.toLocaleLowerCase().includes(needle);

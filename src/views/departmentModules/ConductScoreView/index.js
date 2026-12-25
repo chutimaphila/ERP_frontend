@@ -36,7 +36,7 @@ import {
 } from 'src/services/conductService';
 import { bangkokToday, thaiDate } from '../TripManagementView/tripRows';
 import {
-  FILTERS, FULL_POINTS, changeText, filterDrivers, scoreColor, scoreText, summaryOf
+  FILTERS, FULL_SCORE, LOW_SCORE, changeText, filterDrivers, scoreColor, summaryOf
 } from './conductRows';
 import ConductDialog from './ConductDialog';
 import HistoryPanel from './HistoryPanel';
@@ -104,10 +104,11 @@ function useCsrfToken() {
 }
 
 /**
- * "คะแนนความประพฤติ" (2026-12-18): a factory's drivers with their behaviour points
- * (OP: 50 = the driver's 10). OP takes points off for an incident or gives some back;
- * the driver sees the date, the change and the reason in the K-PATT Driver app, never who
- * recorded it. History per driver, with cancel for an entry recorded by mistake.
+ * "คะแนนความประพฤติ" (2026-12-18): a factory's drivers with their behaviour score
+ * (out of 100, the driver sees the same number). OP takes some off for an incident or
+ * gives some back; the driver sees the date, the change and the reason in the K-PATT
+ * Driver app, never who recorded it. History per driver, with cancel for an entry
+ * recorded by mistake.
  */
 function ConductScoreView({ module }) {
   const classes = useStyles();
@@ -207,7 +208,7 @@ function ConductScoreView({ module }) {
   };
 
   const submitEntry = async ({
-    kind, points, reason, date
+    kind, score, reason, date
   }) => {
     if (!dialog || !canWrite) return;
     const { driver } = dialog;
@@ -217,15 +218,15 @@ function ConductScoreView({ module }) {
       const result = await recordConduct({
         employeeCode: driver.employeeCode,
         kind,
-        points,
+        score,
         reason,
         date,
         requestId: requestIdRef.current
       }, csrfToken);
       if (!isMountedRef.current) return;
       setDialog(null);
-      setNotice(`${kind === 'add' ? 'เพิ่ม' : 'หัก'}คะแนน ${driver.name} (${driver.employeeCode}) ${changeText(kind, points)} แล้ว`
-        + ` · คะแนนตอนนี้ ${scoreText(result.points)} / 10${result.duplicate ? ' (รายการนี้บันทึกไว้แล้ว)' : ''}`);
+      setNotice(`${kind === 'add' ? 'เพิ่ม' : 'หัก'}คะแนน ${driver.name} (${driver.employeeCode}) ${changeText(kind, score)} แล้ว`
+        + ` · คะแนนตอนนี้ ${result.score} / ${FULL_SCORE}${result.duplicate ? ' (รายการนี้บันทึกไว้แล้ว)' : ''}`);
       loadDrivers();
       if (historyOf && historyOf.employeeCode === driver.employeeCode) loadHistory(driver);
     } catch (err) {
@@ -248,7 +249,7 @@ function ConductScoreView({ module }) {
         csrfToken
       );
       if (!isMountedRef.current) return;
-      setNotice(`ยกเลิกรายการของ ${driver.name} แล้ว · คะแนนตอนนี้ ${scoreText(result.points)} / 10`);
+      setNotice(`ยกเลิกรายการของ ${driver.name} แล้ว · คะแนนตอนนี้ ${result.score} / ${FULL_SCORE}`);
       loadDrivers();
       loadHistory(driver);
     } catch (err) {
@@ -275,9 +276,9 @@ function ConductScoreView({ module }) {
           title={module.title}
         />
         <Typography className={classes.intro}>
-          {'OP นับเป็นแต้ม เต็ม 50 · 1 แต้ม = 0.2 คะแนน · '}
-          {'คนขับเห็นคะแนนเต็ม 10 และเหตุผลในแอป K-PATT Driver '}
-          {'(ไม่เห็นชื่อผู้บันทึก) · เพิ่มคืนได้ไม่เกิน 10'}
+          {'ทุกคนเริ่มที่ 100 คะแนน · '}
+          {'คนขับเห็นคะแนนเดียวกันนี้และเหตุผลในแอป K-PATT Driver '}
+          {'(ไม่เห็นชื่อผู้บันทึก) · เพิ่มคืนได้ไม่เกิน 100'}
         </Typography>
 
         {profileReady && !canRead && (
@@ -296,7 +297,7 @@ function ConductScoreView({ module }) {
                   คน
                 </Card>
                 <Card className={classes.stat}>
-                  <Typography className={classes.muted}>คะแนนเต็ม 10</Typography>
+                  <Typography className={classes.muted}>คะแนนเต็ม 100</Typography>
                   <b style={{ color: '#16A34A' }}>{summary.full}</b>
                   คน
                 </Card>
@@ -306,7 +307,7 @@ function ConductScoreView({ module }) {
                   คน
                 </Card>
                 <Card className={classes.stat}>
-                  <Typography className={classes.muted}>ต่ำกว่า 7 คะแนน (35 แต้ม)</Typography>
+                  <Typography className={classes.muted}>{`ต่ำกว่า ${LOW_SCORE} คะแนน`}</Typography>
                   <b style={{ color: '#DC2626' }}>{summary.low}</b>
                   คน
                 </Card>
@@ -393,15 +394,14 @@ function ConductScoreView({ module }) {
                             <span className={classes.bar}>
                               <span
                                 style={{
-                                  width: `${(driver.points / FULL_POINTS) * 100}%`,
-                                  background: scoreColor(driver.points)
+                                  width: `${(driver.score / FULL_SCORE) * 100}%`,
+                                  background: scoreColor(driver.score)
                                 }}
                               />
                             </span>
-                            <strong style={{ color: scoreColor(driver.points) }}>
-                              {scoreText(driver.points)}
+                            <strong style={{ color: scoreColor(driver.score) }}>
+                              {driver.score}
                             </strong>
-                            <span className={classes.muted}>{` · ${driver.points} แต้ม`}</span>
                           </TableCell>
                           <TableCell>
                             {driver.deducted === 0 && driver.added === 0 && '-'}
@@ -434,8 +434,8 @@ function ConductScoreView({ module }) {
                                 <Button
                                   size="small"
                                   variant="contained"
-                                  style={driver.points >= FULL_POINTS ? null : { background: '#16A34A', color: '#fff' }}
-                                  disabled={driver.points >= FULL_POINTS}
+                                  style={driver.score >= FULL_SCORE ? null : { background: '#16A34A', color: '#fff' }}
+                                  disabled={driver.score >= FULL_SCORE}
                                   onClick={() => openDialog(driver, 'add')}
                                 >
                                   เพิ่ม
