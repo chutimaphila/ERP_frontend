@@ -82,18 +82,18 @@ $previousProductionValid = $false
 if (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) {
     try {
         $previousProduction = Get-Content -LiteralPath $previousProductionPath -Raw | ConvertFrom-Json
-        $previousProductionValid = (Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.previousProductionManifestSha256 -and $previousProduction.application -ceq 'NEWERP' -and $previousProduction.productionUrl -ceq $config.productionUrl -and @($previousProduction.files).Count -eq 130
+        $previousProductionValid = (Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $config.previousProductionManifestSha256 -and $previousProduction.application -ceq 'NEWERP' -and $previousProduction.productionUrl -ceq $config.productionUrl -and @($previousProduction.files).Count -eq 133
     } catch { $previousProductionValid = $false }
 }
-$expectedPreviousProductionPath = 'deployment-logs/manifest-20261225T024849Z.json'
-$expectedPreviousProductionSha256 = 'a701b70f3a93846769e1d585050f72c2270c4623a16aca291b27d1f2869a6b0b'
+$expectedPreviousProductionPath = 'deployment-logs/manifest-20261225T035520Z.json'
+$expectedPreviousProductionSha256 = '09d156db18424be1356611bb2e459a770d921631d788a647ad3e670635d5cb20'
 Add-Check 'Previous approved Production manifest path and SHA-256 are pinned' ($config.previousProductionManifest -ceq $expectedPreviousProductionPath -and $config.previousProductionManifestSha256 -ceq $expectedPreviousProductionSha256)
-Add-Check 'Deployment script independently pins and validates previous Production manifest' ($deploySource.Contains("`$expectedPreviousProductionManifest = '$expectedPreviousProductionPath'") -and $deploySource.Contains("`$expectedPreviousProductionSha256 = '$expectedPreviousProductionSha256'") -and $deploySource.Contains('$previousProductionManifest.files).Count -ne 130'))
+Add-Check 'Deployment script independently pins and validates previous Production manifest' ($deploySource.Contains("`$expectedPreviousProductionManifest = '$expectedPreviousProductionPath'") -and $deploySource.Contains("`$expectedPreviousProductionSha256 = '$expectedPreviousProductionSha256'") -and $deploySource.Contains('$previousProductionManifest.files).Count -ne 133'))
 Add-Check 'Pinned previous Production manifest has fixed digest and 29 artifacts' $previousProductionValid
 $buildRoot = Join-Path $root 'build'
 $assetManifestPath = Join-Path $buildRoot 'asset-manifest.json'
 $precachePath = Get-ChildItem -LiteralPath $buildRoot -Filter 'precache-manifest.*.js' -File -ErrorAction SilentlyContinue | Select-Object -First 1
-$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-fuel-conduct-inspection-pdf-frontend.json') -Raw | ConvertFrom-Json
+$candidate = Get-Content (Join-Path $root 'deployment-logs/candidate-document-window-full-height-frontend.json') -Raw | ConvertFrom-Json
 $referenced = $true
 $assets = Get-Content $assetManifestPath -Raw
 $precache = Get-Content (Join-Path $buildRoot ($candidate.files | Where-Object { $_.path -like 'precache-manifest.*.js' } | Select-Object -First 1 -ExpandProperty path)) -Raw
