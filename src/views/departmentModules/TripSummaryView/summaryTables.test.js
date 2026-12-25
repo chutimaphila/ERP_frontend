@@ -3,6 +3,7 @@ import {
   NO_ROUTE, daysOf, driversOf, factoryTable, monthPeriod, periodLabel, roundTable, tripDetail,
   vehicleTable
 } from './summaryTables';
+import summarySheet from './summarySheet';
 import { normalizeSummaryTrip } from '../../../services/tripSummaryService';
 
 const base = {
@@ -136,18 +137,38 @@ describe('summaryTables', () => {
 });
 
 describe('extra vehicles (2026-12-22)', () => {
-  it('counts every extra vehicle in one รถเสริม column after the last bus', () => {
-    const extra = (busNo, date) => normalizeSummaryTrip({
-      ...base, busNo, date, extraVehicle: true, confirmedBy: { name: 'สมชาย', employeeCode: null }
-    });
-    expect(extra('S12', '2026-12-01')).toMatchObject({ busNo: 'รถเสริม', extraBusNo: 'S12' });
+  const extra = (busNo, extraNo, date = '2026-12-01') => normalizeSummaryTrip({
+    ...base, busNo, extraNo, date, extraVehicle: true, confirmedBy: { name: 'สมชาย', employeeCode: null }
+  });
+
+  it('gives each extra vehicle its own column after the last bus, by number (2026-12-25)', () => {
+    expect(extra('S12', 2)).toMatchObject({ busNo: 'รถเสริม 2', extraBusNo: 'S12' });
     expect(normalizeSummaryTrip(base)).toMatchObject({ busNo: 'BE01', extraBusNo: null });
-    const table = factoryTable(
-      [base, extra('S12', '2026-12-01'), extra('FC02', '2026-12-02'), { ...base, busNo: 'ZZ09' }],
-      [{ busNo: 'BE01' }]
-    );
-    expect(table.buses.map((bus) => bus.busNo)).toEqual(['BE01', 'ZZ09', 'รถเสริม']);
+    const table = factoryTable([
+      extra('27', 10), extra('S12', 2), extra('S12', 2, '2026-12-02'), extra('ฮธ5759', 1),
+      base, { ...base, busNo: 'ZZ09' }
+    ], [{ busNo: 'BE01' }]);
+    expect(table.buses.map((bus) => bus.busNo)).toEqual(['BE01', 'ZZ09', 'รถเสริม 1', 'รถเสริม 2', 'รถเสริม 10']);
+    expect(table.buses.map((bus) => bus.extraBusNo)).toEqual([null, null, 'ฮธ5759', 'S12', '27']);
+    expect(['รถเสริม 1', 'รถเสริม 2', 'รถเสริม 10'].map(table.columnTotal)).toEqual([1, 2, 1]);
+    expect(table.buses[3].drivers).toEqual([{ name: 'สมชาย', employeeCode: null, trips: 2 }]);
+    expect(vehicleTable([extra('S12', 2), extra('ฮธ5759', 1)], 'รถเสริม 2', december).total).toBe(1);
+
+    const sheet = summarySheet({
+      level: 'factory', table, company: 'HDMC', title: '', periodText: '', fileName: 'x'
+    });
+    expect(sheet.head.slice(1, 5)).toEqual([
+      { text: 'BE01', sub: 'Driver A' },
+      { text: 'ZZ09', sub: 'Driver A' },
+      { text: 'รถเสริม 1', sub: 'ฮธ5759 · สมชาย' },
+      { text: 'รถเสริม 2', sub: 'S12 · สมชาย' }
+    ]);
+  });
+
+  it('keeps one รถเสริม column when KPN DRIVER sends no number', () => {
+    const table = factoryTable([base, extra('S12'), extra('FC02', null)], [{ busNo: 'BE01' }]);
+    expect(table.buses.map((bus) => bus.busNo)).toEqual(['BE01', 'รถเสริม']);
+    expect(table.buses[1].extraBusNo).toBe('S12, FC02');
     expect(table.columnTotal('รถเสริม')).toBe(2);
-    expect(table.buses[2].drivers).toEqual([{ name: 'สมชาย', employeeCode: null, trips: 2 }]);
   });
 });

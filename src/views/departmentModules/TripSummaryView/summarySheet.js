@@ -10,6 +10,12 @@ import { NIGHT_ROUND_NOTE } from './summaryTables';
 const count = (value) => (value ? String(value) : '-');
 const totalCell = (value) => ({ text: String(value || 0), total: true });
 const dayHead = (day) => ({ text: String(day.day).padStart(2, '0'), sub: day.weekday });
+const busHead = (bus) => {
+  const [first, ...others] = bus.drivers;
+  const driver = first ? `${first.name || first.employeeCode || ''}${others.length ? ` +${others.length}` : ''}` : '';
+  // an extra vehicle: also the bus number or plate OP typed
+  return { text: bus.busNo, sub: [bus.extraBusNo, driver].filter(Boolean).join(' · ') };
+};
 
 /**
  * level: 'factory' | 'vehicle' | 'round'
@@ -25,12 +31,7 @@ export default function summarySheet({
   if (level === 'factory') {
     head = [
       { text: 'สาย' },
-      ...table.buses.map((bus) => ({
-        text: bus.busNo,
-        sub: bus.drivers.length
-          ? `${bus.drivers[0].name || bus.drivers[0].employeeCode || ''}${bus.drivers.length > 1 ? ` +${bus.drivers.length - 1}` : ''}`
-          : ''
-      })),
+      ...table.buses.map(busHead),
       { text: 'รวมเที่ยว' }
     ];
     rows = table.routes.map((route) => [

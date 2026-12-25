@@ -43,7 +43,7 @@ import {
   createExtraLink, driverMessage, extraLinkErrorCode, fetchExtraVehicles, revokeExtraLink,
   showExtraLink
 } from 'src/services/extraLinkService';
-import { EXTRA_BUS_LABEL } from 'src/utils/extraVehicle';
+import { extraLabel, vehicleName } from 'src/utils/extraVehicle';
 import {
   bangkokToday, thaiDate, thaiDateTime
 } from '../TripManagementView/tripRows';
@@ -51,6 +51,8 @@ import { shiftDate } from '../TripManagementView/dayGrid';
 import {
   LINK_STATE_COLORS, errorText, linkStateText, roundsText, routesText
 } from './extraRows';
+
+const nameOf = (vehicle) => vehicleName({ ...vehicle, extraVehicle: true });
 
 // links can be made ahead for the days the queue system already planned
 const DAYS_AHEAD = 7;
@@ -254,7 +256,7 @@ function ExtraLinkView({ module }) {
     await revokeExtraLink(dialog.vehicle.link.id, csrfToken);
     if (!isMountedRef.current) return;
     setDialog(null);
-    setNotice(`ยกเลิกลิงก์ของ ${dialog.vehicle.busNo} แล้ว · ลิงก์และรหัสเดิมใช้ไม่ได้ทันที`);
+    setNotice(`ยกเลิกลิงก์ของ${nameOf(dialog.vehicle)} แล้ว · ลิงก์และรหัสเดิมใช้ไม่ได้ทันที`);
     load();
   });
 
@@ -458,7 +460,7 @@ function ExtraLinkView({ module }) {
                       {vehicles.map((vehicle) => (
                         <TableRow key={vehicle.busNo}>
                           <TableCell>
-                            <span className={classes.tag}>{EXTRA_BUS_LABEL}</span>
+                            <span className={classes.tag}>{extraLabel(vehicle.extraNo)}</span>
                             <span className={classes.sub}>{vehicle.busNo}</span>
                           </TableCell>
                           <TableCell>{roundsText(vehicle.rounds)}</TableCell>
@@ -481,8 +483,8 @@ function ExtraLinkView({ module }) {
                   </Table>
                   <Box mt={1}>
                     <Typography className={classes.muted}>
-                      {'รถเสริม = รถที่ช่องทะเบียนใน Bus Master เขียนว่า "รถเสริม" · 1 คัน 1 วัน = 1 ลิงก์ + 1 รหัส'
-                        + ' · เที่ยวที่ยืนยันจากลิงก์ขึ้นในจัดการเที่ยววิ่ง / สรุปเที่ยววิ่ง เป็น "รถเสริม"'}
+                      {'รถเสริม = เบอร์รถหรือทะเบียนในระบบจองรถที่ไม่ตรงกับรถของคนขับเรา หรือ Bus Master เขียนว่า "รถเสริม"'
+                        + ' · แต่ละคันมีเลขของตัวเอง ตรงกันในจัดการเที่ยววิ่ง / สรุปเที่ยววิ่ง · 1 คัน 1 วัน = 1 ลิงก์ + 1 รหัส'}
                     </Typography>
                   </Box>
                 </TableContainer>
@@ -495,7 +497,7 @@ function ExtraLinkView({ module }) {
           {dialog && dialog.mode === 'create' && (
             <>
               <DialogTitle>
-                {`สร้างลิงก์รถเสริม · ${loaded ? loaded.company : ''} · ${dialog.vehicle.busNo} · ${thaiDate(loaded ? loaded.date : '')}`}
+                {`สร้างลิงก์${nameOf(dialog.vehicle)} · ${loaded ? loaded.company : ''} · ${thaiDate(loaded ? loaded.date : '')}`}
               </DialogTitle>
               <DialogContent>
                 {dialog.vehicle.link && (
@@ -543,7 +545,7 @@ function ExtraLinkView({ module }) {
 
           {dialog && dialog.mode === 'result' && (
             <>
-              <DialogTitle>{`ลิงก์รถเสริม · ${dialog.vehicle.busNo}`}</DialogTitle>
+              <DialogTitle>{`ลิงก์${nameOf(dialog.vehicle)}`}</DialogTitle>
               <DialogContent>
                 {!dialog.answer && !dialogError && (
                   <div className={classes.empty}><CircularProgress size={28} /></div>
@@ -578,7 +580,7 @@ function ExtraLinkView({ module }) {
 
           {dialog && dialog.mode === 'revoke' && (
             <>
-              <DialogTitle>{`ยกเลิกลิงก์ของ ${dialog.vehicle.busNo}?`}</DialogTitle>
+              <DialogTitle>{`ยกเลิกลิงก์ของ${nameOf(dialog.vehicle)}?`}</DialogTitle>
               <DialogContent>
                 <Typography>
                   ลิงก์และรหัสจะใช้ไม่ได้ทันที เที่ยวที่คนขับยืนยันไปแล้วยังนับเหมือนเดิม

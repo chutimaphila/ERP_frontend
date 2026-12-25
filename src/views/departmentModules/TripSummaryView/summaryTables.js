@@ -13,8 +13,6 @@
  * drivers see.
  */
 
-import { EXTRA_BUS_LABEL } from 'src/utils/extraVehicle';
-
 export const NO_ROUTE = 'ไม่ระบุสาย';
 const KEY_SEPARATOR = '\u0000';
 const WEEKDAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -130,19 +128,24 @@ function counter() {
 /**
  * Level 1, the factory sheet: every route of the period (rows) × every vehicle (columns).
  * Vehicles = the factory's list (a vehicle with no trip still gets a column)
- * + any bus seen in the rounds.
+ * + any bus seen in the rounds + each extra vehicle (รถเสริม 1, รถเสริม 2, …) after the last bus,
+ *   with the bus number or plate OP typed as extraBusNo.
  * Routes = every route planned in the period, so a route nobody ran still shows as a row.
  */
 export function factoryTable(trips, vehicles) {
   const listed = Array.isArray(vehicles) ? vehicles : [];
   const busNos = listed.map((vehicle) => vehicle.busNo);
+  const extras = new Map(); // "รถเสริม 1" → what OP typed for it
   trips.forEach((trip) => {
-    if (!busNos.includes(trip.busNo)) busNos.push(trip.busNo);
+    if (trip.extraBusNo) {
+      extras.set(trip.busNo, (extras.get(trip.busNo) || new Set()).add(trip.extraBusNo));
+    } else if (!busNos.includes(trip.busNo)) {
+      busNos.push(trip.busNo);
+    }
   });
-  // the extra vehicles' column (รถเสริม, 2026-12-22) always comes after the last bus
   const ordered = busNos.slice(0, listed.length)
-    .concat(busNos.slice(listed.length).filter((busNo) => busNo !== EXTRA_BUS_LABEL).sort(byBusNo))
-    .concat(busNos.includes(EXTRA_BUS_LABEL) ? [EXTRA_BUS_LABEL] : []);
+    .concat(busNos.slice(listed.length).sort(byBusNo))
+    .concat(Array.from(extras.keys()).sort(byBusNo));
 
   const routes = Array.from(new Set(trips.map(routeOf))).sort(byThai);
   const cells = counter();
@@ -159,6 +162,7 @@ export function factoryTable(trips, vehicles) {
     const vehicle = listed.find((item) => item.busNo === busNo) || null;
     return {
       busNo,
+      extraBusNo: extras.has(busNo) ? Array.from(extras.get(busNo)).join(', ') : null,
       plate: vehicle ? vehicle.plate : null,
       plateProvince: vehicle ? vehicle.plateProvince : null,
       drivers: driversOf(trips.filter((trip) => trip.busNo === busNo))
