@@ -37,20 +37,21 @@ const useStyles = makeStyles((theme) => ({
   },
   content: {
     backgroundColor: '#edf2f6',
-    padding: theme.spacing(1.5)
+    padding: theme.spacing(1.5),
+    // desktop: the document and the signature column fill the window and scroll on their own
+    [theme.breakpoints.up('md')]: { display: 'flex', flexDirection: 'column', overflow: 'hidden' }
   },
   zoom: {
     display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: theme.spacing(1)
   },
   columns: {
     display: 'flex',
-    alignItems: 'flex-start',
-    [theme.breakpoints.down('sm')]: { flexDirection: 'column', alignItems: 'stretch' }
+    [theme.breakpoints.up('md')]: { flex: '1 1 0', minHeight: 0 },
+    [theme.breakpoints.down('sm')]: { flexDirection: 'column' }
   },
   surface: {
     flex: '2 1 0',
     minWidth: 0,
-    maxHeight: '65vh',
     overflow: 'auto',
     padding: theme.spacing(1.5),
     borderRadius: theme.shape.borderRadius,
@@ -66,6 +67,7 @@ const useStyles = makeStyles((theme) => ({
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
     backgroundColor: '#fff',
+    [theme.breakpoints.up('md')]: { overflowY: 'auto' },
     [theme.breakpoints.down('sm')]: { marginLeft: 0, marginTop: theme.spacing(1.5) }
   },
   panel: {
