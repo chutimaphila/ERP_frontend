@@ -71,6 +71,8 @@ export const canConfirmTrips = (user) => hasPermission(user && user.permissions,
 export const canCutTrips = (user) => hasPermission(user && user.permissions, 'trip.cut');
 export const canReadConduct = (user) => hasPermission(user && user.permissions, 'conduct.read');
 export const canWriteConduct = (user) => hasPermission(user && user.permissions, 'conduct.write');
+export const canReadFuel = (user) => hasPermission(user && user.permissions, 'fuel.read');
+export const canWriteFuel = (user) => hasPermission(user && user.permissions, 'fuel.write');
 
 export const canReadArchive = (user) => (
   hasPermission(user && user.permissions, ARCHIVE_READ_PERMISSION)
