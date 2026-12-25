@@ -74,6 +74,35 @@ afterEach(() => {
 });
 
 describe('CheckinSessionsView', () => {
+  it('marks only rounds the user cannot check as view-only', async () => {
+    const ROUND = {
+      title: 'Town hall',
+      sessionDate: '2026-12-25',
+      audience: 'staff',
+      customerCodes: [],
+      status: 'open',
+      createdByMe: false,
+      canEdit: false,
+      total: 1,
+      checked: 0
+    };
+    ReactDOM.unmountComponentAtNode(container);
+    listSessions.mockResolvedValue([
+      {
+        ...ROUND, id: 4, createdByName: 'Owner', canCheck: true
+      },
+      {
+        ...ROUND, id: 5, createdByName: 'Other', canCheck: false
+      }
+    ]);
+    await act(async () => {
+      ReactDOM.render(<Router history={history}><CheckinSessionsView /></Router>, container);
+    });
+    expect(container.textContent).toContain('สร้างโดย Owner');
+    expect(container.textContent).not.toContain('สร้างโดย Owner · ดูอย่างเดียว');
+    expect(container.textContent).toContain('สร้างโดย Other · ดูอย่างเดียว');
+  });
+
   it('lists rounds with their progress', () => {
     expect(container.textContent).toContain('อบรมขับขี่ปลอดภัย');
     expect(container.textContent).toContain('เช็คแล้ว 10/40');

@@ -345,7 +345,8 @@ function CheckinSessionsView() {
                     <LinearProgress className={classes.progress} variant="determinate" value={percent} />
                     <Typography variant="caption" color="textSecondary">
                       {`สร้างโดย ${session.createdByMe ? 'ฉัน' : session.createdByName}`}
-                      {session.canEdit ? '' : ' · ดูอย่างเดียว'}
+                      {/* shared users can check too; older backends send canEdit only */}
+                      {(session.canCheck === undefined ? session.canEdit : session.canCheck) ? '' : ' · ดูอย่างเดียว'}
                     </Typography>
                   </CardContent>
                 </CardActionArea>
