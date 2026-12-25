@@ -39,6 +39,7 @@ import {
 } from 'src/services/tripService';
 import { factoryLogoPath } from 'src/utils/factoryLogos';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
+import { vehicleName } from 'src/utils/extraVehicle';
 import CountModeToggle from './CountModeToggle';
 import {
   bangkokToday, directionLabel, errorMessage, thaiDate, thaiDateTime, tripKey
@@ -46,7 +47,7 @@ import {
 import {
   CELL_STATES, NIGHT_SHIFT, STATE_COLORS, STATE_LABELS, cellNote, cellState, cellText, dayGrid,
   busLabel, daySheet,
-  personShort, shiftDate, thaiLongDate
+  personShort, shiftDate, thaiLongDate, typedBusNo
 } from './dayGrid';
 import SheetHeader from './SheetHeader';
 import TripPanel from './TripPanel';
@@ -266,7 +267,7 @@ function TripManagementView({ module }) {
       direction: trip.direction,
       reason
     };
-    const name = `รอบ ${trip.roundTime} ${directionLabel(trip.direction)} รถ ${trip.busNo}`;
+    const name = `รอบ ${trip.roundTime} ${directionLabel(trip.direction)} ${trip.extraVehicle ? '' : 'รถ '}${vehicleName(trip)}`;
     try {
       let message;
       if (mode === 'confirm') {
@@ -498,6 +499,9 @@ function TripManagementView({ module }) {
                             {grid.buses.map((bus) => (
                               <TableCell key={bus.busNo} className={classes.head}>
                                 {busLabel(bus)}
+                                {bus.extra && (
+                                  <span className={classes.sub}>{typedBusNo(bus)}</span>
+                                )}
                                 <span className={classes.sub}>{personShort(bus.driver) || '-'}</span>
                               </TableCell>
                             ))}

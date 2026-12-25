@@ -83,10 +83,10 @@ describe('ExtraLinkView', () => {
       today: '2026-12-22',
       vehicles: [
         {
-          busNo: 'AFT12', passengerCount: 14, confirmed: 0, total: 2, rounds, link: null
+          busNo: 'AFT12', extraNo: 1, passengerCount: 14, confirmed: 0, total: 2, rounds, link: null
         },
         {
-          busNo: 'AFT14', passengerCount: 9, confirmed: 1, total: 2, rounds, link
+          busNo: 'AFT14', extraNo: 2, passengerCount: 9, confirmed: 1, total: 2, rounds, link
         }
       ]
     });
@@ -127,6 +127,8 @@ describe('ExtraLinkView', () => {
     await render(['trip.read']);
     expect(fetchExtraVehicles).toHaveBeenCalledWith({ company: 'AFT', date: expect.any(String) });
     expect(rowOf('AFT12').textContent).toContain('ยังไม่สร้าง');
+    expect(rowOf('AFT12').textContent).toContain('รถเสริม 1');
+    expect(rowOf('AFT14').textContent).toContain('รถเสริม 2');
     expect(rowOf('AFT12').textContent).toContain('เข้า 07:10 · ออก 17:00');
     expect(rowOf('AFT14').textContent).toContain('สมหญิง คนนอก');
     expect(rowOf('AFT14').textContent).toContain('1 / 2');
@@ -139,6 +141,7 @@ describe('ExtraLinkView', () => {
     await render(['trip.read', 'trip.confirm']);
     await click(button('สร้างลิงก์', rowOf('AFT12')));
     const dialog = document.querySelector('.MuiDialog-root');
+    expect(dialog.textContent).toContain('สร้างลิงก์รถเสริม 1 (AFT12) · AFT');
     const [name, plate] = dialog.querySelectorAll('input');
     await act(async () => { Simulate.change(name, { target: { value: 'สมหญิง คนนอก' } }); });
     await act(async () => { Simulate.change(plate, { target: { value: 'กข 1234' } }); });
@@ -163,6 +166,6 @@ describe('ExtraLinkView', () => {
     expect(revokeExtraLink).not.toHaveBeenCalled();
     await click(button('ยกเลิกลิงก์', document.querySelector('.MuiDialog-root')));
     expect(revokeExtraLink).toHaveBeenCalledWith(7, CSRF);
-    expect(container.textContent).toContain('ยกเลิกลิงก์ของ AFT14 แล้ว');
+    expect(container.textContent).toContain('ยกเลิกลิงก์ของรถเสริม 2 (AFT14) แล้ว');
   });
 });

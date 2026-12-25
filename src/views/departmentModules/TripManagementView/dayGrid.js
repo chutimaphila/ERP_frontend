@@ -4,7 +4,7 @@
  * its state. Pure helpers (no React, no API), so the rules are easy to test.
  */
 
-import { EXTRA_BUS_LABEL } from 'src/utils/extraVehicle';
+import { extraLabel } from 'src/utils/extraVehicle';
 
 /** A cell's state, in the order of the legend. */
 export const CELL_STATES = ['scanned', 'op', 'waiting', 'unlocked', 'missed', 'cut'];
@@ -121,7 +121,7 @@ export const roundKeyOf = (trip) => `${trip.direction === 'out' ? 'out' : 'in'}|
  * The grid of one day. day = the day shown: on a shift day (2026-12-18) the next morning's out
  * rounds before 12:00 come with their own (later) date; they go last, labelled with that date.
  * rounds: [{ key, label }] by time, "เข้า" before "ออก" at the same time
- * buses:  [{ busNo, driver }] in natural order;
+ * buses:  [{ busNo, driver, extra, extraNo }] in natural order, the extra vehicles last by number;
  *         driver = who scanned / held the vehicle in its latest round
  * cell(roundKey, busNo) → the round's trip, or null
  *         (a removed round only when nothing else is there)
@@ -151,9 +151,12 @@ export function dayGrid(trips, day = null) {
     }
     const person = trip.confirmedBy || trip.driver || null;
     const bus = busMap.get(trip.busNo) || {
-      busNo: trip.busNo, driver: null, at: -1, extra: false
+      busNo: trip.busNo, driver: null, at: -1, extra: false, extraNo: null
     };
-    if (trip.extraVehicle) bus.extra = true;
+    if (trip.extraVehicle) {
+      bus.extra = true;
+      bus.extraNo = bus.extraNo || trip.extraNo || null;
+    }
     if (person && !trip.removedFromPlan && at(trip) >= bus.at) {
       bus.driver = person;
       bus.at = at(trip);
@@ -168,8 +171,9 @@ export function dayGrid(trips, day = null) {
     a.at - b.at || Number(a.direction === 'out') - Number(b.direction === 'out')
   )).map(({ at: _at, ...round }) => round);
   const buses = Array.from(busMap.values())
-    .sort((a, b) => byBusNo(a.busNo, b.busNo))
-    .map(({ busNo, driver, extra }) => ({ busNo, driver, extra }));
+    .sort((a, b) => Number(a.extra) - Number(b.extra)
+      || (a.extraNo || Infinity) - (b.extraNo || Infinity) || byBusNo(a.busNo, b.busNo))
+    .map(({ at: _at, ...bus }) => bus);
   const cell = (roundKey, busNo) => cells.get(`${roundKey}#${busNo}`) || null;
 
   const tally = (pairs) => pairs.reduce((sum, trip) => {
@@ -191,8 +195,11 @@ export function dayGrid(trips, day = null) {
   };
 }
 
-/** A column's title: the bus number, or "รถเสริม" for an extra vehicle (2026-12-22). */
-export const busLabel = (bus) => (bus.extra ? EXTRA_BUS_LABEL : bus.busNo);
+/** A column's title: the bus number, or "รถเสริม 2" for an extra vehicle (2026-12-25). */
+export const busLabel = (bus) => (bus.extra ? extraLabel(bus.extraNo) : bus.busNo);
+
+/** Under the title of an extra vehicle: the bus number or plate OP typed. */
+export const typedBusNo = (bus) => (bus.extra ? bus.busNo : null);
 
 /** "Driver A" (or the code) for a column header. */
 export const personShort = (person) => (person ? person.name || person.employeeCode || '' : '');
@@ -214,7 +221,10 @@ export function daySheet(grid, {
     legend: CELL_STATES.map((state) => ({ text: STATE_LABELS[state], ...STATE_COLORS[state] })),
     head: [
       { text: 'รอบเวลา' },
-      ...grid.buses.map((bus) => ({ text: busLabel(bus), sub: personShort(bus.driver) })),
+      ...grid.buses.map((bus) => ({
+        text: busLabel(bus),
+        sub: [typedBusNo(bus), personShort(bus.driver)].filter(Boolean).join(' · ')
+      })),
       { text: 'ยืนยันแล้ว' }
     ],
     rows: [
