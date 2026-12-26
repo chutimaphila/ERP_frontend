@@ -23,6 +23,7 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { deleteInspection } from 'src/services/vehicleInspectionRecordService';
 import ImageAttachments from '../ImageAttachments';
+import { loadF003Entry } from '../f003Entry';
 import SignDocumentDialog from '../SignDocumentDialog';
 import NoticeDelivery from './NoticeDelivery';
 import { INSPECTION_CHECKLIST_ITEMS } from '../inspectionChecklist';
@@ -157,7 +158,10 @@ function InspectionDetailView() {
   const [loadState, setLoadState] = useState('loading');
   // entry: the API answer, as the F-MA-003 document needs it; record: the same for this page
   const [{ record, entry }, setDetail] = useState({ record: null, entry: null });
-  const [signing, setSigning] = useState(false);
+  // the entry with its fix dates, while its document is open
+  const [signing, setSigning] = useState(null);
+  const [preparing, setPreparing] = useState(false);
+  const [documentError, setDocumentError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -184,6 +188,17 @@ function InspectionDetailView() {
     } catch (error) {
       setDeleteError('ลบผลตรวจไม่สำเร็จ กรุณาลองใหม่');
       setDeleting(false);
+    }
+  };
+  const openDocument = async () => {
+    setPreparing(true);
+    setDocumentError('');
+    try {
+      setSigning(await loadF003Entry(entry));
+    } catch (error) {
+      setDocumentError('เตรียมเอกสารไม่สำเร็จ กรุณาลองใหม่');
+    } finally {
+      setPreparing(false);
     }
   };
   const failedCount = record
@@ -241,7 +256,7 @@ function InspectionDetailView() {
               )}
               {record && (
                 <Box className={classes.document}>
-                  <Button fullWidth color="primary" variant="contained" onClick={() => setSigning(true)}>
+                  <Button fullWidth color="primary" variant="contained" disabled={preparing} onClick={openDocument}>
                     ส่งออกเอกสาร
                   </Button>
                   <Typography variant="caption" color="textSecondary" component="p">F-MA-003 Rev.05</Typography>
@@ -254,6 +269,7 @@ function InspectionDetailView() {
         {loadState === 'loading' && <Typography color="textSecondary">กำลังโหลดผลตรวจ...</Typography>}
         {loadState === 'missing' && <Alert severity="info">ไม่พบผลตรวจนี้ อาจถูกลบไปแล้ว</Alert>}
         {loadState === 'error' && <Alert severity="error">โหลดผลตรวจไม่สำเร็จ กรุณารีเฟรชหน้าอีกครั้ง</Alert>}
+        {documentError && <Alert severity="error" className={classes.header}>{documentError}</Alert>}
         {deleteError && <Alert severity="error" className={classes.header}>{deleteError}</Alert>}
 
         {record && (
@@ -379,9 +395,9 @@ function InspectionDetailView() {
       {signing && (
         <SignDocumentDialog
           type="f003"
-          data={entry}
+          data={signing}
           fileName={`F-MA-003_${entry.registrationPlate}_${entry.inspectionDate}.pdf`}
-          onClose={() => setSigning(false)}
+          onClose={() => setSigning(null)}
         />
       )}
     </Page>

@@ -32,6 +32,9 @@ import {
 } from 'src/services/dailyCheckService';
 import { bangkokToday } from 'src/views/departmentModules/TripManagementView/tripRows';
 import { shiftDate } from 'src/views/departmentModules/TripManagementView/dayGrid';
+import usePageStyles from '../pageStyles';
+import DailyCheckExportDialog from './DailyCheckExportDialog';
+import { VEHICLE_TYPES, failedItemText } from './dailyCheckExport';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -57,7 +60,20 @@ const useStyles = makeStyles((theme) => ({
   },
   company: { minWidth: 220, flex: '1 1 220px' },
   dateBar: { display: 'flex', alignItems: 'center' },
-  summary: { marginBottom: theme.spacing(2), '& > *': { marginRight: theme.spacing(1) } },
+  toolbar: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing(1)
+  },
+  summary: { '& > *': { margin: theme.spacing(0, 1, 1, 0) } },
+  exports: {
+    marginTop: 0,
+    marginBottom: theme.spacing(1),
+    marginLeft: 'auto',
+    [theme.breakpoints.down('xs')]: { width: '100%' }
+  },
   tableCard: { overflowX: 'auto' },
   row: { cursor: 'pointer' },
   failed: { margin: 0, paddingLeft: theme.spacing(2) },
@@ -72,7 +88,6 @@ const ERRORS = {
   TRIP_ACCESS_UNAVAILABLE: 'เชื่อมต่อระบบ Driver Support ไม่ได้ในขณะนี้ ลองใหม่อีกครั้ง'
 };
 const errorText = (error) => ERRORS[dailyCheckErrorCode(error)] || 'โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง';
-const VEHICLE_TYPES = { bus: 'รถบัส', van: 'รถตู้', minibus: 'มินิบัส' };
 
 function FailedItems({ items, className }) {
   if (items.length === 0) return '—';
@@ -80,7 +95,7 @@ function FailedItems({ items, className }) {
     <ul className={className}>
       {items.map((item) => (
         <li key={`${item.no}-${item.name}`}>
-          {`${item.no ? `${item.no}. ` : ''}${item.name || '—'}${item.note ? `: ${item.note}` : ''}`}
+          {failedItemText(item)}
         </li>
       ))}
     </ul>
@@ -128,7 +143,7 @@ function DetailDialog({ id, onClose, onGone }) {
               <Typography variant="body2">{`คนขับ: ${check.driver.name || '—'}${check.driver.employeeCode ? ` (${check.driver.employeeCode})` : ''}`}</Typography>
               <Typography variant="body2">{`เวลาส่ง: ${check.submittedAtThai || '—'} น.`}</Typography>
               <Typography variant="body2">{`ประเภทรถ: ${VEHICLE_TYPES[check.vehicleType] || check.vehicleType || '—'} · ใบขับขี่: ${check.licenseType || '—'}`}</Typography>
-              <Typography variant="body2">{`เลขไมล์: ${Number.isInteger(check.odometer) ?check.odometer.toLocaleString('th-TH') : '—'}`}</Typography>
+              <Typography variant="body2">{`เลขไมล์: ${Number.isInteger(check.odometer) ? check.odometer.toLocaleString('th-TH') : '—'}`}</Typography>
               <Typography variant="body2">{`แบบฟอร์ม: ${check.formVersion || '—'}`}</Typography>
               {check.addition && <Typography variant="body2">{`เพิ่มเติม: ${check.addition}`}</Typography>}
             </Box>
@@ -169,12 +184,14 @@ DetailDialog.propTypes = {
 };
 
 export default function DailyCheckReportView() {
+  const page = usePageStyles();
   const classes = useStyles();
   const today = bangkokToday();
   const [companies, setCompanies] = useState({ loading: true, list: [], error: null });
   const [company, setCompany] = useState('');
   const [date, setDate] = useState(today);
   const [result, setResult] = useState({ loading: false, rows: null, error: null });
+  const [exporting, setExporting] = useState('');
   const [openId, setOpenId] = useState(null);
   const [notice, setNotice] = useState(null);
 
@@ -267,6 +284,39 @@ export default function DailyCheckReportView() {
         {result.error && <Box mb={2}><Alert severity="error">{result.error}</Alert></Box>}
         {notice && <Box mb={2}><Alert severity="info" onClose={() => setNotice(null)}>{notice}</Alert></Box>}
 
+        <Box className={classes.toolbar}>
+          <Box className={classes.summary}>
+            {company && result.rows && (
+              <>
+                <Chip label={`ส่งผลตรวจ ${rows.length} คัน`} />
+                <Chip label={`ผ่าน ${rows.length - failedCount}`} style={{ color: '#2e7d32' }} variant="outlined" />
+                <Chip label={`ไม่ผ่าน ${failedCount}`} color={failedCount > 0 ? 'secondary' : 'default'} variant="outlined" />
+              </>
+            )}
+          </Box>
+          <Box className={`${page.exports} ${classes.exports}`}>
+            <Button
+              variant="contained"
+              color="primary"
+              disabled={companies.list.length === 0}
+              onClick={() => setExporting('excel')}
+            >
+              ส่งออก Excel
+            </Button>
+            <Button
+              variant="outlined"
+              color="primary"
+              disabled={companies.list.length === 0}
+              onClick={() => setExporting('pdf')}
+            >
+              <span>
+                {'ส่งออก PDF '}
+                <span className={page.docCode}>F-MA-003</span>
+              </span>
+            </Button>
+          </Box>
+        </Box>
+
         {!company && !companies.loading && !companies.error && (
           <Card className={classes.empty}>
             <Typography color="textSecondary">เลือกบริษัทเพื่อดูผลตรวจรถประจำวัน</Typography>
@@ -276,63 +326,67 @@ export default function DailyCheckReportView() {
           <Box textAlign="center" py={5}><CircularProgress size={32} /></Box>
         )}
         {company && result.rows && (
-          <>
-            <Box className={classes.summary}>
-              <Chip label={`ส่งผลตรวจ ${rows.length} คัน`} />
-              <Chip label={`ผ่าน ${rows.length - failedCount}`} style={{ color: '#2e7d32' }} variant="outlined" />
-              <Chip label={`ไม่ผ่าน ${failedCount}`} color={failedCount > 0 ? 'secondary' : 'default'} variant="outlined" />
-            </Box>
-            {rows.length === 0 ? (
-              <Card className={classes.empty}>
-                <Typography color="textSecondary">ยังไม่มี พขร. ส่งผลตรวจรถของวันนี้</Typography>
-              </Card>
-            ) : (
-              <Card className={classes.tableCard}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>เบอร์รถ</TableCell>
-                      <TableCell>ทะเบียน</TableCell>
-                      <TableCell>พขร.</TableCell>
-                      <TableCell>เวลาส่ง</TableCell>
-                      <TableCell>ผล</TableCell>
-                      <TableCell>ข้อที่ไม่ผ่าน</TableCell>
-                      <TableCell>เพิ่มเติม</TableCell>
+          rows.length === 0 ? (
+            <Card className={classes.empty}>
+              <Typography color="textSecondary">ยังไม่มี พขร. ส่งผลตรวจรถของวันนี้</Typography>
+            </Card>
+          ) : (
+            <Card className={classes.tableCard}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>เบอร์รถ</TableCell>
+                    <TableCell>ทะเบียน</TableCell>
+                    <TableCell>พขร.</TableCell>
+                    <TableCell>เวลาส่ง</TableCell>
+                    <TableCell>ผล</TableCell>
+                    <TableCell>ข้อที่ไม่ผ่าน</TableCell>
+                    <TableCell>เพิ่มเติม</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow
+                      key={`${row.busNo}-${row.driver.employeeCode}-${row.id}`}
+                      hover
+                      className={classes.row}
+                      onClick={() => row.id && setOpenId(row.id)}
+                    >
+                      <TableCell>{row.busNo || '—'}</TableCell>
+                      <TableCell>{row.plate || '—'}</TableCell>
+                      <TableCell>{row.driver.name || '—'}</TableCell>
+                      <TableCell>{row.submittedAtThai || '—'}</TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          label={row.passed ? 'ผ่าน' : 'ไม่ผ่าน'}
+                          color={row.passed ? 'primary' : 'secondary'}
+                          variant={row.passed ? 'outlined' : 'default'}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <FailedItems items={row.failedItems} className={classes.failed} />
+                      </TableCell>
+                      <TableCell>{row.addition || '—'}</TableCell>
                     </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {rows.map((row) => (
-                      <TableRow
-                        key={`${row.busNo}-${row.driver.employeeCode}-${row.id}`}
-                        hover
-                        className={classes.row}
-                        onClick={() => row.id && setOpenId(row.id)}
-                      >
-                        <TableCell>{row.busNo || '—'}</TableCell>
-                        <TableCell>{row.plate || '—'}</TableCell>
-                        <TableCell>{row.driver.name || '—'}</TableCell>
-                        <TableCell>{row.submittedAtThai || '—'}</TableCell>
-                        <TableCell>
-                          <Chip
-                            size="small"
-                            label={row.passed ? 'ผ่าน' : 'ไม่ผ่าน'}
-                            color={row.passed ? 'primary' : 'secondary'}
-                            variant={row.passed ? 'outlined' : 'default'}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <FailedItems items={row.failedItems} className={classes.failed} />
-                        </TableCell>
-                        <TableCell>{row.addition || '—'}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Card>
-            )}
-          </>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          )
         )}
       </Box>
+      {exporting && (
+        <DailyCheckExportDialog
+          kind={exporting}
+          companies={companies.list}
+          company={company}
+          date={date}
+          today={today}
+          errorText={errorText}
+          onClose={() => setExporting('')}
+        />
+      )}
       {openId && <DetailDialog id={openId} onClose={() => setOpenId(null)} onGone={closeGone} />}
     </Page>
   );

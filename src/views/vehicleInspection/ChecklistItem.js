@@ -47,8 +47,21 @@ const useStyles = makeStyles((theme) => ({
     flex: '1 1 auto'
   },
   groupIcon: { color: theme.palette.primary.main, flexShrink: 0 },
-  groupCount: { color: theme.palette.text.secondary, whiteSpace: 'nowrap', marginLeft: theme.spacing(1) },
-  completedIcon: { color: theme.palette.success.main, marginLeft: theme.spacing(1) },
+  groupCount: {
+    alignSelf: 'center', color: theme.palette.text.secondary, whiteSpace: 'nowrap', marginLeft: theme.spacing(1)
+  },
+  groupFailed: {
+    flexShrink: 0,
+    alignSelf: 'center',
+    marginLeft: theme.spacing(1),
+    padding: theme.spacing(0.25, 1),
+    borderRadius: 12,
+    fontWeight: 600,
+    whiteSpace: 'nowrap',
+    color: '#b71c1c',
+    backgroundColor: '#ffebee'
+  },
+  completedIcon: { alignSelf: 'center', color: theme.palette.success.main, marginLeft: theme.spacing(1) },
   groupDetails: {
     display: 'block',
     padding: theme.spacing(2),
@@ -261,6 +274,11 @@ export function ChecklistGroup({
           <GroupIcon className={classes.groupIcon} fontSize="small" />
           <Typography className={classes.groupTitle} variant="subtitle1">{group.title}</Typography>
         </Box>
+        {progress.failed > 0 && (
+          <Typography className={classes.groupFailed} variant="caption">
+            {`แก้ไข ${progress.failed} ข้อ`}
+          </Typography>
+        )}
         <Typography className={classes.groupCount} variant="caption">
           {progress.answered}
           /

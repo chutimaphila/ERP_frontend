@@ -32,6 +32,7 @@ export function getChecklistGroupProgress(group, results = {}) {
   return {
     total: group.items.length,
     answered,
+    failed: group.items.filter((item) => results[item.id] && results[item.id].result === 'FAIL').length,
     complete: answered === group.items.length && !hasIncompleteFailure
   };
 }

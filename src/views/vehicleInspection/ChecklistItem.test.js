@@ -131,6 +131,29 @@ describe('checklist item interactions', () => {
     });
     expect(container.textContent).toContain('Synthetic group');
     expect(container.textContent).toContain('1/1');
+    expect(container.textContent).not.toContain('แก้ไข');
     expect(results[1].result).toBe('PASS');
+  });
+
+  it('shows how many items need fixing in the group header', () => {
+    container = document.createElement('div');
+    act(() => {
+      ReactDOM.render(
+        <ChecklistGroup
+          group={{ id: 'synthetic', title: 'Synthetic group', items: [item] }}
+          results={{ 1: { ...emptyAnswer, result: 'FAIL', description: 'Synthetic detail' } }}
+          expanded={false}
+          onToggle={jest.fn()}
+          showValidationErrors={false}
+          onSetResult={jest.fn()}
+          onUpdateFailure={jest.fn()}
+          processingKeys={new Set()}
+          attachmentErrors={{}}
+        />,
+        container
+      );
+    });
+    expect(container.textContent).toContain('แก้ไข 1 ข้อ');
+    expect(container.querySelector('[aria-label="ตรวจครบแล้ว"]')).not.toBeNull();
   });
 });

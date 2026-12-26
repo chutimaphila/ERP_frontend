@@ -80,6 +80,36 @@ export function companyLabel(shortName, fullName, code) {
   return names.join(' · ') || code || 'ไม่ระบุบริษัท';
 }
 
+/** Is the entry of this company? '' = every company, OTHER_FACTORY_CODE = no company yet. */
+export const inCompany = (entry, code) => (
+  !code || (entry.customerCode || OTHER_FACTORY_CODE) === code
+);
+
+/** Companies found in the entries, with their vehicle count; entries without one come last. */
+export function companyOptions(entries) {
+  const byCode = new Map();
+  entries.forEach((entry) => {
+    const code = entry.customerCode || OTHER_FACTORY_CODE;
+    if (!byCode.has(code)) {
+      byCode.set(code, entry.customerCode ? {
+        code,
+        shortName: entry.customerShortName || entry.customerFactory || code,
+        name: companyLabel(entry.customerShortName, entry.customerFactory, code),
+        count: 0
+      } : {
+        code, shortName: 'อื่นๆ', name: 'อื่นๆ · ยังไม่ระบุบริษัท', count: 0
+      });
+    }
+    byCode.get(code).count += 1;
+  });
+  return [...byCode.values()].sort((a, b) => (a.code === OTHER_FACTORY_CODE)
+    - (b.code === OTHER_FACTORY_CODE) || a.name.localeCompare(b.name, 'th'));
+}
+
+/** Worksheet rows: a header, then one numbered row per item, in the order of columns. */
+export const exportTable = (columns, rows) => [['ลำดับ', ...columns.map((column) => column.label)]]
+  .concat(rows.map((row, index) => [index + 1, ...columns.map((column) => row[column.key])]));
+
 /** The Excel columns of the history export (ReportColumnDialog shape). */
 export const HISTORY_EXPORT_COLUMNS = [
   ['plate', 'ทะเบียน', 'ข้อมูลรถ'], ['vehicleCode', 'เบอร์รถ', 'ข้อมูลรถ'],
