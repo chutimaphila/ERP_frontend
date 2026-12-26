@@ -24,11 +24,15 @@ export function markFixes(entry, corrections) {
   };
 }
 
-/** The entry with its fix dates, for the F-MA-003; reads the corrections made after it. */
-export async function loadF003Entry(entry) {
+/** GET /inspection answers of the corrections made after entry, oldest first. */
+export function loadLaterCorrections(entry) {
   const ids = entry.correctionIds || [];
-  const later = ids.slice(ids.indexOf(entry.id) + 1);
-  return markFixes(entry, await Promise.all(later.map((id) => getInspection(id))));
+  return Promise.all(ids.slice(ids.indexOf(entry.id) + 1).map((id) => getInspection(id)));
+}
+
+/** The entry with its fix dates, for the F-MA-003. */
+export async function loadF003Entry(entry) {
+  return markFixes(entry, await loadLaterCorrections(entry));
 }
 
 /**

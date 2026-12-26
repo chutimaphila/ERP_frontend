@@ -23,12 +23,13 @@ import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { deleteInspection } from 'src/services/vehicleInspectionRecordService';
 import ImageAttachments from '../ImageAttachments';
-import { loadF003Entry } from '../f003Entry';
+import { additionFixAttempts, itemFixAttempts } from '../correctionUtils';
+import { loadF003Entry, loadLaterCorrections } from '../f003Entry';
 import SignDocumentDialog from '../SignDocumentDialog';
 import NoticeDelivery from './NoticeDelivery';
 import { INSPECTION_CHECKLIST_ITEMS } from '../inspectionChecklist';
 import RegistrationPlate from '../InspectionHistoryView/RegistrationPlate';
-import { loadInspectionDetail } from '../inspectionHistoryService';
+import { loadInspectionDetail, toHistoryRecord } from '../inspectionHistoryService';
 import { formatThaiInspectionDate, formatThaiInspectionDateTime } from '../vehicleInspectionDateUtils';
 import useInspectionSession from '../useInspectionSession';
 
@@ -109,6 +110,18 @@ const useStyles = makeStyles((theme) => ({
   itemNote: {
     marginLeft: 28, fontSize: 13, overflowWrap: 'anywhere', color: theme.palette.text.secondary
   },
+  fix: {
+    margin: theme.spacing(0.75, 0, 0.5),
+    padding: theme.spacing(0.75, 1),
+    borderRadius: 8,
+    borderLeft: '3px solid #f9a825',
+    backgroundColor: '#fffde7',
+    fontSize: 13,
+    overflowWrap: 'anywhere',
+    whiteSpace: 'pre-wrap'
+  },
+  fixPassed: { borderLeftColor: '#2e7d32', backgroundColor: '#f1f8e9' },
+  fixTitle: { fontWeight: 600 },
   section: { marginTop: theme.spacing(2) },
   addition: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }
 }));
@@ -150,6 +163,36 @@ ResultChip.propTypes = {
 };
 ResultChip.defaultProps = { result: '' };
 
+function FixAttempts({ attempts }) {
+  const classes = useStyles();
+  return attempts.map((attempt) => {
+    const passed = attempt.result === 'PASS';
+    return (
+      <Box key={attempt.id} className={`${classes.fix} ${passed ? classes.fixPassed : ''}`}>
+        <div className={classes.fixTitle}>
+          {`ผลการแก้ไขครั้งที่ ${attempt.attempt}: ${passed ? 'แก้ไขแล้ว' : 'ยังไม่ผ่าน'}`}
+        </div>
+        <div>{`${formatThaiInspectionDate(attempt.date)} · ผู้ตรวจซ้ำ ${attempt.inspector || '—'}`}</div>
+        {attempt.note && <div>{`หมายเหตุ: ${attempt.note}`}</div>}
+        {attempt.attachments.length > 0 && (
+          <ImageAttachments attachments={attempt.attachments} readOnly />
+        )}
+      </Box>
+    );
+  });
+}
+FixAttempts.propTypes = {
+  attempts: PropTypes.arrayOf(PropTypes.shape({
+    id: PropTypes.number.isRequired,
+    attempt: PropTypes.number.isRequired,
+    result: PropTypes.string,
+    date: PropTypes.string,
+    inspector: PropTypes.string,
+    note: PropTypes.string,
+    attachments: PropTypes.array
+  })).isRequired
+};
+
 function InspectionDetailView() {
   const classes = useStyles();
   const history = useHistory();
@@ -158,6 +201,9 @@ function InspectionDetailView() {
   const [loadState, setLoadState] = useState('loading');
   // entry: the API answer, as the F-MA-003 document needs it; record: the same for this page
   const [{ record, entry }, setDetail] = useState({ record: null, entry: null });
+  // the re-checks made after this entry, in the shape of record
+  const [corrections, setCorrections] = useState([]);
+  const [correctionsFailed, setCorrectionsFailed] = useState(false);
   // the entry with its fix dates, while its document is open
   const [signing, setSigning] = useState(null);
   const [preparing, setPreparing] = useState(false);
@@ -169,11 +215,18 @@ function InspectionDetailView() {
   useEffect(() => {
     let active = true;
     setLoadState('loading');
+    setCorrections([]);
+    setCorrectionsFailed(false);
     loadInspectionDetail(Number(inspectionId))
       .then((detail) => {
         if (!active) return;
         setDetail(detail);
         setLoadState('ready');
+        loadLaterCorrections(detail.entry)
+          .then((later) => {
+            if (active) setCorrections(later.map((item) => toHistoryRecord(detail.round, item)));
+          })
+          .catch(() => { if (active) setCorrectionsFailed(true); });
       })
       .catch((error) => { if (active) setLoadState(error.code === 'NOT_FOUND' ? 'missing' : 'error'); });
     return () => { active = false; };
@@ -270,6 +323,9 @@ function InspectionDetailView() {
         {loadState === 'missing' && <Alert severity="info">ไม่พบผลตรวจนี้ อาจถูกลบไปแล้ว</Alert>}
         {loadState === 'error' && <Alert severity="error">โหลดผลตรวจไม่สำเร็จ กรุณารีเฟรชหน้าอีกครั้ง</Alert>}
         {documentError && <Alert severity="error" className={classes.header}>{documentError}</Alert>}
+        {correctionsFailed && (
+          <Alert severity="warning" className={classes.header}>โหลดผลการแก้ไขไม่สำเร็จ กรุณารีเฟรชหน้าอีกครั้ง</Alert>
+        )}
         {deleteError && <Alert severity="error" className={classes.header}>{deleteError}</Alert>}
 
         {record && (
@@ -344,6 +400,11 @@ function InspectionDetailView() {
                             <ImageAttachments attachments={result.attachments} readOnly />
                           </Box>
                         )}
+                        {failed && (
+                          <Box ml={3.5}>
+                            <FixAttempts attempts={itemFixAttempts(corrections, item.id)} />
+                          </Box>
+                        )}
                       </li>
                     );
                   })}
@@ -365,6 +426,7 @@ function InspectionDetailView() {
                         {item.attachments && item.attachments.length > 0 && (
                           <ImageAttachments attachments={item.attachments} readOnly />
                         )}
+                        <FixAttempts attempts={additionFixAttempts(corrections, item.name)} />
                       </Box>
                     ))}
                   </Box>

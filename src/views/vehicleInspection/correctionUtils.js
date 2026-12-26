@@ -101,6 +101,39 @@ export function buildCorrectionBody({
   };
 }
 
+/**
+ * The re-checks of one finding, up to the one that passed it. corrections: history records
+ * (toHistoryRecord), oldest first; resultOf(correction) -> {result, note, attachments}.
+ */
+function fixAttempts(corrections, resultOf) {
+  const attempts = corrections.map((correction) => ({
+    id: correction.inspectionId,
+    attempt: correction.correctionIds.indexOf(correction.inspectionId) + 1,
+    date: correction.inspectionDate,
+    inspector: correction.inspectorName,
+    ...resultOf(correction)
+  }));
+  const passed = attempts.findIndex((attempt) => attempt.result === 'PASS');
+  return passed < 0 ? attempts : attempts.slice(0, passed + 1);
+}
+
+export const itemFixAttempts = (corrections, itemNo) => fixAttempts(corrections, (correction) => {
+  const item = correction.checklistResults.find((other) => other.itemId === itemNo) || {};
+  return { result: item.result, note: item.description || '', attachments: item.attachments || [] };
+});
+
+/** Additions match by name; a passed one is only a line in the remarks (buildCorrectionBody). */
+export const additionFixAttempts = (corrections, name) => fixAttempts(corrections, (correction) => {
+  const failing = correction.additions.find((other) => other.name === name);
+  if (failing) return { result: 'FAIL', note: failing.description || '', attachments: failing.attachments };
+  const [, line = ''] = correction.remarks.split(`Addition ${name}: แก้ไขแล้ว`);
+  return {
+    result: 'PASS',
+    note: line.split('\nAddition ')[0].trim().replace(/^\(([\s\S]*)\)$/, '$1'),
+    attachments: []
+  };
+});
+
 // a passed Addition leaves no row on the correction entry, so it has nowhere to keep a photo
 export const photoAllowed = (target, answers) => (
   !target.additionId || (answers[target.key] || {}).result === 'FAIL'

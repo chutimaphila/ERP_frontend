@@ -12,6 +12,7 @@ jest.mock('src/services/vehicleInspectionRecordService', () => ({
   getInspection: jest.fn(),
   listInspections: jest.fn(),
   deleteInspection: jest.fn(),
+  fetchInspectionImage: jest.fn(() => Promise.resolve('blob')),
   resendCorrectionNotice: jest.fn()
 }));
 jest.mock('../inspectionRoundService', () => ({ listInspectionRounds: jest.fn() }));
@@ -68,4 +69,49 @@ it('shows the vehicle data, all 32 results and the failed count, and opens the F
   }));
   ReactDOM.unmountComponentAtNode(root);
   root.remove();
+});
+
+it('shows each re-check of a failed item and Addition with its note and evidence photo', async () => {
+  listInspectionRounds.mockImplementation(() => Promise.resolve([{ id: 7, title: 'Synthetic round', year: 2026 }]));
+  const base = {
+    roundId: 7, registrationPlate: 'T-1', formType: 'VAN', correctionIds: [2, 3], recordedBy: 'First Inspector'
+  };
+  const item = (result, description) => [{ itemNo: 3, result, description }];
+  const entries = {
+    1: {
+      ...base, id: 1, parentId: null, status: 'PENDING_CORRECTION', inspectionDate: '2026-12-20', items: item('FAIL', 'Synthetic fault'), additions: [{ id: 5, name: 'Mirror', description: 'cracked' }]
+    },
+    2: {
+      ...base, id: 2, parentId: 1, status: 'PENDING_CORRECTION', inspectionDate: '2026-12-22', recordedBy: 'Second Inspector', items: item('FAIL', 'Still noisy'), additions: [], remarks: 'Addition Mirror: แก้ไขแล้ว (New glass)'
+    },
+    3: {
+      ...base,
+      id: 3,
+      parentId: 1,
+      status: 'PASSED',
+      inspectionDate: '2026-12-24',
+      items: item('PASS', 'Part replaced'),
+      images: [{
+        id: 91, itemNo: 3, additionId: null, size: 2048
+      }]
+    }
+  };
+  getInspection.mockImplementation((id) => Promise.resolve(entries[id]));
+  URL.createObjectURL = jest.fn(() => 'blob:synthetic');
+  URL.revokeObjectURL = jest.fn();
+  const root = document.createElement('div');
+  await act(async () => {
+    ReactDOM.render(
+      <MemoryRouter initialEntries={['/history/1']}>
+        <Route path="/history/:inspectionId"><InspectionDetailView /></Route>
+      </MemoryRouter>, root
+    );
+  });
+  const text = root.textContent;
+  ['ผลการแก้ไขครั้งที่ 1: ยังไม่ผ่าน', 'ผู้ตรวจซ้ำ Second Inspector', 'หมายเหตุ: Still noisy',
+    'ผลการแก้ไขครั้งที่ 2: แก้ไขแล้ว', '24 ธันวาคม 2026', 'หมายเหตุ: Part replaced',
+    'ผลการแก้ไขครั้งที่ 1: แก้ไขแล้ว', 'หมายเหตุ: New glass'].forEach((part) => expect(text).toContain(part));
+  expect(text.match(/ผลการแก้ไขครั้งที่/g)).toHaveLength(3);
+  expect(root.querySelectorAll('img[alt="รูป 91.jpg"]')).toHaveLength(1);
+  ReactDOM.unmountComponentAtNode(root);
 });
