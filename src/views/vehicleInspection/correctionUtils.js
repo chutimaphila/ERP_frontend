@@ -130,28 +130,31 @@ export const additionFixAttempts = (corrections, name) => fixAttempts(correction
   return {
     result: 'PASS',
     note: line.split('\nAddition ')[0].trim().replace(/^\(([\s\S]*)\)$/, '$1'),
-    attachments: []
+    attachments: correction.fixedAdditionImages.filter((image) => image.additionName === name)
   };
 });
 
-// a passed Addition leaves no row on the correction entry, so it has nowhere to keep a photo
-export const photoAllowed = (target, answers) => (
-  !target.additionId || (answers[target.key] || {}).result === 'FAIL'
-);
-
 /**
  * Photos to upload after the correction is saved: items by itemNo, failing Additions by the new
- * id the server returned (additionIds follow buildCorrectionBody's additions order).
+ * id the server returned (additionIds follow buildCorrectionBody's additions order). A passed
+ * Addition has no row on the correction, so its photos go to the first inspection's Addition of
+ * that name (or the latest entry's, when it was added later).
  */
-export function correctionUploads(targets, answers, photos, additionIds) {
+export function correctionUploads({
+  first, targets, answers, photos, additionIds
+}) {
   const failingAdditions = targets.filter((target) => target.additionId
     && (answers[target.key] || {}).result === 'FAIL');
+  const place = (target) => {
+    if (target.itemNo) return { itemNo: target.itemNo };
+    const failingIndex = failingAdditions.indexOf(target);
+    if (failingIndex >= 0) return { additionId: additionIds[failingIndex] };
+    const original = (first.additions || []).find((addition) => addition.name === target.name);
+    return { additionId: original ? original.id : target.additionId };
+  };
   const uploads = [];
-  targets.filter((target) => photoAllowed(target, answers)).forEach((target) => (
-    (photos[target.key] || []).forEach((photo) => uploads.push(target.itemNo
-      ? { itemNo: target.itemNo, blob: photo.blob }
-      : { additionId: additionIds[failingAdditions.indexOf(target)], blob: photo.blob }))
-  ));
+  targets.forEach((target) => (photos[target.key] || []).forEach((photo) => (
+    uploads.push({ ...place(target), blob: photo.blob }))));
   return uploads;
 }
 

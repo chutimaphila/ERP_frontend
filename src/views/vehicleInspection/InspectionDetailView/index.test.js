@@ -57,6 +57,7 @@ it('shows the vehicle data, all 32 results and the failed count, and opens the F
   ['Test Province', 'V-99', 'Synthetic Driver', 'ท.2', 'Alpha Company', '261,309 กม.', 'Synthetic Inspector',
     'หมายเหตุ: Synthetic fault', 'ไม่ผ่าน 1 ข้อ'].forEach((text) => expect(root.textContent).toContain(text));
   expect(root.querySelectorAll('ol > li')).toHaveLength(32);
+  expect(root.textContent).toContain('บันทึกรายการแก้ไข');
 
   expect(mockDialog).not.toHaveBeenCalled();
   const exportButton = Array.from(root.querySelectorAll('button')).find((button) => button.textContent === 'ส่งออกเอกสาร');
@@ -82,7 +83,18 @@ it('shows each re-check of a failed item and Addition with its note and evidence
       ...base, id: 1, parentId: null, status: 'PENDING_CORRECTION', inspectionDate: '2026-12-20', items: item('FAIL', 'Synthetic fault'), additions: [{ id: 5, name: 'Mirror', description: 'cracked' }]
     },
     2: {
-      ...base, id: 2, parentId: 1, status: 'PENDING_CORRECTION', inspectionDate: '2026-12-22', recordedBy: 'Second Inspector', items: item('FAIL', 'Still noisy'), additions: [], remarks: 'Addition Mirror: แก้ไขแล้ว (New glass)'
+      ...base,
+      id: 2,
+      parentId: 1,
+      status: 'PENDING_CORRECTION',
+      inspectionDate: '2026-12-22',
+      recordedBy: 'Second Inspector',
+      items: item('FAIL', 'Still noisy'),
+      additions: [],
+      remarks: 'Addition Mirror: แก้ไขแล้ว (New glass)',
+      images: [{
+        id: 92, itemNo: null, additionId: 5, additionName: 'Mirror', size: 1024
+      }]
     },
     3: {
       ...base,
@@ -112,6 +124,9 @@ it('shows each re-check of a failed item and Addition with its note and evidence
     'ผลการแก้ไขครั้งที่ 2: แก้ไขแล้ว', '24 ธันวาคม 2026', 'หมายเหตุ: Part replaced',
     'ผลการแก้ไขครั้งที่ 1: แก้ไขแล้ว', 'หมายเหตุ: New glass'].forEach((part) => expect(text).toContain(part));
   expect(text.match(/ผลการแก้ไขครั้งที่/g)).toHaveLength(3);
+  // the latest re-check passed, so there is nothing left to record
+  expect(text).not.toContain('บันทึกรายการแก้ไข');
   expect(root.querySelectorAll('img[alt="รูป 91.jpg"]')).toHaveLength(1);
+  expect(root.querySelectorAll('img[alt="รูป 92.jpg"]')).toHaveLength(1);
   ReactDOM.unmountComponentAtNode(root);
 });

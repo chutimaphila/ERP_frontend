@@ -15,6 +15,9 @@ export function toSavedAttachment(image) {
 const imagesOf = (entry, key, value) => (entry.images || [])
   .filter((image) => image[key] === value).map(toSavedAttachment);
 
+export const ownsAddition = (entry, additionId) => (entry.additions || [])
+  .some((addition) => addition.id === additionId);
+
 /** One API entry (GET inspections / inspection) in the record shape the history views use. */
 export function toHistoryRecord(round, entry) {
   return {
@@ -60,6 +63,10 @@ export function toHistoryRecord(round, entry) {
     additions: (entry.additions || []).map((addition) => ({
       ...addition, attachments: imagesOf(entry, 'additionId', addition.id)
     })),
+    // evidence photos of Additions that passed on this correction: they belong to an earlier entry
+    fixedAdditionImages: (entry.images || [])
+      .filter((image) => image.additionId !== null && !ownsAddition(entry, image.additionId))
+      .map((image) => ({ ...toSavedAttachment(image), additionName: image.additionName })),
     correctionIds: entry.correctionIds || []
   };
 }

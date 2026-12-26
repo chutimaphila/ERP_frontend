@@ -94,9 +94,15 @@ describe('correctionUploads', () => {
     const photos = {
       'item-3': [{ blob: 'a' }], 'addition-40': [{ blob: 'b' }], 'addition-41': [{ blob: 'c' }, { blob: 'd' }]
     };
-    expect(correctionUploads(correctionTargets(latest), answers, photos, [77])).toEqual([
-      { itemNo: 3, blob: 'a' }, { additionId: 77, blob: 'c' }, { additionId: 77, blob: 'd' }
+    const upload = (firstEntry) => correctionUploads({
+      first: firstEntry, targets: correctionTargets(latest), answers, photos, additionIds: [77]
+    });
+    expect(upload({ additions: [] })).toEqual([
+      { itemNo: 3, blob: 'a' }, { additionId: 40, blob: 'b' }, { additionId: 77, blob: 'c' }, { additionId: 77, blob: 'd' }
     ]);
+    // a passed Addition goes to the first inspection's row of the same name
+    const { name } = latest.additions.find((addition) => addition.id === 40);
+    expect(upload({ additions: [{ id: 12, name }] })[1]).toEqual({ additionId: 12, blob: 'b' });
   });
 });
 

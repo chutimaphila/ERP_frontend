@@ -39,6 +39,17 @@ describe('syncInspectionImages', () => {
     expect(result).toEqual({ failed: 0 });
   });
 
+  it('keeps the evidence photos of items that pass on an edited correction', async () => {
+    await syncInspectionImages({
+      inspectionId: 9,
+      results: { 1: { result: 'PASS', attachments: [{ id: 'a', serverId: 30 }] } },
+      additions: [],
+      additionIds: [],
+      originalImageIds: [30, 31]
+    }, 'csrf');
+    expect(deleteInspectionImage.mock.calls.map(([id]) => id)).toEqual([31]);
+  });
+
   it('counts failed uploads and keeps going', async () => {
     uploadInspectionImage.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'NOT_FOUND' }));
     const result = await syncInspectionImages({
