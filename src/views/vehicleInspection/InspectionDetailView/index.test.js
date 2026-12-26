@@ -60,7 +60,7 @@ it('shows the vehicle data, all 32 results and the failed count, and opens the F
   expect(mockDialog).not.toHaveBeenCalled();
   const exportButton = Array.from(root.querySelectorAll('button')).find((button) => button.textContent === 'ส่งออกเอกสาร');
   expect(exportButton.parentNode.textContent).toBe('ส่งออกเอกสารF-MA-003 Rev.05');
-  act(() => { exportButton.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  await act(async () => { exportButton.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(mockDialog).toHaveBeenLastCalledWith(expect.objectContaining({
     type: 'f003',
     data: expect.objectContaining({ id: 1, driverName: 'Synthetic Driver', mileage: 261309 }),

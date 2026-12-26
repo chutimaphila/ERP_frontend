@@ -1,16 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import {
-  Box, ButtonBase, Button, Card, CardContent, Chip, CircularProgress, Container, Grid,
-  InputAdornment, MenuItem, TextField, Typography, makeStyles
+  Box, Button, Card, Chip, CircularProgress, Container, Grid, InputAdornment, TextField, Typography
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
-import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
-import DoneAllIcon from '@material-ui/icons/DoneAll';
-import ErrorOutlineIcon from '@material-ui/icons/ErrorOutline';
 import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
-import ListAltIcon from '@material-ui/icons/ListAlt';
 import SearchIcon from '@material-ui/icons/Search';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
@@ -19,61 +14,18 @@ import { ReportColumnDialog } from 'src/components/ExportReportModal';
 import { downloadWorkbook, workbookBlob } from 'src/utils/xlsxExport';
 import { listInspectionRounds } from '../inspectionRoundService';
 import { formatThaiInspectionDate } from '../vehicleInspectionDateUtils';
-import { VEHICLE_GROUP_LABELS } from '../planUtils';
-import { buildCorrectionSheets } from '../correctionSheet';
+import { buildCorrectionSheets, findingsList } from '../correctionSheet';
 import SignDocumentDialog from '../SignDocumentDialog';
+import { loadF003Entry } from '../f003Entry';
+import ExportScopeDialog from '../ExportScopeDialog';
+import OutcomeTiles, { OUTCOME_UI } from '../OutcomeTiles';
 import usePageStyles from '../pageStyles';
 import {
-  HISTORY_EXPORT_COLUMNS, OTHER_FACTORY_CODE, OTHER_FACTORY_NOTE, entryOutcome, factoryFilter,
-  historyExportRows
+  HISTORY_EXPORT_COLUMNS, OTHER_FACTORY_CODE, OTHER_FACTORY_NOTE, entryOutcome, exportTable,
+  factoryFilter, historyExportRows, summarize
 } from '../historyUtils';
 
-// colour, icon and short label of each result; 'all' is only a filter tile
-const OUTCOME_UI = {
-  all: {
-    label: 'ทั้งหมด', color: '#37474f', tint: '#eceff1', icon: ListAltIcon
-  },
-  passed: {
-    label: 'ผ่าน', color: '#2e7d32', tint: '#e8f5e9', icon: CheckCircleOutlineIcon
-  },
-  pending: {
-    label: 'รอแก้ไข', color: '#c62828', tint: '#ffebee', icon: ErrorOutlineIcon
-  },
-  fixed: {
-    label: 'แก้ไขแล้ว', color: '#1565c0', tint: '#e3f2fd', icon: DoneAllIcon
-  }
-};
-const TILES = ['all', 'passed', 'pending', 'fixed'];
 const EXPORT_GROUPS = ['ข้อมูลรถ', 'ผลการตรวจ', 'การแก้ไข'];
-
-const useStyles = makeStyles((theme) => ({
-  tile: {
-    display: 'block',
-    width: '100%',
-    padding: theme.spacing(1.25, 1.5),
-    textAlign: 'left',
-    border: '1px solid transparent',
-    borderRadius: 12,
-    backgroundColor: theme.palette.background.paper,
-    boxShadow: '0 1px 2px rgba(16, 24, 40, 0.08)'
-  },
-  tileTop: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
-  tileCount: { fontSize: 24, fontWeight: 700, lineHeight: 1.1 },
-  tileLabel: {
-    display: 'block', fontSize: 12, fontWeight: 600, marginTop: theme.spacing(0.5)
-  },
-  list: { marginTop: theme.spacing(2) },
-  card: { marginBottom: theme.spacing(1.5), borderRadius: 12, borderLeft: '5px solid' },
-  head: {
-    display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'
-  },
-  plate: { fontWeight: 700, lineHeight: 1.3, overflowWrap: 'anywhere' },
-  status: { fontWeight: 600, marginLeft: theme.spacing(1) },
-  facts: { marginTop: theme.spacing(1) },
-  fact: { display: 'flex', fontSize: 14, marginTop: theme.spacing(0.25) },
-  factLabel: { color: theme.palette.text.secondary, width: 72, flex: '0 0 auto' },
-  pdf: { textAlign: 'center' }
-}));
 
 const factoryLabel = (entries, code) => {
   if (code === OTHER_FACTORY_CODE) return 'อื่นๆ';
@@ -81,16 +33,11 @@ const factoryLabel = (entries, code) => {
   return named ? named.customerShortName || named.customerFactory : code;
 };
 
-const caption = (label) => (
-  <Typography variant="caption" color="textSecondary" component="p">{label}</Typography>
-);
-
 /**
  * "ประวัติการตรวจเช็ค" of one company in one round (picked on the company list): its vehicles with
  * a status filter, F-MA-008 (company) and F-MA-003 (per vehicle) documents.
  */
 function InspectionFactoryHistoryView() {
-  const classes = useStyles();
   const page = usePageStyles();
   const history = useHistory();
   const params = useParams();
@@ -99,7 +46,7 @@ function InspectionFactoryHistoryView() {
   const [state, setState] = useState({ status: 'loading', rounds: [], entries: [] });
   const [outcome, setOutcome] = useState('all');
   const [query, setQuery] = useState('');
-  const [vehicleGroup, setVehicleGroup] = useState('subcontract');
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [signing, setSigning] = useState(null);
@@ -122,8 +69,7 @@ function InspectionFactoryHistoryView() {
   const factory = factoryLabel(state.entries, code);
   const round = state.rounds.find((item) => item.id === roundId);
   const text = query.trim().toLowerCase();
-  const countOf = (key) => state.entries
-    .filter((entry) => key === 'all' || entryOutcome(entry) === key).length;
+  const summary = summarize(state.entries);
   const vehicles = state.entries
     .filter((entry) => (outcome === 'all' || entryOutcome(entry) === outcome)
       && (!text || `${entry.registrationPlate} ${entry.vehicleCode || ''}`.toLowerCase().includes(text)))
@@ -141,7 +87,6 @@ function InspectionFactoryHistoryView() {
       setBusy('');
     }
   };
-  const sheets = () => buildCorrectionSheets(state.entries, round, vehicleGroup);
   const fileCode = code === OTHER_FACTORY_CODE ? 'อื่นๆ' : code;
   const fileBase = round ? `${fileCode}_${round.year}_ครั้งที่${round.roundNumber}` : fileCode;
   const exportList = async ({ columns }) => {
@@ -149,14 +94,20 @@ function InspectionFactoryHistoryView() {
       roundTitle: round.title, formatDate: formatThaiInspectionDate
     });
     const picked = HISTORY_EXPORT_COLUMNS.filter((column) => columns.includes(column.key));
-    const sheet = [['ลำดับ', ...picked.map((column) => column.label)]]
-      .concat(rows.map((row, index) => [index + 1, ...picked.map((column) => row[column.key])]));
-    downloadWorkbook(await workbookBlob(sheet, 'ประวัติการตรวจเช็ค'), `ประวัติการตรวจเช็ค_${fileBase}.xlsx`);
+    downloadWorkbook(await workbookBlob(exportTable(picked, rows), 'ประวัติการตรวจเช็ค'), `ประวัติการตรวจเช็ค_${fileBase}.xlsx`);
+  };
+  const openPdf = ({ vehicleGroup }) => {
+    setPdfOpen(false);
+    setSigning({
+      type: 'f008',
+      data: buildCorrectionSheets(state.entries, round, vehicleGroup),
+      fileName: `F-MA-008_${fileBase}.pdf`
+    });
   };
   const printVehicle = (entry) => run(`vehicle-${entry.id}`, async () => {
     setSigning({
       type: 'f003',
-      data: await getInspection(entry.id),
+      data: await loadF003Entry(await getInspection(entry.id)),
       fileName: `F-MA-003_${entry.registrationPlate}_${entry.inspectionDate}.pdf`
     });
   });
@@ -194,170 +145,110 @@ function InspectionFactoryHistoryView() {
         {state.status === 'ready' && (
           <>
             <Card className={page.filters}>
-              <Grid container spacing={2}>
-                <Grid item xs={12} md={5}>
-                  <TextField
-                    fullWidth
-                    variant="outlined"
-                    size="small"
-                    label="ค้นหาทะเบียน / เบอร์รถ"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>
-                      )
-                    }}
-                  />
-                </Grid>
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    fullWidth
-                    variant="outlined"
-                    size="small"
-                    select
-                    label="หัวเอกสาร F-MA-008"
-                    value={vehicleGroup}
-                    onChange={(event) => setVehicleGroup(event.target.value)}
+              <Box className={page.searchRow}>
+                <TextField
+                  fullWidth
+                  variant="outlined"
+                  size="small"
+                  label="ค้นหาทะเบียน / เบอร์รถ"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>
+                    )
+                  }}
+                />
+                <Box className={page.exports}>
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    disabled={!canExport || vehicles.length === 0}
+                    onClick={() => setExportOpen(true)}
                   >
-                    {Object.entries(VEHICLE_GROUP_LABELS).map(([value, label]) => (
-                      <MenuItem key={value} value={value} className={page.menuItem}>
-                        {`สรุปบันทึกการตรวจ${label}`}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Grid>
-              </Grid>
-              <Box mt={2}>
-                <Grid container spacing={1}>
-                  <Grid item xs={6} className={classes.pdf}>
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      color="primary"
-                      disabled={!canExport || vehicles.length === 0}
-                      onClick={() => setExportOpen(true)}
-                    >
-                      ส่งออก Excel
-                    </Button>
-                  </Grid>
-                  <Grid item xs={6} className={classes.pdf}>
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      disabled={!canExport}
-                      onClick={() => setSigning({
-                        type: 'f008', data: sheets(), fileName: `F-MA-008_${fileBase}.pdf`
-                      })}
-                    >
-                      ส่งออก PDF
-                    </Button>
-                    {caption('F-MA-008')}
-                  </Grid>
-                </Grid>
+                    ส่งออก Excel
+                  </Button>
+                  <Button variant="outlined" color="primary" disabled={!canExport} onClick={() => setPdfOpen(true)}>
+                    <span>
+                      {'ส่งออก PDF '}
+                      <span className={page.docCode}>F-MA-008</span>
+                    </span>
+                  </Button>
+                </Box>
               </Box>
             </Card>
 
-            <Grid container spacing={1}>
-              {TILES.map((key) => {
-                const ui = OUTCOME_UI[key];
-                const Icon = ui.icon;
-                const selected = outcome === key;
-                return (
-                  <Grid item xs={6} sm={3} key={key}>
-                    <ButtonBase
-                      className={classes.tile}
-                      aria-pressed={selected}
-                      style={{
-                        backgroundColor: selected ? ui.tint : undefined,
-                        borderColor: selected ? ui.color : undefined
-                      }}
-                      onClick={() => setOutcome(key)}
-                    >
-                      <span className={classes.tileTop}>
-                        <span className={classes.tileCount} style={{ color: ui.color }}>
-                          {countOf(key)}
-                        </span>
-                        <Icon style={{ color: ui.color }} />
-                      </span>
-                      <span className={classes.tileLabel} style={{ color: ui.color }}>
-                        {ui.label}
-                      </span>
-                    </ButtonBase>
-                  </Grid>
-                );
-              })}
-            </Grid>
+            <OutcomeTiles
+              counts={{ ...summary, all: summary.total }}
+              value={outcome}
+              onChange={setOutcome}
+            />
 
-            <Box className={classes.list}>
-              {vehicles.length === 0 && (
-                <Typography color="textSecondary">ไม่มีผลตรวจตามตัวกรองนี้</Typography>
-              )}
+            {vehicles.length === 0 && (
+              <Typography color="textSecondary">ไม่มีผลตรวจตามตัวกรองนี้</Typography>
+            )}
+            <Grid container spacing={2}>
               {vehicles.map((entry) => {
-                const ui = OUTCOME_UI[entryOutcome(entry)];
-                const Icon = ui.icon;
+                const result = entryOutcome(entry);
+                const ui = OUTCOME_UI[result];
+                const findings = result === 'passed' ? [] : findingsList(entry);
                 return (
-                  <Card
-                    className={classes.card}
-                    style={{ borderLeftColor: ui.color }}
-                    key={entry.id}
-                  >
-                    <CardContent>
-                      <Box className={classes.head}>
-                        <Typography variant="h6" className={classes.plate}>
+                  <Grid item xs={12} md={6} lg={4} key={entry.id}>
+                    <Card className={page.record} style={{ borderLeftColor: ui.color }}>
+                      <Box display="flex" justifyContent="space-between" alignItems="flex-start">
+                        <Typography variant="h5" component="h2">
                           {[entry.registrationPlate, entry.vehicleCode, entry.formType]
                             .filter(Boolean).join(' · ')}
                         </Typography>
                         <Chip
                           size="small"
-                          className={classes.status}
-                          icon={<Icon style={{ color: ui.color }} />}
+                          className={page.recordChip}
                           label={ui.label}
                           style={{ backgroundColor: ui.tint, color: ui.color }}
                         />
                       </Box>
-                      <Box className={classes.facts}>
-                        <Typography className={classes.fact} component="div">
-                          <span className={classes.factLabel}>ตรวจเมื่อ</span>
-                          {formatThaiInspectionDate(entry.inspectionDate)}
-                        </Typography>
-                        <Typography className={classes.fact} component="div">
-                          <span className={classes.factLabel}>ผู้ตรวจ</span>
-                          {entry.recordedBy || '-'}
-                        </Typography>
+                      <Typography variant="body2" className={page.recordFacts}>
+                        {`ตรวจเมื่อ ${formatThaiInspectionDate(entry.inspectionDate)} · ผู้ตรวจ ${entry.recordedBy || '-'}`}
+                      </Typography>
+                      <Box className={page.recordBody}>
+                        {findings.length > 0 && (
+                          <>
+                            <Typography variant="subtitle2">{`รายการที่ตรวจไม่ผ่าน (${findings.length})`}</Typography>
+                            <ul>
+                              {findings.map((finding) => (
+                                <Typography component="li" variant="body2" key={finding}>{finding}</Typography>
+                              ))}
+                            </ul>
+                          </>
+                        )}
                       </Box>
-                      <Box mt={1.5}>
-                        <Grid container spacing={1}>
-                          <Grid item xs={6}>
-                            <Button
-                              fullWidth
-                              variant="outlined"
-                              onClick={() => history.push(
-                                `/app/vehicle-inspection/history/${entry.id}`
-                              )}
-                            >
-                              ดูรายละเอียด
-                            </Button>
-                          </Grid>
-                          <Grid item xs={6} className={classes.pdf}>
-                            <Button
-                              fullWidth
-                              variant="outlined"
-                              color="primary"
-                              disabled={busy === `vehicle-${entry.id}`}
-                              onClick={() => printVehicle(entry)}
-                            >
-                              ส่งออก PDF
-                            </Button>
-                            {caption('F-MA-003')}
-                          </Grid>
+                      <Grid container spacing={1}>
+                        <Grid item xs={6}>
+                          <Button
+                            fullWidth
+                            variant="outlined"
+                            onClick={() => history.push(`/app/vehicle-inspection/history/${entry.id}`)}
+                          >
+                            ดูรายละเอียด
+                          </Button>
                         </Grid>
-                      </Box>
-                    </CardContent>
-                  </Card>
+                        <Grid item xs={6}>
+                          <Button
+                            fullWidth
+                            variant="outlined"
+                            color="primary"
+                            disabled={busy === `vehicle-${entry.id}`}
+                            onClick={() => printVehicle(entry)}
+                          >
+                            <span className={page.docCode}>PDF F-MA-003</span>
+                          </Button>
+                        </Grid>
+                      </Grid>
+                    </Card>
+                  </Grid>
                 );
               })}
-            </Box>
+            </Grid>
           </>
         )}
       </Container>
@@ -372,8 +263,17 @@ function InspectionFactoryHistoryView() {
           groups={EXPORT_GROUPS}
           title="ส่งออกประวัติการตรวจเช็ค"
           subtitle={`${factory} · ${round.title}`}
-          selectedLabel="ส่งออกเฉพาะที่เลือก"
           unit="คัน"
+        />
+      )}
+      {pdfOpen && (
+        <ExportScopeDialog
+          title="ส่งออก PDF F-MA-008"
+          description={`${factory} · ${round.title}`}
+          withHeading
+          confirmLabel="เปิดเอกสาร"
+          onClose={() => setPdfOpen(false)}
+          onConfirm={openPdf}
         />
       )}
       {signing && (

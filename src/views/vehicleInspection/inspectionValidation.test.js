@@ -37,7 +37,9 @@ describe('inspection workflow validation', () => {
       total: 32, answered: 2, passed: 1, failed: 1, unanswered: 30
     });
     expect(getChecklistGroupProgress({ items: [{ id: 1 }, { id: 2 }] }, results))
-      .toEqual({ total: 2, answered: 2, complete: false });
+      .toEqual({
+        total: 2, answered: 2, failed: 1, complete: false
+      });
   });
 
   it('requires all checklist answers and complete defect details for failures', () => {
@@ -61,7 +63,7 @@ describe('inspection workflow validation', () => {
       2: { result: 'FAIL', problemType: 'เสีย', description: 'ชำรุด' }
     };
     expect(getChecklistGroupProgress(group, results)).toEqual({
-      total: 2, answered: 2, complete: true
+      total: 2, answered: 2, failed: 1, complete: true
     });
     results[2].description = ' ';
     expect(getChecklistGroupProgress(group, results).complete).toBe(false);

@@ -235,7 +235,7 @@ export const DRIVER_EXPORT_PROFILE_COLUMNS = [
 
 export function ReportColumnDialog({
   open, onClose, selectedCount, filteredCount, onConfirmExport, permittedColumns,
-  groups, title, subtitle, selectedLabel, unit, filteredScope = 'ALL'
+  groups, title, subtitle, selectedLabel, unit, filteredScope = 'ALL', allCount, allLabel
 }) {
   const classes = useStyles();
   const [scope, setScope] = useState('SELECTED');
@@ -243,16 +243,18 @@ export function ReportColumnDialog({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const permittedColumnKeys = permittedColumns.map((column) => column.key);
+  const hasAllScope = allCount !== undefined;
+  const unselectedScope = hasAllScope && filteredCount === 0 ? 'ALL' : filteredScope;
 
   useEffect(() => {
     if (open) {
-      setScope(selectedCount > 0 ? 'SELECTED' : filteredScope);
+      setScope(selectedCount > 0 ? 'SELECTED' : unselectedScope);
       setSubmitError('');
       setSelectedCols(
         permittedColumns.filter((column) => column.defaultChecked).map((column) => column.key)
       );
     }
-  }, [filteredScope, open, permittedColumns, selectedCount]);
+  }, [unselectedScope, open, permittedColumns, selectedCount]);
 
   const handleToggleColumn = (key) => {
     setSelectedCols((prev) => (
@@ -318,19 +320,30 @@ export function ReportColumnDialog({
           </Box>
           <FormControl component="fieldset" fullWidth>
             <RadioGroup value={scope} onChange={(e) => setScope(e.target.value)}>
-              <FormControlLabel
-                className={clsx(classes.scopeOption, scope === 'SELECTED' && classes.scopeSelected)}
-                value="SELECTED"
-                disabled={selectedCount === 0}
-                control={<Radio color="primary" />}
-                label={`${selectedLabel} (${selectedCount} ${unit})`}
-              />
+              {selectedLabel && (
+                <FormControlLabel
+                  className={clsx(classes.scopeOption, scope === 'SELECTED' && classes.scopeSelected)}
+                  value="SELECTED"
+                  disabled={selectedCount === 0}
+                  control={<Radio color="primary" />}
+                  label={`${selectedLabel} (${selectedCount} ${unit})`}
+                />
+              )}
               <FormControlLabel
                 className={clsx(classes.scopeOption, scope === filteredScope && classes.scopeSelected)}
                 value={filteredScope}
+                disabled={hasAllScope && filteredCount === 0}
                 control={<Radio color="primary" />}
                 label={`ส่งออกตามตัวกรองปัจจุบัน (${filteredCount} ${unit})`}
               />
+              {hasAllScope && (
+                <FormControlLabel
+                  className={clsx(classes.scopeOption, scope === 'ALL' && classes.scopeSelected)}
+                  value="ALL"
+                  control={<Radio color="primary" />}
+                  label={`${allLabel} (${allCount} ${unit})`}
+                />
+              )}
             </RadioGroup>
           </FormControl>
         </Box>
@@ -453,9 +466,13 @@ ReportColumnDialog.propTypes = {
   groups: PropTypes.arrayOf(PropTypes.string).isRequired,
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string.isRequired,
-  selectedLabel: PropTypes.string.isRequired,
+  // left out by pages without row selection
+  selectedLabel: PropTypes.string,
   unit: PropTypes.string.isRequired,
-  filteredScope: PropTypes.string
+  filteredScope: PropTypes.string,
+  // adds an 'ALL' scope next to the filtered one; needs a filteredScope other than 'ALL'
+  allCount: PropTypes.number,
+  allLabel: PropTypes.string
 };
 
 ExportReportModal.propTypes = {

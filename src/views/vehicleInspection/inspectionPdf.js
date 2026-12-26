@@ -264,9 +264,27 @@ const F003_LIMITS = {
 const F003_HEADER = ['ที่', 'รายการ', 'ผ่าน', 'ไม่ผ่าน', 'หมายเหตุ']
   .map((label) => ({ ...HEAD, text: label }));
 
+const fixedNote = ({ fixedOn }) => (fixedOn
+  ? `(แก้ไขแล้วเมื่อวันที่ ${formatThaiInspectionDate(fixedOn)})` : '');
+
+function f003Rows(entry) {
+  const results = new Map((entry.items || []).map((item) => [item.itemNo, item]));
+  return INSPECTION_CHECKLIST_ITEMS.map((item) => {
+    const result = results.get(item.id) || {};
+    const problem = [result.problemType, result.description].filter(Boolean).join(': ');
+    return {
+      no: item.id,
+      label: [item.label, F003_LIMITS[item.id]].filter(Boolean).join(' '),
+      result: result.result,
+      note: [problem, fixedNote(result)].filter(Boolean).join(' ')
+    };
+  });
+}
+
 /**
  * F-MA-003 Rev.05 of one entry (GET /inspection). Driver name and licence type are the vehicle's
- * current ones: the entry does not record them.
+ * current ones: the entry does not record them. fixedOn on items and Additions comes from
+ * f003Entry.js, as do the rows and formCode of a driver's daily check.
  */
 export function drawF003(entry, createCanvas, image, signatures = {}, signers = {}) {
   const doc = createDocument(createCanvas);
@@ -303,22 +321,23 @@ export function drawF003(entry, createCanvas, image, signatures = {}, signers = 
     y += height;
   };
   table(F003_HEADER, F003_WIDTHS, 22);
-  const results = new Map((entry.items || []).map((item) => [item.itemNo, item]));
-  INSPECTION_CHECKLIST_ITEMS.forEach((item) => {
-    const result = results.get(item.id) || {};
+  (entry.rows || f003Rows(entry)).forEach((item) => {
     table([
-      { text: item.id },
-      { text: [item.label, F003_LIMITS[item.id]].filter(Boolean).join(' '), align: 'left' },
-      { text: result.result === 'PASS' ? '✓' : '' },
-      { text: result.result === 'FAIL' ? '✓' : '' },
-      { text: [result.problemType, result.description].filter(Boolean).join(': '), align: 'left' }
+      { text: item.no },
+      { text: item.label, align: 'left' },
+      { text: item.result === 'PASS' ? '✓' : '' },
+      { text: item.result === 'FAIL' ? '✓' : '' },
+      { text: item.note, align: 'left' }
     ], F003_WIDTHS, 20);
   });
   // the Addition block is one labelled cell beside its lines, kept on one page
   const additions = entry.additions || [];
-  const lines = Array.from({ length: Math.max(4, additions.length) }, (_, index) => {
+  const lineCount = Math.max(entry.rows ? 1 : 4, additions.length);
+  const lines = Array.from({ length: lineCount }, (_, index) => {
     const addition = additions[index];
-    const text = addition ? [addition.name, addition.description].filter(Boolean).join(' — ') : '';
+    const text = addition ? [
+      [addition.name, addition.description].filter(Boolean).join(' — '), fixedNote(addition)
+    ].filter(Boolean).join(' ') : '';
     const cell = { text, align: 'left' };
     return { cell, height: doc.rowHeight([cell], [658], 20) };
   });
@@ -354,7 +373,7 @@ export function drawF003(entry, createCanvas, image, signatures = {}, signers = 
       doc.text(signerLine(signer.name || name, signer.position), x + 105, y + 104, { align: 'center' });
       doc.text(label, x + 105, y + 120, { bold: true, align: 'center' });
     });
-  doc.text('F-MA-003 Rev.05', PAGE.width - margin, y + 144, { align: 'right' });
+  doc.text(entry.formCode || 'F-MA-003 Rev.05', PAGE.width - margin, y + 144, { align: 'right' });
   return doc.pages;
 }
 
