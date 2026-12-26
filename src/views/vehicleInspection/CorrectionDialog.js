@@ -18,7 +18,7 @@ import DriverSupportNotice from './DriverSupportNotice';
 import ImageAttachments from './ImageAttachments';
 import { compressInspectionImage, getImageErrorMessage } from './imageCompression';
 import {
-  buildCorrectionBody, correctionProblems, correctionTargets, correctionUploads, photoAllowed
+  buildCorrectionBody, correctionProblems, correctionTargets, correctionUploads
 } from './correctionUtils';
 import { formatThaiInspectionDate, getBangkokDateString } from './vehicleInspectionDateUtils';
 import useInspectionSession from './useInspectionSession';
@@ -103,7 +103,6 @@ function CorrectionDialog({ inspectionId, onClose, onSaved }) {
     ...current, [key]: { ...current[key], ...patch }
   }));
   const anyFailing = targets.some((target) => answer(target.key).result === 'FAIL');
-  const takesPhotos = (target) => photoAllowed(target, answers);
 
   const addPhotos = (key, files) => {
     setPhotoErrors((current) => ({ ...current, [key]: '' }));
@@ -133,7 +132,9 @@ function CorrectionDialog({ inspectionId, onClose, onSaved }) {
         first: chain.first, latest: chain.latest, answers, reinspectionDate, today
       });
       const saved = await createInspection(body, csrfToken);
-      const uploads = correctionUploads(targets, answers, photos, saved.additionIds);
+      const uploads = correctionUploads({
+        first: chain.first, targets, answers, photos, additionIds: saved.additionIds
+      });
       let failedPhotos = 0;
       await uploads.reduce((queue, upload) => queue.then(() => uploadInspectionImage({
         inspectionId: saved.id, ...upload
@@ -211,23 +212,17 @@ function CorrectionDialog({ inspectionId, onClose, onSaved }) {
                   />
                   {result && (
                     <Box mt={1.5}>
-                      {takesPhotos(target) ? (
-                        <ImageAttachments
-                          attachments={photos[target.key] || []}
-                          onAddFiles={(files) => addPhotos(target.key, files)}
-                          onRemove={(id) => setPhotos((current) => ({
-                            ...current,
-                            [target.key]: (current[target.key] || [])
-                              .filter((photo) => photo.id !== id)
-                          }))}
-                          processing={Boolean(processing[target.key])}
-                          error={photoErrors[target.key] || ''}
-                        />
-                      ) : (
-                        <Typography variant="caption" color="textSecondary">
-                          Addition ที่แก้ไขแล้วบันทึกเป็นหมายเหตุของผลตรวจ (ไม่มีรูปแนบ)
-                        </Typography>
-                      )}
+                      <ImageAttachments
+                        attachments={photos[target.key] || []}
+                        onAddFiles={(files) => addPhotos(target.key, files)}
+                        onRemove={(id) => setPhotos((current) => ({
+                          ...current,
+                          [target.key]: (current[target.key] || [])
+                            .filter((photo) => photo.id !== id)
+                        }))}
+                        processing={Boolean(processing[target.key])}
+                        error={photoErrors[target.key] || ''}
+                      />
                     </Box>
                   )}
                 </Box>

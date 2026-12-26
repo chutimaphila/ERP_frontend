@@ -17,6 +17,10 @@ export default async function syncInspectionImages({
   })));
   const keptIds = new Set();
   const uploads = [];
+  // items that pass on a correction keep their evidence photos (the form clears removed ones)
+  Object.values(results || {}).forEach((answer) => (answer.attachments || [])
+    .filter((attachment) => attachment.serverId)
+    .forEach((attachment) => keptIds.add(attachment.serverId)));
   targets.forEach(({ attachments, ...target }) => attachments.forEach((attachment) => {
     if (attachment.serverId) keptIds.add(attachment.serverId);
     else uploads.push({ ...target, blob: attachment.blob });

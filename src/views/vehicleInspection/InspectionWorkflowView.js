@@ -28,7 +28,7 @@ import {
 import {
   listMockInspectionDrafts, removeMockInspectionDraft, saveMockInspectionDraft
 } from './mockInspectionService';
-import { toWorkflowDraft } from './inspectionHistoryService';
+import { ownsAddition, toWorkflowDraft } from './inspectionHistoryService';
 import useInspectionSession from './useInspectionSession';
 import { formatThaiInspectionDateTime, getBangkokDateString } from './vehicleInspectionDateUtils';
 
@@ -472,7 +472,11 @@ function InspectionWorkflowView({
         results: state.results,
         additions: state.additions,
         additionIds: saved.additionIds || [],
-        originalImageIds: ((editInspection && editInspection.images) || []).map((image) => image.id)
+        // photos of an earlier entry's Addition are not in this form, so it must not delete them
+        originalImageIds: ((editInspection && editInspection.images) || [])
+          .filter((image) => image.additionId === null
+            || ownsAddition(editInspection, image.additionId))
+          .map((image) => image.id)
       }, csrfToken);
       if (!mounted.current) return;
       setSubmission({ id: saved.id, status: saved.status });

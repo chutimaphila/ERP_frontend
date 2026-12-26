@@ -15,7 +15,9 @@ import {
   makeStyles
 } from '@material-ui/core';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
 import DeleteForeverOutlinedIcon from '@material-ui/icons/DeleteForeverOutlined';
+import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import { Alert } from '@material-ui/lab';
@@ -44,22 +46,23 @@ const useStyles = makeStyles((theme) => ({
   },
   header: { marginBottom: theme.spacing(2) },
   // child margins: flex gap does not render in this app
-  actions: {
+  toolbar: {
     display: 'flex',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
     alignItems: 'flex-start',
-    margin: theme.spacing(-0.5),
-    '& > *': { margin: theme.spacing(0.5), minHeight: 40 },
+    marginBottom: theme.spacing(2),
+    '& > * + *': { marginLeft: theme.spacing(1) },
+    '& .MuiButton-root': { minHeight: 40 },
     [theme.breakpoints.down('xs')]: {
-      width: `calc(100% + ${theme.spacing(1)}px)`,
-      alignItems: 'stretch',
-      '& > *': { flex: '1 1 40%' },
-      // the button beside the export button must not stretch over its form number
-      '& > :nth-last-child(2)': { alignSelf: 'flex-start' }
+      flexWrap: 'wrap',
+      margin: theme.spacing(-0.5, -0.5, 1.5),
+      '& > *, & > * + *': { flex: '1 1 40%', margin: theme.spacing(0.5) }
     }
   },
-  document: { textAlign: 'center', '& > button': { minHeight: 40 } },
+  // on phones the back link and the two main actions take a full row each
+  back: { marginRight: 'auto', [theme.breakpoints.down('xs')]: { flexBasis: '100%', justifyContent: 'flex-start' } },
+  main: { [theme.breakpoints.down('xs')]: { flexBasis: '100%' } },
+  delete: { color: '#b71c1c', borderColor: '#ef9a9a' },
+  document: { textAlign: 'center' },
   card: { marginBottom: theme.spacing(2) },
   cardContent: {
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(1.5), '&:last-child': { paddingBottom: theme.spacing(1.5) } }
@@ -201,8 +204,8 @@ function InspectionDetailView() {
   const [loadState, setLoadState] = useState('loading');
   // entry: the API answer, as the F-MA-003 document needs it; record: the same for this page
   const [{ record, entry }, setDetail] = useState({ record: null, entry: null });
-  // the re-checks made after this entry, in the shape of record
-  const [corrections, setCorrections] = useState([]);
+  // the re-checks made after this entry, in the shape of record; null until they are loaded
+  const [corrections, setCorrections] = useState(null);
   const [correctionsFailed, setCorrectionsFailed] = useState(false);
   // the entry with its fix dates, while its document is open
   const [signing, setSigning] = useState(null);
@@ -215,7 +218,7 @@ function InspectionDetailView() {
   useEffect(() => {
     let active = true;
     setLoadState('loading');
-    setCorrections([]);
+    setCorrections(null);
     setCorrectionsFailed(false);
     loadInspectionDetail(Number(inspectionId))
       .then((detail) => {
@@ -226,7 +229,11 @@ function InspectionDetailView() {
           .then((later) => {
             if (active) setCorrections(later.map((item) => toHistoryRecord(detail.round, item)));
           })
-          .catch(() => { if (active) setCorrectionsFailed(true); });
+          .catch(() => {
+            if (!active) return;
+            setCorrections([]);
+            setCorrectionsFailed(true);
+          });
       })
       .catch((error) => { if (active) setLoadState(error.code === 'NOT_FOUND' ? 'missing' : 'error'); });
     return () => { active = false; };
@@ -258,6 +265,9 @@ function InspectionDetailView() {
     ? INSPECTION_CHECKLIST_ITEMS.filter((item) => (
       getResultLabel(getChecklistResult(record, item.id)) === 'ไม่ผ่าน'
     )).length : 0;
+  // nothing left to record once the latest re-check passed
+  const needsCorrection = Boolean(record && corrections)
+    && (corrections[corrections.length - 1] || record).result !== 'PASSED';
   const correctionCount = record && !record.isCorrection ? record.correctionIds.length : 0;
 
   return (
@@ -271,53 +281,61 @@ function InspectionDetailView() {
             ? `${record.isCorrection ? 'รายการแก้ไข · ' : ''}${record.factoryName || 'บริษัท'} · ปี ${record.year || '—'} รอบที่ ${record.roundNumber || '—'}`
             : `Inspection ID: ${inspectionId}`}
           icon={<EventOutlinedIcon />}
-          actions={(
-            <Box className={classes.actions}>
+        />
+        <Box className={classes.toolbar}>
+          <Button
+            className={classes.back}
+            startIcon={<ArrowBackIcon />}
+            onClick={() => history.goBack()}
+          >
+            กลับรายการ
+          </Button>
+          {record && canWrite && (
+            <Button
+              className={classes.delete}
+              variant="outlined"
+              startIcon={<DeleteForeverOutlinedIcon />}
+              onClick={() => setConfirmDelete(true)}
+            >
+              ลบ
+            </Button>
+          )}
+          {record && canWrite && (
+            <Button
+              variant="outlined"
+              startIcon={<EditOutlinedIcon />}
+              onClick={() => history.push(`/app/vehicle-inspection/history/${record.inspectionId}/edit`)}
+            >
+              แก้ไข
+            </Button>
+          )}
+          {record && (
+            <Box className={`${classes.document} ${classes.main}`}>
               <Button
+                fullWidth
+                color="primary"
                 variant="outlined"
-                startIcon={<ArrowBackIcon />}
-                onClick={() => history.goBack()}
+                startIcon={<DescriptionOutlinedIcon />}
+                disabled={preparing}
+                onClick={openDocument}
               >
-                กลับรายการ
+                ส่งออกเอกสาร
               </Button>
-              {record && canWrite && record.result !== 'PASSED' && (
-                <Button
-                  color="primary"
-                  variant="contained"
-                  onClick={() => history.push(`/app/vehicle-inspection/corrections/${record.inspectionId}`)}
-                >
-                  บันทึกรายการแก้ไข
-                </Button>
-              )}
-              {record && canWrite && (
-                <Button
-                  variant="outlined"
-                  startIcon={<EditOutlinedIcon />}
-                  onClick={() => history.push(`/app/vehicle-inspection/history/${record.inspectionId}/edit`)}
-                >
-                  แก้ไข
-                </Button>
-              )}
-              {record && canWrite && (
-                <Button
-                  variant="outlined"
-                  startIcon={<DeleteForeverOutlinedIcon />}
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  ลบ
-                </Button>
-              )}
-              {record && (
-                <Box className={classes.document}>
-                  <Button fullWidth color="primary" variant="contained" disabled={preparing} onClick={openDocument}>
-                    ส่งออกเอกสาร
-                  </Button>
-                  <Typography variant="caption" color="textSecondary" component="p">F-MA-003 Rev.05</Typography>
-                </Box>
-              )}
+              <Typography variant="caption" color="textSecondary" component="p">F-MA-003 Rev.05</Typography>
             </Box>
           )}
-        />
+          {canWrite && needsCorrection && (
+            <Button
+              className={classes.main}
+              color="primary"
+              variant="contained"
+              startIcon={<BuildOutlinedIcon />}
+              onClick={() => history.push(`/app/vehicle-inspection/corrections/${record.inspectionId}`)}
+            >
+              บันทึกรายการแก้ไข
+            </Button>
+          )}
+        </Box>
 
         {loadState === 'loading' && <Typography color="textSecondary">กำลังโหลดผลตรวจ...</Typography>}
         {loadState === 'missing' && <Alert severity="info">ไม่พบผลตรวจนี้ อาจถูกลบไปแล้ว</Alert>}
@@ -402,7 +420,7 @@ function InspectionDetailView() {
                         )}
                         {failed && (
                           <Box ml={3.5}>
-                            <FixAttempts attempts={itemFixAttempts(corrections, item.id)} />
+                            <FixAttempts attempts={itemFixAttempts(corrections || [], item.id)} />
                           </Box>
                         )}
                       </li>
@@ -413,6 +431,12 @@ function InspectionDetailView() {
                   <Box className={classes.section}>
                     <Typography variant="subtitle1">หมายเหตุรวม</Typography>
                     <Typography className={classes.addition}>{record.remarks}</Typography>
+                  </Box>
+                )}
+                {record.fixedAdditionImages.length > 0 && (
+                  <Box className={classes.section}>
+                    <Typography variant="subtitle1">รูปหลักฐานรายการเพิ่มเติมที่แก้ไขแล้ว</Typography>
+                    <ImageAttachments attachments={record.fixedAdditionImages} readOnly />
                   </Box>
                 )}
                 {Array.isArray(record.additions) && record.additions.length > 0 && (
@@ -426,7 +450,7 @@ function InspectionDetailView() {
                         {item.attachments && item.attachments.length > 0 && (
                           <ImageAttachments attachments={item.attachments} readOnly />
                         )}
-                        <FixAttempts attempts={additionFixAttempts(corrections, item.name)} />
+                        <FixAttempts attempts={additionFixAttempts(corrections || [], item.name)} />
                       </Box>
                     ))}
                   </Box>
