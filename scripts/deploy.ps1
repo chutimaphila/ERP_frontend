@@ -136,8 +136,8 @@ function Invoke-RemoteReadOnly {
 }
 
 if (-not $TestConnection) {
-    $pinnedManifest = Join-Path $script:LogRoot 'candidate-inspection-corrections-exports-frontend.json'
-    $pinnedHash = 'BB8BFD6B15B46346F264E19C1F5C2E0D22E0061AFA32647BEFB7659752E9BA16'
+    $pinnedManifest = Join-Path $script:LogRoot 'candidate-inspection-fix-results-frontend.json'
+    $pinnedHash = '65E8300A1BA9A9C34616F1588BC9699C658F16BC9279A844999DAEDE2D970C39'
     if ($ApprovedManifestPath -and [IO.Path]::GetFullPath($ApprovedManifestPath) -ine $pinnedManifest) { throw 'Unexpected release manifest path.' }
     if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -ine $pinnedHash) { throw 'Unexpected release manifest hash.' }
     $ApprovedManifestPath = $pinnedManifest
