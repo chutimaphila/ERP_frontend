@@ -47,6 +47,18 @@ const is = (...statuses) => (row) => statuses.includes(row.status);
 /** The list tabs of a department; the first one opens. */
 export function tabsFor(department) {
   const mine = { id: 'mine', label: 'คำขอของฉัน', match: (row) => row.mine };
+  const assigned = { id: 'assigned', label: 'ฉันรับผิดชอบ', match: (row) => row.assignedToMe && row.status !== 'done' };
+  // AdminIT plays every part, so one person can test the whole flow
+  if (department === 'AdminIT') {
+    return [
+      { id: 'waiting', label: 'รออนุมัติ', match: is('submitted') },
+      assigned,
+      mine,
+      { id: 'returned', label: 'ส่งกลับแล้ว', match: is('returned') },
+      { id: 'progress', label: 'อยู่ระหว่างดำเนินการ', match: is('approved', 'processing') },
+      { id: 'done', label: 'เสร็จสิ้น', match: is('done') }
+    ];
+  }
   if (department === 'Managing Director') {
     return [
       { id: 'waiting', label: 'รออนุมัติ', match: is('submitted') },
@@ -57,7 +69,7 @@ export function tabsFor(department) {
   }
   if (department === 'Account') {
     return [
-      { id: 'assigned', label: 'ฉันรับผิดชอบ', match: (row) => row.assignedToMe && row.status !== 'done' },
+      assigned,
       { id: 'approved', label: 'รอดำเนินการ', match: is('approved') },
       { id: 'processing', label: 'กำลังดำเนินการ', match: is('processing') },
       { id: 'done', label: 'เสร็จสิ้น', match: is('done') },

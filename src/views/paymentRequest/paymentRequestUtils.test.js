@@ -75,6 +75,8 @@ describe('payment request list and log', () => {
     expect(assigned.match({ status: 'done', assignedToMe: true })).toBe(false);
     expect(assigned.match({ status: 'approved', assignedToMe: false })).toBe(false);
     expect(tabsFor('Safety').map(({ id }) => id)).toEqual(['department', 'mine', 'returned', 'progress', 'done']);
+    expect(tabsFor('AdminIT').map(({ id }) => id))
+      .toEqual(['waiting', 'assigned', 'mine', 'returned', 'progress', 'done']);
   });
 
   it('describes the accountant\'s changes', () => {
