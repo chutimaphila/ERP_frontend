@@ -8,7 +8,6 @@ const complete = {
   ...formOf(null),
   title: 'ค่าบูธ',
   expenseType: 'internal',
-  neededDate: '2027-01-08',
   bankName: 'ธนาคารทดสอบ',
   accountName: 'ผู้ทดสอบ',
   accountNumber: '000-1-23456-7',

@@ -54,7 +54,6 @@ const request = (extra, can) => ({
   department: 'Marketing',
   expenseType: 'internal',
   expenseTypeOther: null,
-  neededDate: '2027-01-08',
   payMethod: 'cash',
   bankName: null,
   accountName: null,

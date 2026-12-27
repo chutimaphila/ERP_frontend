@@ -124,7 +124,6 @@ export function formOf(request) {
     title: from.title || '',
     expenseType: from.expenseType || '',
     expenseTypeOther: from.expenseTypeOther || '',
-    neededDate: from.neededDate || '',
     payMethod: from.payMethod || 'transfer',
     bankName: from.bankName || '',
     accountName: from.accountName || '',
@@ -174,7 +173,6 @@ export function missingPart(form, fileCount) {
   if (blank(form.title)) missing.push('เรื่องที่ขอเบิก');
   if (!form.expenseType) missing.push('ประเภทค่าใช้จ่าย');
   if (form.expenseType === 'other' && blank(form.expenseTypeOther)) missing.push('ระบุค่าใช้จ่ายอื่นๆ');
-  if (!form.neededDate) missing.push('วันที่ต้องการใช้เงิน');
   if (form.payMethod === 'transfer') {
     if (blank(form.bankName)) missing.push('ธนาคาร');
     if (blank(form.accountName)) missing.push('ชื่อเจ้าของบัญชี');
@@ -204,7 +202,6 @@ const FIELD_LABELS = {
   title: 'เรื่องที่ขอเบิก',
   expense_type: 'ประเภทค่าใช้จ่าย',
   expense_type_other: 'รายละเอียดค่าใช้จ่ายอื่นๆ',
-  needed_date: 'วันที่ต้องการใช้เงิน',
   pay_method: 'รูปแบบการรับเงิน',
   bank_name: 'ธนาคาร',
   account_name: 'ชื่อเจ้าของบัญชี',
@@ -216,7 +213,6 @@ function fieldValue(field, value) {
   if (value === null || value === '') return '-';
   if (field === 'expense_type') return EXPENSE_TYPES[value] || value;
   if (field === 'pay_method') return PAY_METHODS[value] || value;
-  if (field === 'needed_date') return dateText(value);
   if (field === 'total') return `${money(value)} บาท`;
   return value;
 }

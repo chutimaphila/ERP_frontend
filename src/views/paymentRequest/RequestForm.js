@@ -8,7 +8,7 @@ import { Autocomplete } from '@material-ui/lab';
 import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
 import DeleteOutlinedIcon from '@material-ui/icons/DeleteOutlined';
 import {
-  BANKS, EXPENSE_TYPES, PAY_METHODS, dateText, lineAmount, money, newItem, totalOf
+  BANKS, EXPENSE_TYPES, PAY_METHODS, lineAmount, money, newItem, totalOf
 } from './paymentRequestUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -90,9 +90,6 @@ function RequestForm({
         {field('expenseType', 'ประเภทค่าใช้จ่าย', EXPENSE_TYPES[form.expenseType], { select: true }, options(EXPENSE_TYPES))}
         {form.expenseType === 'other'
           && field('expenseTypeOther', 'ระบุค่าใช้จ่ายอื่นๆ', form.expenseTypeOther, { inputProps: { maxLength: 255 } })}
-        {field('neededDate', 'วันที่ต้องการใช้เงิน', dateText(form.neededDate), {
-          type: 'date', InputLabelProps: { shrink: true }
-        })}
         {field('payMethod', 'รูปแบบการรับเงิน', PAY_METHODS[form.payMethod], { select: true }, options(PAY_METHODS))}
         {form.payMethod === 'transfer' && (
           <>
