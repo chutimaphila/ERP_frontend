@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import clsx from 'clsx';
 import {
   Box, Button, Grid, IconButton, MenuItem, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Typography, makeStyles
@@ -22,7 +23,55 @@ const useStyles = makeStyles((theme) => ({
   },
   number: { '& input': { textAlign: 'right' } },
   total: { fontWeight: 700, fontSize: 16, borderBottom: 0 },
-  last: { borderBottom: 0 }
+  last: { borderBottom: 0 },
+  totalLabel: {},
+  remove: {},
+  first: {},
+  wide: {},
+  sum: {},
+  // phones and small tablets: each line of the table becomes a card with its own labels
+  [theme.breakpoints.down('sm')]: {
+    table: {
+      display: 'block',
+      minWidth: 0,
+      '& thead': { display: 'none' },
+      '& tbody': { display: 'block' },
+      '& tr': {
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+        marginBottom: theme.spacing(2),
+        padding: theme.spacing(1),
+        border: '1px solid #D9E4EB',
+        borderRadius: 10
+      },
+      '& td': { display: 'block', borderBottom: 0, overflowWrap: 'anywhere' },
+      '& td[data-label]': { textAlign: 'left' },
+      '& td[data-label]::before': {
+        content: 'attr(data-label)',
+        display: 'block',
+        marginBottom: theme.spacing(0.5),
+        color: theme.palette.text.secondary,
+        fontSize: 12
+      },
+      '& tr:last-child': { marginBottom: 0, padding: 0, border: 0 }
+    },
+    totalLabel: { textAlign: 'left' },
+    wide: { gridColumn: '1 / -1' },
+    first: { gridRow: 1 },
+    // on the first field's label line, at its right end
+    remove: {
+      gridColumn: 2, gridRow: 1, justifySelf: 'end', '&&': { padding: 0 }
+    },
+    sum: {
+      gridColumn: '1 / -1',
+      order: 1,
+      fontWeight: 700,
+      '&&[data-label]': {
+        display: 'flex', flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between'
+      }
+    },
+    last: { gridColumn: '1 / -1', '&:empty': { display: 'none !important' }, '& button': { width: '100%', minHeight: 44 } }
+  }
 }));
 
 /** "แบบฟอร์ม" tab: fields while the user may edit, plain text otherwise. */
@@ -39,8 +88,8 @@ function RequestForm({
     });
   };
 
-  const text = (label, value) => (
-    <Grid item xs={12} sm={6} md={4} key={label}>
+  const text = (label, value, xs = 12) => (
+    <Grid item xs={xs} sm={6} md={4} key={label}>
       <Typography className={classes.label}>{label}</Typography>
       <Typography className={classes.value}>{value || '-'}</Typography>
     </Grid>
@@ -84,8 +133,8 @@ function RequestForm({
     <Box p={{ xs: 2, sm: 3 }}>
       <Grid container spacing={2}>
         {text('ผู้เบิก', person.name)}
-        {text('ตำแหน่ง', person.position)}
-        {text('แผนก', person.department)}
+        {text('ตำแหน่ง', person.position, 6)}
+        {text('แผนก', person.department, 6)}
         {field('title', 'เรื่องที่ขอเบิก', form.title, { inputProps: { maxLength: 255 } })}
         {field('expenseType', 'ประเภทค่าใช้จ่าย', EXPENSE_TYPES[form.expenseType], { select: true }, options(EXPENSE_TYPES))}
         {form.expenseType === 'other'
@@ -132,19 +181,25 @@ function RequestForm({
           <TableBody>
             {form.items.map((item, index) => (
               <TableRow key={item.key}>
-                <TableCell>{cell(item, 'description', `รายการที่ ${index + 1}`, { placeholder: 'รายละเอียดค่าใช้จ่าย' })}</TableCell>
-                <TableCell align="right">
+                <TableCell className={clsx(classes.wide, classes.first)} data-label={`รายการที่ ${index + 1}`}>
+                  {cell(item, 'description', `รายการที่ ${index + 1}`, { placeholder: 'รายละเอียดค่าใช้จ่าย' })}
+                </TableCell>
+                <TableCell align="right" data-label="จำนวน">
                   {cell(item, 'quantity', `จำนวนของรายการที่ ${index + 1}`, { className: classes.number, inputProps: { inputMode: 'decimal' } })}
                 </TableCell>
-                <TableCell align="right">
+                <TableCell align="right" data-label="ราคาต่อหน่วย">
                   {cell(item, 'unitPrice', `ราคาต่อหน่วยของรายการที่ ${index + 1}`, {
                     className: classes.number, inputProps: { inputMode: 'decimal' }, shown: money(item.unitPrice)
                   })}
                 </TableCell>
-                <TableCell align="right">{money(lineAmount(item))}</TableCell>
-                <TableCell>{cell(item, 'remark', `หมายเหตุของรายการที่ ${index + 1}`, { placeholder: 'ถ้ามี' })}</TableCell>
+                <TableCell align="right" className={classes.sum} data-label="รวม (บาท)">
+                  {money(lineAmount(item))}
+                </TableCell>
+                <TableCell className={classes.wide} data-label="หมายเหตุ">
+                  {cell(item, 'remark', `หมายเหตุของรายการที่ ${index + 1}`, { placeholder: 'ถ้ามี' })}
+                </TableCell>
                 {editable && (
-                  <TableCell>
+                  <TableCell className={classes.remove}>
                     <IconButton
                       size="small"
                       aria-label={`ลบรายการที่ ${index + 1}`}
@@ -173,7 +228,9 @@ function RequestForm({
                   </Button>
                 )}
               </TableCell>
-              <TableCell className={classes.total} colSpan={2} align="right">รวมทั้งสิ้น</TableCell>
+              <TableCell className={clsx(classes.total, classes.totalLabel)} colSpan={2} align="right">
+                รวมทั้งสิ้น
+              </TableCell>
               <TableCell className={classes.total} align="right">{money(totalOf(form.items))}</TableCell>
               <TableCell className={classes.last} colSpan={2} />
             </TableRow>

@@ -38,7 +38,13 @@ const useStyles = makeStyles((theme) => ({
   },
   card: { marginTop: theme.spacing(2) },
   tabs: { borderBottom: '1px solid #D9E4EB' },
-  total: { textAlign: 'right', '& strong': { fontSize: 22, whiteSpace: 'nowrap' } }
+  total: {
+    textAlign: 'right',
+    '& strong': { fontSize: 22, whiteSpace: 'nowrap' },
+    [theme.breakpoints.down('xs')]: {
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between'
+    }
+  }
 }));
 
 const NEW_REQUEST = {
@@ -225,6 +231,7 @@ function PaymentRequestDetailView() {
           icon={MODULE.icon}
           sectionTitle={MODULE.sectionTitle}
           title={title}
+          stackAction
           action={form ? (
             <div className={classes.total}>
               <Label color={STATUSES[request.status].color}>{STATUSES[request.status].label}</Label>

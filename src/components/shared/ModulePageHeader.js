@@ -40,12 +40,14 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   text: { minWidth: 0 },
-  // phones: a description needs the full width, so the action moves below it
-  described: {
+  // phones: the text needs the full width, so the action moves below it
+  stacked: {
     [theme.breakpoints.down('xs')]: {
       flexWrap: 'wrap',
       '& $text': { flex: '1 1 0' },
-      '& $action': { width: '100%', paddingLeft: 0, marginTop: theme.spacing(1.5) }
+      '& $action': {
+        width: '100%', paddingLeft: 0, marginTop: theme.spacing(1.5), textAlign: 'right'
+      }
     }
   },
   action: { flex: '0 0 auto', marginLeft: 'auto', paddingLeft: theme.spacing(2) },
@@ -68,12 +70,12 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function ModulePageHeader({
-  sectionTitle, title, description, icon: Icon, action
+  sectionTitle, title, description, icon: Icon, action, stackAction
 }) {
   const classes = useStyles();
 
   return (
-    <Box className={`${classes.root} ${description ? classes.described : ''}`}>
+    <Box className={`${classes.root} ${description || stackAction ? classes.stacked : ''}`}>
       <Box className={classes.iconWrap} aria-hidden="true">
         <Icon />
       </Box>
@@ -96,9 +98,11 @@ ModulePageHeader.propTypes = {
   sectionTitle: PropTypes.string.isRequired,
   title: PropTypes.string.isRequired,
   description: PropTypes.string,
-  action: PropTypes.node
+  action: PropTypes.node,
+  /** phones: put the action below the title; always so with a description */
+  stackAction: PropTypes.bool
 };
 
-ModulePageHeader.defaultProps = { description: '', action: null };
+ModulePageHeader.defaultProps = { description: '', action: null, stackAction: false };
 
 export default ModulePageHeader;

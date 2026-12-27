@@ -42,46 +42,22 @@ export const ACTIONS = {
   edit: 'แก้ไขรายการ'
 };
 
-const is = (...statuses) => (row) => statuses.includes(row.status);
-
-/** The list tabs of a department; the first one opens. */
+/**
+ * The list tabs, the same three for everyone. Each request is in exactly one of them:
+ * waiting for this user, still open with someone else, or done.
+ */
 export function tabsFor(department) {
-  const mine = { id: 'mine', label: 'คำขอของฉัน', match: (row) => row.mine };
-  const assigned = { id: 'assigned', label: 'ฉันรับผิดชอบ', match: (row) => row.assignedToMe && row.status !== 'done' };
   // AdminIT plays every part, so one person can test the whole flow
-  if (department === 'AdminIT') {
-    return [
-      { id: 'waiting', label: 'รออนุมัติ', match: is('submitted') },
-      assigned,
-      mine,
-      { id: 'returned', label: 'ส่งกลับแล้ว', match: is('returned') },
-      { id: 'progress', label: 'อยู่ระหว่างดำเนินการ', match: is('approved', 'processing') },
-      { id: 'done', label: 'เสร็จสิ้น', match: is('done') }
-    ];
-  }
-  if (department === 'Managing Director') {
-    return [
-      { id: 'waiting', label: 'รออนุมัติ', match: is('submitted') },
-      { id: 'returned', label: 'ส่งกลับแล้ว', match: is('returned') },
-      { id: 'approved', label: 'อนุมัติแล้ว', match: is('approved', 'processing', 'done') },
-      mine
-    ];
-  }
-  if (department === 'Account') {
-    return [
-      assigned,
-      { id: 'approved', label: 'รอดำเนินการ', match: is('approved') },
-      { id: 'processing', label: 'กำลังดำเนินการ', match: is('processing') },
-      { id: 'done', label: 'เสร็จสิ้น', match: is('done') },
-      { id: 'department', label: 'คำขอของแผนก', match: (row) => row.mine || row.department === department }
-    ];
-  }
+  const approves = ['Managing Director', 'AdminIT'].includes(department);
+  const isTodo = ({ status, mine, assignedToMe }) => (
+    (mine && ['draft', 'returned'].includes(status))
+    || (approves && status === 'submitted')
+    || (Boolean(assignedToMe) && ['approved', 'processing'].includes(status))
+  );
   return [
-    { id: 'department', label: 'ทั้งหมดในแผนก', match: () => true },
-    mine,
-    { id: 'returned', label: 'ต้องแก้ไข', match: is('returned') },
-    { id: 'progress', label: 'อยู่ระหว่างดำเนินการ', match: is('submitted', 'approved', 'processing') },
-    { id: 'done', label: 'เสร็จสิ้น', match: is('done') }
+    { id: 'todo', label: 'รอจัดการ', match: (row) => Boolean(isTodo(row)) },
+    { id: 'open', label: 'กำลังดำเนินการ', match: (row) => row.status !== 'done' && !isTodo(row) },
+    { id: 'done', label: 'เสร็จสิ้น', match: (row) => row.status === 'done' }
   ];
 }
 

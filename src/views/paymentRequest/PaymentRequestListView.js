@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link as RouterLink, useHistory } from 'react-router-dom';
 import {
-  Box, Button, Card, CircularProgress, Container, Link, Tab, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, Tabs, Typography, makeStyles
+  Box, Button, ButtonBase, Card, CircularProgress, Container, Link, Tab, Table, TableBody,
+  TableCell, TableContainer, TableHead, TableRow, Tabs, Typography, makeStyles, useMediaQuery
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
@@ -27,7 +27,16 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
   },
   card: { marginTop: theme.spacing(2) },
-  tabs: { borderBottom: '1px solid #D9E4EB' },
+  tabs: {
+    borderBottom: '1px solid #D9E4EB',
+    // phones: all three tabs share the width, nothing to scroll sideways
+    [theme.breakpoints.down('xs')]: {
+      '& button': {
+        flex: '1 1 auto', minWidth: 0, padding: theme.spacing(1, 0.5), fontSize: 13
+      },
+      '& $count': { marginLeft: 4, padding: '1px 6px', fontSize: 11 }
+    }
+  },
   count: {
     marginLeft: theme.spacing(1), padding: '1px 9px', borderRadius: 10, background: '#E2E8F0', fontSize: 12
   },
@@ -39,7 +48,22 @@ const useStyles = makeStyles((theme) => ({
   nowrap: { whiteSpace: 'nowrap' },
   title: { minWidth: 200, overflowWrap: 'anywhere' },
   small: { display: 'block', color: theme.palette.text.secondary, fontSize: 12 },
-  empty: { padding: theme.spacing(5, 2), textAlign: 'center' }
+  empty: { padding: theme.spacing(5, 2), textAlign: 'center' },
+  item: {
+    display: 'block',
+    width: '100%',
+    padding: theme.spacing(2),
+    textAlign: 'left',
+    '& $small': { lineHeight: 1.6 },
+    '& + &': { borderTop: '1px solid #D9E4EB' }
+  },
+  itemLine: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
+  itemNo: { color: theme.palette.primary.main, fontSize: 14 },
+  itemTitle: { marginTop: theme.spacing(0.5), fontWeight: 600, overflowWrap: 'anywhere' },
+  itemAmount: {
+    marginLeft: theme.spacing(2), fontWeight: 700, fontSize: 16, whiteSpace: 'nowrap'
+  },
+  itemText: { flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' }
 }));
 
 /** "ใบเบิกเงิน": what the user may see, grouped into the tabs of their department. */
@@ -51,6 +75,7 @@ function PaymentRequestListView({ module }) {
   const allowed = profileReady && canUsePaymentRequests(user);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const isNarrow = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [tabId, setTabId] = useSessionState('payment-request-tab', '');
 
   const load = useCallback(async () => {
@@ -69,7 +94,9 @@ function PaymentRequestListView({ module }) {
   }, [load]);
 
   const tabs = data ? tabsFor(data.viewer.department) : [];
-  const tab = tabs.find(({ id }) => id === tabId) || tabs[0];
+  // until the user picks a tab, open the first one that has something in it
+  const tab = tabs.find(({ id }) => id === tabId)
+    || tabs.find(({ match }) => data.requests.some(match)) || tabs[0];
   const rows = tab ? data.requests.filter(tab.match) : [];
 
   return (
@@ -113,8 +140,6 @@ function PaymentRequestListView({ module }) {
               onChange={(event, value) => setTabId(value)}
               indicatorColor="primary"
               textColor="primary"
-              variant="scrollable"
-              scrollButtons="auto"
             >
               {tabs.map(({ id, label, match }) => (
                 <Tab
@@ -129,9 +154,41 @@ function PaymentRequestListView({ module }) {
                 />
               ))}
             </Tabs>
-            {rows.length === 0 ? (
+            {rows.length === 0 && (
               <Typography className={classes.empty} color="textSecondary">ไม่มีรายการในกลุ่มนี้</Typography>
-            ) : (
+            )}
+            {isNarrow && rows.map((row) => (
+              <ButtonBase
+                key={row.id}
+                className={classes.item}
+                component={RouterLink}
+                to={`${LIST_PATH}/${row.id}`}
+              >
+                <span className={classes.itemLine}>
+                  <span className={classes.itemNo}>{row.requestNo}</span>
+                  <Label color={STATUSES[row.status].color}>{STATUSES[row.status].label}</Label>
+                </span>
+                <Typography className={classes.itemTitle} color="textPrimary">
+                  {row.title || '(ยังไม่ระบุเรื่อง)'}
+                </Typography>
+                <span className={classes.itemLine}>
+                  <span className={classes.itemText}>
+                    <span className={classes.small}>{EXPENSE_TYPES[row.expenseType] || '-'}</span>
+                    <span className={classes.small}>{`${row.ownerName} · ${row.department}`}</span>
+                  </span>
+                  <Typography component="span" className={classes.itemAmount} color="textPrimary">
+                    {`${money(row.total)} บาท`}
+                  </Typography>
+                </span>
+                <span className={classes.small}>
+                  {`ยื่นเบิก ${dateText(row.submittedAt)} · รับเงิน ${dateText(row.completedAt)}`}
+                </span>
+                {row.accountantName && (
+                  <span className={classes.small}>{`บัญชี: ${row.accountantName}`}</span>
+                )}
+              </ButtonBase>
+            ))}
+            {!isNarrow && rows.length > 0 && (
               <TableContainer>
                 <Table className={classes.table}>
                   <TableHead>
