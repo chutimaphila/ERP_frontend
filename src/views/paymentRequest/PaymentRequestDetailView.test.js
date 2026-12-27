@@ -203,9 +203,16 @@ describe('PaymentRequestDetailView', () => {
     expect(button('เสร็จสิ้น').disabled).toBe(true);
     type('#payment-request-paidAmount', '44,000');
     expect(container.textContent).toContain('ไม่ตรงกับยอดในใบ 45,000.00 บาท');
+    expect(button('เสร็จสิ้น').disabled).toBe(true); // a different amount needs a note
+    type('#payment-request-note', '  ');
+    expect(button('เสร็จสิ้น').disabled).toBe(true);
+    type('#payment-request-paidAmount', '45,000');
+    expect(button('เสร็จสิ้น').disabled).toBe(false);
+    type('#payment-request-paidAmount', '44,000');
+    type('#payment-request-note', 'หักภาษี');
     await press('เสร็จสิ้น');
     expect(actOnPaymentRequest).toHaveBeenCalledWith({
-      id: 7, action: 'complete', note: '', paidAmount: '44000'
+      id: 7, action: 'complete', note: 'หักภาษี', paidAmount: '44000'
     }, CSRF);
   });
 

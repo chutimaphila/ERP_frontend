@@ -67,7 +67,8 @@ function StatusSteps({
   );
   const paid = paidAmountOf(paidAmount);
   let paidHint = 'กรอกก่อนจึงจะกดเสร็จสิ้นได้';
-  if (paid) paidHint = Number(paid) === total ? '' : `ไม่ตรงกับยอดในใบ ${money(total)} บาท`;
+  const differs = Boolean(paid) && Number(paid) !== total;
+  if (paid) paidHint = differs ? `ไม่ตรงกับยอดในใบ ${money(total)} บาท ต้องใส่หมายเหตุ` : '';
   else if (paidAmount.trim()) paidHint = 'ต้องเป็นตัวเลขมากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง';
   const main = { variant: 'contained', color: 'primary' };
   const saveButton = (label) => (
@@ -85,7 +86,7 @@ function StatusSteps({
     can.complete && [
       saveButton('บันทึกการแก้ไข'),
       can.start && button('start', 'กำลังดำเนินการ'),
-      button('complete', 'เสร็จสิ้น', { ...main, disabled: busy || !paid })
+      button('complete', 'เสร็จสิ้น', { ...main, disabled: busy || !paid || (differs && !note.trim()) })
     ]
   ];
   const waits = ['รอผู้เบิกแก้ไขและส่งคำขอ', 'รอ Managing Director พิจารณา', 'รอแผนกบัญชีดำเนินการ'];
@@ -168,7 +169,8 @@ function StatusSteps({
                     size="small"
                     margin="dense"
                     id="payment-request-note"
-                    label="หมายเหตุ (ถ้ามี)"
+                    required={differs}
+                    label={differs ? 'หมายเหตุ (ยอดไม่ตรงกับใบ)' : 'หมายเหตุ (ถ้ามี)'}
                     inputProps={{ maxLength: 1000 }}
                     value={note}
                     onChange={(event) => onNote(event.target.value)}
