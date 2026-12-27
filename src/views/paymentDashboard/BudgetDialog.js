@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Button, CircularProgress, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, Grid,
@@ -12,7 +12,7 @@ import {
 } from 'src/services/paymentRequestService';
 import { money } from 'src/views/paymentRequest/paymentRequestUtils';
 import {
-  MONTHS, beYear, budgetBody, budgetForm, isAmount, splitYear, sumOf
+  MONTHS, NO_BUDGET, beYear, budgetBody, budgetForm, isAmount, isBlank, splitYear, sumOf
 } from './paymentDashboardUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -39,6 +39,7 @@ function BudgetDialog({
   const [form, setForm] = useState(null);
   const [opened, setOpened] = useState('');
   const [busy, setBusy] = useState(false);
+  const yearlyAtFocus = useRef('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -58,6 +59,13 @@ function BudgetDialog({
   const change = (department, next) => setForm(form.map((row) => (
     row.department === department ? { ...row, ...next } : row
   )));
+  // emptying the yearly budget removes the monthly ones made from it; on leaving the field, so
+  // that retyping an amount does not lose them
+  const leaveYearly = ({ department, yearly }) => {
+    if (isBlank(yearly) && yearly.trim() !== yearlyAtFocus.current.trim()) {
+      change(department, NO_BUDGET);
+    }
+  };
   const changed = form ? form.filter((row, index) => (
     JSON.stringify(budgetBody(row)) !== JSON.stringify(budgetBody(saved[index]))
   )) : [];
@@ -100,6 +108,8 @@ function BudgetDialog({
           ตั้งเฉพาะรายปี เฉพาะรายเดือน หรือทั้งสองแบบก็ได้
           {' '}
           ถ้าไม่ได้ตั้งรายปี ระบบใช้ผลรวมของรายเดือน
+          {' '}
+          ลบงบทั้งปีหรือใส่ 0 จะล้างงบรายเดือนของแผนกนั้นด้วย
         </Typography>
         <Box my={2} maxWidth={220}>
           <TextField
@@ -121,13 +131,17 @@ function BudgetDialog({
         {form && form.map((row) => {
           const months = sumOf(row.monthly);
           const isOpen = opened === row.department;
-          const tooMuch = row.yearly.trim() !== '' && isAmount(row.yearly) && months > sumOf([row.yearly]);
+          const yearly = sumOf([row.yearly]);
+          const tooMuch = yearly > 0 && months > yearly;
           return (
             <div className={classes.department} key={row.department}>
               <div className={classes.head}>
                 <Typography className={classes.name}>{row.department}</Typography>
                 <div className={classes.yearly}>
-                  {amountField(row, 'งบทั้งปี (บาท)', row.yearly, (yearly) => change(row.department, { yearly }))}
+                  {amountField(row, 'งบทั้งปี (บาท)', row.yearly, (value) => change(row.department, { yearly: value }), {
+                    onFocus: () => { yearlyAtFocus.current = row.yearly; },
+                    onBlur: () => leaveYearly(row)
+                  })}
                 </div>
                 <Button
                   color="primary"
@@ -135,6 +149,13 @@ function BudgetDialog({
                   onClick={() => setOpened(isOpen ? '' : row.department)}
                 >
                   {isOpen ? 'ซ่อนรายเดือน' : 'งบรายเดือน'}
+                </Button>
+                <Button
+                  aria-label={`ล้างงบของ ${row.department}`}
+                  disabled={busy || [row.yearly, ...row.monthly].every((text) => text.trim() === '')}
+                  onClick={() => change(row.department, NO_BUDGET)}
+                >
+                  ล้างงบ
                 </Button>
               </div>
               {(months > 0 || tooMuch) && (
@@ -149,7 +170,7 @@ function BudgetDialog({
                       size="small"
                       variant="outlined"
                       color="primary"
-                      disabled={busy || row.yearly.trim() === '' || !isAmount(row.yearly)}
+                      disabled={busy || isBlank(row.yearly) || !isAmount(row.yearly)}
                       onClick={() => change(row.department, { monthly: splitYear(row.yearly) })}
                     >
                       หารงบทั้งปีเท่ากัน 12 เดือน

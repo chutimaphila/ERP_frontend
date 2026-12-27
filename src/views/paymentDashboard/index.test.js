@@ -97,4 +97,49 @@ describe('payment dashboard tab', () => {
     }, 'b'.repeat(64));
     expect(container.textContent).toContain('บันทึกงบประมาณปี');
   });
+
+  describe('removing a budget', () => {
+    const EMPTY = [{ department: 'Safety', yearly: '', monthly: Array(12).fill('') }];
+    const edit = async (yearly) => {
+      getPaymentDashboard.mockResolvedValue({
+        ...DATA, budgets: [{ department: 'Safety', yearly, monthly: Array(12).fill('100.00') }]
+      });
+      await open();
+      await act(async () => { Simulate.click(button('ตั้งงบประมาณ')); });
+      return document.querySelector('input[aria-label="งบทั้งปี (บาท) ของ Safety"]');
+    };
+    const type = (input, value) => {
+      act(() => { Simulate.focus(input); });
+      act(() => { Simulate.change(input, { target: { value } }); });
+      act(() => { Simulate.blur(input); });
+    };
+    const savedBudgets = async () => {
+      await act(async () => { Simulate.click(button('บันทึกงบประมาณ')); });
+      return savePaymentBudgets.mock.calls[0][0].budgets;
+    };
+
+    it('clears the monthly budgets with an emptied yearly one', async () => {
+      type(await edit('1200.00'), '');
+      expect(await savedBudgets()).toEqual(EMPTY);
+    });
+
+    it('clears monthly budgets that were left behind when 0 is entered', async () => {
+      type(await edit(null), '0');
+      expect(await savedBudgets()).toEqual(EMPTY);
+    });
+
+    it('clears everything with the button', async () => {
+      await edit(null);
+      act(() => { Simulate.click(document.querySelector('[aria-label="ล้างงบของ Safety"]')); });
+      expect(await savedBudgets()).toEqual(EMPTY);
+    });
+
+    it('keeps the monthly budgets when the yearly one is only changed or passed by', async () => {
+      const input = await edit(null);
+      type(input, '');
+      expect(button('บันทึกงบประมาณ').disabled).toBe(true);
+      type(input, '5000');
+      expect(await savedBudgets()).toEqual([{ department: 'Safety', yearly: '5000', monthly: Array(12).fill('100') }]);
+    });
+  });
 });
