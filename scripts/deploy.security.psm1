@@ -238,9 +238,23 @@ function Test-ReadOnlyRetryableConnectionError {
     return $Message -match '(?i)(session has unexpectedly closed|connection (?:has been )?(?:closed|lost|reset|aborted|failed|refused)|network error|timeout|not connected|broken pipe|server unexpectedly closed|disconnected|lost connection|\b421\b)'
 }
 
+# The entries whose live copy, hashed by this run's preflight, is missing or differs from the release.
+# Skipping the rest lets a rerun continue where an interrupted one stopped.
+function Select-PendingArtifact {
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Entries,
+        [Parameter(Mandatory = $true)][hashtable]$RemoteState
+    )
+    foreach ($entry in $Entries) {
+        $state = $RemoteState[[string]$entry.path]
+        if (-not $state -or -not $state.exists -or [string]$state.sha256 -cne [string]$entry.sha256) { $entry }
+    }
+}
+
 # Runs $Step once per item, in order. A reconnectable FTPS error closes the session, opens a new one
 # and resumes at the item that failed, so a server that drops long sessions cannot force a full restart.
 # Any other error is rethrown unchanged. The limit counts consecutive reconnects that made no progress.
+# The host counts dropped connections for several minutes, so a refusal for too many of them waits longer.
 function Invoke-ResumableFtpsSteps {
     param(
         [Parameter(Mandatory = $true)][scriptblock]$SessionFactory,
@@ -250,7 +264,8 @@ function Invoke-ResumableFtpsSteps {
         [Parameter(Mandatory = $true)][scriptblock]$OnRetry,
         [ValidateRange(1, 20)][int]$MaxReconnectsWithoutProgress = 10,
         [ValidateRange(0, 10)][int]$InitialDelaySeconds = 1,
-        [ValidateRange(0, 60)][int]$MaxDelaySeconds = 30
+        [ValidateRange(0, 60)][int]$MaxDelaySeconds = 30,
+        [ValidateRange(0, 600)][int]$ConnectionLimitDelaySeconds = 180
     )
     $index = 0
     $stalled = 0
@@ -273,6 +288,7 @@ function Invoke-ResumableFtpsSteps {
                 throw ('FTPS reconnect limit reached after {0} of {1} items.' -f $index, $Items.Count)
             }
             $delay = [int][Math]::Min($MaxDelaySeconds, $InitialDelaySeconds * [Math]::Pow(2, $stalled - 1))
+            if ($message -match '(?i)too many connections') { $delay = $ConnectionLimitDelaySeconds }
             & $OnRetry $stalled $delay $message $index
             if ($delay -gt 0) { Start-Sleep -Seconds $delay }
         }
@@ -322,4 +338,4 @@ function Invoke-ReadOnlyWithReconnect {
     throw 'Read-only FTPS operation aborted.'
 }
 
-Export-ModuleMember -Function Assert-DeploymentConfig, Test-DeploymentArtifactPath, Assert-RepositoryBuildRoot, Get-AllowedBuildManifest, Assert-ManifestArtifactCurrent, Test-RemoteArtifactHashBaseline, New-FrontendPrivateTempDirectory, Test-FrontendPrivateTempPath, Remove-FrontendPrivateTempDirectory, Join-ValidatedRemotePath, Join-ValidatedRemoteDirectory, Test-ReadOnlyRetryableConnectionError, ConvertTo-SanitizedWinScpLine, Invoke-ReadOnlyWithReconnect, Invoke-ResumableFtpsSteps
+Export-ModuleMember -Function Assert-DeploymentConfig, Test-DeploymentArtifactPath, Assert-RepositoryBuildRoot, Get-AllowedBuildManifest, Assert-ManifestArtifactCurrent, Test-RemoteArtifactHashBaseline, New-FrontendPrivateTempDirectory, Test-FrontendPrivateTempPath, Remove-FrontendPrivateTempDirectory, Join-ValidatedRemotePath, Join-ValidatedRemoteDirectory, Test-ReadOnlyRetryableConnectionError, ConvertTo-SanitizedWinScpLine, Invoke-ReadOnlyWithReconnect, Select-PendingArtifact, Invoke-ResumableFtpsSteps

@@ -21,11 +21,14 @@ export function changeOf(now, before) {
   return `${percent > 0 ? '▲' : '▼'} ${Math.abs(percent).toFixed(1)}%`;
 }
 
+/** null and 0 both mean "no budget set" (user decision 2026-12-27) */
+const isSet = (amount) => amount !== null && Number(amount) !== 0;
+
 /** The yearly budget, or the sum of the monthly ones; null = not set. */
 export function yearBudget(budget) {
   if (!budget) return null;
-  if (budget.yearly !== null) return Number(budget.yearly);
-  const months = budget.monthly.filter((amount) => amount !== null);
+  if (isSet(budget.yearly)) return Number(budget.yearly);
+  const months = budget.monthly.filter(isSet);
   return months.length ? total(months.map((amount) => ({ amount }))) : null;
 }
 
@@ -65,7 +68,7 @@ export function dashboardView(data, { month, mode, department }) {
     const budget = data.budgets.find((item) => item.department === name);
     if (period === 'year') return yearBudget(budget);
     const amount = budget ? budget.monthly[month - 1] : null;
-    return amount === null ? null : Number(amount);
+    return isSet(amount) ? Number(amount) : null;
   };
   const names = department ? [department] : data.departments;
   const chosen = (row) => names.includes(row.department);
@@ -150,9 +153,13 @@ export const budgetForm = (data) => data.departments.map((department) => {
     monthly: MONTHS.map((name, index) => (budget ? amountText(budget.monthly[index]) : ''))
   };
 });
+/** blank or any way of writing 0 */
+export const isBlank = (text) => /^0*(\.0*)?$/.test(plain(text));
+const toSave = (text) => (isBlank(text) ? '' : plain(text));
 export const budgetBody = ({ department, yearly, monthly }) => ({
-  department, yearly: plain(yearly), monthly: monthly.map(plain)
+  department, yearly: toSave(yearly), monthly: monthly.map(toSave)
 });
+export const NO_BUDGET = { yearly: '', monthly: MONTHS.map(() => '') };
 /** The year in 12 equal months; the satang that do not divide go to December. */
 export function splitYear(yearly) {
   const all = satang(yearly);

@@ -328,6 +328,7 @@ try {
             $invalidActions = @($plan | Where-Object { $_.action -notin @('upload', 'backup then overwrite') })
             if ($plan.Count -ne [int]$script:Config.releaseCandidateArtifactCount -or ($actualNew.Count + $actualOverwrite.Count) -ne $plan.Count -or $invalidActions.Count -ne 0 -or $plan[-1].path -cne 'index.html') { throw 'Remote plan differs from the exact approved 139-file release candidate manifest or index-last order. No remote files were modified.' }
             Write-DeployLog ("Remote plan contains only the exact approved manifest paths: {0} new uploads and {1} backed-up overwrites; index.html is last." -f $actualNew.Count, $actualOverwrite.Count)
+            Write-DeployLog ("Artifacts still to send: {0}; the others already match this release." -f @(Select-PendingArtifact -Entries $manifest -RemoteState $remoteState).Count)
         }
         if (-not $Deploy) {
             $plan | Format-Table -AutoSize
@@ -341,9 +342,11 @@ try {
         $transfer.TransferMode = [WinSCP.TransferMode]::Binary
         $transfer.OverwriteMode = [WinSCP.OverwriteMode]::Overwrite
         $uploadOrder = @($manifest | Where-Object { $_.path -ne 'index.html' }) + @($manifest | Where-Object { $_.path -eq 'index.html' })
+        $uploadOrder = @(Select-PendingArtifact -Entries $uploadOrder -RemoteState $remoteState)
+        Write-DeployLog ("{0} of {1} artifacts are already live and will not be sent again." -f ($manifest.Count - $uploadOrder.Count), $manifest.Count)
         $rollbackEntries = @($uploadOrder | Where-Object { $existingRemote[$_.path] })
 
-        Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items @($manifest | Where-Object { $existingRemote[$_.path] }) -Step {
+        Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items $rollbackEntries -Step {
             param($session, $entry)
             $remotePath = Join-ValidatedRemotePath -RemoteRoot $script:Config.remoteRoot -RelativePath $entry.path
             $localBackup = Join-Path $backupRoot $entry.path
@@ -353,7 +356,7 @@ try {
             if ((Get-FileHash -LiteralPath $localBackup -Algorithm SHA256).Hash.ToLowerInvariant() -cne [string]$remoteState[$entry.path].sha256) { throw ("Remote artifact changed after preflight; no upload was started: {0}." -f $entry.path) }
             Write-DeployLog ("Backed up existing remote artifact: {0}" -f $entry.path)
         }
-        $directories = @($manifest | ForEach-Object { Split-Path -Parent $_.path.Replace('/', '\') } | Where-Object { $_ } | Sort-Object -Unique)
+        $directories = @($uploadOrder | ForEach-Object { Split-Path -Parent $_.path.Replace('/', '\') } | Where-Object { $_ } | Sort-Object -Unique)
         Invoke-ResumableFtpsSteps -SessionFactory $openFtpsSession -CloseSession $closeFtpsSession -OnRetry $logReconnect -Items $directories -Step {
             param($session, $directory)
             $remoteDirectory = Join-ValidatedRemoteDirectory -RemoteRoot $script:Config.remoteRoot -RelativePath $directory.Replace('\', '/')

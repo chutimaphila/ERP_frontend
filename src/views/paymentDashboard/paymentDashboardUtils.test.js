@@ -64,6 +64,7 @@ describe('payment dashboard figures', () => {
       .toEqual(['near', 'near', 'over', 'ok']);
     expect(yearBudget({ yearly: null, monthly: ['1.10', '2.20', ...none.slice(2)] })).toBe(3.3);
     expect(yearBudget({ yearly: null, monthly: none })).toBeNull();
+    expect(yearBudget({ yearly: '0.00', monthly: ['0.00', ...none.slice(1)] })).toBeNull();
   });
 
   it('keeps the axis round and above the highest column', () => {
@@ -78,6 +79,11 @@ describe('payment budget form', () => {
     const [safety, marketing] = budgetForm(data);
     expect(budgetBody(safety)).toEqual({ department: 'Safety', yearly: '200', monthly: ['100', ...Array(11).fill('')] });
     expect(marketing.yearly).toBe('');
+  });
+
+  it('saves 0 as not set', () => {
+    expect(budgetBody({ department: 'IT', yearly: '0', monthly: ['0.00', ' ', '5', '0.5'] }))
+      .toEqual({ department: 'IT', yearly: '', monthly: ['', '', '5', '0.5'] });
   });
 
   it('accepts typed amounts and splits a year without losing satang', () => {
