@@ -11,10 +11,23 @@ import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined'
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutlined';
 import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined';
+import ReceiptOutlinedIcon from '@material-ui/icons/ReceiptOutlined';
 import ReportProblemOutlinedIcon from '@material-ui/icons/ReportProblemOutlined';
 import StarBorderOutlinedIcon from '@material-ui/icons/StarBorderOutlined';
 
 const departmentModuleSections = [
+  {
+    id: 'account',
+    title: 'ACCOUNT',
+    items: [
+      {
+        id: 'payment-request',
+        title: 'ใบเบิกเงิน',
+        path: '/app/account/payment-requests',
+        icon: ReceiptOutlinedIcon
+      }
+    ]
+  },
   {
     id: 'hr-ga',
     title: 'HR & GA',

@@ -122,7 +122,7 @@ describe('ERP navigation rendering', () => {
     // vehicle-inspection, employee-information and fuel-management are gated by permissions
     // that AdminIT holds in the backend policy
     useNavigationProfile.mockReturnValue({
-      user: { role: 'AdminIT', permissions: ['vehicle_inspection.read', 'employee.read', 'fuel.read'] },
+      user: { role: 'AdminIT', permissions: ['vehicle_inspection.read', 'employee.read', 'fuel.read', 'payment_request.use'] },
       profileReady: true
     });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
@@ -130,10 +130,10 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
 
-    expect(new Set(navigationPaths)).toHaveProperty('size', 19);
-    expect(navigationPaths).toHaveLength(38);
+    expect(new Set(navigationPaths)).toHaveProperty('size', 20);
+    expect(navigationPaths).toHaveLength(40);
     [
-      'MASTER DATA', 'KPI MANAGEMENT', 'HR & GA',
+      'MASTER DATA', 'KPI MANAGEMENT', 'ACCOUNT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
     ].forEach((sectionTitle) => expect(container.textContent).toContain(sectionTitle));
     expect(navigationPaths).toContain('/app/kpi/evaluation');

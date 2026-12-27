@@ -1,0 +1,220 @@
+/* global afterEach, beforeEach, describe, expect, it, jest */
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { act, Simulate } from 'react-dom/test-utils';
+import { MemoryRouter, Route } from 'react-router-dom';
+import {
+  actOnPaymentRequest, getPaymentRequest, listAccountants, listPaymentRequests, savePaymentRequest,
+  uploadPaymentRequestFile
+} from 'src/services/paymentRequestService';
+import PaymentRequestDetailView from './PaymentRequestDetailView';
+
+jest.mock('src/components/Page', () => {
+  const ReactForPage = jest.requireActual('react');
+  // eslint-disable-next-line react/prop-types
+  return ({ children }) => ReactForPage.createElement('div', null, children);
+});
+const mockUser = { permissions: ['payment_request.use'] };
+jest.mock('src/hooks/useNavigationProfile', () => () => ({ user: mockUser, profileReady: true }));
+jest.mock('src/hooks/useCsrfToken', () => () => 'b'.repeat(64));
+// stands in for the dropzone: one button that adds a synthetic PDF
+jest.mock('./AttachmentsPanel', () => {
+  const ReactForPanel = jest.requireActual('react');
+  // eslint-disable-next-line react/prop-types
+  return ({ entries, onAdd, onRemove }) => ReactForPanel.createElement('div', null,
+    ReactForPanel.createElement('button', {
+      type: 'button', onClick: () => onAdd([{ name: 'quote.pdf', type: 'application/pdf', size: 9 }])
+    }, 'add-file'),
+    // eslint-disable-next-line react/prop-types
+    entries.map((entry) => ReactForPanel.createElement('button', {
+      type: 'button', key: entry.key, onClick: () => onRemove(entry)
+    }, `remove ${entry.name}`)));
+});
+jest.mock('src/services/paymentRequestService', () => ({
+  ...jest.requireActual('src/services/paymentRequestService'),
+  actOnPaymentRequest: jest.fn(),
+  getPaymentRequest: jest.fn(),
+  listAccountants: jest.fn(),
+  listPaymentRequests: jest.fn(),
+  savePaymentRequest: jest.fn(),
+  uploadPaymentRequestFile: jest.fn()
+}));
+
+const CSRF = 'b'.repeat(64);
+const NOTHING = {
+  edit: false, submit: false, return: false, approve: false, start: false, complete: false
+};
+const request = (extra, can) => ({
+  id: 7,
+  requestNo: 'EXP-2569-0007',
+  status: 'draft',
+  title: 'ค่าบูธ',
+  ownerName: 'ผู้เบิก ทดสอบ',
+  ownerPosition: 'Staff',
+  department: 'Marketing',
+  expenseType: 'internal',
+  expenseTypeOther: null,
+  neededDate: '2027-01-08',
+  payMethod: 'cash',
+  bankName: null,
+  accountName: null,
+  accountNumber: null,
+  approverName: null,
+  accountantName: null,
+  items: [{
+    description: 'ค่าเช่า', quantity: '1.00', unitPrice: '45000.00', amount: '45000.00', remark: null
+  }],
+  files: [{
+    id: 70, name: 'old.pdf', mimeType: 'application/pdf', size: 9
+  }],
+  log: [],
+  ...extra,
+  can: { ...NOTHING, ...can }
+});
+
+describe('PaymentRequestDetailView', () => {
+  let container;
+
+  const flush = () => act(async () => {
+    for (let turn = 0; turn < 12; turn += 1) {
+      await Promise.resolve(); // eslint-disable-line no-await-in-loop
+    }
+  });
+  const open = async (id) => {
+    act(() => {
+      ReactDOM.render(
+        <MemoryRouter initialEntries={[`/app/account/payment-requests/${id}`]}>
+          <Route
+            path="/app/account/payment-requests/:requestId"
+            render={({ location }) => (
+              <>
+                <i data-path>{location.pathname}</i>
+                <PaymentRequestDetailView />
+              </>
+            )}
+          />
+        </MemoryRouter>,
+        container
+      );
+    });
+    await flush();
+  };
+  const button = (text) => (
+    Array.from(container.querySelectorAll('button')).find((node) => node.textContent === text)
+  );
+  const press = async (text) => {
+    act(() => { button(text).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    await flush();
+  };
+  const type = (selector, value) => act(() => {
+    Simulate.change(container.querySelector(selector), { target: { value } });
+  });
+
+  beforeEach(() => {
+    [actOnPaymentRequest, getPaymentRequest, listAccountants, listPaymentRequests,
+      savePaymentRequest, uploadPaymentRequestFile].forEach((mock) => mock.mockReset());
+    savePaymentRequest.mockResolvedValue({ id: 7 });
+    actOnPaymentRequest.mockResolvedValue({});
+    uploadPaymentRequestFile.mockResolvedValue({
+      id: 71, name: 'quote.pdf', mimeType: 'application/pdf', size: 9
+    });
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    ReactDOM.unmountComponentAtNode(container);
+    container.remove();
+  });
+
+  it('creates a draft once, uploads its files and moves to its own address', async () => {
+    listPaymentRequests.mockResolvedValue({
+      viewer: { name: 'ผู้เบิก ทดสอบ', position: 'Staff', department: 'Marketing' }, requests: []
+    });
+    getPaymentRequest.mockResolvedValue(request({}, { edit: true, submit: true }));
+    await open('new');
+    type('#payment-request-title', 'ค่าบูธ');
+    await press('ไฟล์แนบ (0)');
+    await press('add-file');
+
+    uploadPaymentRequestFile.mockRejectedValueOnce(new Error('offline'));
+    await press('บันทึกร่าง');
+    expect(container.textContent).toContain('ระบบใบเบิกเงินไม่พร้อมใช้งาน');
+    expect(savePaymentRequest).toHaveBeenCalledTimes(1);
+    expect(savePaymentRequest.mock.calls[0][0]).toMatchObject({ title: 'ค่าบูธ' });
+    expect(savePaymentRequest.mock.calls[0][0].id).toBeUndefined();
+
+    await press('บันทึกร่าง');
+    expect(savePaymentRequest).toHaveBeenCalledTimes(2);
+    expect(savePaymentRequest.mock.calls[1][0].id).toBe(7); // the retry updates, no second draft
+    expect(uploadPaymentRequestFile).toHaveBeenLastCalledWith(7, expect.objectContaining({ name: 'quote.pdf' }), CSRF);
+    expect(container.querySelector('[data-path]').textContent).toBe('/app/account/payment-requests/7');
+    expect(container.textContent).toContain('EXP-2569-0007');
+  });
+
+  it('does not send without a file', async () => {
+    getPaymentRequest.mockResolvedValue(request({ files: [] }, { edit: true, submit: true }));
+    await open(7);
+    await press('ส่งคำขอ');
+    expect(container.textContent).toContain('แนบไฟล์อย่างน้อย 1 ไฟล์ก่อนส่งคำขอ');
+    expect(actOnPaymentRequest).not.toHaveBeenCalled();
+  });
+
+  it('sends an unchanged draft with its note, without saving it again', async () => {
+    getPaymentRequest.mockResolvedValue(request({}, { edit: true, submit: true }));
+    await open(7);
+    type('#payment-request-note', 'ด่วน');
+    await press('ส่งคำขอ');
+    expect(savePaymentRequest).not.toHaveBeenCalled();
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'submit', note: 'ด่วน' }, CSRF);
+  });
+
+  it('makes the director choose an accountant to approve, but not to return', async () => {
+    listAccountants.mockResolvedValue([{ userId: 30, name: 'บัญชี ทดสอบ', position: null }]);
+    getPaymentRequest.mockResolvedValue(request({ status: 'submitted' }, { approve: true, return: true }));
+    await open(7);
+    expect(container.querySelector('#payment-request-title')).toBeNull(); // read only
+    await press('อนุมัติและส่งต่อ');
+    expect(container.textContent).toContain('เลือกผู้รับผิดชอบแผนกบัญชีก่อนอนุมัติ');
+    expect(actOnPaymentRequest).not.toHaveBeenCalled();
+    await press('ส่งกลับ');
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'return', note: '' }, CSRF);
+  });
+
+  it('saves the accountant\'s edits before changing the status', async () => {
+    getPaymentRequest.mockResolvedValue(request({ status: 'approved' }, { edit: true, start: true, complete: true }));
+    await open(7);
+    type('#payment-request-title', 'ค่าบูธ (แก้)');
+    await press('ไฟล์แนบ (1)');
+    await press('add-file');
+    await press('remove old.pdf');
+    await press('กำลังดำเนินการ');
+    expect(savePaymentRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 7, title: 'ค่าบูธ (แก้)', removeFileIds: [70] }), CSRF
+    );
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'start', note: '' }, CSRF);
+  });
+
+  it('shows the log and no buttons to the rest of the department', async () => {
+    getPaymentRequest.mockResolvedValue(request({
+      status: 'processing',
+      accountantName: 'บัญชี ทดสอบ',
+      log: [
+        {
+          action: 'submit', note: 'ด่วน', changes: [], actorName: 'ผู้เบิก ทดสอบ', createdAt: '2026-12-27 09:05:00'
+        },
+        {
+          action: 'edit',
+          note: null,
+          changes: [{ field: 'total', before: '51500.00', after: '45000.00' }],
+          actorName: 'บัญชี ทดสอบ',
+          createdAt: '2026-12-27 10:05:00'
+        }
+      ]
+    }));
+    await open(7);
+    expect(container.textContent).toContain('หมายเหตุ: ด่วน');
+    expect(container.textContent).toContain('ยอดรวม: 51,500.00 บาท → 45,000.00 บาท');
+    ['บันทึกร่าง', 'บันทึกการแก้ไข', 'ส่งคำขอ', 'เสร็จสิ้น', 'ส่งกลับ'].forEach((text) => expect(button(text)).toBeUndefined());
+  });
+});

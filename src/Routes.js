@@ -11,6 +11,7 @@ import sharedModuleRoutes from 'src/views/sharedModules/routes';
 import departmentModuleRoutes from 'src/views/departmentModules/routes';
 import vehicleInspectionRoutes from 'src/views/vehicleInspection/routes';
 import checkinRoutes from 'src/views/checkin/routes';
+import paymentRequestRoutes from 'src/views/paymentRequest/routes';
 
 const routesConfig = [
   {
@@ -66,6 +67,7 @@ const routesConfig = [
       ...departmentModuleRoutes,
       ...vehicleInspectionRoutes,
       ...checkinRoutes,
+      ...paymentRequestRoutes,
       {
         component: () => <Redirect to="/404" />
       }
