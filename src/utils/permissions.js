@@ -76,6 +76,8 @@ export const canWriteFuel = (user) => hasPermission(user && user.permissions, 'f
 
 // ใบเบิกเงิน: every office role; the backend decides who sees and does what on each request.
 export const canUsePaymentRequests = (user) => hasPermission(user && user.permissions, 'payment_request.use');
+// Spending dashboard and its budgets: Managing Director and AdminIT.
+export const canUsePaymentDashboard = (user) => hasPermission(user && user.permissions, 'payment_dashboard.use');
 
 export const canReadArchive = (user) => (
   hasPermission(user && user.permissions, ARCHIVE_READ_PERMISSION)
