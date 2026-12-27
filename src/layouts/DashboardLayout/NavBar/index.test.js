@@ -122,7 +122,7 @@ describe('ERP navigation rendering', () => {
     // vehicle-inspection, employee-information and fuel-management are gated by permissions
     // that AdminIT holds in the backend policy
     useNavigationProfile.mockReturnValue({
-      user: { role: 'AdminIT', permissions: ['vehicle_inspection.read', 'employee.read', 'fuel.read', 'payment_request.use'] },
+      user: { role: 'AdminIT', permissions: ['vehicle_inspection.read', 'employee.read', 'fuel.read', 'payment_request.use', 'payment_dashboard.use'] },
       profileReady: true
     });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
@@ -224,8 +224,8 @@ describe('ERP navigation rendering', () => {
       'Managing Director': 4,
       Safety: 3,
       // a role preview carries no permissions, so permission-gated items
-      // (vehicle inspection, employee information, fuel) stay hidden
-      AdminIT: 13
+      // (vehicle inspection, employee information, fuel, dashboard) stay hidden
+      AdminIT: 12
     };
     useNavigationProfile.mockReturnValue({
       user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },

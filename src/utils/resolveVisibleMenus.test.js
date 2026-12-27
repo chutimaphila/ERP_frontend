@@ -59,7 +59,7 @@ describe('resolveVisibleMenus', () => {
       const permissions = [
         'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
         'vehicle_inspection.write', 'employee.read', 'archive.read',
-        'payment_request.use'
+        'payment_request.use', 'payment_dashboard.use'
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);
@@ -81,6 +81,15 @@ describe('resolveVisibleMenus', () => {
     KNOWN_OFFICE_ROLES.forEach((role) => {
       expect(account(role, ['payment_request.use']).items.map(({ id }) => id)).toEqual(['payment-request']);
       expect(account(role, [])).toBeUndefined();
+    });
+  });
+
+  it('shows the executive dashboards only with payment_dashboard.use', () => {
+    const ids = (role, permissions) => resolveVisibleMenus(allSections, { role, permissions })
+      .flatMap((section) => section.items.map((item) => item.id));
+    ['Managing Director', 'AdminIT'].forEach((role) => {
+      expect(ids(role, ['payment_dashboard.use'])).toContain('executive-dashboards');
+      expect(ids(role, ['payment_request.use'])).not.toContain('executive-dashboards');
     });
   });
 

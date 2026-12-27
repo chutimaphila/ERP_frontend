@@ -130,7 +130,7 @@ const departmentModuleSections = [
     items: [
       {
         id: 'executive-dashboards',
-        title: 'Executive Dashboards',
+        title: 'แดชบอร์ดผู้บริหาร',
         path: '/app/managing-director/dashboard',
         icon: DashboardOutlinedIcon
       },

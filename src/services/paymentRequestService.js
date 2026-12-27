@@ -79,6 +79,12 @@ export async function fetchPaymentRequestFile(id) {
   return response.data;
 }
 
+/** year: Gregorian -> its spending and the year before's, budgets, waiting requests */
+export const getPaymentDashboard = (year) => get('/api/payment-dashboard', { year });
+
+/** body: { year, budgets: [{ department, yearly, monthly: [12] }] }; blank = not set */
+export const savePaymentBudgets = (body, csrfToken) => post('/api/payment-dashboard/budgets', body, csrfToken);
+
 const ERROR_MESSAGES = {
   INVALID_REQUEST: 'ข้อมูลบางช่องไม่ถูกต้อง ตรวจสอบอีกครั้ง',
   INCOMPLETE: 'กรอกข้อมูลให้ครบ และแนบไฟล์อย่างน้อย 1 ไฟล์',
