@@ -32,7 +32,7 @@ const useStyles = makeStyles((theme) => ({
     marginLeft: theme.spacing(1), padding: '1px 9px', borderRadius: 10, background: '#E2E8F0', fontSize: 12
   },
   table: {
-    minWidth: 860,
+    minWidth: 980,
     '& th': { backgroundColor: '#F4F7F9', color: theme.palette.primary.main, fontWeight: 600 },
     '& tbody tr': { cursor: 'pointer' }
   },
@@ -79,6 +79,7 @@ function PaymentRequestListView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description="ใช้แทนใบเบิกเงินสีฟ้า ยื่นเบิก แนบเอกสาร และติดตามสถานะได้ในหน้านี้"
           action={allowed ? (
             <Button
               color="primary"
@@ -138,7 +139,8 @@ function PaymentRequestListView({ module }) {
                       <TableCell>เลขที่</TableCell>
                       <TableCell>เรื่อง</TableCell>
                       <TableCell>ผู้เบิก</TableCell>
-                      <TableCell>วันที่</TableCell>
+                      <TableCell className={classes.nowrap}>วันที่ยื่นเบิก</TableCell>
+                      <TableCell className={classes.nowrap}>วันที่รับเงิน</TableCell>
                       <TableCell align="right">จำนวนเงิน (บาท)</TableCell>
                       <TableCell>สถานะ</TableCell>
                     </TableRow>
@@ -168,7 +170,10 @@ function PaymentRequestListView({ module }) {
                           <span className={classes.small}>{row.department}</span>
                         </TableCell>
                         <TableCell className={classes.nowrap}>
-                          {dateText(row.submittedAt || row.createdAt)}
+                          {dateText(row.submittedAt)}
+                        </TableCell>
+                        <TableCell className={classes.nowrap}>
+                          {dateText(row.completedAt)}
                         </TableCell>
                         <TableCell align="right">{money(row.total)}</TableCell>
                         <TableCell className={classes.nowrap}>
