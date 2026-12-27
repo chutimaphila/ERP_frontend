@@ -3,7 +3,7 @@ import {
   canAcknowledgeVehicleInspection, canManageOpAccess, canReadArchive, canReadConduct,
   canReadEmployeeInformation, canReadFuel,
   canReadTrips, canReadVehicleInspection,
-  canReceiveVehicleRegistration, canUseCheckin, canWriteVehicleInspection
+  canReceiveVehicleRegistration, canUseCheckin, canUsePaymentRequests, canWriteVehicleInspection
 } from './permissions';
 
 function hasValidRole(role) {
@@ -43,6 +43,7 @@ export default function resolveVisibleMenus(
     && (canWriteVehicleInspection(user) || !canAcknowledgeVehicleInspection(user));
   const permissionGated = {
     'employee-information': !profileLoading && canReadEmployeeInformation(user),
+    'payment-request': !profileLoading && canUsePaymentRequests(user),
     'fuel-management': !profileLoading && canReadFuel(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),

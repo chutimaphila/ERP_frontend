@@ -58,7 +58,8 @@ describe('resolveVisibleMenus', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
       const permissions = [
         'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
-        'vehicle_inspection.write', 'employee.read', 'archive.read'
+        'vehicle_inspection.write', 'employee.read', 'archive.read',
+        'payment_request.use'
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       expect(visible).toEqual(allSections);
@@ -71,6 +72,15 @@ describe('resolveVisibleMenus', () => {
     ['Account', 'Admin', 'AdminHR', 'Managing Director', 'AdminIT'].forEach((role) => {
       expect(ids(role, ['fuel.read'])).toContain('fuel-management');
       expect(ids(role, [])).not.toContain('fuel-management');
+    });
+  });
+
+  it('shows ใบเบิกเงิน under ACCOUNT to every role holding payment_request.use', () => {
+    const account = (role, permissions) => resolveVisibleMenus(allSections, { role, permissions })
+      .find(({ id }) => id === 'account');
+    KNOWN_OFFICE_ROLES.forEach((role) => {
+      expect(account(role, ['payment_request.use']).items.map(({ id }) => id)).toEqual(['payment-request']);
+      expect(account(role, [])).toBeUndefined();
     });
   });
 
@@ -120,7 +130,7 @@ describe('resolveVisibleMenus', () => {
 
     const visible = resolveVisibleMenus(sections, { role: 'AdminIT', posit: 'Staff' });
 
-    // 9 sections minus MAINTENANCE and HR & GA: every item in them is permission-gated and
+    // 10 sections minus ACCOUNT, MAINTENANCE and HR & GA: all their items are permission-gated and
     // this profile has no permissions, so the sections would render as empty headers
     expect(visible).toHaveLength(7);
     expect(visible.map(({ id }) => id)).not.toContain('maintenance');

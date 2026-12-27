@@ -40,6 +40,16 @@ const useStyles = makeStyles((theme) => ({
     }
   },
   text: { minWidth: 0 },
+  // phones: a description needs the full width, so the action moves below it
+  described: {
+    [theme.breakpoints.down('xs')]: {
+      flexWrap: 'wrap',
+      '& $text': { flex: '1 1 0' },
+      '& $action': { width: '100%', paddingLeft: 0, marginTop: theme.spacing(1.5) }
+    }
+  },
+  action: { flex: '0 0 auto', marginLeft: 'auto', paddingLeft: theme.spacing(2) },
+  description: { marginTop: theme.spacing(0.5), fontSize: 13, lineHeight: 1.5 },
   section: {
     color: theme.palette.primary.main,
     fontSize: 12,
@@ -58,12 +68,12 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function ModulePageHeader({
-  sectionTitle, title, icon: Icon, action
+  sectionTitle, title, description, icon: Icon, action
 }) {
   const classes = useStyles();
 
   return (
-    <Box className={classes.root}>
+    <Box className={`${classes.root} ${description ? classes.described : ''}`}>
       <Box className={classes.iconWrap} aria-hidden="true">
         <Icon />
       </Box>
@@ -72,8 +82,11 @@ function ModulePageHeader({
         <Typography className={classes.title} variant="h3" color="textPrimary">
           {title}
         </Typography>
+        {description && (
+          <Typography className={classes.description} color="textSecondary">{description}</Typography>
+        )}
       </Box>
-      {action && <Box ml="auto" pl={2} flex="0 0 auto">{action}</Box>}
+      {action && <Box className={classes.action}>{action}</Box>}
     </Box>
   );
 }
@@ -82,9 +95,10 @@ ModulePageHeader.propTypes = {
   icon: PropTypes.elementType.isRequired,
   sectionTitle: PropTypes.string.isRequired,
   title: PropTypes.string.isRequired,
+  description: PropTypes.string,
   action: PropTypes.node
 };
 
-ModulePageHeader.defaultProps = { action: null };
+ModulePageHeader.defaultProps = { description: '', action: null };
 
 export default ModulePageHeader;

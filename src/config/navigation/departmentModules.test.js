@@ -3,16 +3,17 @@ import departmentModuleSections, { departmentModuleItems } from './departmentMod
 import sharedModuleSections, { sharedModuleItems } from './sharedModules';
 
 describe('Department Modules navigation configuration', () => {
-  it('defines the five requested sections with fourteen module entries', () => {
+  it('defines the six requested sections with sixteen module entries', () => {
     expect(departmentModuleSections.map(({ title }) => title)).toEqual([
+      'ACCOUNT',
       'HR & GA',
       'OPERATION CONTROL',
       'MAINTENANCE',
       'SAFETY',
       'MANAGING DIRECTOR'
     ]);
-    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 5, 5, 1, 3]);
-    expect(departmentModuleItems).toHaveLength(15);
+    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 1, 5, 5, 1, 3]);
+    expect(departmentModuleItems).toHaveLength(16);
     expect(departmentModuleItems.find(({ id }) => id === 'extra-links')).toMatchObject({
       title: 'ลิงก์รถเสริม',
       path: '/app/operation-control/extra-links',
@@ -30,7 +31,7 @@ describe('Department Modules navigation configuration', () => {
     });
   });
 
-  it('uses unique identifiers and paths without adding empty Account or Marketing sections', () => {
+  it('uses unique identifiers and paths without adding an empty Marketing section', () => {
     const sectionIds = departmentModuleSections.map(({ id }) => id);
     const itemIds = departmentModuleItems.map(({ id }) => id);
     const paths = departmentModuleItems.map(({ path }) => path);
@@ -41,7 +42,6 @@ describe('Department Modules navigation configuration', () => {
     expect(new Set(paths).size).toBe(paths.length);
     expect(new Set(allPaths).size).toBe(allPaths.length);
     expect(departmentModuleSections.every(({ items }) => items.length > 0)).toBe(true);
-    expect(departmentModuleSections.map(({ title }) => title)).not.toContain('ACCOUNT');
     expect(departmentModuleSections.map(({ title }) => title)).not.toContain('MARKETING');
     expect(departmentModuleItems.every(({ icon }) => Boolean(icon))).toBe(true);
   });
