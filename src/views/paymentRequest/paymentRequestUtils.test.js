@@ -67,15 +67,23 @@ describe('payment request form', () => {
 });
 
 describe('payment request list and log', () => {
-  it('opens on what each department has to do', () => {
-    expect(tabsFor('Managing Director')[0].match({ status: 'submitted' })).toBe(true);
-    const [assigned] = tabsFor('Account');
-    expect(assigned.match({ status: 'approved', assignedToMe: true })).toBe(true);
-    expect(assigned.match({ status: 'done', assignedToMe: true })).toBe(false);
-    expect(assigned.match({ status: 'approved', assignedToMe: false })).toBe(false);
-    expect(tabsFor('Safety').map(({ id }) => id)).toEqual(['department', 'mine', 'returned', 'progress', 'done']);
-    expect(tabsFor('AdminIT').map(({ id }) => id))
-      .toEqual(['waiting', 'assigned', 'mine', 'returned', 'progress', 'done']);
+  it('puts each request in one of three tabs, by who has to act next', () => {
+    const tabOf = (department, row) => {
+      const found = tabsFor(department).filter(({ match }) => match(row)).map(({ id }) => id);
+      expect(found).toHaveLength(1);
+      return found[0];
+    };
+    const mine = (status) => ({ status, mine: true, assignedToMe: false });
+    const other = (status) => ({ status, mine: false, assignedToMe: false });
+    const assigned = (status) => ({ status, mine: false, assignedToMe: true });
+    const all = ['draft', 'submitted', 'returned', 'approved', 'processing', 'done'];
+
+    expect(all.map((status) => tabOf('Safety', mine(status)))).toEqual(['todo', 'open', 'todo', 'open', 'open', 'done']);
+    expect(all.map((status) => tabOf('Safety', other(status)))).toEqual(['open', 'open', 'open', 'open', 'open', 'done']);
+    expect(all.map((status) => tabOf('Account', assigned(status)))).toEqual(['open', 'open', 'open', 'todo', 'todo', 'done']);
+    ['Managing Director', 'AdminIT'].forEach((department) => {
+      expect(all.map((status) => tabOf(department, other(status)))).toEqual(['open', 'todo', 'open', 'open', 'open', 'done']);
+    });
   });
 
   it('takes only a paid amount above 0', () => {

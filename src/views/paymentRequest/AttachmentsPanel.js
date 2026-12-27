@@ -53,10 +53,15 @@ const useStyles = makeStyles((theme) => ({
     minHeight: 420,
     padding: theme.spacing(2),
     borderRadius: 12,
-    backgroundColor: theme.palette.background.dark
+    backgroundColor: theme.palette.background.dark,
+    [theme.breakpoints.down('sm')]: { minHeight: 160, padding: theme.spacing(1) }
   },
   frame: {
-    width: '100%', height: 560, border: 0, backgroundColor: '#FFFFFF'
+    width: '100%',
+    height: 560,
+    border: 0,
+    backgroundColor: '#FFFFFF',
+    [theme.breakpoints.down('sm')]: { height: 380 }
   },
   image: { maxWidth: '100%', maxHeight: 560 }
 }));
