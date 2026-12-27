@@ -58,7 +58,10 @@ export const listAccountants = () => get('/api/payment-request/accountants');
 /** No id = a new draft. -> { id } */
 export const savePaymentRequest = (body, csrfToken) => post('/api/payment-request/save', body, csrfToken);
 
-/** action: submit | return | approve (accountantId) | start | complete -> the updated request */
+/**
+ * action: submit | return | approve (accountantId) | start | complete (paidAmount)
+ * -> the updated request
+ */
 export const actOnPaymentRequest = (body, csrfToken) => post('/api/payment-request/action', body, csrfToken);
 
 /** -> { id, name, mimeType, size } */

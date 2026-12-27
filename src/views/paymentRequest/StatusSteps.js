@@ -4,7 +4,9 @@ import {
   Box, Button, Card, Grid, MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import Label from 'src/components/Label';
-import { ACTIONS, changeText, dateTimeText } from './paymentRequestUtils';
+import {
+  ACTIONS, changeText, dateTimeText, money, paidAmountOf
+} from './paymentRequestUtils';
 
 const useStyles = makeStyles((theme) => ({
   card: {
@@ -49,7 +51,8 @@ export function stepsOf(status) {
 
 /** "สถานะคำขอ": requester, approver, accountant; the buttons sit in the card whose turn it is. */
 function StatusSteps({
-  request, note, onNote, accountants, accountantId, onAccountant, busy, onSave, onAction
+  request, note, onNote, accountants, accountantId, onAccountant, payMethod, total,
+  paidAmount, onPaidAmount, busy, onSave, onAction
 }) {
   const classes = useStyles();
   const { active, labels } = stepsOf(request.status);
@@ -62,6 +65,10 @@ function StatusSteps({
   const button = (action, label, props = {}) => (
     <Button key={action} disabled={busy} variant="outlined" onClick={() => onAction(action)} {...props}>{label}</Button>
   );
+  const paid = paidAmountOf(paidAmount);
+  let paidHint = 'กรอกก่อนจึงจะกดเสร็จสิ้นได้';
+  if (paid) paidHint = Number(paid) === total ? '' : `ไม่ตรงกับยอดในใบ ${money(total)} บาท`;
+  else if (paidAmount.trim()) paidHint = 'ต้องเป็นตัวเลขมากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง';
   const main = { variant: 'contained', color: 'primary' };
   const saveButton = (label) => (
     <Button key="save" disabled={busy} variant="outlined" onClick={onSave}>{label}</Button>
@@ -78,7 +85,7 @@ function StatusSteps({
     can.complete && [
       saveButton('บันทึกการแก้ไข'),
       can.start && button('start', 'กำลังดำเนินการ'),
-      button('complete', 'เสร็จสิ้น', main)
+      button('complete', 'เสร็จสิ้น', { ...main, disabled: busy || !paid })
     ]
   ];
   const waits = ['รอผู้เบิกแก้ไขและส่งคำขอ', 'รอ Managing Director พิจารณา', 'รอแผนกบัญชีดำเนินการ'];
@@ -137,6 +144,22 @@ function StatusSteps({
                       ))}
                     </TextField>
                   )}
+                  {can.complete && (
+                    <TextField
+                      fullWidth
+                      required
+                      variant="outlined"
+                      size="small"
+                      margin="dense"
+                      id="payment-request-paidAmount"
+                      label={payMethod === 'cash' ? 'จำนวนเงินที่จ่าย (บาท)' : 'จำนวนเงินที่โอน (บาท)'}
+                      inputProps={{ inputMode: 'decimal', maxLength: 20 }}
+                      value={paidAmount}
+                      onChange={(event) => onPaidAmount(event.target.value)}
+                      error={Boolean(paidAmount.trim()) && !paid}
+                      helperText={paidHint}
+                    />
+                  )}
                   <TextField
                     fullWidth
                     multiline
@@ -168,6 +191,10 @@ StatusSteps.propTypes = {
   accountants: PropTypes.array.isRequired,
   accountantId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
   onAccountant: PropTypes.func.isRequired,
+  payMethod: PropTypes.string.isRequired,
+  total: PropTypes.number.isRequired,
+  paidAmount: PropTypes.string.isRequired,
+  onPaidAmount: PropTypes.func.isRequired,
   busy: PropTypes.bool.isRequired,
   onSave: PropTypes.func.isRequired,
   onAction: PropTypes.func.isRequired

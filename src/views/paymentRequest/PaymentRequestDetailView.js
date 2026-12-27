@@ -23,7 +23,8 @@ import AttachmentsPanel from './AttachmentsPanel';
 import RequestForm from './RequestForm';
 import StatusSteps from './StatusSteps';
 import {
-  ACTIONS, LIST_PATH, STATUSES, bodyOf, formOf, formatProblem, missingPart, money, totalOf
+  ACTIONS, LIST_PATH, STATUSES, bodyOf, formOf, formatProblem, missingPart, money,
+  paidAmountOf, totalOf
 } from './paymentRequestUtils';
 
 const MODULE = departmentModuleItems.find(({ id }) => id === 'payment-request');
@@ -69,6 +70,7 @@ function PaymentRequestDetailView() {
   const [note, setNote] = useState('');
   const [accountants, setAccountants] = useState([]);
   const [accountantId, setAccountantId] = useState('');
+  const [paidAmount, setPaidAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -186,7 +188,11 @@ function PaymentRequestDetailView() {
     run(async () => {
       const id = editable && isDirty() ? await persist() : request.id;
       await actOnPaymentRequest({
-        id, action, note, ...(action === 'approve' ? { accountantId } : {})
+        id,
+        action,
+        note,
+        ...(action === 'approve' ? { accountantId } : {}),
+        ...(action === 'complete' ? { paidAmount: paidAmountOf(paidAmount) } : {})
       }, csrfToken);
       return id;
     }, `${ACTIONS[action]}: บันทึกสถานะแล้ว`);
@@ -280,6 +286,10 @@ function PaymentRequestDetailView() {
               accountants={accountants}
               accountantId={accountantId}
               onAccountant={setAccountantId}
+              payMethod={form.payMethod}
+              total={totalOf(form.items)}
+              paidAmount={paidAmount}
+              onPaidAmount={setPaidAmount}
               busy={busy}
               onSave={handleSave}
               onAction={handleAction}

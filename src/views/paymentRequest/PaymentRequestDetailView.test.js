@@ -194,6 +194,21 @@ describe('PaymentRequestDetailView', () => {
     expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'start', note: '' }, CSRF);
   });
 
+  it('completes only after the accountant enters the amount paid', async () => {
+    getPaymentRequest.mockResolvedValue(request({ status: 'processing' }, { edit: true, complete: true }));
+    await open(7);
+    expect(container.textContent).toContain('จำนวนเงินที่จ่าย (บาท)'); // cash
+    expect(button('เสร็จสิ้น').disabled).toBe(true);
+    type('#payment-request-paidAmount', '0');
+    expect(button('เสร็จสิ้น').disabled).toBe(true);
+    type('#payment-request-paidAmount', '44,000');
+    expect(container.textContent).toContain('ไม่ตรงกับยอดในใบ 45,000.00 บาท');
+    await press('เสร็จสิ้น');
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({
+      id: 7, action: 'complete', note: '', paidAmount: '44000'
+    }, CSRF);
+  });
+
   it('shows the log and no buttons to the rest of the department', async () => {
     getPaymentRequest.mockResolvedValue(request({
       status: 'processing',

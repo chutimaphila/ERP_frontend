@@ -1,7 +1,7 @@
 /* global describe, expect, it */
 import {
-  bodyOf, changeText, checkFiles, formOf, formatProblem, lineAmount, missingPart, newItem, tabsFor,
-  totalOf
+  bodyOf, changeText, checkFiles, formOf, formatProblem, lineAmount, missingPart, newItem,
+  paidAmountOf, tabsFor, totalOf
 } from './paymentRequestUtils';
 
 const complete = {
@@ -76,6 +76,12 @@ describe('payment request list and log', () => {
     expect(tabsFor('Safety').map(({ id }) => id)).toEqual(['department', 'mine', 'returned', 'progress', 'done']);
     expect(tabsFor('AdminIT').map(({ id }) => id))
       .toEqual(['waiting', 'assigned', 'mine', 'returned', 'progress', 'done']);
+  });
+
+  it('takes only a paid amount above 0', () => {
+    expect(paidAmountOf(' 1,250.50 ')).toBe('1250.50');
+    ['', '0', '0.00', '-5', '1.234', 'x'].forEach((value) => expect(paidAmountOf(value)).toBe(''));
+    expect(changeText({ field: 'paid_amount', before: null, after: '1250.50' })).toBe('จำนวนเงินที่โอน/จ่าย: 1,250.50 บาท');
   });
 
   it('describes the accountant\'s changes', () => {

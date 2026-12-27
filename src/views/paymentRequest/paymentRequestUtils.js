@@ -187,6 +187,12 @@ export function missingPart(form, fileCount) {
   return null;
 }
 
+/** The amount the accountant typed, as the backend takes it; '' = not a valid amount above 0 */
+export function paidAmountOf(value) {
+  const amount = plain(value);
+  return /^\d{1,9}(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 ? amount : '';
+}
+
 /** Splits picked files into the ones the backend takes and a message about the rest. */
 export function checkFiles(files) {
   const good = files.filter((file) => (
@@ -206,14 +212,15 @@ const FIELD_LABELS = {
   bank_name: 'ธนาคาร',
   account_name: 'ชื่อเจ้าของบัญชี',
   account_number: 'เลขบัญชี',
-  total: 'ยอดรวม'
+  total: 'ยอดรวม',
+  paid_amount: 'จำนวนเงินที่โอน/จ่าย'
 };
 
 function fieldValue(field, value) {
   if (value === null || value === '') return '-';
   if (field === 'expense_type') return EXPENSE_TYPES[value] || value;
   if (field === 'pay_method') return PAY_METHODS[value] || value;
-  if (field === 'total') return `${money(value)} บาท`;
+  if (field === 'total' || field === 'paid_amount') return `${money(value)} บาท`;
   return value;
 }
 
@@ -231,5 +238,6 @@ export function changeText({
     if (after === null) return `ลบรายการที่ ${line}: ${itemText(before)}`;
     return `รายการที่ ${line}: ${itemText(before)} → ${itemText(after)}`;
   }
+  if (field === 'paid_amount') return `${FIELD_LABELS[field]}: ${fieldValue(field, after)}`;
   return `${FIELD_LABELS[field] || field}: ${fieldValue(field, before)} → ${fieldValue(field, after)}`;
 }
