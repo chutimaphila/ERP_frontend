@@ -1,5 +1,6 @@
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 import { AUTH_CSRF_HEADER } from 'src/config';
+import { extraNoOf } from 'src/utils/extraVehicle';
 
 /**
  * "ลิงก์รถเสริม" (OPERATION CONTROL, 2026-12-22): OP makes a link + 6-digit code for an extra
@@ -11,7 +12,8 @@ const client = createSafetyApiClient({ withCredentials: true });
 const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const COMPANY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._&()-]{0,99}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const BUS_PATTERN = /^[A-Za-z0-9-]{1,20}$/;
+// OP may type a plate as the bus number ("ฮธ5759", 2026-12-25): any text the Backend takes
+const BUS_MAX_LENGTH = 20;
 const ROUND_STATUSES = ['upcoming', 'open', 'confirmed', 'missed', 'cut'];
 const LINK_STATES = ['active', 'locked', 'revoked', 'expired'];
 
@@ -52,6 +54,7 @@ export function normalizeExtraVehicle(row) {
   const rounds = Array.isArray(row.rounds) ? row.rounds : [];
   return {
     busNo,
+    extraNo: extraNoOf(row.extraNo),
     passengerCount: count(row.passengerCount),
     confirmed: count(row.confirmed),
     total: count(row.total),
@@ -133,7 +136,7 @@ const cleanOptional = (value, max) => {
 export async function createExtraLink({
   company, date, busNo, driverName, plate
 }, csrfToken) {
-  if (typeof busNo !== 'string' || !BUS_PATTERN.test(busNo)) {
+  if (typeof busNo !== 'string' || busNo === '' || busNo.length > BUS_MAX_LENGTH) {
     throw new Error('Invalid bus number.');
   }
   const data = await post('/api/trip/extra-link', {

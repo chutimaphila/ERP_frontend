@@ -277,6 +277,7 @@ function FactorySheet({ table, billing, onOpenBus }) {
             {table.buses.map((bus) => (
               <TableCell key={bus.busNo} className={classes.head}>
                 <Clickable onClick={() => onOpenBus(bus.busNo)}>{bus.busNo}</Clickable>
+                {bus.extraBusNo && <span className={classes.driverName}>{bus.extraBusNo}</span>}
                 {bus.drivers.length > 0 && (
                   <span className={classes.driverName}>
                     {bus.drivers[0].name || bus.drivers[0].employeeCode}
@@ -597,6 +598,8 @@ function TripSummaryView({ module }) {
     [summary, busNo, route, days]
   );
   const bus = factory && busNo ? factory.buses.find((item) => item.busNo === busNo) : null;
+  // "รถเสริม 2 (ฮธ5759)": an extra vehicle with what OP typed
+  const busText = bus && bus.extraBusNo ? `${busNo} (${bus.extraBusNo})` : busNo;
 
   const openBus = (next) => {
     setBusNo(next);
@@ -641,7 +644,7 @@ function TripSummaryView({ module }) {
       level = 'vehicle';
       table = vehicle;
     }
-    const facts = vehicle ? [`พนักงานขับรถ ${driversText}`, `ทะเบียน ${plateText(bus)}`, `เบอร์รถ ${busNo}`] : [];
+    const facts = vehicle ? [`พนักงานขับรถ ${driversText}`, `ทะเบียน ${plateText(bus)}`, `เบอร์รถ ${busText}`] : [];
     return summarySheet({
       level,
       table,
@@ -948,7 +951,7 @@ function TripSummaryView({ module }) {
                         <>
                           <Typography variant="body2">{`พนักงานขับรถ ${driversText}`}</Typography>
                           <Typography variant="body2">{`ทะเบียน ${plateText(bus)}`}</Typography>
-                          <Typography variant="body2">{`เบอร์รถ ${busNo}`}</Typography>
+                          <Typography variant="body2">{`เบอร์รถ ${busText}`}</Typography>
                         </>
                       )}
                     </div>

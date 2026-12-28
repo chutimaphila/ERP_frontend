@@ -1,6 +1,6 @@
 /* global describe, expect, it */
 import {
-  busLabel, cellNote, cellState, cellText, dayGrid, daySheet, shiftDate, thaiLongDate
+  busLabel, cellNote, cellState, cellText, dayGrid, daySheet, shiftDate, thaiLongDate, typedBusNo
 } from './dayGrid';
 
 const trip = (busNo, roundTime, direction, status, more = {}) => ({
@@ -112,16 +112,33 @@ describe('dayGrid', () => {
 });
 
 describe('extra vehicles (2026-12-22)', () => {
-  it('titles the column of an extra vehicle รถเสริม, with the driver from its link', () => {
+  const extra = (busNo, extraNo, more = {}) => trip(busNo, '08:00', 'in', 'confirmed', {
+    extraVehicle: true, extraNo, confirmedBy: null, driver: null, ...more
+  });
+
+  it('gives each extra vehicle its own column after the last bus, by number (2026-12-25)', () => {
     const grid = dayGrid([
-      trip('S01', '08:00', 'in', 'confirmed'),
-      trip('S12', '08:00', 'in', 'confirmed', {
-        extraVehicle: true, confirmedBy: { name: 'สมชาย', employeeCode: null }
-      })
+      extra('27', 10),
+      extra('ฮธ5759', 2, { confirmedBy: { name: 'สมชาย', employeeCode: null } }),
+      extra('S12', 1),
+      trip('S30', '08:00', 'in', 'confirmed'),
+      trip('S01', '08:00', 'in', 'confirmed')
     ]);
-    expect(grid.buses.map(busLabel)).toEqual(['S01', 'รถเสริม']);
-    expect(grid.buses[1].driver).toEqual({ name: 'สมชาย', employeeCode: null });
+    expect(grid.buses.map(busLabel)).toEqual(['S01', 'S30', 'รถเสริม 1', 'รถเสริม 2', 'รถเสริม 10']);
+    expect(grid.buses.map(typedBusNo)).toEqual([null, null, 'S12', 'ฮธ5759', '27']);
+    expect(grid.buses[3].driver).toEqual({ name: 'สมชาย', employeeCode: null });
     const sheet = daySheet(grid, { company: 'SOLSTICE', date: '2026-12-15', logoUrl: null });
-    expect(sheet.head[2]).toEqual({ text: 'รถเสริม', sub: 'สมชาย' });
+    expect(sheet.head.slice(3)).toEqual([
+      { text: 'รถเสริม 1', sub: 'S12' },
+      { text: 'รถเสริม 2', sub: 'ฮธ5759 · สมชาย' },
+      { text: 'รถเสริม 10', sub: '27' },
+      { text: 'ยืนยันแล้ว' }
+    ]);
+  });
+
+  it('keeps the plain name without a number (an older KPN DRIVER, a round out of the plan)', () => {
+    const grid = dayGrid([extra('S12', null), extra('X99', 1), extra('FC02', undefined)]);
+    expect(grid.buses.map(busLabel)).toEqual(['รถเสริม 1', 'รถเสริม', 'รถเสริม']);
+    expect(grid.buses.map(typedBusNo)).toEqual(['X99', 'FC02', 'S12']);
   });
 });
