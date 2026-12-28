@@ -47,6 +47,12 @@ export function normalizeLink(value) {
   };
 }
 
+/** That OP made the vehicle's payment slip (ใบส่งบัญชี, 2026-12-28), never the account; or null. */
+export function normalizeSlipMark(value) {
+  if (!value || typeof value !== 'object' || !Number.isInteger(value.tripCount) || value.tripCount < 1) return null;
+  return { tripCount: value.tripCount, by: text(value.by), at: text(value.at) };
+}
+
 /** One extra vehicle of GET /api/trip/extra-vehicles, or null when unusable. */
 export function normalizeExtraVehicle(row) {
   const busNo = row && typeof row === 'object' ? text(row.busNo) : null;
@@ -71,7 +77,8 @@ export function normalizeExtraVehicle(row) {
         status: round.status,
         confirmedAt: text(round.confirmedAt)
       })),
-    link: normalizeLink(row.link)
+    link: normalizeLink(row.link),
+    slip: normalizeSlipMark(row.slip)
   };
 }
 
@@ -158,6 +165,46 @@ export async function showExtraLink(id, csrfToken) {
 export async function revokeExtraLink(id, csrfToken) {
   const data = await post('/api/trip/extra-link/revoke', { id }, csrfToken);
   return { revoked: data.revoked === true };
+}
+
+/** The payment slip with its bank account. */
+function slipAnswer(data) {
+  const mark = normalizeSlipMark(data.slip);
+  const slip = mark && {
+    company: text(data.slip.company),
+    date: text(data.slip.date),
+    busNo: text(data.slip.busNo),
+    bank: text(data.slip.bank),
+    accountNumber: text(data.slip.accountNumber),
+    accountName: text(data.slip.accountName),
+    phone: text(data.slip.phone),
+    ...mark
+  };
+  if (!slip || !slip.bank || !slip.accountNumber || !slip.accountName) {
+    throw new Error('Extra link service returned an invalid slip.');
+  }
+  return slip;
+}
+
+/** The slip OP made for one extra vehicle's day. */
+export async function showExtraSlip({ company, date, busNo }, csrfToken) {
+  return slipAnswer(await post('/api/trip/extra-slip/show', { company, date, busNo }, csrfToken));
+}
+
+/** Make the slip, or change the one made before (one per vehicle per day). */
+export async function saveExtraSlip({
+  company, date, busNo, bank, accountNumber, accountName, phone
+}, csrfToken) {
+  const data = await post('/api/trip/extra-slip', {
+    company,
+    date,
+    busNo,
+    bank,
+    accountNumber: String(accountNumber).replace(/[\s-]+/g, ''),
+    accountName: accountName.trim(),
+    phone: cleanOptional(String(phone || '').replace(/[\s-]+/g, ''), 20)
+  }, csrfToken);
+  return slipAnswer(data);
 }
 
 /** The message OP copies into LINE / SMS for the driver. */
