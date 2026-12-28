@@ -31,34 +31,66 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const WAITING = { label: 'ยังไม่ถึงขั้นตอน' };
+const STEPS = ['ผู้เบิก', 'ผู้ตรวจทาน', 'ผู้อนุมัติ', 'บัญชี'];
+const WAITS = [
+  'รอผู้เบิกแก้ไขและส่งคำขอ', 'รอผู้ตรวจทานของแผนกบัญชี', 'รอ Managing Director พิจารณา', 'รอแผนกบัญชีดำเนินการ'
+];
+
 const STEP_OF_ACTION = {
-  submit: 0, resubmit: 0, return: 1, approve: 1, start: 2, complete: 2, edit: 2
+  submit: 0, resubmit: 0, review: 1, approve: 2, assign: 3, start: 3, complete: 3
+};
+const HOLDER_AFTER = {
+  submit: 1, resubmit: 1, review: 2, return: 0, approve: 3
 };
 
-/** The state of the three steps: what each card's label says, and which one is being waited for. */
-export function stepsOf(status) {
+/** Which card each log line belongs to: returns and edits go under whoever had the request then. */
+export function placeLog(log) {
+  let holder = 0;
+  return log.map((entry) => {
+    const step = entry.action in STEP_OF_ACTION ? STEP_OF_ACTION[entry.action] : holder;
+    if (entry.action in HOLDER_AFTER) holder = HOLDER_AFTER[entry.action];
+    return { ...entry, step };
+  });
+}
+
+/** The state of the four steps: what each card's label says, and which one is being waited for. */
+export function stepsOf({ status, reviewerName, log }) {
   const sent = { label: 'ส่งคำขอแล้ว', color: 'success' };
+  // requests approved before this step existed (2026-12-28) have no reviewer
+  const reviewed = reviewerName ? { label: 'ตรวจทานแล้ว', color: 'success' } : { label: 'ไม่ได้ตรวจทาน' };
   const approved = { label: 'อนุมัติแล้ว', color: 'success' };
+  if (status === 'returned') {
+    const fix = { label: 'รอแก้ไข', color: 'error' };
+    const sentBack = { label: 'ส่งกลับแล้ว', color: 'error' };
+    const last = placeLog(log).filter(({ action }) => action === 'return').pop();
+    return {
+      active: 0,
+      labels: last && last.step === 2
+        ? [fix, reviewed, sentBack, WAITING] : [fix, sentBack, WAITING, WAITING]
+    };
+  }
   return {
-    draft: { active: 0, labels: [{ label: 'ยังไม่ส่ง' }, WAITING, WAITING] },
-    submitted: { active: 1, labels: [sent, { label: 'รออนุมัติ', color: 'warning' }, WAITING] },
-    returned: { active: 0, labels: [{ label: 'รอแก้ไข', color: 'error' }, { label: 'ส่งกลับแล้ว', color: 'error' }, WAITING] },
-    approved: { active: 2, labels: [sent, approved, { label: 'รอดำเนินการ', color: 'warning' }] },
-    processing: { active: 2, labels: [sent, approved, { label: 'กำลังดำเนินการ', color: 'primary' }] },
-    done: { active: -1, labels: [sent, approved, { label: 'เสร็จสิ้น', color: 'success' }] }
+    draft: { active: 0, labels: [{ label: 'ยังไม่ส่ง' }, WAITING, WAITING, WAITING] },
+    submitted: { active: 1, labels: [sent, { label: 'รอตรวจทาน', color: 'warning' }, WAITING, WAITING] },
+    reviewed: { active: 2, labels: [sent, reviewed, { label: 'รออนุมัติ', color: 'warning' }, WAITING] },
+    approved: { active: 3, labels: [sent, reviewed, approved, { label: 'รอดำเนินการ', color: 'warning' }] },
+    processing: { active: 3, labels: [sent, reviewed, approved, { label: 'กำลังดำเนินการ', color: 'primary' }] },
+    done: { active: -1, labels: [sent, reviewed, approved, { label: 'เสร็จสิ้น', color: 'success' }] }
   }[status];
 }
 
-/** "สถานะคำขอ": requester, approver, accountant; the buttons sit in the card whose turn it is. */
+/** "สถานะคำขอ": the four steps; the buttons sit in the card whose turn it is. */
 function StatusSteps({
   request, note, onNote, accountants, accountantId, onAccountant, payMethod, total,
   paidAmount, onPaidAmount, busy, onSave, onAction
 }) {
   const classes = useStyles();
-  const { active, labels } = stepsOf(request.status);
+  const { active, labels } = stepsOf(request);
   const { can } = request;
+  const log = placeLog(request.log);
   const people = [
     `${request.ownerName} · ${request.department}`,
+    (labels[1].label === 'ตรวจทานแล้ว' && request.reviewerName) || 'แผนกบัญชี',
     request.approverName || 'Managing Director',
     request.accountantName || 'ผู้อนุมัติเป็นผู้เลือก'
   ];
@@ -79,24 +111,29 @@ function StatusSteps({
       saveButton('บันทึกร่าง'),
       button('submit', request.status === 'returned' ? 'ส่งคำขออีกครั้ง' : 'ส่งคำขอ', main)
     ],
+    can.review && [
+      saveButton('บันทึกการแก้ไข'),
+      button('return', 'ส่งกลับ', { className: classes.returnButton }),
+      button('review', 'ตรวจทานแล้ว ส่งอนุมัติ', main)
+    ],
     can.approve && [
       button('return', 'ส่งกลับ', { className: classes.returnButton }),
       button('approve', 'อนุมัติและส่งต่อ', main)
     ],
-    can.complete && [
-      saveButton('บันทึกการแก้ไข'),
+    (can.complete || can.assign) && [
+      can.assign && button('assign', 'เปลี่ยนผู้รับผิดชอบ', { disabled: busy || !accountantId }),
+      can.complete && saveButton('บันทึกการแก้ไข'),
       can.start && button('start', 'กำลังดำเนินการ'),
-      button('complete', 'เสร็จสิ้น', { ...main, disabled: busy || !paid || (differs && !note.trim()) })
+      can.complete && button('complete', 'เสร็จสิ้น', { ...main, disabled: busy || !paid || (differs && !note.trim()) })
     ]
   ];
-  const waits = ['รอผู้เบิกแก้ไขและส่งคำขอ', 'รอ Managing Director พิจารณา', 'รอแผนกบัญชีดำเนินการ'];
 
   return (
     <Box mt={3}>
       <Typography variant="h4" gutterBottom>สถานะคำขอ</Typography>
       <Grid container spacing={2}>
-        {['ผู้เบิก', 'ผู้อนุมัติ', 'บัญชี'].map((title, step) => (
-          <Grid item xs={12} md={4} key={title}>
+        {STEPS.map((title, step) => (
+          <Grid item xs={12} sm={6} lg={3} key={title}>
             <Card className={`${classes.card} ${step === active ? classes.active : ''}`}>
               <div className={classes.head}>
                 <div className={classes.person}>
@@ -105,8 +142,8 @@ function StatusSteps({
                 </div>
                 <Label color={labels[step].color}>{labels[step].label}</Label>
               </div>
-              {request.log.filter(({ action }) => STEP_OF_ACTION[action] === step).map((entry) => (
-                <div className={classes.entry} key={`${entry.createdAt}-${entry.action}-${request.log.indexOf(entry)}`}>
+              {log.filter((entry) => entry.step === step).map((entry) => (
+                <div className={classes.entry} key={`${entry.createdAt}-${entry.action}-${log.indexOf(entry)}`}>
                   <div className={classes.entryHead}>
                     <Typography variant="h6">{ACTIONS[entry.action]}</Typography>
                     <Typography variant="body2" color="textSecondary">{dateTimeText(entry.createdAt)}</Typography>
@@ -124,11 +161,11 @@ function StatusSteps({
                 </div>
               ))}
               {step === active && !buttons[step] && (
-                <Box mt={2}><Typography variant="body2" color="textSecondary">{waits[step]}</Typography></Box>
+                <Box mt={2}><Typography variant="body2" color="textSecondary">{WAITS[step]}</Typography></Box>
               )}
               {step === active && buttons[step] && (
                 <div className={classes.act}>
-                  {can.approve && (
+                  {(can.approve || can.assign) && (
                     <TextField
                       select
                       fullWidth
@@ -136,7 +173,8 @@ function StatusSteps({
                       size="small"
                       margin="dense"
                       id="payment-request-accountant"
-                      label="ผู้รับผิดชอบแผนกบัญชี (เลือกเมื่ออนุมัติ)"
+                      label={can.approve ? 'ผู้รับผิดชอบแผนกบัญชี (เลือกเมื่ออนุมัติ)' : 'ผู้รับผิดชอบคนใหม่'}
+                      helperText={accountants.length ? '' : 'ยังไม่มีใครมีสิทธิ์ผู้เตรียมจ่าย ให้สิทธิ์ที่เมนูจัดการสิทธิ์พนักงาน'}
                       value={accountantId}
                       onChange={(event) => onAccountant(event.target.value)}
                     >

@@ -9,7 +9,7 @@ import TuneOutlinedIcon from '@material-ui/icons/TuneOutlined';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { getPaymentDashboard, paymentRequestErrorMessage } from 'src/services/paymentRequestService';
-import { canUsePaymentDashboard } from 'src/utils/permissions';
+import { canSetPaymentBudgets, canUsePaymentDashboard } from 'src/utils/permissions';
 import { LIST_PATH, money } from 'src/views/paymentRequest/paymentRequestUtils';
 import BudgetDialog from './BudgetDialog';
 import BudgetMeter from './BudgetMeter';
@@ -133,9 +133,11 @@ function PaymentDashboard() {
           <Typography variant="body2" color="textSecondary">
             นับยอดที่บัญชีจ่ายจริงจากใบเบิกเงินที่เสร็จสิ้นแล้ว ตามวันที่กดเสร็จสิ้น
           </Typography>
-          <Button color="primary" variant="contained" startIcon={<TuneOutlinedIcon />} onClick={() => setEditing(true)}>
-            ตั้งงบประมาณ
-          </Button>
+          {canSetPaymentBudgets(user) && (
+            <Button color="primary" variant="contained" startIcon={<TuneOutlinedIcon />} onClick={() => setEditing(true)}>
+              ตั้งงบประมาณ
+            </Button>
+          )}
         </div>
       )}
       {profileReady && !allowed && (

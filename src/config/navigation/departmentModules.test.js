@@ -3,7 +3,7 @@ import departmentModuleSections, { departmentModuleItems } from './departmentMod
 import sharedModuleSections, { sharedModuleItems } from './sharedModules';
 
 describe('Department Modules navigation configuration', () => {
-  it('defines the six requested sections with sixteen module entries', () => {
+  it('defines the six requested sections with eighteen module entries', () => {
     expect(departmentModuleSections.map(({ title }) => title)).toEqual([
       'ACCOUNT',
       'HR & GA',
@@ -12,8 +12,8 @@ describe('Department Modules navigation configuration', () => {
       'SAFETY',
       'MANAGING DIRECTOR'
     ]);
-    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([1, 1, 5, 5, 1, 3]);
-    expect(departmentModuleItems).toHaveLength(16);
+    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([3, 1, 5, 5, 1, 3]);
+    expect(departmentModuleItems).toHaveLength(18);
     expect(departmentModuleItems.find(({ id }) => id === 'extra-links')).toMatchObject({
       title: 'ลิงก์รถเสริม',
       path: '/app/operation-control/extra-links',

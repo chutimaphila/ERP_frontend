@@ -6,10 +6,12 @@ const ModulePlaceholderPage = lazy(() => import('src/views/sharedModules/ModuleP
 // Modules that already have a real page; every other entry stays a placeholder.
 const modulePages = {
   'executive-dashboards': lazy(() => import('src/views/executiveDashboard')),
+  'spending-summary': lazy(() => import('src/views/executiveDashboard')),
   'payment-request': lazy(() => import('src/views/paymentRequest/PaymentRequestListView')),
+  payees: lazy(() => import('src/views/departmentModules/PayeeView')),
   'fuel-management': lazy(() => import('src/views/departmentModules/FuelView')),
   booking: lazy(() => import('src/views/departmentModules/BookingView')),
-  'op-access': lazy(() => import('src/views/departmentModules/OpAccessView')),
+  'op-access': lazy(() => import('src/views/departmentModules/StaffAccessView')),
   'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView')),
   'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView')),
   'extra-links': lazy(() => import('src/views/departmentModules/ExtraLinkView')),

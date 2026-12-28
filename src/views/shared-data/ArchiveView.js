@@ -25,7 +25,7 @@ const plate = (row) => [row.VH_REGIS_PLATE, row.VH_REGIS_PROVINCE].filter(Boolea
 const CONFIG = {
   employees: {
     title: 'พนักงานที่ลาออก',
-    eyebrow: 'MASTER DATA / RESIGNED EMPLOYEES',
+    eyebrow: 'HR & GA / RESIGNED EMPLOYEES',
     searchLabel: 'ค้นหาจากรหัส ชื่อ หรือตำแหน่ง',
     key: (row) => row.CODE,
     label: (row) => `${fullName(row)} (${row.EMPLOYEE_CODE || '-'})`,
@@ -34,7 +34,7 @@ const CONFIG = {
   },
   vehicles: {
     title: 'ยานพาหนะที่ลบแล้ว',
-    eyebrow: 'MASTER DATA / DELETED VEHICLES',
+    eyebrow: 'HR & GA / DELETED VEHICLES',
     searchLabel: 'ค้นหาจากเบอร์รถ ทะเบียน คนขับ หรือบริษัท',
     key: (row) => String(row.ID),
     label: (row) => `${row.VH_CODE || '-'} ทะเบียน ${plate(row)}`,

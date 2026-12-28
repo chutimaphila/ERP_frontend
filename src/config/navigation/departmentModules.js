@@ -1,3 +1,4 @@
+import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
 import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
 import AssignmentTurnedInOutlinedIcon from '@material-ui/icons/AssignmentTurnedInOutlined';
 import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
@@ -25,6 +26,18 @@ const departmentModuleSections = [
         title: 'ใบเบิกเงิน',
         path: '/app/account/payment-requests',
         icon: ReceiptOutlinedIcon
+      },
+      {
+        id: 'payees',
+        title: 'ข้อมูลผู้รับเงิน',
+        path: '/app/account/payees',
+        icon: AccountBalanceOutlinedIcon
+      },
+      {
+        id: 'spending-summary',
+        title: 'ยอดรวมรายจ่าย',
+        path: '/app/account/spending',
+        icon: AssessmentOutlinedIcon
       }
     ]
   },
@@ -142,7 +155,7 @@ const departmentModuleSections = [
       },
       {
         id: 'op-access',
-        title: 'จัดการสิทธิ์ผู้ใช้งาน OP',
+        title: 'จัดการสิทธิ์พนักงาน',
         path: '/app/managing-director/op-access',
         icon: LockOutlinedIcon
       }

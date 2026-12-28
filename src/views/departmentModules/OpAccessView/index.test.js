@@ -2,16 +2,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { fetchOpAccess, saveOpAccess } from 'src/services/opAccessService';
 import OpAccessView from './index';
 
-jest.mock('src/components/Page', () => {
-  const ReactForPage = jest.requireActual('react');
-  // eslint-disable-next-line react/prop-types
-  return ({ children }) => ReactForPage.createElement('div', null, children);
-});
 jest.mock('src/hooks/useNavigationProfile', () => jest.fn());
 jest.mock('src/auth/developmentAuth', () => ({
   productionErpAuthEnabled: true, localMsalAuthEnabled: false, developmentAuthEnabled: false
@@ -24,7 +18,6 @@ jest.mock('src/context/LocalAccountProfileContext', () => ({
 }));
 jest.mock('src/services/opAccessService', () => ({ fetchOpAccess: jest.fn(), saveOpAccess: jest.fn() }));
 
-const moduleInfo = { icon: LockOutlinedIcon, sectionTitle: 'MANAGING DIRECTOR' };
 const overview = {
   users: [
     {
@@ -45,7 +38,7 @@ const overview = {
 };
 let container;
 const render = async () => {
-  await act(async () => { ReactDOM.render(<OpAccessView module={moduleInfo} />, container); });
+  await act(async () => { ReactDOM.render(<OpAccessView />, container); });
 };
 const button = (label) => Array.from(container.querySelectorAll('button'))
   .find((el) => el.textContent.includes(label));

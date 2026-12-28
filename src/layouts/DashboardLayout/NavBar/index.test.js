@@ -25,7 +25,9 @@ jest.mock('@material-ui/core', () => {
     Divider: () => null,
     Drawer: passthrough,
     Hidden: passthrough,
-    IconButton: ({ children, onClick }) => mockReact.createElement('button', { onClick }, children),
+    IconButton: ({ children, onClick, 'aria-expanded': expanded }) => (
+      mockReact.createElement('button', { onClick, 'aria-expanded': expanded }, children)
+    ),
     List: passthrough,
     ListSubheader: passthrough,
     Typography: passthrough,
@@ -34,6 +36,12 @@ jest.mock('@material-ui/core', () => {
 });
 
 let pageMountCount = 0;
+
+// only งานของฉัน is open at first; the others open one by one
+const expandAll = (container) => {
+  const next = () => container.querySelector('button[aria-expanded="false"]');
+  while (next()) next().click();
+};
 
 function PreviewNavigationActions() {
   const { applyPreview, exitPreview } = useNavigationPreview();
@@ -86,8 +94,16 @@ describe('ERP navigation rendering', () => {
     container.remove();
   });
 
+  it('opens with only งานของฉัน expanded', () => {
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expect(Array.from(container.querySelectorAll('a[href^="/app/"]')).map((link) => link.getAttribute('href')))
+      .toEqual(['/app/notifications', '/app/notifications']); // phone and desktop drawer
+    expect(container.textContent).toContain('MASTER DATA');
+  });
+
   it('shows the role-mapped department and approved shared menu entries', () => {
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expandAll(container);
     const navigationPaths = Array.from(container.querySelectorAll('a'))
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
@@ -122,18 +138,19 @@ describe('ERP navigation rendering', () => {
     // vehicle-inspection, employee-information and fuel-management are gated by permissions
     // that AdminIT holds in the backend policy
     useNavigationProfile.mockReturnValue({
-      user: { role: 'AdminIT', permissions: ['vehicle_inspection.read', 'employee.read', 'fuel.read', 'payment_request.use', 'payment_dashboard.use'] },
+      user: { role: 'AdminIT', permissions: ['vehicle_inspection.read', 'employee.read', 'fuel.read', 'payment_request.use', 'payment_dashboard.use', 'payment_budget.write', 'payee.read'] },
       profileReady: true
     });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expandAll(container);
     const navigationPaths = Array.from(container.querySelectorAll('a'))
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
 
-    expect(new Set(navigationPaths)).toHaveProperty('size', 20);
-    expect(navigationPaths).toHaveLength(40);
+    expect(new Set(navigationPaths)).toHaveProperty('size', 19);
+    expect(navigationPaths).toHaveLength(38);
     [
-      'MASTER DATA', 'KPI MANAGEMENT', 'ACCOUNT', 'HR & GA',
+      'งานของฉัน', 'MASTER DATA', 'ACCOUNT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
     ].forEach((sectionTitle) => expect(container.textContent).toContain(sectionTitle));
     expect(navigationPaths).toContain('/app/kpi/evaluation');
@@ -225,7 +242,8 @@ describe('ERP navigation rendering', () => {
       Safety: 3,
       // a role preview carries no permissions, so permission-gated items
       // (vehicle inspection, employee information, fuel, dashboard) stay hidden
-      AdminIT: 12
+      // DOCUMENT SERVICES stays out of the sidebar
+      AdminIT: 10
     };
     useNavigationProfile.mockReturnValue({
       user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
@@ -243,6 +261,7 @@ describe('ERP navigation rendering', () => {
 
     Object.keys(expectedMenuCounts).forEach((role) => {
       container.querySelector(`[data-preview-role="${role}"]`).click();
+      expandAll(container);
       const paths = Array.from(container.querySelectorAll('a'))
         .map((link) => link.getAttribute('href'))
         .filter((path) => path.startsWith('/app/'));
@@ -268,6 +287,7 @@ describe('ERP navigation rendering', () => {
   it('collapses a section without hiding links in other sections', () => {
     useNavigationProfile.mockReturnValue({ user: { role: 'Operation' }, profileReady: true });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expandAll(container);
     const masterSectionToggle = Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent.includes('MASTER DATA'));
 
@@ -281,6 +301,7 @@ describe('ERP navigation rendering', () => {
   it('collapses a department section without hiding shared navigation links', () => {
     useNavigationProfile.mockReturnValue({ user: { role: 'Operation' }, profileReady: true });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    expandAll(container);
     const operationSectionToggle = Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent.includes('OPERATION CONTROL'));
 

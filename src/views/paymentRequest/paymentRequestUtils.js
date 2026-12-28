@@ -1,4 +1,4 @@
-import { formatThaiInspectionShortDate } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
+import { formatThaiInspectionShortDate, getBangkokDateString } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
 
 export const LIST_PATH = '/app/account/payment-requests';
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -25,7 +25,8 @@ export const BANKS = [
 // color: the Label component's colours; undefined = grey
 export const STATUSES = {
   draft: { label: 'ฉบับร่าง' },
-  submitted: { label: 'รออนุมัติ', color: 'warning' },
+  submitted: { label: 'รอตรวจทาน', color: 'warning' },
+  reviewed: { label: 'รออนุมัติ', color: 'warning' },
   returned: { label: 'ส่งกลับแก้ไข', color: 'error' },
   approved: { label: 'รอบัญชีดำเนินการ', color: 'warning' },
   processing: { label: 'กำลังดำเนินการ', color: 'primary' },
@@ -35,8 +36,10 @@ export const STATUSES = {
 export const ACTIONS = {
   submit: 'ส่งคำขอ',
   resubmit: 'แก้ไขและส่งอีกครั้ง',
+  review: 'ตรวจทานแล้ว ส่งอนุมัติ',
   return: 'ส่งกลับแก้ไข',
   approve: 'อนุมัติและส่งต่อ',
+  assign: 'เปลี่ยนผู้รับผิดชอบ',
   start: 'กำลังดำเนินการ',
   complete: 'เสร็จสิ้น',
   edit: 'แก้ไขรายการ'
@@ -46,12 +49,14 @@ export const ACTIONS = {
  * The list tabs, the same three for everyone. Each request is in exactly one of them:
  * waiting for this user, still open with someone else, or done.
  */
-export function tabsFor(department) {
+export function tabsFor({ department, duties = [] }) {
   // AdminIT plays every part, so one person can test the whole flow
   const approves = ['Managing Director', 'AdminIT'].includes(department);
+  const reviews = department === 'AdminIT' || duties.includes('review');
   const isTodo = ({ status, mine, assignedToMe }) => (
     (mine && ['draft', 'returned'].includes(status))
-    || (approves && status === 'submitted')
+    || (reviews && status === 'submitted')
+    || (approves && status === 'reviewed')
     || (Boolean(assignedToMe) && ['approved', 'processing'].includes(status))
   );
   return [
@@ -98,6 +103,7 @@ export function formOf(request) {
   const from = request || {};
   return {
     title: from.title || '',
+    dueDate: from.dueDate || '',
     expenseType: from.expenseType || '',
     expenseTypeOther: from.expenseTypeOther || '',
     payMethod: from.payMethod || 'transfer',
@@ -142,11 +148,15 @@ export function formatProblem(form) {
   return '';
 }
 
-/** What is still missing before it can be sent: { message, tab } or null */
-export function missingPart(form, fileCount) {
+/**
+ * What is still missing before it can be sent: { message, tab } or null.
+ * checkDueDate: only for the owner; nobody else can change the date, and it may pass meanwhile.
+ */
+export function missingPart(form, fileCount, checkDueDate = true) {
   const blank = (value) => !value.trim();
   const missing = [];
   if (blank(form.title)) missing.push('เรื่องที่ขอเบิก');
+  if (checkDueDate && !form.dueDate) missing.push('วันที่ต้องทำจ่าย');
   if (!form.expenseType) missing.push('ประเภทค่าใช้จ่าย');
   if (form.expenseType === 'other' && blank(form.expenseTypeOther)) missing.push('ระบุค่าใช้จ่ายอื่นๆ');
   if (form.payMethod === 'transfer') {
@@ -159,6 +169,9 @@ export function missingPart(form, fileCount) {
     missing.push('รายละเอียดและจำนวนเงินของทุกรายการ');
   }
   if (missing.length) return { tab: 'form', message: `กรอกให้ครบก่อน: ${missing.join(', ')}` };
+  if (checkDueDate && form.dueDate < getBangkokDateString()) {
+    return { tab: 'form', message: 'วันที่ต้องทำจ่ายต้องเป็นวันนี้หรือหลังจากนี้' };
+  }
   if (fileCount < 1) return { tab: 'files', message: 'แนบไฟล์อย่างน้อย 1 ไฟล์ก่อนส่งคำขอ' };
   return null;
 }
@@ -189,7 +202,8 @@ const FIELD_LABELS = {
   account_name: 'ชื่อเจ้าของบัญชี',
   account_number: 'เลขบัญชี',
   total: 'ยอดรวม',
-  paid_amount: 'จำนวนเงินที่โอน/จ่าย'
+  paid_amount: 'จำนวนเงินที่โอน/จ่าย',
+  accountant: 'ผู้รับผิดชอบ'
 };
 
 function fieldValue(field, value) {
@@ -204,7 +218,7 @@ const itemText = (item) => (
   `${item.description || '-'} (${typed(item.quantity)} × ${money(item.unitPrice)}${item.remark ? `, หมายเหตุ: ${item.remark}` : ''})`
 );
 
-/** One line of the accountant's edit log. */
+/** One changed field in the log. */
 export function changeText({
   field, line, before, after
 }) {

@@ -66,7 +66,7 @@ const useStyles = makeStyles((theme) => ({
   itemText: { flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' }
 }));
 
-/** "ใบเบิกเงิน": what the user may see, grouped into the tabs of their department. */
+/** "ใบเบิกเงิน": what the user may see, grouped by who has to act next. */
 function PaymentRequestListView({ module }) {
   const classes = useStyles();
   const history = useHistory();
@@ -93,7 +93,7 @@ function PaymentRequestListView({ module }) {
     load();
   }, [load]);
 
-  const tabs = data ? tabsFor(data.viewer.department) : [];
+  const tabs = data ? tabsFor(data.viewer) : [];
   // until the user picks a tab, open the first one that has something in it
   const tab = tabs.find(({ id }) => id === tabId)
     || tabs.find(({ match }) => data.requests.some(match)) || tabs[0];
@@ -181,6 +181,9 @@ function PaymentRequestListView({ module }) {
                   </Typography>
                 </span>
                 <span className={classes.small}>
+                  {`ต้องทำจ่าย ${dateText(row.dueDate)}`}
+                </span>
+                <span className={classes.small}>
                   {`ยื่นเบิก ${dateText(row.submittedAt)} · รับเงิน ${dateText(row.completedAt)}`}
                 </span>
                 {row.accountantName && (
@@ -197,6 +200,7 @@ function PaymentRequestListView({ module }) {
                       <TableCell>เรื่อง</TableCell>
                       <TableCell>ผู้เบิก</TableCell>
                       <TableCell className={classes.nowrap}>วันที่ยื่นเบิก</TableCell>
+                      <TableCell className={classes.nowrap}>วันที่ต้องทำจ่าย</TableCell>
                       <TableCell className={classes.nowrap}>วันที่รับเงิน</TableCell>
                       <TableCell align="right">จำนวนเงิน (บาท)</TableCell>
                       <TableCell>สถานะ</TableCell>
@@ -228,6 +232,9 @@ function PaymentRequestListView({ module }) {
                         </TableCell>
                         <TableCell className={classes.nowrap}>
                           {dateText(row.submittedAt)}
+                        </TableCell>
+                        <TableCell className={classes.nowrap}>
+                          {dateText(row.dueDate)}
                         </TableCell>
                         <TableCell className={classes.nowrap}>
                           {dateText(row.completedAt)}

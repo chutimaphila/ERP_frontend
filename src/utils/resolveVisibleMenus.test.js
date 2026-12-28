@@ -59,10 +59,13 @@ describe('resolveVisibleMenus', () => {
       const permissions = [
         'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
         'vehicle_inspection.write', 'employee.read', 'archive.read',
-        'payment_request.use', 'payment_dashboard.use'
+        'payment_request.use', 'payment_dashboard.use', 'payment_budget.write', 'payee.read'
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
-      expect(visible).toEqual(allSections);
+      // the spending page of ACCOUNT is the dashboard for people without the budget right
+      expect(visible).toEqual(allSections.map((section) => ({
+        ...section, items: section.items.filter(({ id }) => id !== 'spending-summary')
+      })));
     });
   });
 
@@ -84,13 +87,22 @@ describe('resolveVisibleMenus', () => {
     });
   });
 
-  it('shows the executive dashboards only with payment_dashboard.use', () => {
+  it('shows the spending dashboard once: with budgets to the director, without to Account', () => {
     const ids = (role, permissions) => resolveVisibleMenus(allSections, { role, permissions })
       .flatMap((section) => section.items.map((item) => item.id));
-    ['Managing Director', 'AdminIT'].forEach((role) => {
-      expect(ids(role, ['payment_dashboard.use'])).toContain('executive-dashboards');
-      expect(ids(role, ['payment_request.use'])).not.toContain('executive-dashboards');
-    });
+    const dashboards = (role, permissions) => ids(role, permissions)
+      .filter((id) => ['executive-dashboards', 'spending-summary'].includes(id));
+    expect(dashboards('Managing Director', ['payment_dashboard.use', 'payment_budget.write']))
+      .toEqual(['executive-dashboards']);
+    expect(dashboards('Account', ['payment_dashboard.use'])).toEqual(['spending-summary']);
+    expect(dashboards('Account', ['payment_request.use'])).toEqual([]);
+  });
+
+  it('shows ข้อมูลผู้รับเงิน only with payee.read', () => {
+    const ids = (permissions) => resolveVisibleMenus(allSections, { role: 'Account', permissions })
+      .flatMap((section) => section.items.map((item) => item.id));
+    expect(ids(['payee.read'])).toContain('payees');
+    expect(ids(['vehicle.read'])).not.toContain('payees');
   });
 
   it('shows Employee Information only with employee.read', () => {

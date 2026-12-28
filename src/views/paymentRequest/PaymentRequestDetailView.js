@@ -58,7 +58,7 @@ const NEW_REQUEST = {
 
 let lastPendingKey = 0;
 
-/** One request: form, attachments and the three steps; ":requestId" is "new" until saved. */
+/** One request: form, attachments and the four steps; ":requestId" is "new" until saved. */
 function PaymentRequestDetailView() {
   const classes = useStyles();
   const history = useHistory();
@@ -105,7 +105,7 @@ function PaymentRequestDetailView() {
       } else {
         next = await getPaymentRequest(requestId);
       }
-      const people = next.can.approve ? await listAccountants() : [];
+      const people = next.can.approve || next.can.assign ? await listAccountants() : [];
       if (!isMountedRef.current) return;
       setAccountants(people);
       show(next);
@@ -156,6 +156,7 @@ function PaymentRequestDetailView() {
       if (!isMountedRef.current) return;
       show(next);
       setNote('');
+      setAccountantId('');
       setNotice(message);
       if (requestId === 'new') history.replace(`${LIST_PATH}/${id}`);
     } catch (err) {
@@ -170,7 +171,7 @@ function PaymentRequestDetailView() {
     const problem = formatProblem(form);
     const missing = problem
       ? { tab: 'form', message: problem }
-      : mustBeComplete && missingPart(form, entries.length);
+      : mustBeComplete && missingPart(form, entries.length, request.can.submit);
     if (!missing) return false;
     setTab(missing.tab);
     setNotice('');
@@ -179,15 +180,16 @@ function PaymentRequestDetailView() {
   };
 
   const handleSave = () => {
-    // the owner may leave a draft half done; the accountant's edits count at once
+    // the owner may leave a draft half done; the edits of Account count at once
     if (isBlocked(!request.can.submit)) return;
     run(persist, 'บันทึกแล้ว');
   };
 
   const handleAction = (action) => {
-    if (action === 'approve' && !accountantId) {
+    const chooses = ['approve', 'assign'].includes(action);
+    if (chooses && !accountantId) {
       setNotice('');
-      setError('เลือกผู้รับผิดชอบแผนกบัญชีก่อนอนุมัติ');
+      setError(action === 'approve' ? 'เลือกผู้รับผิดชอบแผนกบัญชีก่อนอนุมัติ' : 'เลือกผู้รับผิดชอบคนใหม่ก่อน');
       return;
     }
     if (editable && isBlocked(true)) return;
@@ -197,7 +199,7 @@ function PaymentRequestDetailView() {
         id,
         action,
         note,
-        ...(action === 'approve' ? { accountantId } : {}),
+        ...(chooses ? { accountantId } : {}),
         ...(action === 'complete' ? { paidAmount: paidAmountOf(paidAmount) } : {})
       }, csrfToken);
       return id;
@@ -275,6 +277,7 @@ function PaymentRequestDetailView() {
                     department: request.department
                   }}
                   editable={editable && !busy}
+                  dueDateEditable={Boolean(request.can.submit) && !busy}
                   onChange={setForm}
                 />
               ) : (
