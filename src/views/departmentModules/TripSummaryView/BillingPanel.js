@@ -112,7 +112,7 @@ export default function BillingPanel({
           <Table size="small" className={classes.table}>
             <TableHead>
               <TableRow>
-                {['คนขับ', 'รถ', 'เที่ยวที่ได้รับ', 'นับแล้ว', 'ยังไม่ยืนยันเที่ยว', 'คนขับกดยืนยันรอบบิล', ''].map((head) => (
+                {['คนขับ', 'รถ', 'เที่ยวที่ได้รับ', 'สแกนยืนยันเที่ยววิ่งแล้ว', 'ยังไม่ยืนยันเที่ยว', 'คนขับกดยืนยันรอบบิล', ''].map((head) => (
                   <TableCell key={head}>{head}</TableCell>
                 ))}
               </TableRow>
@@ -172,7 +172,7 @@ export default function BillingPanel({
       )}
       {billing.extra.received > 0 && (
         <Typography variant="body2" color="textSecondary" style={{ marginTop: 8 }}>
-          {`ไม่รวมรถเสริม ${billing.extra.received} เที่ยว (นับแล้ว ${billing.extra.counted})`}
+          {`ไม่รวมรถเสริม ${billing.extra.received} เที่ยว (สแกนยืนยันเที่ยววิ่งแล้ว ${billing.extra.counted})`}
         </Typography>
       )}
     </Card>
