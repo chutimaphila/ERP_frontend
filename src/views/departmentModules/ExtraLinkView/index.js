@@ -48,6 +48,7 @@ import {
   bangkokToday, thaiDate, thaiDateTime
 } from '../TripManagementView/tripRows';
 import { shiftDate } from '../TripManagementView/dayGrid';
+import SlipDialog from './SlipDialog';
 import {
   LINK_STATE_COLORS, errorText, linkStateText, roundsText, routesText
 } from './extraRows';
@@ -98,6 +99,7 @@ const useStyles = makeStyles((theme) => ({
     whiteSpace: 'nowrap',
     '& > *': { margin: theme.spacing(0.25) }
   },
+  slipMake: { background: '#15803D', color: '#FFFFFF', '&:hover': { background: '#166534' } },
   make: { background: '#7C3AED', color: '#FFFFFF', '&:hover': { background: '#6D28D9' } },
   center: { textAlign: 'center' },
   empty: { padding: theme.spacing(4), textAlign: 'center' },
@@ -163,6 +165,7 @@ function ExtraLinkView({ module }) {
   const [notice, setNotice] = useState('');
   // { mode: 'create' | 'result' | 'revoke', vehicle, answer? }
   const [dialog, setDialog] = useState(null);
+  const [slipFor, setSlipFor] = useState(null); // the vehicle whose payment slip is open
   const [driverName, setDriverName] = useState('');
   const [plate, setPlate] = useState('');
   const [busy, setBusy] = useState(false);
@@ -285,6 +288,39 @@ function ExtraLinkView({ module }) {
           {linkStateText(link)}
         </span>
         <span className={classes.sub}>{`สร้างโดย ${link.createdBy || '-'}`}</span>
+      </>
+    );
+  };
+
+  // ใบส่งบัญชี (2026-12-28): where to pay the outside driver, printed for accounting
+  const slipCell = (vehicle) => {
+    const { slip } = vehicle;
+    if (!slip && vehicle.confirmed === 0) {
+      return <span className={classes.muted}>ยังไม่มีเที่ยวที่ยืนยัน</span>;
+    }
+    if (!slip) {
+      return canMake ? (
+        <Button variant="contained" size="small" className={classes.slipMake} onClick={() => setSlipFor(vehicle)}>
+          {`ทำใบ ${vehicle.confirmed} เที่ยว`}
+        </Button>
+      ) : <span className={classes.muted}>ยังไม่ทำใบ</span>;
+    }
+    return (
+      <>
+        <span className={classes.state} style={{ background: '#DCFCE7', color: '#166534' }}>
+          {`✓ ทำใบแล้ว ${slip.tripCount} เที่ยว`}
+        </span>
+        {canMake && (
+          <Button variant="outlined" size="small" color="primary" style={{ marginLeft: 6 }} onClick={() => setSlipFor(vehicle)}>
+            เปิดใบ
+          </Button>
+        )}
+        <span className={classes.sub}>{`${thaiDateTime(slip.at)} · ${slip.by || '-'}`}</span>
+        {slip.tripCount !== vehicle.confirmed && (
+          <span className={classes.sub} style={{ color: '#B45309', fontWeight: 700 }}>
+            {`⚠ ตอนนี้ยืนยันแล้ว ${vehicle.confirmed} เที่ยว`}
+          </span>
+        )}
       </>
     );
   };
@@ -454,6 +490,7 @@ function ExtraLinkView({ module }) {
                         <TableCell className={classes.center}>ลิงก์</TableCell>
                         <TableCell className={classes.center}>ยืนยันแล้ว</TableCell>
                         <TableCell />
+                        <TableCell>ใบส่งบัญชี</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -477,6 +514,7 @@ function ExtraLinkView({ module }) {
                             <strong>{`${vehicle.confirmed} / ${vehicle.total}`}</strong>
                           </TableCell>
                           <TableCell className={classes.actions}>{actionCell(vehicle)}</TableCell>
+                          <TableCell>{slipCell(vehicle)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -491,6 +529,17 @@ function ExtraLinkView({ module }) {
               )}
             </Card>
           </>
+        )}
+
+        {slipFor && loaded && (
+          <SlipDialog
+            vehicle={vehicles.find((vehicle) => vehicle.busNo === slipFor.busNo) || slipFor}
+            company={loaded.company}
+            date={loaded.date}
+            csrfToken={csrfToken}
+            onClose={() => setSlipFor(null)}
+            onSaved={load}
+          />
         )}
 
         <Dialog open={Boolean(dialog)} onClose={closeDialog} fullWidth maxWidth="sm">

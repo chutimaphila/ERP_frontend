@@ -6,8 +6,9 @@ import LinkOutlinedIcon from '@material-ui/icons/LinkOutlined';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { fetchTripCompanies } from 'src/services/tripService';
 import {
-  createExtraLink, fetchExtraVehicles, revokeExtraLink, showExtraLink
+  createExtraLink, fetchExtraVehicles, revokeExtraLink, saveExtraSlip, showExtraLink, showExtraSlip
 } from 'src/services/extraLinkService';
+import { printHtml } from 'src/utils/tripSheetExport';
 import ExtraLinkView from './index';
 
 jest.mock('src/components/Page', () => {
@@ -34,8 +35,11 @@ jest.mock('src/services/extraLinkService', () => ({
   fetchExtraVehicles: jest.fn(),
   createExtraLink: jest.fn(),
   showExtraLink: jest.fn(),
-  revokeExtraLink: jest.fn()
+  revokeExtraLink: jest.fn(),
+  saveExtraSlip: jest.fn(),
+  showExtraSlip: jest.fn()
 }));
+jest.mock('src/utils/tripSheetExport', () => ({ printHtml: jest.fn() }));
 
 const moduleInfo = { icon: LinkOutlinedIcon, sectionTitle: 'OPERATION CONTROL', title: 'ลิงก์รถเสริม' };
 const CSRF = 'b'.repeat(64);
@@ -167,5 +171,81 @@ describe('ExtraLinkView', () => {
     await click(button('ยกเลิกลิงก์', document.querySelector('.MuiDialog-root')));
     expect(revokeExtraLink).toHaveBeenCalledWith(7, CSRF);
     expect(container.textContent).toContain('ยกเลิกลิงก์ของรถเสริม 2 (AFT14) แล้ว');
+  });
+
+  const slip = {
+    company: 'AFT',
+    date: '2026-12-22',
+    busNo: 'AFT14',
+    tripCount: 1,
+    bank: 'กสิกรไทย',
+    accountNumber: '1234567890',
+    accountName: 'สมหญิง <คนนอก>',
+    phone: '0812345678',
+    by: 'OP A',
+    at: '2026-12-22T11:30:00Z'
+  };
+  const listWith = (mark, confirmed = 1) => fetchExtraVehicles.mockResolvedValue({
+    company: 'AFT',
+    date: '2026-12-22',
+    today: '2026-12-22',
+    vehicles: [{
+      busNo: 'AFT14', extraNo: 2, passengerCount: 9, confirmed, total: 2, rounds, link, slip: mark
+    }]
+  });
+
+  it('makes a payment slip once the account is complete, then prints it', async () => {
+    saveExtraSlip.mockResolvedValue(slip);
+    await render(['trip.read', 'trip.confirm']);
+    expect(rowOf('AFT12').textContent).toContain('ยังไม่มีเที่ยวที่ยืนยัน');
+    await click(button('ทำใบ 1 เที่ยว', rowOf('AFT14')));
+    const dialog = document.querySelector('.MuiDialog-root');
+    expect(dialog.textContent).toContain('✓ เข้า 07:10 · ห้วยกุ่ม');
+    expect(dialog.textContent).not.toContain('ออก 17:00');
+    expect(dialog.querySelector('input[aria-label="ชื่อบัญชี"]').value).toBe('สมหญิง คนนอก');
+    await click(button('ทำใบสรุป', dialog));
+    expect(saveExtraSlip).not.toHaveBeenCalled();
+    expect(dialog.textContent).toContain('เลือกธนาคาร');
+    expect(dialog.textContent).toContain('ใส่ตัวเลข 10–15 หลัก');
+
+    await act(async () => { Simulate.mouseDown(dialog.querySelector('#slip-bank'), { button: 0 }); });
+    await click(Array.from(document.querySelectorAll('[role="option"]')).find((item) => item.textContent === 'กสิกรไทย'));
+    await act(async () => { Simulate.change(dialog.querySelector('input[aria-label="เลขที่บัญชี"]'), { target: { value: '123-4-56789-0' } }); });
+    await click(button('ทำใบสรุป', dialog));
+    expect(saveExtraSlip).toHaveBeenCalledWith({
+      company: 'AFT', date: '2026-12-22', busNo: 'AFT14', bank: 'กสิกรไทย', accountNumber: '123-4-56789-0', accountName: 'สมหญิง คนนอก', phone: ''
+    }, CSRF);
+    expect(fetchExtraVehicles).toHaveBeenCalledTimes(2);
+    expect(dialog.textContent).toContain('ใบสรุปเที่ยวรถเสริม');
+    expect(dialog.textContent).toContain('123-4-56789-0');
+    await click(button('พิมพ์ / บันทึก PDF', dialog));
+    const html = printHtml.mock.calls[0][0];
+    expect(html).toContain('123-4-56789-0');
+    expect(html).toContain('โทร 081-234-5678');
+    expect(html).toContain('สมหญิง &lt;คนนอก&gt;');
+    expect(html).not.toContain('ออก 17:00');
+  });
+
+  it('opens a slip made before, and asks to remake it when the trips changed', async () => {
+    listWith({ tripCount: 2, by: 'OP A', at: slip.at });
+    showExtraSlip.mockResolvedValue({ ...slip, tripCount: 2 });
+    await render(['trip.read', 'trip.confirm']);
+    expect(rowOf('AFT14').textContent).toContain('✓ ทำใบแล้ว 2 เที่ยว');
+    expect(rowOf('AFT14').textContent).toContain('⚠ ตอนนี้ยืนยันแล้ว 1 เที่ยว');
+    await click(button('เปิดใบ', rowOf('AFT14')));
+    expect(showExtraSlip).toHaveBeenCalledWith({ company: 'AFT', date: '2026-12-22', busNo: 'AFT14' }, CSRF);
+    const dialog = document.querySelector('.MuiDialog-root');
+    expect(dialog.textContent).toContain('เปลี่ยนจาก 2 เป็น 1 เที่ยว');
+    expect(button('พิมพ์ / บันทึก PDF', dialog).disabled).toBe(true);
+    await click(button('แก้ไข', dialog));
+    expect(dialog.querySelector('input[aria-label="เลขที่บัญชี"]').value).toBe('1234567890');
+  });
+
+  it('shows only that a slip was made without trip.confirm', async () => {
+    listWith({ tripCount: 1, by: 'OP A', at: slip.at });
+    await render(['trip.read']);
+    expect(rowOf('AFT14').textContent).toContain('✓ ทำใบแล้ว 1 เที่ยว');
+    expect(button('เปิดใบ', container)).toBeUndefined();
+    expect(showExtraSlip).not.toHaveBeenCalled();
   });
 });
