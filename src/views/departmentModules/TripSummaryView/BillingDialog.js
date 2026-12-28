@@ -133,7 +133,7 @@ export default function BillingDialog({
             <span className={classes.number}>{driver.received}</span>
           </div>
           <div>
-            <Typography variant="body2" color="textSecondary">นับแล้ว</Typography>
+            <Typography variant="body2" color="textSecondary">สแกนยืนยันเที่ยววิ่งแล้ว</Typography>
             <span className={classes.number} style={{ color: '#15803d' }}>{driver.counted}</span>
           </div>
           <div>

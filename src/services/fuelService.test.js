@@ -52,7 +52,7 @@ describe('fuelService', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: 7, driverName: 'มานพ', liters: 40.5 });
     expect(rows[0].edits).toEqual([{
-      at: '2026-12-24 15:40', driverName: 'มานพ', employeeCode: 'KPN030', changes: [{ field: 'liters', from: 40, to: 40.5 }]
+      at: '2026-12-24 15:40', driverName: 'มานพ', employeeCode: 'KPN030', office: false, changes: [{ field: 'liters', from: 40, to: 40.5 }]
     }]);
   });
 
@@ -63,13 +63,17 @@ describe('fuelService', () => {
 
   it('saves a corrected bill and a card with exactly the fields the API takes', async () => {
     mockClient.post.mockResolvedValue(ok({}));
-    await saveFuelBill({ id: 7, billNo: ' R1 ', cardId: 2 }, CSRF);
+    await saveFuelBill({
+      id: 7, billNo: ' R1 ', cardId: 2, station: 'ปตท.', odometer: 181724, plate: 'x'
+    }, CSRF);
     await saveFuelCard({
       name: 'VIP05 ', number: '1234567890', issuedOn: '2026-01-01', expiresOn: '2027-01-01', amount: 5000, note: ' ', usedThisMonth: 9
     }, CSRF);
     const calls = mockClient.post.mock.calls.map(([path, body]) => [path, body]);
     expect(calls).toEqual([
-      ['/api/fuel/bill', { id: 7, billNo: 'R1', cardId: 2 }],
+      ['/api/fuel/bill', {
+        id: 7, billNo: 'R1', cardId: 2, station: 'ปตท.', odometer: 181724
+      }],
       ['/api/fuel/card', {
         id: null, name: 'VIP05', number: '1234567890', issuedOn: '2026-01-01', expiresOn: '2027-01-01', amount: 5000, note: null
       }]
@@ -84,6 +88,7 @@ describe('fuelService', () => {
 
   it('explains the errors in Thai', () => {
     expect(fuelErrorMessage({ response: { data: { data: { code: 'FUEL_CARD_NAME_TAKEN' } } } })).toContain('มีบัตรชื่อนี้แล้ว');
+    expect(fuelErrorMessage({ response: { data: { data: { code: 'FUEL_ODOMETER_TOO_LOW', limit: 125430 } } } })).toBe('เลขไมล์ต้องไม่ต่ำกว่าครั้งก่อน (125,430 กม.)');
     expect(fuelErrorMessage(new Error('x'))).toContain('ติดต่อระบบน้ำมันไม่ได้');
   });
 });

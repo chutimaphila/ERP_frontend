@@ -174,7 +174,7 @@ export function billingSheet(billing, company, logoUrl) {
     dateText: `รอบบิล ${cycleLabel(billing.cycle)}`,
     facts: summary.asked ? [`คนขับยืนยันแล้ว ${summary.confirmed} / ${summary.people} คน`] : [],
     legend: [],
-    head: ['คนขับ', 'รหัส', 'รถ', 'เที่ยวที่ได้รับ', 'นับแล้ว', 'ยังไม่ยืนยันเที่ยว', 'คนขับกดยืนยันรอบบิล'].map((text) => ({ text })),
+    head: ['คนขับ', 'รหัส', 'รถ', 'เที่ยวที่ได้รับ', 'สแกนยืนยันเที่ยววิ่งแล้ว', 'ยังไม่ยืนยันเที่ยว', 'คนขับกดยืนยันรอบบิล'].map((text) => ({ text })),
     rows: billing.drivers.map((driver) => {
       const state = stateText(driver, billing.cycle);
       return [
