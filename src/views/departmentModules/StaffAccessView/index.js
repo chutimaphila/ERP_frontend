@@ -7,10 +7,12 @@ import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import OpAccessView from '../OpAccessView';
 import AccountAccessPanel from './AccountAccessPanel';
+import ApproverPanel from './ApproverPanel';
 
 const TABS = [
   { id: 'op', label: 'จัดการ OP', Panel: OpAccessView },
-  { id: 'account', label: 'จัดการ Account', Panel: AccountAccessPanel }
+  { id: 'account', label: 'จัดการ Account', Panel: AccountAccessPanel },
+  { id: 'approvers', label: 'ผู้ดูแลแผนก', Panel: ApproverPanel }
 ];
 
 const useStyles = makeStyles((theme) => ({
@@ -50,7 +52,7 @@ function StaffAccessView({ module }) {
             ))}
           </Tabs>
         </Box>
-        {/* both stay mounted: switching tabs must not drop unsaved choices */}
+        {/* all stay mounted: switching tabs must not drop unsaved choices */}
         {TABS.map(({ id, Panel }) => (
           <div key={id} role="tabpanel" hidden={id !== tab} id={`access-panel-${id}`} aria-labelledby={`access-tab-${id}`}>
             <Panel />

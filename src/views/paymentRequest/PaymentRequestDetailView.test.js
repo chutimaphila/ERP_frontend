@@ -44,11 +44,11 @@ const CSRF = 'b'.repeat(64);
 const NOTHING = {
   edit: false,
   submit: false,
+  headApprove: false,
   review: false,
   return: false,
   approve: false,
   assign: false,
-  start: false,
   complete: false
 };
 const request = (extra, can) => ({
@@ -188,8 +188,25 @@ describe('PaymentRequestDetailView', () => {
     await press('อนุมัติและส่งต่อ');
     expect(container.textContent).toContain('เลือกผู้รับผิดชอบแผนกบัญชีก่อนอนุมัติ');
     expect(actOnPaymentRequest).not.toHaveBeenCalled();
-    await press('ส่งกลับ');
-    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'return', note: '' }, CSRF);
+    await press('ไม่อนุมัติ ส่งกลับผู้เบิก');
+    expect(container.textContent).toContain('ใส่เหตุผลในช่องหมายเหตุก่อนส่งกลับ');
+    expect(actOnPaymentRequest).not.toHaveBeenCalled();
+    type('#payment-request-note', 'เกินงบ');
+    await press('ไม่อนุมัติ ส่งกลับผู้เบิก');
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'return', note: 'เกินงบ' }, CSRF);
+  });
+
+  it('lets the head approve what they are named for, without editing it', async () => {
+    getPaymentRequest.mockResolvedValue(request(
+      { status: 'waiting_head', waitingFor: ['หัวหน้า ทดสอบ'] }, { headApprove: true, return: true }
+    ));
+    await open(7);
+    expect(container.textContent).toContain('รอหัวหน้าแผนกอนุมัติ');
+    expect(container.textContent).toContain('หัวหน้า ทดสอบ');
+    expect(container.querySelector('#payment-request-title')).toBeNull();
+    await press('อนุมัติ');
+    expect(savePaymentRequest).not.toHaveBeenCalled();
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'head_approve', note: '' }, CSRF);
   });
 
   it('lets the reviewer correct the request, but not its pay-by date, and pass it on', async () => {
@@ -200,7 +217,7 @@ describe('PaymentRequestDetailView', () => {
     await open(7);
     expect(container.querySelector('#payment-request-dueDate')).toBeNull();
     type('#payment-request-title', 'ค่าบูธ (ตรวจแล้ว)');
-    await press('ตรวจทานแล้ว ส่งอนุมัติ');
+    await press('ตรวจสอบแล้ว ส่งอนุมัติ');
     expect(savePaymentRequest).toHaveBeenCalledWith(
       expect.objectContaining({ id: 7, title: 'ค่าบูธ (ตรวจแล้ว)' }), CSRF
     );
@@ -212,7 +229,7 @@ describe('PaymentRequestDetailView', () => {
     getPaymentRequest.mockResolvedValue(request({ status: 'approved', accountantName: 'บัญชี ทดสอบ' }, { assign: true }));
     await open(7);
     expect(button('เปลี่ยนผู้รับผิดชอบ').disabled).toBe(true);
-    expect(button('เสร็จสิ้น')).toBeUndefined();
+    expect(button('ทำรายการสำเร็จ')).toBeUndefined();
     act(() => { Simulate.mouseDown(document.querySelector('#payment-request-accountant'), { button: 0 }); });
     act(() => { Simulate.click(document.querySelector('li[role="option"]')); });
     await press('เปลี่ยนผู้รับผิดชอบ');
@@ -222,38 +239,46 @@ describe('PaymentRequestDetailView', () => {
   });
 
   it('saves the accountant\'s edits before changing the status', async () => {
-    getPaymentRequest.mockResolvedValue(request({ status: 'approved' }, { edit: true, start: true, complete: true }));
+    getPaymentRequest.mockResolvedValue(request({ status: 'approved' }, { edit: true, complete: true }));
     await open(7);
     type('#payment-request-title', 'ค่าบูธ (แก้)');
     await press('ไฟล์แนบ (1)');
     await press('add-file');
     await press('remove old.pdf');
-    await press('กำลังดำเนินการ');
+    type('#payment-request-pvNo', 'PV-1');
+    type('#payment-request-paidAmount', '45000');
+    await press('ทำรายการสำเร็จ');
     expect(savePaymentRequest).toHaveBeenCalledWith(
       expect.objectContaining({ id: 7, title: 'ค่าบูธ (แก้)', removeFileIds: [70] }), CSRF
     );
-    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'start', note: '' }, CSRF);
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({
+      id: 7, action: 'complete', note: '', paidAmount: '45000', pvNo: 'PV-1'
+    }, CSRF);
   });
 
   it('completes only after the accountant enters the amount paid', async () => {
     getPaymentRequest.mockResolvedValue(request({ status: 'processing' }, { edit: true, complete: true }));
     await open(7);
     expect(container.textContent).toContain('จำนวนเงินที่จ่าย (บาท)'); // cash
-    expect(button('เสร็จสิ้น').disabled).toBe(true);
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(true);
+    type('#payment-request-pvNo', 'PV-69/001');
     type('#payment-request-paidAmount', '0');
-    expect(button('เสร็จสิ้น').disabled).toBe(true);
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(true);
     type('#payment-request-paidAmount', '44,000');
     expect(container.textContent).toContain('ไม่ตรงกับยอดในใบ 45,000.00 บาท');
-    expect(button('เสร็จสิ้น').disabled).toBe(true); // a different amount needs a note
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(true); // a different amount needs a note
     type('#payment-request-note', '  ');
-    expect(button('เสร็จสิ้น').disabled).toBe(true);
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(true);
     type('#payment-request-paidAmount', '45,000');
-    expect(button('เสร็จสิ้น').disabled).toBe(false);
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(false);
+    type('#payment-request-pvNo', ' ');
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(true); // the PV number is required
+    type('#payment-request-pvNo', 'PV-69/001');
     type('#payment-request-paidAmount', '44,000');
     type('#payment-request-note', 'หักภาษี');
-    await press('เสร็จสิ้น');
+    await press('ทำรายการสำเร็จ');
     expect(actOnPaymentRequest).toHaveBeenCalledWith({
-      id: 7, action: 'complete', note: 'หักภาษี', paidAmount: '44000'
+      id: 7, action: 'complete', note: 'หักภาษี', paidAmount: '44000', pvNo: 'PV-69/001'
     }, CSRF);
   });
 
@@ -277,6 +302,6 @@ describe('PaymentRequestDetailView', () => {
     await open(7);
     expect(container.textContent).toContain('หมายเหตุ: ด่วน');
     expect(container.textContent).toContain('ยอดรวม: 51,500.00 บาท → 45,000.00 บาท');
-    ['บันทึกร่าง', 'บันทึกการแก้ไข', 'ส่งคำขอ', 'เสร็จสิ้น', 'ส่งกลับ'].forEach((text) => expect(button(text)).toBeUndefined());
+    ['บันทึกร่าง', 'บันทึกการแก้ไข', 'ส่งคำขอ', 'ทำรายการสำเร็จ', 'ส่งกลับผู้เบิก'].forEach((text) => expect(button(text)).toBeUndefined());
   });
 });

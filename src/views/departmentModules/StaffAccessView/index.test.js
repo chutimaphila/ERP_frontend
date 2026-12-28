@@ -4,7 +4,7 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import {
-  listAccountStaff, saveAccountDuties, transferAccountWork
+  listAccountStaff, listApprovers, saveAccountDuties, saveApprover, transferAccountWork
 } from 'src/services/paymentRequestService';
 import StaffAccessView from './index';
 
@@ -20,6 +20,8 @@ jest.mock('../OpAccessView', () => () => 'OP panel');
 jest.mock('src/services/paymentRequestService', () => ({
   ...jest.requireActual('src/services/paymentRequestService'),
   listAccountStaff: jest.fn(),
+  listApprovers: jest.fn(),
+  saveApprover: jest.fn(),
   saveAccountDuties: jest.fn(),
   transferAccountWork: jest.fn()
 }));
@@ -34,16 +36,20 @@ describe('StaffAccessView', () => {
   const open = () => act(async () => {
     ReactDOM.render(<StaffAccessView module={{ icon: LockOutlinedIcon, sectionTitle: 'MANAGING DIRECTOR', title: 'จัดการสิทธิ์พนักงาน' }} />, container);
   });
-  const button = (text) => Array.from(document.querySelectorAll('button')).filter((node) => node.textContent === text).pop();
+  let panel = 'account';
+  const button = (text) => Array.from(document.querySelectorAll(`#access-panel-${panel} button, [role="dialog"] button`)).filter((node) => node.textContent === text).pop();
   const press = (text) => act(async () => { Simulate.click(button(text)); });
   const box = (label) => container.querySelector(`input[aria-label="${label}"]`);
   const tick = (label) => act(() => { Simulate.change(box(label)); });
 
   beforeEach(() => {
     mockUser = { permissions: ['op_access.manage'] };
-    listAccountStaff.mockReset();
+    listAccountStaff.mockReset().mockResolvedValue([]);
+    listApprovers.mockReset().mockResolvedValue({ canEdit: true, directors: [], departments: [] });
+    saveApprover.mockReset().mockResolvedValue({ saved: true });
     saveAccountDuties.mockReset().mockResolvedValue({ saved: true });
     transferAccountWork.mockReset().mockResolvedValue({ transferred: 3 });
+    panel = 'account';
     container = document.createElement('div');
     document.body.appendChild(container);
   });
@@ -52,13 +58,14 @@ describe('StaffAccessView', () => {
     container.remove();
   });
 
-  it('has an OP and an Account tab, and loads nothing without the permission', async () => {
+  it('has its three tabs, and loads nothing without the permission', async () => {
     mockUser = { permissions: [] };
     await open();
     expect(Array.from(container.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent))
-      .toEqual(['จัดการ OP', 'จัดการ Account']);
+      .toEqual(['จัดการ OP', 'จัดการ Account', 'ผู้ดูแลแผนก']);
     expect(container.textContent).toContain('ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน');
     expect(listAccountStaff).not.toHaveBeenCalled();
+    expect(listApprovers).not.toHaveBeenCalled();
   });
 
   it('saves only the people that changed, and warns while nobody reviews', async () => {
@@ -100,5 +107,43 @@ describe('StaffAccessView', () => {
     await press('โอนงาน');
     expect(transferAccountWork).toHaveBeenCalledWith({ fromUserId: 1, toUserId: 2 }, CSRF);
     expect(container.textContent).toContain('โอน 3 ใบ จาก คน 1 ให้ คน 2 แล้ว');
+  });
+
+  const approvers = (extra) => ({
+    canEdit: true,
+    directors: [{ userId: 20, name: 'กรรมการ ก', position: 'General Manager' }],
+    departments: [
+      {
+        department: 'Operation', heads: [{ userId: 51, name: 'หัวหน้า ก', position: 'Assist Manager' }], people: [], standInUserId: null, directorUserId: 20, changedBy: 'กรรมการ ก', changedAt: '2026-12-28 09:05:00'
+      },
+      {
+        department: 'Maintenance', heads: [], people: [{ userId: 61, name: 'ช่าง ข', position: 'Staff' }], standInUserId: null, directorUserId: null, changedBy: null, changedAt: null
+      }
+    ],
+    ...extra
+  });
+  const field = (id) => document.getElementById(id);
+
+  it('lets a Managing Director choose a stand-in, and saves only that department', async () => {
+    listApprovers.mockResolvedValue(approvers());
+    await open();
+    panel = 'approvers';
+    expect(container.textContent).toContain('หัวหน้า ก (Assist Manager)');
+    expect(container.textContent).toContain('ไม่มี (มีแต่ Staff)');
+    expect(button('บันทึก').disabled).toBe(true);
+    act(() => { Simulate.mouseDown(field('standInUserId-Maintenance'), { button: 0 }); });
+    act(() => { Simulate.click(document.querySelectorAll('li[role="option"]')[1]); });
+    await press('บันทึก');
+    expect(saveApprover.mock.calls).toEqual([
+      [{ department: 'Maintenance', standInUserId: 61, directorUserId: null }, CSRF]
+    ]);
+    expect(container.textContent).toContain('มีผลทันที');
+  });
+
+  it('shows the approvers read only to anyone else', async () => {
+    listApprovers.mockResolvedValue(approvers({ canEdit: false }));
+    await open();
+    expect(container.textContent).toContain('เฉพาะ Managing Director ที่เปลี่ยนได้');
+    expect(field('standInUserId-Maintenance').className).toContain('Mui-disabled');
   });
 });

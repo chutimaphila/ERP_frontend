@@ -16,7 +16,7 @@ import useSessionState from 'src/hooks/useSessionState';
 import { listPaymentRequests, paymentRequestErrorMessage } from 'src/services/paymentRequestService';
 import { canUsePaymentRequests } from 'src/utils/permissions';
 import {
-  EXPENSE_TYPES, LIST_PATH, STATUSES, dateText, money, tabsFor
+  EXPENSE_TYPES, LIST_PATH, STATUSES, TABS, dateText, money
 } from './paymentRequestUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -93,11 +93,10 @@ function PaymentRequestListView({ module }) {
     load();
   }, [load]);
 
-  const tabs = data ? tabsFor(data.viewer) : [];
   // until the user picks a tab, open the first one that has something in it
-  const tab = tabs.find(({ id }) => id === tabId)
-    || tabs.find(({ match }) => data.requests.some(match)) || tabs[0];
-  const rows = tab ? data.requests.filter(tab.match) : [];
+  const tab = TABS.find(({ id }) => id === tabId)
+    || TABS.find(({ match }) => data && data.requests.some(match)) || TABS[0];
+  const rows = data ? data.requests.filter(tab.match) : [];
 
   return (
     <Page className={classes.root} title={module.title}>
@@ -141,7 +140,7 @@ function PaymentRequestListView({ module }) {
               indicatorColor="primary"
               textColor="primary"
             >
-              {tabs.map(({ id, label, match }) => (
+              {TABS.map(({ id, label, match }) => (
                 <Tab
                   key={id}
                   value={id}
@@ -189,6 +188,7 @@ function PaymentRequestListView({ module }) {
                 {row.accountantName && (
                   <span className={classes.small}>{`บัญชี: ${row.accountantName}`}</span>
                 )}
+                {row.pvNo && <span className={classes.small}>{`เลข PV: ${row.pvNo}`}</span>}
               </ButtonBase>
             ))}
             {!isNarrow && rows.length > 0 && (
@@ -247,6 +247,7 @@ function PaymentRequestListView({ module }) {
                           {row.accountantName && (
                             <span className={classes.small}>{`บัญชี: ${row.accountantName}`}</span>
                           )}
+                          {row.pvNo && <span className={classes.small}>{`เลข PV: ${row.pvNo}`}</span>}
                         </TableCell>
                       </TableRow>
                     ))}

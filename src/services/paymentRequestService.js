@@ -47,7 +47,7 @@ async function post(path, body, csrfToken, headers = { 'Content-Type': 'applicat
   }
 }
 
-/** -> { viewer: { name, position, department, duties }, requests } */
+/** -> { viewer: { name, position, department, duties }, requests }; todo = waits for this user */
 export const listPaymentRequests = () => get('/api/payment-requests');
 
 export const getPaymentRequest = (id) => get('/api/payment-request', { id });
@@ -59,8 +59,8 @@ export const listAccountants = () => get('/api/payment-request/accountants');
 export const savePaymentRequest = (body, csrfToken) => post('/api/payment-request/save', body, csrfToken);
 
 /**
- * action: submit | review | return | approve (accountantId) | assign (accountantId) | start
- *   | complete (paidAmount)
+ * action: submit | head_approve | review | return (note) | approve (accountantId)
+ *   | assign (accountantId) | complete (paidAmount, pvNo)
  * -> the updated request
  */
 export const actOnPaymentRequest = (body, csrfToken) => post('/api/payment-request/action', body, csrfToken);
@@ -98,6 +98,16 @@ export const saveAccountDuties = (body, csrfToken) => post('/api/account-access/
 /** body: { fromUserId, toUserId } -> { transferred } */
 export const transferAccountWork = (body, csrfToken) => post('/api/account-access/transfer', body, csrfToken);
 
+/**
+ * Who approves each department's requests.
+ * -> { canEdit, directors, departments: [{ department, heads, people, standInUserId,
+ *      directorUserId, changedBy, changedAt }] }; a person = { userId, name, position }
+ */
+export const listApprovers = () => get('/api/account-access/approvers');
+
+/** body: { department, standInUserId, directorUserId }; null = nobody chosen */
+export const saveApprover = (body, csrfToken) => post('/api/account-access/approver', body, csrfToken);
+
 /** Every vehicle with its owner and payee account (null = not entered yet). */
 export const listPayees = async () => (await get('/api/vehicle/bank-accounts')).vehicles;
 
@@ -134,6 +144,11 @@ export const payeeErrorMessage = (error) => pageErrorMessage(error, {
   CONFLICT: 'เจ้าของรถหรือบัญชีนี้เพิ่งถูกแก้ไข กดซิงค์ข้อมูลล่าสุดแล้วตรวจอีกครั้ง',
   NOT_FOUND: 'ไม่พบรถคันนี้หรือบัญชีนี้แล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง',
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการข้อมูลผู้รับเงิน'
+});
+
+export const approverErrorMessage = (error) => pageErrorMessage(error, {
+  INVALID_REQUEST: 'คนที่เลือกย้ายแผนกหรือออกไปแล้ว โหลดหน้าใหม่แล้วเลือกอีกครั้ง',
+  PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน'
 });
 
 export const accountStaffErrorMessage = (error) => pageErrorMessage(error, {

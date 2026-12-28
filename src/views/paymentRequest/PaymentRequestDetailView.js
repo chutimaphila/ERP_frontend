@@ -21,7 +21,8 @@ import {
 import { canUsePaymentRequests } from 'src/utils/permissions';
 import AttachmentsPanel from './AttachmentsPanel';
 import RequestForm from './RequestForm';
-import StatusSteps from './StatusSteps';
+import { PAYMENT_REQUEST_CHANGED_EVENT } from './PaymentRequestBadge';
+import StatusSteps, { RETURNS } from './StatusSteps';
 import {
   ACTIONS, LIST_PATH, STATUSES, bodyOf, formOf, formatProblem, missingPart, money,
   paidAmountOf, totalOf
@@ -58,7 +59,7 @@ const NEW_REQUEST = {
 
 let lastPendingKey = 0;
 
-/** One request: form, attachments and the four steps; ":requestId" is "new" until saved. */
+/** One request: form, attachments and the five steps; ":requestId" is "new" until saved. */
 function PaymentRequestDetailView() {
   const classes = useStyles();
   const history = useHistory();
@@ -77,6 +78,7 @@ function PaymentRequestDetailView() {
   const [accountants, setAccountants] = useState([]);
   const [accountantId, setAccountantId] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
+  const [pvNo, setPvNo] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -154,6 +156,7 @@ function PaymentRequestDetailView() {
       const id = await work();
       const next = await getPaymentRequest(id);
       if (!isMountedRef.current) return;
+      window.dispatchEvent(new Event(PAYMENT_REQUEST_CHANGED_EVENT));
       show(next);
       setNote('');
       setAccountantId('');
@@ -192,6 +195,11 @@ function PaymentRequestDetailView() {
       setError(action === 'approve' ? 'เลือกผู้รับผิดชอบแผนกบัญชีก่อนอนุมัติ' : 'เลือกผู้รับผิดชอบคนใหม่ก่อน');
       return;
     }
+    if (action === 'return' && !note.trim()) {
+      setNotice('');
+      setError('ใส่เหตุผลในช่องหมายเหตุก่อนส่งกลับ');
+      return;
+    }
     if (editable && isBlocked(true)) return;
     run(async () => {
       const id = editable && isDirty() ? await persist() : request.id;
@@ -200,7 +208,7 @@ function PaymentRequestDetailView() {
         action,
         note,
         ...(chooses ? { accountantId } : {}),
-        ...(action === 'complete' ? { paidAmount: paidAmountOf(paidAmount) } : {})
+        ...(action === 'complete' ? { paidAmount: paidAmountOf(paidAmount), pvNo } : {})
       }, csrfToken);
       return id;
     }, `${ACTIONS[action]}: บันทึกสถานะแล้ว`);
@@ -219,7 +227,7 @@ function PaymentRequestDetailView() {
 
   const title = request && request.requestNo ? `ใบเบิกเงิน ${request.requestNo}` : 'สร้างใบเบิกเงิน';
   const lastReturn = request && request.status === 'returned'
-    ? request.log.filter(({ action }) => action === 'return').pop() : null;
+    ? request.log.filter(({ action }) => RETURNS.includes(action)).pop() : null;
 
   return (
     <Page className={classes.root} title={title}>
@@ -300,6 +308,8 @@ function PaymentRequestDetailView() {
               total={totalOf(form.items)}
               paidAmount={paidAmount}
               onPaidAmount={setPaidAmount}
+              pvNo={pvNo}
+              onPvNo={setPvNo}
               busy={busy}
               onSave={handleSave}
               onAction={handleAction}

@@ -15,6 +15,7 @@ import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined'
 import ReceiptOutlinedIcon from '@material-ui/icons/ReceiptOutlined';
 import ReportProblemOutlinedIcon from '@material-ui/icons/ReportProblemOutlined';
 import StarBorderOutlinedIcon from '@material-ui/icons/StarBorderOutlined';
+import PaymentRequestBadge from 'src/views/paymentRequest/PaymentRequestBadge';
 
 const departmentModuleSections = [
   {
@@ -25,7 +26,8 @@ const departmentModuleSections = [
         id: 'payment-request',
         title: 'ใบเบิกเงิน',
         path: '/app/account/payment-requests',
-        icon: ReceiptOutlinedIcon
+        icon: ReceiptOutlinedIcon,
+        info: PaymentRequestBadge
       },
       {
         id: 'payees',

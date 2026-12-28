@@ -25,46 +25,39 @@ export const BANKS = [
 // color: the Label component's colours; undefined = grey
 export const STATUSES = {
   draft: { label: 'ฉบับร่าง' },
-  submitted: { label: 'รอตรวจทาน', color: 'warning' },
-  reviewed: { label: 'รออนุมัติ', color: 'warning' },
-  returned: { label: 'ส่งกลับแก้ไข', color: 'error' },
-  approved: { label: 'รอบัญชีดำเนินการ', color: 'warning' },
-  processing: { label: 'กำลังดำเนินการ', color: 'primary' },
-  done: { label: 'เสร็จสิ้น', color: 'success' }
+  waiting_head: { label: 'รอหัวหน้าแผนกอนุมัติ', color: 'warning' },
+  submitted: { label: 'รอบัญชีตรวจสอบ', color: 'warning' },
+  reviewed: { label: 'รอ Managing Director อนุมัติ', color: 'warning' },
+  returned: { label: 'ส่งกลับให้ผู้เบิกแก้ไข', color: 'error' },
+  approved: { label: 'รอบัญชีทำจ่าย', color: 'primary' },
+  // started before the start button was removed (2026-12-28)
+  processing: { label: 'รอบัญชีทำจ่าย', color: 'primary' },
+  done: { label: 'ทำรายการสำเร็จ', color: 'success' }
 };
 
 export const ACTIONS = {
   submit: 'ส่งคำขอ',
   resubmit: 'แก้ไขและส่งอีกครั้ง',
-  review: 'ตรวจทานแล้ว ส่งอนุมัติ',
-  return: 'ส่งกลับแก้ไข',
+  head_approve: 'หัวหน้าแผนกอนุมัติ',
+  head_return: 'ส่งกลับให้ผู้เบิกแก้ไข',
+  review: 'ตรวจสอบแล้ว ส่งอนุมัติ',
+  return: 'ส่งกลับให้ผู้เบิกแก้ไข',
   approve: 'อนุมัติและส่งต่อ',
   assign: 'เปลี่ยนผู้รับผิดชอบ',
   start: 'กำลังดำเนินการ',
-  complete: 'เสร็จสิ้น',
+  complete: 'ทำรายการสำเร็จ',
   edit: 'แก้ไขรายการ'
 };
 
 /**
  * The list tabs, the same three for everyone. Each request is in exactly one of them:
- * waiting for this user, still open with someone else, or done.
+ * waiting for this user (the backend decides), still open with someone else, or done.
  */
-export function tabsFor({ department, duties = [] }) {
-  // AdminIT plays every part, so one person can test the whole flow
-  const approves = ['Managing Director', 'AdminIT'].includes(department);
-  const reviews = department === 'AdminIT' || duties.includes('review');
-  const isTodo = ({ status, mine, assignedToMe }) => (
-    (mine && ['draft', 'returned'].includes(status))
-    || (reviews && status === 'submitted')
-    || (approves && status === 'reviewed')
-    || (Boolean(assignedToMe) && ['approved', 'processing'].includes(status))
-  );
-  return [
-    { id: 'todo', label: 'รอจัดการ', match: (row) => Boolean(isTodo(row)) },
-    { id: 'open', label: 'กำลังดำเนินการ', match: (row) => row.status !== 'done' && !isTodo(row) },
-    { id: 'done', label: 'เสร็จสิ้น', match: (row) => row.status === 'done' }
-  ];
-}
+export const TABS = [
+  { id: 'todo', label: 'ต้องดำเนินการ', match: ({ todo }) => todo },
+  { id: 'open', label: 'รอผู้อื่นดำเนินการ', match: ({ status, todo }) => status !== 'done' && !todo },
+  { id: 'done', label: 'สำเร็จ', match: ({ status }) => status === 'done' }
+];
 
 export const money = (value) => (Number(value) || 0).toLocaleString('en-US', {
   minimumFractionDigits: 2, maximumFractionDigits: 2
@@ -203,6 +196,7 @@ const FIELD_LABELS = {
   account_number: 'เลขบัญชี',
   total: 'ยอดรวม',
   paid_amount: 'จำนวนเงินที่โอน/จ่าย',
+  pv_no: 'เลข PV',
   accountant: 'ผู้รับผิดชอบ'
 };
 
@@ -228,6 +222,6 @@ export function changeText({
     if (after === null) return `ลบรายการที่ ${line}: ${itemText(before)}`;
     return `รายการที่ ${line}: ${itemText(before)} → ${itemText(after)}`;
   }
-  if (field === 'paid_amount') return `${FIELD_LABELS[field]}: ${fieldValue(field, after)}`;
+  if (['paid_amount', 'pv_no'].includes(field)) return `${FIELD_LABELS[field]}: ${fieldValue(field, after)}`;
   return `${FIELD_LABELS[field] || field}: ${fieldValue(field, before)} → ${fieldValue(field, after)}`;
 }

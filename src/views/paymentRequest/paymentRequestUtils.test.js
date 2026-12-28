@@ -1,7 +1,7 @@
 /* global describe, expect, it */
 import {
-  bodyOf, changeText, checkFiles, formOf, formatProblem, lineAmount, missingPart, newItem,
-  paidAmountOf, tabsFor, totalOf
+  STATUSES, TABS, bodyOf, changeText, checkFiles, formOf, formatProblem, lineAmount, missingPart,
+  newItem, paidAmountOf, totalOf
 } from './paymentRequestUtils';
 import { getBangkokDateString } from '../vehicleInspection/vehicleInspectionDateUtils';
 import { placeLog, stepsOf } from './StatusSteps';
@@ -78,46 +78,49 @@ describe('payment request form', () => {
 });
 
 describe('payment request list and log', () => {
-  it('puts each request in one of three tabs, by who has to act next', () => {
-    const tabOf = (department, row, duties) => {
-      const found = tabsFor({ department, duties })
-        .filter(({ match }) => match(row)).map(({ id }) => id);
-      expect(found).toHaveLength(1);
-      return found[0];
-    };
-    const mine = (status) => ({ status, mine: true, assignedToMe: false });
-    const other = (status) => ({ status, mine: false, assignedToMe: false });
-    const assigned = (status) => ({ status, mine: false, assignedToMe: true });
-    const all = ['draft', 'submitted', 'reviewed', 'returned', 'approved', 'processing', 'done'];
-
-    expect(all.map((status) => tabOf('Safety', mine(status)))).toEqual(['todo', 'open', 'open', 'todo', 'open', 'open', 'done']);
-    expect(all.map((status) => tabOf('Safety', other(status)))).toEqual(['open', 'open', 'open', 'open', 'open', 'open', 'done']);
-    expect(all.map((status) => tabOf('Account', assigned(status)))).toEqual(['open', 'open', 'open', 'open', 'todo', 'todo', 'done']);
-    expect(all.map((status) => tabOf('Account', other(status), ['review']))).toEqual(['open', 'todo', 'open', 'open', 'open', 'open', 'done']);
-    expect(all.map((status) => tabOf('Managing Director', other(status)))).toEqual(['open', 'open', 'todo', 'open', 'open', 'open', 'done']);
-    expect(all.map((status) => tabOf('AdminIT', other(status)))).toEqual(['open', 'todo', 'todo', 'open', 'open', 'open', 'done']);
+  it('puts each request in one of three tabs', () => {
+    const tabOf = (status, todo) => TABS.filter(({ match }) => match({ status, todo }))
+      .map(({ id }) => id);
+    Object.keys(STATUSES).filter((status) => status !== 'done').forEach((status) => {
+      expect(tabOf(status, true)).toEqual(['todo']);
+      expect(tabOf(status, false)).toEqual(['open']);
+    });
+    expect(tabOf('done', false)).toEqual(['done']);
   });
 
   it('puts each log line under the person who had the request then', () => {
     const steps = (actions) => placeLog(actions.map((action) => ({ action })))
       .map(({ step }) => step);
-    expect(steps(['submit', 'edit', 'return', 'resubmit', 'edit', 'review', 'return', 'resubmit', 'review', 'approve', 'edit', 'assign', 'edit', 'complete']))
-      .toEqual([0, 1, 1, 0, 1, 1, 2, 0, 1, 2, 3, 3, 3, 3]);
-    expect(steps(['submit', 'approve', 'start', 'edit'])).toEqual([0, 2, 3, 3]); // before the review step
+    expect(steps(['submit', 'head_return', 'resubmit', 'head_approve', 'edit', 'return', 'resubmit', 'head_approve', 'review', 'return']))
+      .toEqual([0, 1, 0, 1, 2, 2, 0, 1, 2, 3]);
+    expect(steps(['submit', 'edit', 'review', 'approve', 'edit', 'assign', 'edit', 'complete'])).toEqual([0, 2, 2, 3, 4, 4, 4, 4]);
+    expect(steps(['submit', 'approve', 'start', 'edit'])).toEqual([0, 3, 4, 4]); // before the review step
+  });
+
+  it('has a label for every step in every status', () => {
+    Object.keys(STATUSES).forEach((status) => {
+      expect(stepsOf({ status, log: [] }).labels).toHaveLength(5);
+    });
+    const headLabel = (headName) => stepsOf({ status: 'submitted', headName, log: [] }).labels[1].label;
+    expect(headLabel('หัวหน้า')).toBe('อนุมัติแล้ว');
+    expect(headLabel(null)).toBe('ไม่ต้องผ่านขั้นนี้');
   });
 
   it('says who sent a request back', () => {
-    const labels = (actions) => stepsOf({
-      status: 'returned', reviewerName: 'ผู้ตรวจ', log: actions.map((action) => ({ action }))
+    const labels = (actions, headName = 'หัวหน้า') => stepsOf({
+      status: 'returned', headName, reviewerName: 'ผู้ตรวจ', log: actions.map((action) => ({ action }))
     }).labels.map(({ label }) => label);
-    expect(labels(['submit', 'return'])).toEqual(['รอแก้ไข', 'ส่งกลับแล้ว', 'ยังไม่ถึงขั้นตอน', 'ยังไม่ถึงขั้นตอน']);
-    expect(labels(['submit', 'review', 'return'])).toEqual(['รอแก้ไข', 'ตรวจทานแล้ว', 'ส่งกลับแล้ว', 'ยังไม่ถึงขั้นตอน']);
+    const later = 'ยังไม่ถึงขั้นตอน';
+    expect(labels(['submit', 'head_return'], null)).toEqual(['รอแก้ไข', 'ส่งกลับแล้ว', later, later, later]);
+    expect(labels(['submit', 'head_approve', 'return'])).toEqual(['รอแก้ไข', 'อนุมัติแล้ว', 'ส่งกลับแล้ว', later, later]);
+    expect(labels(['submit', 'review', 'return'], null)).toEqual(['รอแก้ไข', 'ไม่ต้องผ่านขั้นนี้', 'ตรวจสอบแล้ว', 'ส่งกลับแล้ว', later]);
   });
 
   it('takes only a paid amount above 0', () => {
     expect(paidAmountOf(' 1,250.50 ')).toBe('1250.50');
     ['', '0', '0.00', '-5', '1.234', 'x'].forEach((value) => expect(paidAmountOf(value)).toBe(''));
     expect(changeText({ field: 'paid_amount', before: null, after: '1250.50' })).toBe('จำนวนเงินที่โอน/จ่าย: 1,250.50 บาท');
+    expect(changeText({ field: 'pv_no', before: null, after: 'PV-1' })).toBe('เลข PV: PV-1');
   });
 
   it('describes the accountant\'s changes', () => {

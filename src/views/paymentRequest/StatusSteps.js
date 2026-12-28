@@ -30,17 +30,29 @@ const useStyles = makeStyles((theme) => ({
   returnButton: { color: theme.palette.error.main, borderColor: theme.palette.error.main }
 }));
 
+/** log actions that sent the request back to its owner */
+export const RETURNS = ['return', 'head_return'];
+
 const WAITING = { label: 'ยังไม่ถึงขั้นตอน' };
-const STEPS = ['ผู้เบิก', 'ผู้ตรวจทาน', 'ผู้อนุมัติ', 'บัญชี'];
+const STEPS = ['ยื่นเบิก', 'หัวหน้าแผนก', 'บัญชีตรวจสอบ', 'Managing Director', 'บัญชีทำจ่าย'];
 const WAITS = [
-  'รอผู้เบิกแก้ไขและส่งคำขอ', 'รอผู้ตรวจทานของแผนกบัญชี', 'รอ Managing Director พิจารณา', 'รอแผนกบัญชีดำเนินการ'
+  'รอผู้เบิกแก้ไขและส่งคำขอ', 'รอหัวหน้าแผนกอนุมัติ', 'รอแผนกบัญชีตรวจสอบข้อมูล', 'รอ Managing Director พิจารณา', 'รอแผนกบัญชีทำจ่าย'
 ];
 
 const STEP_OF_ACTION = {
-  submit: 0, resubmit: 0, review: 1, approve: 2, assign: 3, start: 3, complete: 3
+  submit: 0,
+  resubmit: 0,
+  head_approve: 1,
+  head_return: 1,
+  review: 2,
+  approve: 3,
+  assign: 4,
+  start: 4,
+  complete: 4
 };
 const HOLDER_AFTER = {
-  submit: 1, resubmit: 1, review: 2, return: 0, approve: 3
+  // the head cannot edit, so an edit or a plain return after sending is always by Account
+  submit: 2, resubmit: 2, review: 3, return: 0, head_return: 0, approve: 4
 };
 
 /** Which card each log line belongs to: returns and edits go under whoever had the request then. */
@@ -53,55 +65,65 @@ export function placeLog(log) {
   });
 }
 
-/** The state of the four steps: what each card's label says, and which one is being waited for. */
-export function stepsOf({ status, reviewerName, log }) {
+/** The state of the five steps: what each card's label says, and which one is being waited for. */
+export function stepsOf({
+  status, headName, reviewerName, log
+}) {
   const sent = { label: 'ส่งคำขอแล้ว', color: 'success' };
   // requests approved before this step existed (2026-12-28) have no reviewer
-  const reviewed = reviewerName ? { label: 'ตรวจทานแล้ว', color: 'success' } : { label: 'ไม่ได้ตรวจทาน' };
+  const reviewed = reviewerName ? { label: 'ตรวจสอบแล้ว', color: 'success' } : { label: 'ไม่ได้ตรวจสอบ' };
   const approved = { label: 'อนุมัติแล้ว', color: 'success' };
+  const head = headName ? approved : { label: 'ไม่ต้องผ่านขั้นนี้' };
   if (status === 'returned') {
     const fix = { label: 'รอแก้ไข', color: 'error' };
     const sentBack = { label: 'ส่งกลับแล้ว', color: 'error' };
-    const last = placeLog(log).filter(({ action }) => action === 'return').pop();
+    const last = placeLog(log).filter(({ action }) => RETURNS.includes(action)).pop();
+    const by = last ? last.step : 2;
     return {
       active: 0,
-      labels: last && last.step === 2
-        ? [fix, reviewed, sentBack, WAITING] : [fix, sentBack, WAITING, WAITING]
+      labels: [fix, head, reviewed, approved, WAITING].map((label, step) => {
+        if (step === 0 || step < by) return label;
+        return step === by ? sentBack : WAITING;
+      })
     };
   }
   return {
-    draft: { active: 0, labels: [{ label: 'ยังไม่ส่ง' }, WAITING, WAITING, WAITING] },
-    submitted: { active: 1, labels: [sent, { label: 'รอตรวจทาน', color: 'warning' }, WAITING, WAITING] },
-    reviewed: { active: 2, labels: [sent, reviewed, { label: 'รออนุมัติ', color: 'warning' }, WAITING] },
-    approved: { active: 3, labels: [sent, reviewed, approved, { label: 'รอดำเนินการ', color: 'warning' }] },
-    processing: { active: 3, labels: [sent, reviewed, approved, { label: 'กำลังดำเนินการ', color: 'primary' }] },
-    done: { active: -1, labels: [sent, reviewed, approved, { label: 'เสร็จสิ้น', color: 'success' }] }
+    draft: { active: 0, labels: [{ label: 'ยังไม่ส่ง' }, WAITING, WAITING, WAITING, WAITING] },
+    waiting_head: { active: 1, labels: [sent, { label: 'รออนุมัติ', color: 'warning' }, WAITING, WAITING, WAITING] },
+    submitted: { active: 2, labels: [sent, head, { label: 'รอตรวจสอบ', color: 'warning' }, WAITING, WAITING] },
+    reviewed: { active: 3, labels: [sent, head, reviewed, { label: 'รออนุมัติ', color: 'warning' }, WAITING] },
+    approved: { active: 4, labels: [sent, head, reviewed, approved, { label: 'รอทำจ่าย', color: 'primary' }] },
+    processing: { active: 4, labels: [sent, head, reviewed, approved, { label: 'รอทำจ่าย', color: 'primary' }] },
+    done: { active: -1, labels: [sent, head, reviewed, approved, { label: 'สำเร็จ', color: 'success' }] }
   }[status];
 }
 
-/** "สถานะคำขอ": the four steps; the buttons sit in the card whose turn it is. */
+/** "สถานะคำขอ": the five steps; the buttons sit in the card whose turn it is. */
 function StatusSteps({
   request, note, onNote, accountants, accountantId, onAccountant, payMethod, total,
-  paidAmount, onPaidAmount, busy, onSave, onAction
+  paidAmount, onPaidAmount, pvNo, onPvNo, busy, onSave, onAction
 }) {
   const classes = useStyles();
   const { active, labels } = stepsOf(request);
-  const { can } = request;
+  const { can, waitingFor = [] } = request;
   const log = placeLog(request.log);
   const people = [
     `${request.ownerName} · ${request.department}`,
-    (labels[1].label === 'ตรวจทานแล้ว' && request.reviewerName) || 'แผนกบัญชี',
-    request.approverName || 'Managing Director',
-    request.accountantName || 'ผู้อนุมัติเป็นผู้เลือก'
+    request.headName || (active === 1 && waitingFor.join(', ')) || `หัวหน้าแผนก ${request.department}`,
+    (labels[2].label === 'ตรวจสอบแล้ว' && request.reviewerName) || 'แผนกบัญชี',
+    request.approverName || (active === 3 && waitingFor.join(', ')) || 'Managing Director',
+    request.accountantName || 'Managing Director เป็นผู้เลือก'
   ];
   const button = (action, label, props = {}) => (
     <Button key={action} disabled={busy} variant="outlined" onClick={() => onAction(action)} {...props}>{label}</Button>
   );
   const paid = paidAmountOf(paidAmount);
-  let paidHint = 'กรอกก่อนจึงจะกดเสร็จสิ้นได้';
+  let paidHint = 'กรอกก่อนจึงจะกดทำรายการสำเร็จได้';
   const differs = Boolean(paid) && Number(paid) !== total;
   if (paid) paidHint = differs ? `ไม่ตรงกับยอดในใบ ${money(total)} บาท ต้องใส่หมายเหตุ` : '';
   else if (paidAmount.trim()) paidHint = 'ต้องเป็นตัวเลขมากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง';
+  let noteLabel = can.return ? 'หมายเหตุ (ต้องใส่เมื่อส่งกลับ)' : 'หมายเหตุ (ถ้ามี)';
+  if (differs) noteLabel = 'หมายเหตุ (ยอดไม่ตรงกับใบ)';
   const main = { variant: 'contained', color: 'primary' };
   const saveButton = (label) => (
     <Button key="save" disabled={busy} variant="outlined" onClick={onSave}>{label}</Button>
@@ -111,20 +133,23 @@ function StatusSteps({
       saveButton('บันทึกร่าง'),
       button('submit', request.status === 'returned' ? 'ส่งคำขออีกครั้ง' : 'ส่งคำขอ', main)
     ],
+    can.headApprove && [
+      button('return', 'ส่งกลับผู้เบิก', { className: classes.returnButton }),
+      button('head_approve', 'อนุมัติ', main)
+    ],
     can.review && [
       saveButton('บันทึกการแก้ไข'),
-      button('return', 'ส่งกลับ', { className: classes.returnButton }),
-      button('review', 'ตรวจทานแล้ว ส่งอนุมัติ', main)
+      button('return', 'ส่งกลับผู้เบิก', { className: classes.returnButton }),
+      button('review', 'ตรวจสอบแล้ว ส่งอนุมัติ', main)
     ],
     can.approve && [
-      button('return', 'ส่งกลับ', { className: classes.returnButton }),
+      button('return', 'ไม่อนุมัติ ส่งกลับผู้เบิก', { className: classes.returnButton }),
       button('approve', 'อนุมัติและส่งต่อ', main)
     ],
     (can.complete || can.assign) && [
       can.assign && button('assign', 'เปลี่ยนผู้รับผิดชอบ', { disabled: busy || !accountantId }),
       can.complete && saveButton('บันทึกการแก้ไข'),
-      can.start && button('start', 'กำลังดำเนินการ'),
-      can.complete && button('complete', 'เสร็จสิ้น', { ...main, disabled: busy || !paid || (differs && !note.trim()) })
+      can.complete && button('complete', 'ทำรายการสำเร็จ', { ...main, disabled: busy || !paid || !pvNo.trim() || (differs && !note.trim()) })
     ]
   ];
 
@@ -133,7 +158,7 @@ function StatusSteps({
       <Typography variant="h4" gutterBottom>สถานะคำขอ</Typography>
       <Grid container spacing={2}>
         {STEPS.map((title, step) => (
-          <Grid item xs={12} sm={6} lg={3} key={title}>
+          <Grid item xs={12} sm={6} lg={4} xl key={title}>
             <Card className={`${classes.card} ${step === active ? classes.active : ''}`}>
               <div className={classes.head}>
                 <div className={classes.person}>
@@ -190,6 +215,20 @@ function StatusSteps({
                       variant="outlined"
                       size="small"
                       margin="dense"
+                      id="payment-request-pvNo"
+                      label="เลข PV"
+                      inputProps={{ maxLength: 50 }}
+                      value={pvNo}
+                      onChange={(event) => onPvNo(event.target.value)}
+                    />
+                  )}
+                  {can.complete && (
+                    <TextField
+                      fullWidth
+                      required
+                      variant="outlined"
+                      size="small"
+                      margin="dense"
                       id="payment-request-paidAmount"
                       label={payMethod === 'cash' ? 'จำนวนเงินที่จ่าย (บาท)' : 'จำนวนเงินที่โอน (บาท)'}
                       inputProps={{ inputMode: 'decimal', maxLength: 20 }}
@@ -208,7 +247,7 @@ function StatusSteps({
                     margin="dense"
                     id="payment-request-note"
                     required={differs}
-                    label={differs ? 'หมายเหตุ (ยอดไม่ตรงกับใบ)' : 'หมายเหตุ (ถ้ามี)'}
+                    label={noteLabel}
                     inputProps={{ maxLength: 1000 }}
                     value={note}
                     onChange={(event) => onNote(event.target.value)}
@@ -235,6 +274,8 @@ StatusSteps.propTypes = {
   total: PropTypes.number.isRequired,
   paidAmount: PropTypes.string.isRequired,
   onPaidAmount: PropTypes.func.isRequired,
+  pvNo: PropTypes.string.isRequired,
+  onPvNo: PropTypes.func.isRequired,
   busy: PropTypes.bool.isRequired,
   onSave: PropTypes.func.isRequired,
   onAction: PropTypes.func.isRequired

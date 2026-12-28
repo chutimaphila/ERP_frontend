@@ -160,7 +160,7 @@ function AccountAccessPanel() {
       {people && people.length > 0 && (
         <>
           {!holds('review') && (
-            <Box mb={2}><Alert severity="warning">ยังไม่มีผู้ตรวจทาน ใบเบิกที่ส่งเข้ามาจะค้างอยู่ที่ขั้นรอตรวจทาน</Alert></Box>
+            <Box mb={2}><Alert severity="warning">ยังไม่มีผู้ตรวจทาน ใบเบิกที่ส่งเข้ามาจะค้างอยู่ที่ขั้นรอบัญชีตรวจสอบ</Alert></Box>
           )}
           {!holds('pay') && (
             <Box mb={2}><Alert severity="warning">ยังไม่มีผู้เตรียมจ่าย จึงอนุมัติใบเบิกไม่ได้ เพราะไม่มีคนให้เลือก</Alert></Box>
