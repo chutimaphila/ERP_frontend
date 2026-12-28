@@ -86,7 +86,7 @@ export function menuPosition(event) {
 }
 
 export default function RecordActionMenu({
-  position, onClose, onView, onEdit, onDelete
+  position, onClose, onView, onEdit, onDelete, viewLabel, editLabel
 }) {
   const choose = (action) => () => {
     onClose();
@@ -102,12 +102,12 @@ export default function RecordActionMenu({
     >
       <MenuItem onClick={choose(onView)}>
         <ListItemIcon><VisibilityOutlinedIcon fontSize="small" /></ListItemIcon>
-        <ListItemText primary="ดูรายละเอียด" />
+        <ListItemText primary={viewLabel} />
       </MenuItem>
       {onEdit && (
         <MenuItem onClick={choose(onEdit)}>
           <ListItemIcon><EditOutlinedIcon fontSize="small" /></ListItemIcon>
-          <ListItemText primary="แก้ไข" />
+          <ListItemText primary={editLabel} />
         </MenuItem>
       )}
       {onDelete && (
@@ -125,5 +125,9 @@ RecordActionMenu.propTypes = {
   onClose: PropTypes.func.isRequired,
   onView: PropTypes.func.isRequired,
   onEdit: PropTypes.func,
-  onDelete: PropTypes.func
+  onDelete: PropTypes.func,
+  viewLabel: PropTypes.string,
+  editLabel: PropTypes.string
 };
+
+RecordActionMenu.defaultProps = { viewLabel: 'ดูรายละเอียด', editLabel: 'แก้ไข' };

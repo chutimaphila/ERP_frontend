@@ -35,6 +35,8 @@ const useStyles = makeStyles((theme) => ({
   header: {
     backgroundColor: '#F2F8FA',
     '& .MuiTableCell-head': {
+      color: theme.palette.primary.main,
+      fontWeight: 700,
       paddingTop: theme.spacing(1.5),
       paddingBottom: theme.spacing(1.5)
     }
@@ -88,7 +90,7 @@ const useStyles = makeStyles((theme) => ({
 
 const formatDate = (value, preserveTime = false) => formatDateToAD(value, { preserveTime });
 
-function PrimarySecondary({ primary, secondary }) {
+export function PrimarySecondary({ primary, secondary }) {
   const classes = useStyles();
   return (
     <Box>
@@ -114,7 +116,7 @@ function UpdatedAt({ value }) {
 
 UpdatedAt.propTypes = { value: PropTypes.string };
 
-function RegistrationPlate({ vehicle, className }) {
+export function RegistrationPlate({ vehicle, className }) {
   const classes = useStyles();
   return (
     <Box className={`${classes.plate} ${className || ''}`}>

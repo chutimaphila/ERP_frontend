@@ -105,7 +105,7 @@ export const getPayeeHistory = async (vehicleId) => (
   (await get('/api/vehicle/bank-account/history', { vehicleId })).history
 );
 
-/** body: { vehicleId, bankName, accountName, accountNumber } */
+/** body: { vehicleId, bankName, accountName, accountNumber, seen: { ownerName, updatedAt } } */
 export const savePayee = (body, csrfToken) => post('/api/vehicle/bank-account/save', body, csrfToken);
 
 export const deletePayee = (vehicleId, csrfToken) => post('/api/vehicle/bank-account/delete', { vehicleId }, csrfToken);
@@ -131,6 +131,7 @@ const pageErrorMessage = (error, own) => (
 );
 
 export const payeeErrorMessage = (error) => pageErrorMessage(error, {
+  CONFLICT: 'เจ้าของรถหรือบัญชีนี้เพิ่งถูกแก้ไข กดซิงค์ข้อมูลล่าสุดแล้วตรวจอีกครั้ง',
   NOT_FOUND: 'ไม่พบรถคันนี้หรือบัญชีนี้แล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง',
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการข้อมูลผู้รับเงิน'
 });

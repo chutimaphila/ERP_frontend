@@ -56,7 +56,8 @@ const useStyles = makeStyles((theme) => ({
     paddingTop: theme.spacing(3),
     paddingBottom: theme.spacing(3)
   },
-  eyebrow: { letterSpacing: 2, fontWeight: 600 }
+  eyebrow: { letterSpacing: 2, fontWeight: 600 },
+  tableHead: { '& th': { color: theme.palette.primary.main, fontWeight: 700 } }
 }));
 
 export default function ArchiveView({ kind }) {
@@ -201,7 +202,7 @@ export default function ArchiveView({ kind }) {
           </Grid>
           <Box mt={2} overflow="auto">
             <Table size="small">
-              <TableHead>
+              <TableHead className={classes.tableHead}>
                 <TableRow>
                   {columns.map((column) => <TableCell key={column}>{column}</TableCell>)}
                   {mayRestore && <TableCell align="right">จัดการ</TableCell>}

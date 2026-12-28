@@ -65,6 +65,9 @@ const useStyles = makeStyles((theme) => ({
   tableWrapper: {
     overflowX: 'auto'
   },
+  tableHead: {
+    '& th': { color: theme.palette.primary.main, fontWeight: 700 }
+  },
   table: {
     minWidth: 1280
   },
@@ -389,7 +392,7 @@ function Results({
       <Hidden smDown>
         <Box className={classes.tableWrapper}>
           <Table className={canReadSensitive ? classes.sensitiveTable : classes.table}>
-            <TableHead>
+            <TableHead className={classes.tableHead}>
               <TableRow>
                 <TableCell padding="checkbox">
                   <Checkbox

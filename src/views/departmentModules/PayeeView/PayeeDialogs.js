@@ -1,22 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, TextField,
+  Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, TextField,
   Typography, makeStyles
 } from '@material-ui/core';
 import { Alert, Autocomplete } from '@material-ui/lab';
+import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
+import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
+import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
+import FormStepDialog from 'src/components/FormStepDialog';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import { getPayeeHistory, payeeErrorMessage } from 'src/services/paymentRequestService';
 import { BANKS, dateTimeText } from 'src/views/paymentRequest/paymentRequestUtils';
 
 const useStyles = makeStyles((theme) => ({
-  field: { marginTop: theme.spacing(2) },
   entry: { padding: theme.spacing(1.5, 0), '& + &': { borderTop: '1px solid #D9E4EB' } },
   changes: { margin: theme.spacing(0.5, 0, 0), paddingLeft: theme.spacing(2.5), overflowWrap: 'anywhere' }
 }));
 
 const vehicleText = ({ plate, province, code }) => (
   [plate, province].filter(Boolean).join(' ') || code || '-'
+);
+
+/** Short name of the company the vehicle runs for, else what is known of it. */
+export const companyText = ({ customerShortName, customerFullName, customerCode }) => (
+  customerShortName || customerFullName || customerCode || ''
 );
 
 const vehicleType = PropTypes.shape({
@@ -29,7 +37,6 @@ const vehicleType = PropTypes.shape({
 export function PayeeFormDialog({
   vehicle, busy, error, onClose, onSubmit
 }) {
-  const classes = useStyles();
   const saved = vehicle.account;
   const [form, setForm] = useState({
     bankName: saved ? saved.bankName : '',
@@ -39,73 +46,85 @@ export function PayeeFormDialog({
   const [problem, setProblem] = useState('');
   const set = (name, value) => setForm((current) => ({ ...current, [name]: value }));
 
-  const submit = (event) => {
-    event.preventDefault();
-    let found = '';
-    if (!form.bankName.trim() || !form.accountName.trim()) found = 'กรอกธนาคารและชื่อบัญชี';
-    else if (!/^\d{6,20}$/.test(form.accountNumber.replace(/[\s-]/g, ''))) found = 'เลขบัญชีต้องเป็นตัวเลข 6-20 หลัก';
-    setProblem(found);
-    if (!found) onSubmit({ vehicleId: vehicle.vehicleId, ...form });
+  const submit = () => {
+    const valid = /^\d{6,20}$/.test(form.accountNumber.replace(/[\s-]/g, ''));
+    setProblem(valid ? '' : 'เลขบัญชีต้องเป็นตัวเลข 6-20 หลัก');
+    if (valid) onSubmit({ vehicleId: vehicle.vehicleId, ...form });
   };
 
+  const labels = { bankName: 'ธนาคาร', accountName: 'ชื่อบัญชี', accountNumber: 'เลขที่บัญชี' };
+  const readOnly = (label, value) => (
+    <TextField fullWidth disabled variant="outlined" size="small" label={label} InputLabelProps={{ shrink: true }} value={value || '-'} />
+  );
+  const input = (name, inputProps) => (
+    <TextField
+      fullWidth
+      required
+      variant="outlined"
+      size="small"
+      id={`payee-${name}`}
+      label={labels[name]}
+      InputLabelProps={{ shrink: true }}
+      disabled={busy}
+      inputProps={inputProps}
+      value={form[name]}
+      onChange={(event) => set(name, event.target.value)}
+    />
+  );
+
   return (
-    <Dialog open onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth aria-labelledby="payee-form-title">
-      <form onSubmit={submit} noValidate>
-        <DialogTitle id="payee-form-title">{`${saved ? 'แก้ไข' : 'เพิ่ม'}ข้อมูลผู้รับเงิน`}</DialogTitle>
-        <DialogContent>
-          <Typography>{`ทะเบียน ${vehicleText(vehicle)}`}</Typography>
-          <Typography>{`เจ้าของรถ ${vehicle.ownerName || '-'}`}</Typography>
-          {saved && saved.ownerChanged && (
-            <Box mt={2}>
-              <Alert severity="warning">
-                {`บัญชีนี้บันทึกไว้ตอนเจ้าของรถคือ ${saved.savedOwnerName || '-'} ตรวจให้ตรงกับเจ้าของปัจจุบันแล้วกดบันทึก`}
-              </Alert>
-            </Box>
-          )}
-          <Autocomplete
-            freeSolo
-            className={classes.field}
-            options={BANKS}
-            inputValue={form.bankName}
-            value={form.bankName || null}
-            onInputChange={(event, value) => set('bankName', value)}
-            renderInput={(params) => (
-              <TextField {...params} required variant="outlined" size="small" label="ธนาคาร" />
+    <FormStepDialog
+      title={`${saved ? 'แก้ไข' : 'เพิ่ม'}ข้อมูลผู้รับเงิน`}
+      subtitle={`ทะเบียน ${vehicleText(vehicle)}`}
+      icon={saved ? EditOutlinedIcon : AddOutlinedIcon}
+      editing={Boolean(saved)}
+      busy={busy}
+      error={problem || error}
+      missing={() => Object.keys(labels).filter((name) => !form[name].trim())
+        .map((name) => labels[name])}
+      submitLabel={saved ? 'บันทึกการแก้ไข' : 'บันทึก'}
+      onClose={onClose}
+      onSubmit={submit}
+      steps={[{
+        label: 'ข้อมูลบัญชีธนาคาร',
+        icon: AccountBalanceOutlinedIcon,
+        hint: 'ข้อมูลรถและเจ้าของรถแก้ไขที่หน้านี้ไม่ได้ ถ้าไม่ถูกต้องให้แจ้งแผนก HR & GA',
+        content: (
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>{readOnly('เจ้าของรถ', vehicle.ownerName)}</Grid>
+            <Grid item xs={12} sm={6}>
+              {readOnly('เบอร์รถ / บริษัทที่วิ่งงาน', [vehicle.code, companyText(vehicle)].filter(Boolean).join(' / '))}
+            </Grid>
+            {saved && saved.ownerChanged && (
+              <Grid item xs={12}>
+                <Alert severity="warning">
+                  {`บัญชีนี้บันทึกไว้ตอนเจ้าของรถคือ ${saved.savedOwnerName || '-'} ตรวจให้ตรงกับเจ้าของปัจจุบันแล้วกดบันทึก`}
+                </Alert>
+              </Grid>
             )}
-            id="payee-bankName"
-          />
-          <TextField
-            className={classes.field}
-            fullWidth
-            required
-            variant="outlined"
-            size="small"
-            id="payee-accountName"
-            label="ชื่อบัญชี"
-            inputProps={{ maxLength: 255 }}
-            value={form.accountName}
-            onChange={(event) => set('accountName', event.target.value)}
-          />
-          <TextField
-            className={classes.field}
-            fullWidth
-            required
-            variant="outlined"
-            size="small"
-            id="payee-accountNumber"
-            label="เลขที่บัญชี"
-            inputProps={{ inputMode: 'numeric', maxLength: 30 }}
-            value={form.accountNumber}
-            onChange={(event) => set('accountNumber', event.target.value)}
-          />
-          {(problem || error) && <Box mt={2}><Alert severity="error">{problem || error}</Alert></Box>}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose} disabled={busy}>ยกเลิก</Button>
-          <Button type="submit" color="primary" variant="contained" disabled={busy}>บันทึก</Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+            <Grid item xs={12} sm={6}>
+              <Autocomplete
+                freeSolo
+                forcePopupIcon
+                openText="แสดงตัวเลือก"
+                closeText="ปิดตัวเลือก"
+                options={BANKS}
+                disabled={busy}
+                inputValue={form.bankName}
+                value={form.bankName || null}
+                onInputChange={(event, value) => set('bankName', value)}
+                renderInput={(params) => (
+                  <TextField {...params} required variant="outlined" size="small" label={labels.bankName} InputLabelProps={{ shrink: true }} />
+                )}
+                id="payee-bankName"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>{input('accountNumber', { inputMode: 'numeric', maxLength: 30 })}</Grid>
+            <Grid item xs={12}>{input('accountName', { maxLength: 255 })}</Grid>
+          </Grid>
+        )
+      }]}
+    />
   );
 }
 

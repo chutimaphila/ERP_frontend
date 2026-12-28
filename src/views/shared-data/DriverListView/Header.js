@@ -106,10 +106,14 @@ const useStyles = makeStyles((theme) => ({
   compactActions: {
     display: 'flex',
     justifyContent: 'flex-end',
+    columnGap: 0,
     '& > *': { flex: '0 1 210px' },
+    // child margin instead of flex gap, which does not render for some users
+    '& > * + *': { marginLeft: theme.spacing(2) },
     [theme.breakpoints.down('xs')]: {
       flexDirection: 'column',
-      '& > *': { flex: 'none' }
+      '& > *': { flex: 'none' },
+      '& > * + *': { marginLeft: 0, marginTop: theme.spacing(1) }
     }
   },
   refreshGroup: {
@@ -156,7 +160,7 @@ const useStyles = makeStyles((theme) => ({
 
 function Header({
   className, onRefresh, onCreate, showRegistration, onOpenExport, isSyncing, showExport = true,
-  title = 'ข้อมูลพนักงานขับรถ', eyebrow = 'MASTER DATA / DRIVER INFORMATION', createLabel = 'ลงทะเบียนพขร.ใหม่', ...rest
+  icon: Icon = AssignmentIndOutlinedIcon, title = 'ข้อมูลพนักงานขับรถ', eyebrow = 'MASTER DATA / DRIVER INFORMATION', description, createLabel = 'ลงทะเบียนพขร.ใหม่', ...rest
 }) {
   const classes = useStyles();
 
@@ -166,7 +170,7 @@ function Header({
         <Grid item xs={12} md={5} className={classes.content}>
           <Box className={classes.identity}>
             <Box className={classes.iconWrap} aria-hidden="true">
-              <AssignmentIndOutlinedIcon />
+              <Icon />
             </Box>
             <Box minWidth={0}>
               <Typography className={classes.eyebrow}>
@@ -175,6 +179,9 @@ function Header({
               <Typography className={classes.title} variant="h3" color="textPrimary">
                 {title}
               </Typography>
+              {description && (
+                <Typography className={classes.description}>{description}</Typography>
+              )}
             </Box>
           </Box>
         </Grid>
@@ -218,11 +225,14 @@ Header.propTypes = {
   onRefresh: PropTypes.func.isRequired,
   showRegistration: PropTypes.bool,
   onCreate: PropTypes.func,
-  onOpenExport: PropTypes.func.isRequired,
+  /** required while showExport is on */
+  onOpenExport: PropTypes.func,
   isSyncing: PropTypes.bool,
   showExport: PropTypes.bool,
+  icon: PropTypes.elementType,
   title: PropTypes.string,
   eyebrow: PropTypes.string,
+  description: PropTypes.string,
   createLabel: PropTypes.string
 };
 
