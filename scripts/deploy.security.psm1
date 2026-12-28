@@ -27,12 +27,12 @@ function Assert-DeploymentConfig {
         $Config.remoteBaselineManifestSha256 -cne '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f') {
         throw 'Trusted remote baseline manifest configuration was changed.'
     }
-    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261228T104855Z.json' -or
-        $Config.previousProductionManifestSha256 -cne 'cba3052ea786d4a26f10f5e0aa67cb7a296572cbc8ec25cfbdb8d27932731737') {
+    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261228T144128Z.json' -or
+        $Config.previousProductionManifestSha256 -cne '900b0310be6e11302d483bafc05f679736ac2e102ede563c39143d58c926f24b') {
         throw 'Previous approved Production manifest configuration was changed.'
     }
-    if ([int]$Config.releaseCandidateArtifactCount -ne 140) {
-        throw 'Release candidate artifact count must match the explicitly reviewed 140-artifact candidate.'
+    if ([int]$Config.releaseCandidateArtifactCount -ne 142) {
+        throw 'Release candidate artifact count must match the explicitly reviewed 142-artifact candidate.'
     }
     $required = @{
         PUBLIC_URL = '/new-erp'
@@ -64,7 +64,7 @@ function Test-DeploymentArtifactPath {
         return $false
     }
 
-    if ($Path -match '^(?:index\.html|asset-manifest\.json|manifest\.json|favicon\.(?:ico|svg)|apple-touch-icon\.png|icon-(?:192|512)\.png|robots\.txt|service-worker\.js|precache-manifest\.[A-Za-z0-9_.-]+\.js|static/K-PATT-logo\.svg|static/logo-kpatt\.png|data/thai-address\.json)$') { return $true }
+    if ($Path -match '^(?:index\.html|asset-manifest\.json|manifest\.json|favicon\.(?:ico|svg)|apple-touch-icon\.png|icon-(?:192|512)\.png|robots\.txt|service-worker\.js|precache-manifest\.[A-Za-z0-9_.-]+\.js|static/K-PATT-logo\.svg|static/logo-kpatt\.png|static/KPN-Logistics-color\.png|static/Khungpattana-Transport-color-with-name\.png|data/thai-address\.json)$') { return $true }
     if ($Path -match '^static/(?:css|js)/[A-Za-z0-9_.~+-]+\.(?:css|js|LICENSE\.txt)$') { return $true }
     if ($Path -match '^static/media/[A-Za-z0-9_.~+-]+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$' -or
         $Path -match '^static/(?:home|images|factory-logos)(?:/[A-Za-z0-9_.~+-]+)+\.(?:avif|eot|gif|ico|jpe?g|otf|png|svg|ttf|webp|woff2?)$') { return $true }
