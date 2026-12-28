@@ -1,0 +1,72 @@
+import React, { useState } from 'react';
+import PropTypes from 'prop-types';
+import {
+  Box, Container, Tab, Tabs, makeStyles
+} from '@material-ui/core';
+import Page from 'src/components/Page';
+import ModulePageHeader from 'src/components/shared/ModulePageHeader';
+import OpAccessView from '../OpAccessView';
+import AccountAccessPanel from './AccountAccessPanel';
+
+const TABS = [
+  { id: 'op', label: 'จัดการ OP', Panel: OpAccessView },
+  { id: 'account', label: 'จัดการ Account', Panel: AccountAccessPanel }
+];
+
+const useStyles = makeStyles((theme) => ({
+  root: {
+    minHeight: '100%',
+    padding: theme.spacing(3),
+    backgroundColor: theme.palette.background.dark,
+    [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
+  },
+  tabs: { borderBottom: '1px solid #D9E4EB' }
+}));
+
+/** "จัดการสิทธิ์พนักงาน": what the Managing Director allows each person, one tab per department. */
+function StaffAccessView({ module }) {
+  const classes = useStyles();
+  const [tab, setTab] = useState(TABS[0].id);
+
+  return (
+    <Page className={classes.root} title={module.title}>
+      <Container maxWidth="xl" disableGutters>
+        <ModulePageHeader
+          icon={module.icon}
+          sectionTitle={module.sectionTitle}
+          title={module.title}
+        />
+        <Box mt={1} mb={2}>
+          <Tabs
+            className={classes.tabs}
+            value={tab}
+            onChange={(event, value) => setTab(value)}
+            indicatorColor="primary"
+            textColor="primary"
+            aria-label="เลือกแผนก"
+          >
+            {TABS.map(({ id, label }) => (
+              <Tab key={id} value={id} label={label} id={`access-tab-${id}`} aria-controls={`access-panel-${id}`} />
+            ))}
+          </Tabs>
+        </Box>
+        {/* both stay mounted: switching tabs must not drop unsaved choices */}
+        {TABS.map(({ id, Panel }) => (
+          <div key={id} role="tabpanel" hidden={id !== tab} id={`access-panel-${id}`} aria-labelledby={`access-tab-${id}`}>
+            <Panel />
+          </div>
+        ))}
+      </Container>
+    </Page>
+  );
+}
+
+StaffAccessView.propTypes = {
+  module: PropTypes.shape({
+    icon: PropTypes.elementType.isRequired,
+    sectionTitle: PropTypes.string.isRequired,
+    title: PropTypes.string.isRequired
+  }).isRequired
+};
+
+export default StaffAccessView;

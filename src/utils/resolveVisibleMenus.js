@@ -1,9 +1,9 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
 import {
   canAcknowledgeVehicleInspection, canManageOpAccess, canReadArchive, canReadConduct,
-  canReadEmployeeInformation, canReadFuel,
+  canReadEmployeeInformation, canReadFuel, canReadPayees,
   canReadTrips, canReadVehicleInspection,
-  canReceiveVehicleRegistration, canUseCheckin, canUsePaymentDashboard,
+  canReceiveVehicleRegistration, canSetPaymentBudgets, canUseCheckin, canUsePaymentDashboard,
   canUsePaymentRequests, canWriteVehicleInspection
 } from './permissions';
 
@@ -45,7 +45,10 @@ export default function resolveVisibleMenus(
   const permissionGated = {
     'employee-information': !profileLoading && canReadEmployeeInformation(user),
     'payment-request': !profileLoading && canUsePaymentRequests(user),
-    'executive-dashboards': !profileLoading && canUsePaymentDashboard(user),
+    payees: !profileLoading && canReadPayees(user),
+    // the same dashboard: in the director's section with budgets, in ACCOUNT without them
+    'spending-summary': !profileLoading && canUsePaymentDashboard(user) && !canSetPaymentBudgets(user),
+    'executive-dashboards': !profileLoading && canSetPaymentBudgets(user),
     'fuel-management': !profileLoading && canReadFuel(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),

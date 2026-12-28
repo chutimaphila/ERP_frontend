@@ -9,8 +9,9 @@ import { Autocomplete } from '@material-ui/lab';
 import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
 import DeleteOutlinedIcon from '@material-ui/icons/DeleteOutlined';
 import {
-  BANKS, EXPENSE_TYPES, PAY_METHODS, lineAmount, money, newItem, totalOf
+  BANKS, EXPENSE_TYPES, PAY_METHODS, dateText, lineAmount, money, newItem, totalOf
 } from './paymentRequestUtils';
+import { getBangkokDateString } from '../vehicleInspection/vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
   label: { color: theme.palette.text.secondary, fontSize: 12 },
@@ -76,7 +77,7 @@ const useStyles = makeStyles((theme) => ({
 
 /** "แบบฟอร์ม" tab: fields while the user may edit, plain text otherwise. */
 function RequestForm({
-  form, person, editable, onChange
+  form, person, editable, dueDateEditable, onChange
 }) {
   const classes = useStyles();
   const set = (field) => (event) => onChange({ ...form, [field]: event.target.value });
@@ -136,6 +137,11 @@ function RequestForm({
         {text('ตำแหน่ง', person.position, 6)}
         {text('แผนก', person.department, 6)}
         {field('title', 'เรื่องที่ขอเบิก', form.title, { inputProps: { maxLength: 255 } })}
+        {dueDateEditable
+          ? field('dueDate', 'วันที่ต้องทำจ่าย', '', {
+            type: 'date', InputLabelProps: { shrink: true }, inputProps: { min: getBangkokDateString() }
+          })
+          : text('วันที่ต้องทำจ่าย', dateText(form.dueDate))}
         {field('expenseType', 'ประเภทค่าใช้จ่าย', EXPENSE_TYPES[form.expenseType], { select: true }, options(EXPENSE_TYPES))}
         {form.expenseType === 'other'
           && field('expenseTypeOther', 'ระบุค่าใช้จ่ายอื่นๆ', form.expenseTypeOther, { inputProps: { maxLength: 255 } })}
@@ -247,6 +253,8 @@ RequestForm.propTypes = {
     name: PropTypes.string, position: PropTypes.string, department: PropTypes.string
   }).isRequired,
   editable: PropTypes.bool.isRequired,
+  /** only the owner sets it; Account edits the rest */
+  dueDateEditable: PropTypes.bool.isRequired,
   onChange: PropTypes.func.isRequired
 };
 

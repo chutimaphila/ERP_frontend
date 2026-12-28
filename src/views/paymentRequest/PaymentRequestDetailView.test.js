@@ -42,13 +42,21 @@ jest.mock('src/services/paymentRequestService', () => ({
 
 const CSRF = 'b'.repeat(64);
 const NOTHING = {
-  edit: false, submit: false, return: false, approve: false, start: false, complete: false
+  edit: false,
+  submit: false,
+  review: false,
+  return: false,
+  approve: false,
+  assign: false,
+  start: false,
+  complete: false
 };
 const request = (extra, can) => ({
   id: 7,
   requestNo: 'EXP-2569-0007',
   status: 'draft',
   title: 'ค่าบูธ',
+  dueDate: '2099-01-31',
   ownerName: 'ผู้เบิก ทดสอบ',
   ownerPosition: 'Staff',
   department: 'Marketing',
@@ -58,6 +66,7 @@ const request = (extra, can) => ({
   bankName: null,
   accountName: null,
   accountNumber: null,
+  reviewerName: null,
   approverName: null,
   accountantName: null,
   items: [{
@@ -128,7 +137,10 @@ describe('PaymentRequestDetailView', () => {
 
   it('creates a draft once, uploads its files and moves to its own address', async () => {
     listPaymentRequests.mockResolvedValue({
-      viewer: { name: 'ผู้เบิก ทดสอบ', position: 'Staff', department: 'Marketing' }, requests: []
+      viewer: {
+        name: 'ผู้เบิก ทดสอบ', position: 'Staff', department: 'Marketing', duties: []
+      },
+      requests: []
     });
     getPaymentRequest.mockResolvedValue(request({}, { edit: true, submit: true }));
     await open('new');
@@ -170,7 +182,7 @@ describe('PaymentRequestDetailView', () => {
 
   it('makes the director choose an accountant to approve, but not to return', async () => {
     listAccountants.mockResolvedValue([{ userId: 30, name: 'บัญชี ทดสอบ', position: null }]);
-    getPaymentRequest.mockResolvedValue(request({ status: 'submitted' }, { approve: true, return: true }));
+    getPaymentRequest.mockResolvedValue(request({ status: 'reviewed', reviewerName: 'ผู้ตรวจ ทดสอบ' }, { approve: true, return: true }));
     await open(7);
     expect(container.querySelector('#payment-request-title')).toBeNull(); // read only
     await press('อนุมัติและส่งต่อ');
@@ -178,6 +190,35 @@ describe('PaymentRequestDetailView', () => {
     expect(actOnPaymentRequest).not.toHaveBeenCalled();
     await press('ส่งกลับ');
     expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'return', note: '' }, CSRF);
+  });
+
+  it('lets the reviewer correct the request, but not its pay-by date, and pass it on', async () => {
+    // the date has passed while the request waited: that must not block the reviewer
+    getPaymentRequest.mockResolvedValue(request(
+      { status: 'submitted', dueDate: '2020-01-31' }, { edit: true, review: true, return: true }
+    ));
+    await open(7);
+    expect(container.querySelector('#payment-request-dueDate')).toBeNull();
+    type('#payment-request-title', 'ค่าบูธ (ตรวจแล้ว)');
+    await press('ตรวจทานแล้ว ส่งอนุมัติ');
+    expect(savePaymentRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 7, title: 'ค่าบูธ (ตรวจแล้ว)' }), CSRF
+    );
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'review', note: '' }, CSRF);
+  });
+
+  it('lets the director hand an approved request to another accountant', async () => {
+    listAccountants.mockResolvedValue([{ userId: 31, name: 'บัญชี สอง', position: null }]);
+    getPaymentRequest.mockResolvedValue(request({ status: 'approved', accountantName: 'บัญชี ทดสอบ' }, { assign: true }));
+    await open(7);
+    expect(button('เปลี่ยนผู้รับผิดชอบ').disabled).toBe(true);
+    expect(button('เสร็จสิ้น')).toBeUndefined();
+    act(() => { Simulate.mouseDown(document.querySelector('#payment-request-accountant'), { button: 0 }); });
+    act(() => { Simulate.click(document.querySelector('li[role="option"]')); });
+    await press('เปลี่ยนผู้รับผิดชอบ');
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({
+      id: 7, action: 'assign', note: '', accountantId: 31
+    }, CSRF);
   });
 
   it('saves the accountant\'s edits before changing the status', async () => {

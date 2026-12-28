@@ -47,7 +47,7 @@ async function post(path, body, csrfToken, headers = { 'Content-Type': 'applicat
   }
 }
 
-/** -> { viewer: { name, position, department }, requests } */
+/** -> { viewer: { name, position, department, duties }, requests } */
 export const listPaymentRequests = () => get('/api/payment-requests');
 
 export const getPaymentRequest = (id) => get('/api/payment-request', { id });
@@ -59,7 +59,8 @@ export const listAccountants = () => get('/api/payment-request/accountants');
 export const savePaymentRequest = (body, csrfToken) => post('/api/payment-request/save', body, csrfToken);
 
 /**
- * action: submit | return | approve (accountantId) | start | complete (paidAmount)
+ * action: submit | review | return | approve (accountantId) | assign (accountantId) | start
+ *   | complete (paidAmount)
  * -> the updated request
  */
 export const actOnPaymentRequest = (body, csrfToken) => post('/api/payment-request/action', body, csrfToken);
@@ -85,6 +86,30 @@ export const getPaymentDashboard = (year) => get('/api/payment-dashboard', { yea
 /** body: { year, budgets: [{ department, yearly, monthly: [12] }] }; blank = not set */
 export const savePaymentBudgets = (body, csrfToken) => post('/api/payment-dashboard/budgets', body, csrfToken);
 
+/**
+ * Account department duties, for the Managing Director.
+ * -> [{ userId, name, position, inDepartment, duties, openRequests }]
+ */
+export const listAccountStaff = async () => (await get('/api/account-access/users')).users;
+
+/** duties: the full set of review | pay | spending; it replaces the user's old one */
+export const saveAccountDuties = (body, csrfToken) => post('/api/account-access/user', body, csrfToken);
+
+/** body: { fromUserId, toUserId } -> { transferred } */
+export const transferAccountWork = (body, csrfToken) => post('/api/account-access/transfer', body, csrfToken);
+
+/** Every vehicle with its owner and payee account (null = not entered yet). */
+export const listPayees = async () => (await get('/api/vehicle/bank-accounts')).vehicles;
+
+export const getPayeeHistory = async (vehicleId) => (
+  (await get('/api/vehicle/bank-account/history', { vehicleId })).history
+);
+
+/** body: { vehicleId, bankName, accountName, accountNumber } */
+export const savePayee = (body, csrfToken) => post('/api/vehicle/bank-account/save', body, csrfToken);
+
+export const deletePayee = (vehicleId, csrfToken) => post('/api/vehicle/bank-account/delete', { vehicleId }, csrfToken);
+
 const ERROR_MESSAGES = {
   INVALID_REQUEST: 'ข้อมูลบางช่องไม่ถูกต้อง ตรวจสอบอีกครั้ง',
   INCOMPLETE: 'กรอกข้อมูลให้ครบ และแนบไฟล์อย่างน้อย 1 ไฟล์',
@@ -99,3 +124,18 @@ const ERROR_MESSAGES = {
 export const paymentRequestErrorMessage = (error) => (
   (error && ERROR_MESSAGES[error.code]) || 'ระบบใบเบิกเงินไม่พร้อมใช้งาน กรุณาลองใหม่'
 );
+
+/** own: this page's words for some of the codes */
+const pageErrorMessage = (error, own) => (
+  (error && ({ ...ERROR_MESSAGES, ...own })[error.code]) || 'ระบบไม่พร้อมใช้งาน กรุณาลองใหม่'
+);
+
+export const payeeErrorMessage = (error) => pageErrorMessage(error, {
+  NOT_FOUND: 'ไม่พบรถคันนี้หรือบัญชีนี้แล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง',
+  PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการข้อมูลผู้รับเงิน'
+});
+
+export const accountStaffErrorMessage = (error) => pageErrorMessage(error, {
+  CONFLICT: 'ยังมีใบเบิกที่ไม่ได้จ่าย ต้องโอนงานก่อนถอดสิทธิ์ผู้เตรียมจ่าย',
+  PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน'
+});

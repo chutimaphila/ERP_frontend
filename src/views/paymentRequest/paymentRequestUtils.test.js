@@ -3,10 +3,13 @@ import {
   bodyOf, changeText, checkFiles, formOf, formatProblem, lineAmount, missingPart, newItem,
   paidAmountOf, tabsFor, totalOf
 } from './paymentRequestUtils';
+import { getBangkokDateString } from '../vehicleInspection/vehicleInspectionDateUtils';
+import { placeLog, stepsOf } from './StatusSteps';
 
 const complete = {
   ...formOf(null),
   title: 'ค่าบูธ',
+  dueDate: '2099-01-31',
   expenseType: 'internal',
   bankName: 'ธนาคารทดสอบ',
   accountName: 'ผู้ทดสอบ',
@@ -56,6 +59,14 @@ describe('payment request form', () => {
     expect(missingPart(withForm({ items: [newItem({ description: 'x', unitPrice: '0' })] }), 1).tab).toBe('form');
   });
 
+  it('needs a pay-by date from today on, only from the owner', () => {
+    expect(missingPart(withForm({ dueDate: '' }), 1).message).toContain('วันที่ต้องทำจ่าย');
+    expect(missingPart(withForm({ dueDate: '2020-01-31' }), 1).message).toContain('วันนี้หรือหลังจากนี้');
+    expect(missingPart(withForm({ dueDate: getBangkokDateString() }), 1)).toBeNull();
+    expect(missingPart(withForm({ dueDate: '2020-01-31' }), 1, false)).toBeNull();
+    expect(missingPart(withForm({ dueDate: '' }), 1, false)).toBeNull();
+  });
+
   it('takes PDF and photos up to 10 MB', () => {
     const file = (type, size) => ({ type, size });
     const ok = [file('application/pdf', 1), file('image/jpeg', 5), file('image/png', 10485760)];
@@ -68,22 +79,39 @@ describe('payment request form', () => {
 
 describe('payment request list and log', () => {
   it('puts each request in one of three tabs, by who has to act next', () => {
-    const tabOf = (department, row) => {
-      const found = tabsFor(department).filter(({ match }) => match(row)).map(({ id }) => id);
+    const tabOf = (department, row, duties) => {
+      const found = tabsFor({ department, duties })
+        .filter(({ match }) => match(row)).map(({ id }) => id);
       expect(found).toHaveLength(1);
       return found[0];
     };
     const mine = (status) => ({ status, mine: true, assignedToMe: false });
     const other = (status) => ({ status, mine: false, assignedToMe: false });
     const assigned = (status) => ({ status, mine: false, assignedToMe: true });
-    const all = ['draft', 'submitted', 'returned', 'approved', 'processing', 'done'];
+    const all = ['draft', 'submitted', 'reviewed', 'returned', 'approved', 'processing', 'done'];
 
-    expect(all.map((status) => tabOf('Safety', mine(status)))).toEqual(['todo', 'open', 'todo', 'open', 'open', 'done']);
-    expect(all.map((status) => tabOf('Safety', other(status)))).toEqual(['open', 'open', 'open', 'open', 'open', 'done']);
-    expect(all.map((status) => tabOf('Account', assigned(status)))).toEqual(['open', 'open', 'open', 'todo', 'todo', 'done']);
-    ['Managing Director', 'AdminIT'].forEach((department) => {
-      expect(all.map((status) => tabOf(department, other(status)))).toEqual(['open', 'todo', 'open', 'open', 'open', 'done']);
-    });
+    expect(all.map((status) => tabOf('Safety', mine(status)))).toEqual(['todo', 'open', 'open', 'todo', 'open', 'open', 'done']);
+    expect(all.map((status) => tabOf('Safety', other(status)))).toEqual(['open', 'open', 'open', 'open', 'open', 'open', 'done']);
+    expect(all.map((status) => tabOf('Account', assigned(status)))).toEqual(['open', 'open', 'open', 'open', 'todo', 'todo', 'done']);
+    expect(all.map((status) => tabOf('Account', other(status), ['review']))).toEqual(['open', 'todo', 'open', 'open', 'open', 'open', 'done']);
+    expect(all.map((status) => tabOf('Managing Director', other(status)))).toEqual(['open', 'open', 'todo', 'open', 'open', 'open', 'done']);
+    expect(all.map((status) => tabOf('AdminIT', other(status)))).toEqual(['open', 'todo', 'todo', 'open', 'open', 'open', 'done']);
+  });
+
+  it('puts each log line under the person who had the request then', () => {
+    const steps = (actions) => placeLog(actions.map((action) => ({ action })))
+      .map(({ step }) => step);
+    expect(steps(['submit', 'edit', 'return', 'resubmit', 'edit', 'review', 'return', 'resubmit', 'review', 'approve', 'edit', 'assign', 'edit', 'complete']))
+      .toEqual([0, 1, 1, 0, 1, 1, 2, 0, 1, 2, 3, 3, 3, 3]);
+    expect(steps(['submit', 'approve', 'start', 'edit'])).toEqual([0, 2, 3, 3]); // before the review step
+  });
+
+  it('says who sent a request back', () => {
+    const labels = (actions) => stepsOf({
+      status: 'returned', reviewerName: 'ผู้ตรวจ', log: actions.map((action) => ({ action }))
+    }).labels.map(({ label }) => label);
+    expect(labels(['submit', 'return'])).toEqual(['รอแก้ไข', 'ส่งกลับแล้ว', 'ยังไม่ถึงขั้นตอน', 'ยังไม่ถึงขั้นตอน']);
+    expect(labels(['submit', 'review', 'return'])).toEqual(['รอแก้ไข', 'ตรวจทานแล้ว', 'ส่งกลับแล้ว', 'ยังไม่ถึงขั้นตอน']);
   });
 
   it('takes only a paid amount above 0', () => {
@@ -96,6 +124,7 @@ describe('payment request list and log', () => {
     expect(changeText({ field: 'total', before: '51500.00', after: '40000.00' })).toBe('ยอดรวม: 51,500.00 บาท → 40,000.00 บาท');
     expect(changeText({ field: 'pay_method', before: 'cash', after: 'transfer' })).toBe('รูปแบบการรับเงิน: เงินสด → โอนเข้าบัญชี');
     expect(changeText({ field: 'bank_name', before: null, after: 'ก' })).toBe('ธนาคาร: - → ก');
+    expect(changeText({ field: 'accountant', before: 'ก', after: 'ข' })).toBe('ผู้รับผิดชอบ: ก → ข');
     expect(changeText({ field: 'file', before: 'a.pdf', after: null })).toBe('ลบไฟล์ a.pdf');
     const item = {
       description: 'ค่าเช่า', quantity: '1.00', unitPrice: '45000.00', remark: null

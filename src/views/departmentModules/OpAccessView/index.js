@@ -1,26 +1,20 @@
 import React, {
   useCallback, useEffect, useMemo, useState
 } from 'react';
-import PropTypes from 'prop-types';
 import {
-  Box, Button, Card, Checkbox, Chip, CircularProgress, Container, Grid,
+  Box, Button, Card, Checkbox, Chip, CircularProgress, Grid,
   InputAdornment, List,
   ListItem, MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import SearchIcon from '@material-ui/icons/Search';
 import SaveOutlinedIcon from '@material-ui/icons/SaveOutlined';
-import Page from 'src/components/Page';
-import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
-import { localMsalAuthEnabled, productionErpAuthEnabled } from 'src/auth/developmentAuth';
-import { useLocalAccountProfile } from 'src/context/LocalAccountProfileContext';
-import { useStandaloneErpAuth } from 'src/context/StandaloneErpAuthContext';
+import useCsrfToken from 'src/hooks/useCsrfToken';
 import { canManageOpAccess } from 'src/utils/permissions';
 import { fetchOpAccess, saveOpAccess } from 'src/services/opAccessService';
 
 const useStyles = makeStyles((theme) => ({
-  root: { minHeight: '100%', padding: theme.spacing(3), backgroundColor: theme.palette.background.dark },
   panel: { padding: theme.spacing(2), height: '100%' },
   userList: { maxHeight: 560, overflowY: 'auto', marginTop: theme.spacing(1) },
   userHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
@@ -59,19 +53,11 @@ const useStyles = makeStyles((theme) => ({
   muted: { color: theme.palette.text.secondary }
 }));
 
-function useCsrfToken() {
-  const localProfile = useLocalAccountProfile();
-  const erpAuth = useStandaloneErpAuth();
-  let currentUser = null;
-  if (productionErpAuthEnabled) currentUser = erpAuth.user;
-  else if (localMsalAuthEnabled) currentUser = localProfile.profile;
-  return currentUser && typeof currentUser.csrfToken === 'string' ? currentUser.csrfToken : null;
-}
-
 const sameSet = (a, b) => a.size === b.size && Array.from(a).every((id) => b.has(id));
 const norm = (value) => (value || '').toLocaleLowerCase();
 
-function OpAccessView({ module }) {
+/** The OP tab of จัดการสิทธิ์พนักงาน: which factories each Operation user may see. */
+function OpAccessView() {
   const classes = useStyles();
   const { user, profileReady } = useNavigationProfile();
   const csrfToken = useCsrfToken();
@@ -331,41 +317,31 @@ function OpAccessView({ module }) {
   }
 
   return (
-    <Page className={classes.root} title="จัดการสิทธิ์ผู้ใช้งาน OP">
-      <Container maxWidth="xl" disableGutters>
-        <Box mb={3}>
-          <ModulePageHeader
-            icon={module.icon}
-            sectionTitle={module.sectionTitle}
-            title="จัดการสิทธิ์การมองเห็นของ OP"
-            action={canManage && (
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={saving ? <CircularProgress size={18} color="inherit" /> : <SaveOutlinedIcon />}
-                disabled={saving || dirtyIds.length === 0 || csrfToken === null}
-                onClick={save}
-              >
-                บันทึก
-              </Button>
-            )}
-          />
+    <>
+      {canManage && (
+        <Box mb={2} display="flex" alignItems="center" justifyContent="space-between">
+          <Typography className={classes.muted}>
+            กำหนดบริษัทที่เจ้าหน้าที่ Operation แต่ละคนมองเห็น
+          </Typography>
+          <Button
+            variant="contained"
+            color="primary"
+            style={{ flexShrink: 0, marginLeft: 16 }}
+            startIcon={saving ? <CircularProgress size={18} color="inherit" /> : <SaveOutlinedIcon />}
+            disabled={saving || dirtyIds.length === 0 || csrfToken === null}
+            onClick={save}
+          >
+            บันทึก
+          </Button>
         </Box>
-        {result && <Box mb={2}><Alert severity={result.severity}>{result.text}</Alert></Box>}
-        {canManage && csrfToken === null && !loading && (
-          <Box mb={2}><Alert severity="warning">ยังไม่มีเซสชันที่ยืนยันตัวตน จึงบันทึกไม่ได้</Alert></Box>
-        )}
-        {body}
-      </Container>
-    </Page>
+      )}
+      {result && <Box mb={2}><Alert severity={result.severity}>{result.text}</Alert></Box>}
+      {canManage && csrfToken === null && !loading && (
+        <Box mb={2}><Alert severity="warning">ยังไม่มีเซสชันที่ยืนยันตัวตน จึงบันทึกไม่ได้</Alert></Box>
+      )}
+      {body}
+    </>
   );
 }
-
-OpAccessView.propTypes = {
-  module: PropTypes.shape({
-    icon: PropTypes.elementType.isRequired,
-    sectionTitle: PropTypes.string.isRequired
-  }).isRequired
-};
 
 export default OpAccessView;

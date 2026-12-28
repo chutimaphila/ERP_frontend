@@ -25,12 +25,16 @@ import checkinModuleSections from 'src/config/navigation/checkinModules';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import resolveVisibleMenus from 'src/utils/resolveVisibleMenus';
-import getSidebarNavigationSections from 'src/utils/getSidebarNavigationSections';
+import getSidebarNavigationSections, { MY_WORK_ID } from 'src/utils/getSidebarNavigationSections';
 import NavItem from './NavItem';
 import {
   DESKTOP_NAV_COLLAPSED_WIDTH,
   DESKTOP_NAV_EXPANDED_WIDTH
 } from '../layoutConstants';
+
+const ALL_SECTIONS = notificationModuleSections.concat(
+  departmentModuleSections, checkinModuleSections, sharedModuleSections
+);
 
 const useStyles = makeStyles((theme) => ({
   mobileDrawer: {
@@ -91,18 +95,11 @@ function NavBar({
   const { user, profileReady } = useNavigationProfile();
   const { effectiveUser, isPreviewActive } = useNavigationPreview();
   const navigationUser = isPreviewActive ? effectiveUser : user;
-  // order: notifications, the role's own sections, check-in, then master data / KPI
-  const allNavigationSections = notificationModuleSections.concat(
-    departmentModuleSections,
-    checkinModuleSections,
-    getSidebarNavigationSections(sharedModuleSections, [], profileReady && navigationUser?.role === 'AdminIT')
+  const navigationSections = getSidebarNavigationSections(
+    resolveVisibleMenus(ALL_SECTIONS, navigationUser, { profileLoading: !profileReady }),
+    navigationUser?.role
   );
-  const navigationSections = resolveVisibleMenus(allNavigationSections, navigationUser, {
-    profileLoading: !profileReady
-  });
-  const [expandedSections, setExpandedSections] = React.useState(() => (
-    allNavigationSections.reduce((sections, section) => ({ ...sections, [section.id]: true }), {})
-  ));
+  const [expandedSections, setExpandedSections] = React.useState({ [MY_WORK_ID]: true });
 
   useEffect(() => {
     if (openMobile && onMobileClose) onMobileClose();

@@ -46,7 +46,7 @@ describe('payment dashboard tab', () => {
   const button = (text) => Array.from(document.querySelectorAll('button')).find((node) => node.textContent === text);
 
   beforeEach(() => {
-    mockUser = { permissions: ['payment_dashboard.use'] };
+    mockUser = { permissions: ['payment_dashboard.use', 'payment_budget.write'] };
     getPaymentDashboard.mockReset().mockResolvedValue(DATA);
     savePaymentBudgets.mockReset().mockResolvedValue({ saved: true });
     container = document.createElement('div');
@@ -71,6 +71,13 @@ describe('payment dashboard tab', () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual(['การเบิกเงิน']);
     expect(container.textContent).toContain('2,222.65 บาท');
     expect(container.textContent).toContain('ยังไม่ได้ตั้งงบ');
+  });
+
+  it('hides the budget button from someone who may only read', async () => {
+    mockUser = { permissions: ['payment_dashboard.use'] };
+    await open();
+    expect(container.textContent).toContain('2,222.65 บาท');
+    expect(button('ตั้งงบประมาณ')).toBeUndefined();
   });
 
   it('shows the amounts of the pointed month and expense type', async () => {
