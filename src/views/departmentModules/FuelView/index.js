@@ -18,8 +18,9 @@ import {
 } from 'src/services/fuelService';
 import { bangkokToday, thaiDate } from '../TripManagementView/tripRows';
 import {
-  dayAndTime, distanceOf, excelRows, expiryNote, factoriesOf, filterRecords, isPriceOdd,
-  kmPerLiterOf, maskedNumber, money, priceOf, summaryOf
+  dayAndTime, distanceOf, excelRows, expiryNote, factoriesOf, filterRecords, isConfirmed,
+  isDistanceOdd, isPriceOdd, kmPerLiterOf, litersText, maskedNumber, money, priceOf, STATIONS,
+  summaryOf
 } from './fuelRows';
 import BillDialog from './BillDialog';
 import CardDialog from './CardDialog';
@@ -61,17 +62,24 @@ const useStyles = makeStyles((theme) => ({
   small: { display: 'block', color: theme.palette.text.secondary, fontSize: 12 },
   warn: { color: '#B45309', fontWeight: 600 },
   bad: { color: '#B91C1C', fontWeight: 600 },
+  status: {
+    display: 'inline-block', padding: '3px 12px', borderRadius: 14, fontWeight: 600, fontSize: 13
+  },
+  waiting: { backgroundColor: '#FEF3C7', color: '#92400E' },
+  confirmed: { backgroundColor: '#DCFCE7', color: '#166534' },
   none: { color: '#94A3B8' },
   empty: { padding: theme.spacing(4), textAlign: 'center', color: theme.palette.text.secondary }
 }));
 
-const FILLS = 'fills';
+const WAITING = 'waiting';
+const CONFIRMED = 'confirmed';
 const CARDS = 'cards';
 
 /**
  * "จัดการน้ำมัน" (2026-12-24, replaces Manage Oil of the old ERP): the fills drivers save in the
- * K-PATT Driver app with their receipt number and card, and the log of what the driver changed
- * afterwards. Second tab: the company fuel cards, never their PIN.
+ * K-PATT Driver app with their receipt number and card. The office checks each one, picks its
+ * petrol station and confirms it (2026-12-28): it moves from "รอยืนยัน" to "ยืนยันแล้ว". Every
+ * change is logged. Last tab: the company fuel cards, never their PIN.
  */
 function FuelView({ module }) {
   const classes = useStyles();
@@ -82,7 +90,7 @@ function FuelView({ module }) {
   const canWrite = canRead && canWriteFuel(user) && csrfToken !== null;
   const today = bangkokToday();
 
-  const [tab, setTab] = useState(FILLS);
+  const [tab, setTab] = useState(WAITING);
   const [records, setRecords] = useState([]);
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -90,6 +98,7 @@ function FuelView({ module }) {
   const [notice, setNotice] = useState('');
   const [days, setDays] = useState({ from: `${today.slice(0, 8)}01`, to: today });
   const [company, setCompany] = useState('');
+  const [station, setStation] = useState('');
   const [search, setSearch] = useState('');
   const [bill, setBill] = useState(null);
   const [log, setLog] = useState(null);
@@ -133,9 +142,13 @@ function FuelView({ module }) {
   // a factory with no fill in the new days would hide every row: then all factories show
   const factory = factories.includes(company) ? company : '';
   const shown = useMemo(
-    () => filterRecords(records, { company: factory, search }),
-    [records, factory, search]
+    () => filterRecords(records.filter((row) => isConfirmed(row) === (tab === CONFIRMED)), {
+      // a fill gets its station when it is confirmed, so only that tab has the choice
+      company: factory, station: tab === CONFIRMED ? station : '', search
+    }),
+    [records, tab, factory, station, search]
   );
+  const confirmedCount = useMemo(() => records.filter(isConfirmed).length, [records]);
   const summary = useMemo(() => summaryOf(shown), [shown]);
 
   const act = async (work, message, close) => {
@@ -162,7 +175,7 @@ function FuelView({ module }) {
     setExporting(true);
     try {
       const { default: downloadFuelExcel } = await import('./fuelExcel');
-      await downloadFuelExcel(excelRows(shown), `น้ำมัน-${days.from}-${days.to}.xlsx`);
+      await downloadFuelExcel(excelRows(shown), `น้ำมัน-${tab === CONFIRMED ? 'ยืนยันแล้ว' : 'รอยืนยัน'}-${days.from}-${days.to}.xlsx`);
     } catch (err) {
       if (isMountedRef.current) setError('สร้างไฟล์ Excel ไม่สำเร็จ ลองอีกครั้ง');
     } finally {
@@ -194,7 +207,8 @@ function FuelView({ module }) {
         {canRead && (
           <>
             <Tabs className={classes.tabs} value={tab} onChange={(event, value) => setTab(value)} indicatorColor="primary" textColor="primary" variant="scrollable">
-              <Tab value={FILLS} label={tabLabel('รายการเติมน้ำมัน', records.length)} />
+              <Tab value={WAITING} label={tabLabel('รอยืนยัน', records.length - confirmedCount)} />
+              <Tab value={CONFIRMED} label={tabLabel('ยืนยันแล้ว', confirmedCount)} />
               <Tab value={CARDS} label={tabLabel('บัตรน้ำมัน', cards.length)} />
             </Tabs>
             {notice && <Box mt={2}><Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert></Box>}
@@ -232,6 +246,23 @@ function FuelView({ module }) {
                     <MenuItem value="">ทุกโรงงาน</MenuItem>
                     {factories.map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
                   </TextField>
+                  {tab === CONFIRMED && (
+                    <TextField
+                      select
+                      size="small"
+                      variant="outlined"
+                      label="ปั๊มน้ำมัน"
+                      className={classes.factory}
+                      value={station}
+                      onChange={(event) => setStation(event.target.value)}
+                      InputLabelProps={{ shrink: true }}
+                      inputProps={{ 'aria-label': 'ปั๊มน้ำมัน' }}
+                      SelectProps={{ displayEmpty: true }}
+                    >
+                      <MenuItem value="">ทุกปั๊ม</MenuItem>
+                      {STATIONS.map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
+                    </TextField>
+                  )}
                   <TextField
                     size="small"
                     variant="outlined"
@@ -254,7 +285,7 @@ function FuelView({ module }) {
               )}
               {loading && <CircularProgress size={22} />}
             </Card>
-            {tab === FILLS && daysProblem && <Box mt={2}><Alert severity="info">{daysProblem}</Alert></Box>}
+            {tab !== CARDS && daysProblem && <Box mt={2}><Alert severity="info">{daysProblem}</Alert></Box>}
 
             {tab === CARDS ? (
               <Card className={classes.table}>
@@ -307,7 +338,7 @@ function FuelView({ module }) {
                 <div className={classes.cards}>
                   {[
                     ['รายการ', money(summary.count, 0)],
-                    ['ลิตรรวม', money(summary.liters)],
+                    ['ลิตรรวม', litersText(summary.liters)],
                     ['เงินรวม (บาท)', money(summary.amount)],
                     ['ระยะทางรวม (กม.)', money(summary.distance, 0)],
                     ['เฉลี่ย กม./ลิตร', summary.kmPerLiter === null ? '–' : money(summary.kmPerLiter)]
@@ -333,7 +364,9 @@ function FuelView({ module }) {
                           <TableCell align="right">บาท/ลิตร</TableCell>
                           <TableCell align="right">กม./ลิตร</TableCell>
                           <TableCell>ใบเสร็จ / บัตร</TableCell>
-                          <TableCell>คนขับแก้ไข</TableCell>
+                          <TableCell>ปั๊มน้ำมัน</TableCell>
+                          <TableCell>ประวัติแก้ไข</TableCell>
+                          <TableCell>สถานะ</TableCell>
                           <TableCell />
                         </TableRow>
                       </TableHead>
@@ -342,6 +375,7 @@ function FuelView({ module }) {
                           const [day, time] = dayAndTime(row.filledAt);
                           const [savedDay, savedTime] = dayAndTime(row.savedAt);
                           const distance = distanceOf(row);
+                          const jumped = isDistanceOdd(row);
                           const price = priceOf(row);
                           const kmPerLiter = kmPerLiterOf(row);
                           return (
@@ -358,11 +392,12 @@ function FuelView({ module }) {
                                 {row.driverName || '-'}
                                 <span className={classes.small}>{row.employeeCode}</span>
                               </TableCell>
-                              <TableCell align="right">
+                              <TableCell align="right" className={jumped ? classes.bad : undefined}>
                                 {row.odometer === null ? none : money(row.odometer, 0)}
+                                {jumped && <span className={`${classes.small} ${classes.bad}`}>⚠ เลขไมล์ผิดปกติ</span>}
                               </TableCell>
-                              <TableCell align="right">{distance === null ? none : money(distance, 0)}</TableCell>
-                              <TableCell align="right">{money(row.liters)}</TableCell>
+                              <TableCell align="right" className={jumped ? classes.bad : undefined}>{distance === null ? none : money(distance, 0)}</TableCell>
+                              <TableCell align="right">{litersText(row.liters)}</TableCell>
                               <TableCell align="right">{money(row.amount)}</TableCell>
                               <TableCell align="right">
                                 {price === null ? none : money(price)}
@@ -372,16 +407,24 @@ function FuelView({ module }) {
                               <TableCell>
                                 {row.billNo || '-'}
                                 <span className={classes.small}>{row.card ? row.card.name : '-'}</span>
-                                {row.billedBy && <span className={classes.small}>{`ออฟฟิศแก้: ${row.billedBy}`}</span>}
                               </TableCell>
+                              <TableCell>{row.station || none}</TableCell>
                               <TableCell>
                                 {row.edits.length === 0 ? none : (
                                   <Button size="small" className={classes.warn} onClick={() => setLog(row)}>{`แก้ ${row.edits.length} ครั้ง`}</Button>
                                 )}
                               </TableCell>
                               <TableCell>
+                                {isConfirmed(row) ? (
+                                  <>
+                                    <span className={`${classes.status} ${classes.confirmed}`}>✓ ยืนยันแล้ว</span>
+                                    <span className={classes.small}>{`${dayAndTime(row.billedAt).join(' ')} · ${row.billedBy || '-'}`}</span>
+                                  </>
+                                ) : <span className={`${classes.status} ${classes.waiting}`}>รอยืนยัน</span>}
+                              </TableCell>
+                              <TableCell>
                                 {canWrite && (
-                                  <Button size="small" variant="outlined" color="primary" onClick={() => openDialog(setBill, row)}>แก้ใบเสร็จ</Button>
+                                  <Button size="small" variant="outlined" color="primary" onClick={() => openDialog(setBill, row)}>แก้ไข</Button>
                                 )}
                               </TableCell>
                             </TableRow>
@@ -391,7 +434,7 @@ function FuelView({ module }) {
                     </Table>
                   </TableContainer>
                   {shown.length === 0 && !loading && (
-                    <div className={classes.empty}>ไม่มีรายการ</div>
+                    <div className={classes.empty}>{tab === CONFIRMED ? 'ไม่มีรายการที่ยืนยันแล้ว' : 'ไม่มีรายการรอยืนยัน'}</div>
                   )}
                 </Card>
               </>
@@ -406,9 +449,9 @@ function FuelView({ module }) {
         busy={busy}
         error={actionError}
         onClose={() => setBill(null)}
-        onSubmit={({ billNo, cardId }) => act(
-          () => saveFuelBill({ id: bill.id, billNo, cardId }, csrfToken),
-          `แก้ใบเสร็จ ${billNo.trim()} ของ ${bill.plate || bill.busNo} แล้ว`,
+        onSubmit={(values) => act(
+          () => saveFuelBill({ id: bill.id, ...values }, csrfToken),
+          `ยืนยันรายการของ ${bill.plate || bill.busNo} แล้ว ดูได้ในแท็บ "ยืนยันแล้ว"`,
           setBill
         )}
       />

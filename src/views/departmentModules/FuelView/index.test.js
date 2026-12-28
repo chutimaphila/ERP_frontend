@@ -41,6 +41,7 @@ const record = (extra) => ({
   amount: 1600,
   billNo: 'R099',
   card: { id: 3, name: 'VIP03' },
+  station: null,
   billedBy: null,
   billedAt: null,
   edits: [],
@@ -50,11 +51,17 @@ const by = { driverName: 'มานพ ศรีสุข', employeeCode: 'KPN03
 const edited = record({
   edits: [
     { ...by, at: '2026-12-24 15:40', changes: [{ field: 'liters', from: 45, to: 50 }] },
-    { ...by, at: '2026-12-24 16:20', changes: [{ field: 'card', from: 'VIP01', to: 'VIP03' }] }
+    {
+      driverName: 'บัญชี เอ',
+      employeeCode: null,
+      office: true,
+      at: '2026-12-24 16:20',
+      changes: [{ field: 'card', from: 'VIP01', to: 'VIP03' }]
+    }
   ]
 });
 const billed = record({
-  id: 8, plate: '30-2222', billNo: 'R100', billedBy: 'บัญชี เอ', billedAt: '2026-12-24 17:00'
+  id: 8, plate: '30-2222', billNo: 'R100', billedBy: 'บัญชี เอ', billedAt: '2026-12-24 17:00', station: 'ปตท.'
 });
 const card = {
   id: 3, name: 'VIP03', number: '1234567890123456', issuedOn: '2026-01-01', expiresOn: '2030-01-01', amount: 5000, note: '', usedThisMonth: 1600, fillsThisMonth: 1
@@ -107,6 +114,14 @@ describe('FuelView', () => {
     });
   };
 
+  const choose = async (label, value) => {
+    await act(async () => {
+      Simulate.mouseDown(document.querySelector(`.MuiDialog-root [role="button"][aria-label="${label}"]`), { button: 0 });
+    });
+    await click(Array.from(document.querySelectorAll('li[role="option"]'))
+      .find((item) => item.textContent === value));
+  };
+
   it('shows a warning and calls nothing without fuel.read', async () => {
     await render(['trip.read']);
     expect(container.textContent).toContain('ไม่มีสิทธิ์');
@@ -119,41 +134,72 @@ describe('FuelView', () => {
     expect(container.textContent).toContain('30-1111');
     expect(container.textContent).toContain('24 ธ.ค. 2569 15:29 น.');
     expect(container.textContent).toContain('R099');
-    expect(container.textContent).toContain('ออฟฟิศแก้: บัญชี เอ');
-    expect(button('แก้ใบเสร็จ')).toBeUndefined();
+    expect(tab('รอยืนยัน').textContent).toBe('รอยืนยัน1');
+    expect(tab('ยืนยันแล้ว').textContent).toBe('ยืนยันแล้ว1');
+    expect(container.textContent).not.toContain('30-2222');
+    await click(tab('ยืนยันแล้ว'));
+    expect(container.textContent).toContain('30-2222');
+    expect(container.textContent).not.toContain('30-1111');
+    expect(container.textContent).toContain('24 ธ.ค. 2569 17:00 · บัญชี เอ');
+    expect(button('แก้ไข')).toBeUndefined();
     expect(container.textContent).not.toContain('ปลดล็อก');
   });
 
-  it('shows what the driver changed, newest first', async () => {
+  it('shows what the driver and the office changed, newest first', async () => {
     await render(['fuel.read']);
     await click(button('แก้ 2 ครั้ง'));
     const { textContent } = document.querySelector('.MuiDialog-root');
-    expect(textContent).toContain('คนขับแก้ไข 2 ครั้ง · 30-1111');
+    expect(textContent).toContain('ประวัติแก้ไข 2 ครั้ง · 30-1111');
     expect(textContent).toContain('ลิตร: 45.00 → 50.00');
     expect(textContent).toContain('มานพ ศรีสุข KPN030');
+    expect(textContent).toContain('ออฟฟิศบัญชี เอ');
     expect(textContent.indexOf('16:20')).toBeLessThan(textContent.indexOf('15:40'));
   });
 
-  it('corrects a receipt with fuel.write, then reloads', async () => {
+  it('confirms a fill with its station and a corrected odometer, then reloads', async () => {
+    fetchFuelRecords.mockResolvedValue([record({ odometer: 14000 })]);
     await render(['fuel.read', 'fuel.write']);
-    await click(Array.from(container.querySelectorAll('button')).filter((item) => item.textContent === 'แก้ใบเสร็จ')[1]);
+    expect(container.textContent).toContain('เลขไมล์ผิดปกติ');
+    await click(button('แก้ไข'));
     const dialog = document.querySelector('.MuiDialog-root');
-    expect(dialog.textContent).toContain('ออฟฟิศแก้ล่าสุดโดย บัญชี เอ');
+    const save = () => button('✓ บันทึกและยืนยัน', dialog);
+    expect(save().disabled).toBe(true); // no station yet
+    await choose('ปั๊มน้ำมัน', 'บางจาก');
+    expect(save().disabled).toBe(false);
+    await type('เลขไมล์', '999');
+    expect(save().disabled).toBe(true); // below the fill before
+    await type('เลขไมล์', '1,400');
+    await act(async () => { Simulate.submit(dialog.querySelector('form')); });
+    await flush();
+    expect(saveFuelBill).toHaveBeenCalledWith({
+      id: 7, billNo: 'R099', cardId: 3, station: 'บางจาก', odometer: 1400
+    }, CSRF);
+    expect(container.textContent).toContain('ยืนยันรายการของ 30-1111 แล้ว');
+    expect(fetchFuelRecords).toHaveBeenCalledTimes(2);
+  });
+
+  it('corrects a confirmed fill', async () => {
+    await render(['fuel.read', 'fuel.write']);
+    await click(tab('ยืนยันแล้ว'));
+    await click(button('แก้ไข'));
+    const dialog = document.querySelector('.MuiDialog-root');
+    expect(dialog.textContent).toContain('ยืนยันแล้วโดย บัญชี เอ');
     await type('เลขที่ใบเสร็จ', 'R101');
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
     await flush();
-    expect(saveFuelBill).toHaveBeenCalledWith({ id: 8, billNo: 'R101', cardId: 3 }, CSRF);
-    expect(container.textContent).toContain('แก้ใบเสร็จ R101 ของ 30-2222 แล้ว');
-    expect(fetchFuelRecords).toHaveBeenCalledTimes(2);
+    expect(saveFuelBill).toHaveBeenCalledWith({
+      id: 8, billNo: 'R101', cardId: 3, station: 'ปตท.', odometer: 1400
+    }, CSRF);
   });
 
   it('does not save an empty receipt and keeps the dialog open when the save is refused', async () => {
     saveFuelBill.mockRejectedValue({ response: { data: { data: { code: 'FUEL_NOT_FOUND' } } } });
     await render(['fuel.read', 'fuel.write']);
-    await click(button('แก้ใบเสร็จ'));
+    await click(button('แก้ไข'));
     const dialog = document.querySelector('.MuiDialog-root');
+    await choose('ปั๊มน้ำมัน', 'ปตท.');
     await type('เลขที่ใบเสร็จ', ' ');
-    expect(button('บันทึก', dialog).disabled).toBe(true);
+    expect(button('✓ บันทึกและยืนยัน', dialog).disabled).toBe(true);
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
     expect(saveFuelBill).not.toHaveBeenCalled();
     await type('เลขที่ใบเสร็จ', 'R1');

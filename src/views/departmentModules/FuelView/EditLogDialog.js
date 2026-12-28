@@ -12,6 +12,11 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: '#F4F7F9',
     '& + &': { marginTop: theme.spacing(1.5) }
   },
+  who: {
+    marginLeft: theme.spacing(1), padding: '1px 9px', borderRadius: 10, fontSize: 12, fontWeight: 600
+  },
+  office: { backgroundColor: '#DBEAFE', color: '#1E40AF' },
+  driver: { backgroundColor: '#FEF3C7', color: '#92400E' },
   changes: {
     margin: theme.spacing(1, 0, 0),
     padding: 0,
@@ -21,19 +26,22 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-/** Everything the driver changed after saving the fill, newest first. */
+/** Every change after the driver saved the fill, by the driver or the office, newest first. */
 export default function EditLogDialog({ record, onClose }) {
   const classes = useStyles();
   if (!record) return null;
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth aria-labelledby="fuel-log-title">
-      <DialogTitle id="fuel-log-title">{`คนขับแก้ไข ${record.edits.length} ครั้ง · ${record.plate || record.busNo || '-'}`}</DialogTitle>
+      <DialogTitle id="fuel-log-title">{`ประวัติแก้ไข ${record.edits.length} ครั้ง · ${record.plate || record.busNo || '-'}`}</DialogTitle>
       <DialogContent>
         {record.edits.slice().reverse().map((edit, index) => {
           const [day, time] = dayAndTime(edit.at);
           return (
             <div key={`${edit.at}-${record.edits.length - index}`} className={classes.edit}>
-              <Typography variant="body2"><b>{`${day} ${time} น.`}</b></Typography>
+              <Typography variant="body2">
+                <b>{`${day} ${time} น.`}</b>
+                <span className={`${classes.who} ${edit.office ? classes.office : classes.driver}`}>{edit.office ? 'ออฟฟิศ' : 'คนขับ'}</span>
+              </Typography>
               <Typography variant="caption" color="textSecondary">
                 {[edit.driverName, edit.employeeCode].filter(Boolean).join(' ') || '-'}
               </Typography>

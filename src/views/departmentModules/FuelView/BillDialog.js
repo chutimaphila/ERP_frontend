@@ -5,7 +5,9 @@ import {
   makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
-import { dayAndTime, expiryNote, money } from './fuelRows';
+import {
+  dayAndTime, expiryNote, litersText, money, STATIONS
+} from './fuelRows';
 
 const useStyles = makeStyles((theme) => ({
   facts: {
@@ -19,14 +21,18 @@ const useStyles = makeStyles((theme) => ({
   field: { marginTop: theme.spacing(2) }
 }));
 
-/** Corrects the receipt number / card the driver typed. */
+/** Confirms a fill: the petrol station, and the odometer / receipt number / card if typed wrong. */
 export default function BillDialog({
   record, cards, today, busy, error, onClose, onSubmit
 }) {
   const classes = useStyles();
+  const [station, setStation] = useState('');
+  const [odometer, setOdometer] = useState('');
   const [billNo, setBillNo] = useState('');
   const [cardId, setCardId] = useState('');
   useEffect(() => {
+    setStation((record && record.station) || '');
+    setOdometer(record && record.odometer !== null ? String(record.odometer) : '');
     setBillNo((record && record.billNo) || '');
     setCardId(record && record.card ? record.card.id : '');
   }, [record]);
@@ -35,17 +41,27 @@ export default function BillDialog({
   const facts = [
     ['เติมเมื่อ', `${day} ${time} น.`],
     ['คนขับ', [record.driverName, record.employeeCode].filter(Boolean).join(' ')],
-    ['จำนวน', `${money(record.liters)} ลิตร`],
+    ['จำนวน', `${litersText(record.liters)} ลิตร`],
     ['จ่าย', `${money(record.amount)} บาท`]
   ];
+  const km = Number(odometer.replace(/,/g, ''));
+  const previous = record.previousOdometer;
+  // a number left as it was is not checked again: only a change can be refused
+  const tooLow = previous !== null && km !== record.odometer && km < previous;
+  const canSave = station !== '' && Number.isInteger(km) && km > 0 && km <= 9999999 && !tooLow
+    && billNo.trim() !== '' && cardId !== '';
   const submit = (event) => {
     event.preventDefault();
-    if (billNo.trim() && cardId) onSubmit({ billNo, cardId });
+    if (canSave) {
+      onSubmit({
+        billNo, cardId, station, odometer: km
+      });
+    }
   };
   return (
     <Dialog open onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth aria-labelledby="fuel-bill-title">
       <form onSubmit={submit}>
-        <DialogTitle id="fuel-bill-title">{`แก้ใบเสร็จ / บัตร · ${record.plate || record.busNo || '-'}`}</DialogTitle>
+        <DialogTitle id="fuel-bill-title">{`แก้ไข / ยืนยัน · ${record.plate || record.busNo || '-'}`}</DialogTitle>
         <DialogContent>
           <div className={classes.facts}>
             {facts.map(([label, value]) => (
@@ -57,14 +73,40 @@ export default function BillDialog({
           </div>
           {record.billedBy && (
             <Box mt={2}>
-              <Alert severity="info">{`ออฟฟิศแก้ล่าสุดโดย ${record.billedBy} · ${dayAndTime(record.billedAt).join(' ')} น.`}</Alert>
+              <Alert severity="success">{`ยืนยันแล้วโดย ${record.billedBy} · ${dayAndTime(record.billedAt).join(' ')} น.`}</Alert>
             </Box>
           )}
           <TextField
             className={classes.field}
             fullWidth
             required
-            autoFocus
+            select
+            variant="outlined"
+            size="small"
+            label="ปั๊มน้ำมัน"
+            value={station}
+            onChange={(event) => setStation(event.target.value)}
+            inputProps={{ 'aria-label': 'ปั๊มน้ำมัน' }}
+          >
+            {STATIONS.map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
+          </TextField>
+          <TextField
+            className={classes.field}
+            fullWidth
+            required
+            variant="outlined"
+            size="small"
+            label="เลขไมล์ (กม.)"
+            value={odometer}
+            onChange={(event) => setOdometer(event.target.value)}
+            inputProps={{ maxLength: 9, inputMode: 'numeric', 'aria-label': 'เลขไมล์' }}
+            error={tooLow}
+            helperText={previous === null ? '' : `ครั้งก่อน ${money(previous, 0)} กม. · ต้องไม่ต่ำกว่านี้`}
+          />
+          <TextField
+            className={classes.field}
+            fullWidth
+            required
             variant="outlined"
             size="small"
             label="เลขที่ใบเสร็จ"
@@ -98,8 +140,8 @@ export default function BillDialog({
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose} disabled={busy}>ยกเลิก</Button>
-          <Button type="submit" variant="contained" color="primary" disabled={busy || !billNo.trim() || !cardId}>
-            {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+          <Button type="submit" variant="contained" color="primary" disabled={busy || !canSave}>
+            {busy ? 'กำลังบันทึก…' : '✓ บันทึกและยืนยัน'}
           </Button>
         </DialogActions>
       </form>

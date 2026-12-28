@@ -1,7 +1,7 @@
 /* global describe, expect, it */
 import {
-  changeText, distanceOf, excelRows, expiryNote, filterRecords, isPriceOdd, kmPerLiterOf,
-  maskedNumber, summaryOf
+  changeText, distanceOf, excelRows, expiryNote, filterRecords, isDistanceOdd, isPriceOdd,
+  kmPerLiterOf, litersText, maskedNumber, summaryOf
 } from './fuelRows';
 
 const row = (extra) => ({
@@ -19,7 +19,9 @@ const row = (extra) => ({
   amount: 1600,
   billNo: null,
   card: null,
+  station: null,
   billedBy: null,
+  billedAt: null,
   edits: [],
   ...extra
 });
@@ -38,6 +40,12 @@ describe('fuelRows', () => {
     expect(isPriceOdd(row({ liters: 0 }))).toBe(false);
   });
 
+  it('flags a jump of the odometer over 3,000 km', () => {
+    expect(isDistanceOdd(row({ odometer: 4000 }))).toBe(false);
+    expect(isDistanceOdd(row({ odometer: 4001 }))).toBe(true);
+    expect(isDistanceOdd(row({ previousOdometer: null }))).toBe(false);
+  });
+
   it('averages km per litre over the fills with a distance only', () => {
     const summary = summaryOf([row(), row({ previousOdometer: null, liters: 100, amount: 3200 })]);
     expect(summary).toEqual({
@@ -46,14 +54,16 @@ describe('fuelRows', () => {
     expect(summaryOf([]).kmPerLiter).toBeNull();
   });
 
-  it('filters by factory and words', () => {
+  it('filters by factory, station and words', () => {
     const rows = [row(), row({
-      id: 2, filledAt: '2026-12-20 08:00', company: 'AFT', driverName: 'สมชาย', billNo: 'R77'
+      id: 2, filledAt: '2026-12-20 08:00', company: 'AFT', driverName: 'สมชาย', billNo: 'R77', station: 'ปตท.'
     })];
     const ids = (filter) => filterRecords(rows, { company: '', search: '', ...filter })
       .map(({ id }) => id);
     expect(ids({})).toEqual([1, 2]);
     expect(ids({ company: 'AFT' })).toEqual([2]);
+    expect(ids({ station: 'ปตท.' })).toEqual([2]);
+    expect(ids({ station: 'บางจาก' })).toEqual([]);
     expect(ids({ search: 'r77' })).toEqual([2]);
     expect(ids({ search: 'มานพ' })).toEqual([1]);
   });
@@ -69,14 +79,18 @@ describe('fuelRows', () => {
     expect(changeText('filledAt', '2026-12-24 15:29')).toBe('24 ธ.ค. 2569 15:29 น.');
     expect(changeText('odometer', 181724)).toBe('181,724');
     expect(changeText('liters', 45)).toBe('45.00');
+    expect(changeText('liters', 154.262)).toBe('154.262');
+    expect(changeText('station', '')).toBe('ยังไม่ระบุ');
+    expect(litersText(50)).toBe('50.00');
     expect(changeText('billNo', '000965')).toBe('000965');
   });
 
   it('keeps numbers as numbers in Excel, with the change log', () => {
     const edits = [{ at: '2026-12-24 15:40', changes: [{ field: 'liters', from: 45, to: 50 }, { field: 'card', from: 'VIP01', to: 'VIP03' }] }];
     const [head, first] = excelRows([row({ billNo: 'R1', card: { id: 1, name: 'VIP03' }, edits })]);
-    expect(first[head.indexOf('คนขับแก้ (ครั้ง)')]).toBe(1);
-    expect(first[head.indexOf('log การแก้ไขของคนขับ')]).toBe('2026-12-24 15:40 ลิตร 45.00 → 50.00, บัตร VIP01 → VIP03');
+    expect(first[head.indexOf('แก้ไข (ครั้ง)')]).toBe(1);
+    expect(first[head.indexOf('ประวัติแก้ไข')]).toBe('2026-12-24 15:40 คนขับ: ลิตร 45.00 → 50.00, บัตร VIP01 → VIP03');
+    expect(first[head.indexOf('สถานะ')]).toBe('รอยืนยัน');
     expect(first).toHaveLength(head.length);
     expect(first[head.indexOf('ลิตร')]).toBe(50);
     expect(first[head.indexOf('บาท/ลิตร')]).toBe(32);
