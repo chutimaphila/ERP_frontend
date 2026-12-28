@@ -7,6 +7,7 @@ import {
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
+import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
 import Label from 'src/components/Label';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
@@ -15,8 +16,10 @@ import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import useSessionState from 'src/hooks/useSessionState';
 import { listPaymentRequests, paymentRequestErrorMessage } from 'src/services/paymentRequestService';
 import { canUsePaymentRequests } from 'src/utils/permissions';
+import ListFilters from './ListFilters';
+import ReportDialog from './ReportDialog';
 import {
-  EXPENSE_TYPES, LIST_PATH, STATUSES, TABS, dateText, money
+  EXPENSE_TYPES, LIST_PATH, NO_FILTERS, STATUSES, TABS, dateText, matchesFilters, money
 } from './paymentRequestUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -27,6 +30,10 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
   },
   card: { marginTop: theme.spacing(2) },
+  // flex gap does not render in this app; use child margins
+  headerButtons: {
+    display: 'flex', flexWrap: 'wrap', margin: theme.spacing(-0.5), '& > *': { margin: theme.spacing(0.5) }
+  },
   tabs: {
     borderBottom: '1px solid #D9E4EB',
     // phones: all three tabs share the width, nothing to scroll sideways
@@ -75,8 +82,10 @@ function PaymentRequestListView({ module }) {
   const allowed = profileReady && canUsePaymentRequests(user);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [reporting, setReporting] = useState(false);
   const isNarrow = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [tabId, setTabId] = useSessionState('payment-request-tab', '');
+  const [filters, setFilters] = useSessionState('payment-request-filters', NO_FILTERS);
 
   const load = useCallback(async () => {
     if (!allowed) return;
@@ -96,7 +105,8 @@ function PaymentRequestListView({ module }) {
   // until the user picks a tab, open the first one that has something in it
   const tab = TABS.find(({ id }) => id === tabId)
     || TABS.find(({ match }) => data && data.requests.some(match)) || TABS[0];
-  const rows = data ? data.requests.filter(tab.match) : [];
+  const found = data ? data.requests.filter((row) => matchesFilters(row, filters)) : [];
+  const rows = found.filter(tab.match);
 
   return (
     <Page className={classes.root} title={module.title}>
@@ -107,15 +117,27 @@ function PaymentRequestListView({ module }) {
           title={module.title}
           description="ใช้แทนใบเบิกเงินสีฟ้า ยื่นเบิก แนบเอกสาร และติดตามสถานะได้ในหน้านี้"
           action={allowed ? (
-            <Button
-              color="primary"
-              variant="contained"
-              startIcon={<AddOutlinedIcon />}
-              component={RouterLink}
-              to={`${LIST_PATH}/new`}
-            >
-              สร้างใบเบิกเงิน
-            </Button>
+            <div className={classes.headerButtons}>
+              {data && data.viewer.canReport && (
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  startIcon={<AssessmentOutlinedIcon />}
+                  onClick={() => setReporting(true)}
+                >
+                  รายงานการจ่าย
+                </Button>
+              )}
+              <Button
+                color="primary"
+                variant="contained"
+                startIcon={<AddOutlinedIcon />}
+                component={RouterLink}
+                to={`${LIST_PATH}/new`}
+              >
+                สร้างใบเบิกเงิน
+              </Button>
+            </div>
           ) : null}
         />
         {profileReady && !allowed && (
@@ -133,6 +155,7 @@ function PaymentRequestListView({ module }) {
         {allowed && !data && !error && <Box py={6} textAlign="center"><CircularProgress /></Box>}
         {data && (
           <Card className={classes.card}>
+            <ListFilters requests={data.requests} filters={filters} onChange={setFilters} />
             <Tabs
               className={classes.tabs}
               value={tab.id}
@@ -147,14 +170,16 @@ function PaymentRequestListView({ module }) {
                   label={(
                     <span>
                       {label}
-                      <span className={classes.count}>{data.requests.filter(match).length}</span>
+                      <span className={classes.count}>{found.filter(match).length}</span>
                     </span>
                   )}
                 />
               ))}
             </Tabs>
             {rows.length === 0 && (
-              <Typography className={classes.empty} color="textSecondary">ไม่มีรายการในกลุ่มนี้</Typography>
+              <Typography className={classes.empty} color="textSecondary">
+                {found.length < data.requests.length ? 'ไม่พบรายการที่ตรงกับการค้นหาหรือตัวกรองในกลุ่มนี้' : 'ไม่มีรายการในกลุ่มนี้'}
+              </Typography>
             )}
             {isNarrow && rows.map((row) => (
               <ButtonBase
@@ -257,6 +282,7 @@ function PaymentRequestListView({ module }) {
             )}
           </Card>
         )}
+        {reporting && <ReportDialog onClose={() => setReporting(false)} />}
       </Container>
     </Page>
   );

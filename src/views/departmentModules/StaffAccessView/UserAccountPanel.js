@@ -124,7 +124,7 @@ function UserAccountPanel() {
   /** why this person must stay where they are; '' = may move or be deleted */
   const stayReason = (person) => {
     if (person.isSelf) return 'บัญชีของคุณเอง แก้หรือลบเองไม่ได้';
-    if (person.openRequests > 0) return `ถือใบเบิกที่ยังไม่จ่าย ${person.openRequests} ใบ โอนงานในแท็บจัดการ Account ก่อน`;
+    if (person.openRequests > 0) return `ถือใบเบิกที่ยังไม่จ่าย ${person.openRequests} ใบ ให้ General Manager เปลี่ยนผู้รับผิดชอบในใบก่อน`;
     if (directors.length === 1 && directors[0] === person) return 'ต้องมี Managing Director อย่างน้อย 1 คน';
     return '';
   };

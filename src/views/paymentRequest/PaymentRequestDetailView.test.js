@@ -53,7 +53,7 @@ const NOTHING = {
 };
 const request = (extra, can) => ({
   id: 7,
-  requestNo: 'EXP-2569-0007',
+  requestNo: 'PR-2026-0007',
   status: 'draft',
   title: 'ค่าบูธ',
   dueDate: '2099-01-31',
@@ -160,7 +160,7 @@ describe('PaymentRequestDetailView', () => {
     expect(savePaymentRequest.mock.calls[1][0].id).toBe(7); // the retry updates, no second draft
     expect(uploadPaymentRequestFile).toHaveBeenLastCalledWith(7, expect.objectContaining({ name: 'quote.pdf' }), CSRF);
     expect(container.querySelector('[data-path]').textContent).toBe('/app/account/payment-requests/7');
-    expect(container.textContent).toContain('EXP-2569-0007');
+    expect(container.textContent).toContain('PR-2026-0007');
   });
 
   it('does not send without a file', async () => {
@@ -209,18 +209,15 @@ describe('PaymentRequestDetailView', () => {
     expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'head_approve', note: '' }, CSRF);
   });
 
-  it('lets the reviewer correct the request, but not its pay-by date, and pass it on', async () => {
+  it('lets the reviewer pass it on or send it back, without editing it', async () => {
     // the date has passed while the request waited: that must not block the reviewer
-    getPaymentRequest.mockResolvedValue(request(
-      { status: 'submitted', dueDate: '2020-01-31' }, { edit: true, review: true, return: true }
-    ));
+    getPaymentRequest.mockResolvedValue(request({ status: 'submitted', dueDate: '2020-01-31' }, { review: true, return: true }));
     await open(7);
-    expect(container.querySelector('#payment-request-dueDate')).toBeNull();
-    type('#payment-request-title', 'ค่าบูธ (ตรวจแล้ว)');
+    expect(container.querySelector('#payment-request-title')).toBeNull();
+    expect(button('บันทึกการแก้ไข')).toBeUndefined();
+    expect(button('ส่งกลับผู้เบิก')).toBeDefined();
     await press('ตรวจสอบแล้ว ส่งอนุมัติ');
-    expect(savePaymentRequest).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 7, title: 'ค่าบูธ (ตรวจแล้ว)' }), CSRF
-    );
+    expect(savePaymentRequest).not.toHaveBeenCalled();
     expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'review', note: '' }, CSRF);
   });
 
@@ -238,26 +235,55 @@ describe('PaymentRequestDetailView', () => {
     }, CSRF);
   });
 
-  it('saves the accountant\'s edits before changing the status', async () => {
-    getPaymentRequest.mockResolvedValue(request({ status: 'approved' }, { edit: true, complete: true }));
+  it('tells the owner why the request came back', async () => {
+    getPaymentRequest.mockResolvedValue(request({
+      status: 'returned',
+      log: [{
+        action: 'return', note: 'ไม่มีใบเสร็จ', changes: [], actorName: 'ผู้ตรวจ ทดสอบ', createdAt: '2026-12-27 09:05:00'
+      }]
+    }, { edit: true, submit: true }));
+    await open('7');
+    expect(container.textContent).toContain('ผู้ตรวจ ทดสอบ ส่งกลับให้แก้ไข: ไม่มีใบเสร็จ');
+  });
+
+  it('does not offer the accountant to hand the work on, even with that right', async () => {
+    listAccountants.mockResolvedValue([]);
+    getPaymentRequest.mockResolvedValue(request({ status: 'approved' }, { assign: true, complete: true }));
+    await open('7');
+    expect(container.querySelector('#payment-request-accountant')).toBeNull();
+    expect(container.querySelector('#payment-request-pvNo')).not.toBeNull();
+    expect(container.textContent).not.toContain('ผู้รับผิดชอบคนใหม่');
+    expect(container.textContent).not.toContain('เปลี่ยนผู้รับผิดชอบ');
+  });
+
+  it('saves the owner\'s edits before sending it again', async () => {
+    getPaymentRequest.mockResolvedValue(request({ status: 'returned' }, { edit: true, submit: true }));
     await open(7);
     type('#payment-request-title', 'ค่าบูธ (แก้)');
     await press('ไฟล์แนบ (1)');
     await press('add-file');
     await press('remove old.pdf');
-    type('#payment-request-pvNo', 'PV-1');
-    type('#payment-request-paidAmount', '45000');
-    await press('ทำรายการสำเร็จ');
+    await press('ส่งคำขออีกครั้ง');
     expect(savePaymentRequest).toHaveBeenCalledWith(
       expect.objectContaining({ id: 7, title: 'ค่าบูธ (แก้)', removeFileIds: [70] }), CSRF
     );
-    expect(actOnPaymentRequest).toHaveBeenCalledWith({
-      id: 7, action: 'complete', note: '', paidAmount: '45000', pvNo: 'PV-1'
-    }, CSRF);
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'submit', note: '' }, CSRF);
+  });
+
+  it('lets the accountant send it back with a reason instead of editing it', async () => {
+    getPaymentRequest.mockResolvedValue(request({ status: 'approved' }, { return: true, complete: true }));
+    await open(7);
+    expect(container.querySelector('#payment-request-title')).toBeNull();
+    await press('ส่งกลับผู้เบิก');
+    expect(container.textContent).toContain('ใส่เหตุผลในช่องหมายเหตุก่อนส่งกลับ');
+    type('#payment-request-note', 'เลขบัญชีผิด');
+    await press('ส่งกลับผู้เบิก');
+    expect(savePaymentRequest).not.toHaveBeenCalled();
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'return', note: 'เลขบัญชีผิด' }, CSRF);
   });
 
   it('completes only after the accountant enters the amount paid', async () => {
-    getPaymentRequest.mockResolvedValue(request({ status: 'processing' }, { edit: true, complete: true }));
+    getPaymentRequest.mockResolvedValue(request({ status: 'processing' }, { complete: true }));
     await open(7);
     expect(container.textContent).toContain('จำนวนเงินที่จ่าย (บาท)'); // cash
     expect(button('ทำรายการสำเร็จ').disabled).toBe(true);

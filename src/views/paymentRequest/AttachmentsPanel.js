@@ -121,7 +121,8 @@ function AttachmentsPanel({
     previewBody = (
       <>
         {selected.mimeType === 'application/pdf'
-          ? <iframe className={classes.frame} src={preview.url} title={selected.name} />
+          // the browser's own viewer: no page thumbnails, page as wide as the frame
+          ? <iframe className={classes.frame} src={`${preview.url}#navpanes=0&view=FitH`} title={selected.name} />
           : <img className={classes.image} src={preview.url} alt={selected.name} />}
         <Box mt={1}>
           <Button

@@ -22,6 +22,8 @@ const useStyles = makeStyles((theme) => ({
     '& th': { backgroundColor: '#F4F7F9', color: theme.palette.primary.main, fontWeight: 600 },
     '& td': { padding: theme.spacing(1) }
   },
+  // beside the action box there is less room
+  compact: { [theme.breakpoints.up('md')]: { minWidth: 600 } },
   number: { '& input': { textAlign: 'right' } },
   total: { fontWeight: 700, fontSize: 16, borderBottom: 0 },
   last: { borderBottom: 0 },
@@ -77,7 +79,7 @@ const useStyles = makeStyles((theme) => ({
 
 /** "แบบฟอร์ม" tab: fields while the user may edit, plain text otherwise. */
 function RequestForm({
-  form, person, editable, dueDateEditable, onChange
+  form, person, editable, compact, onChange
 }) {
   const classes = useStyles();
   const set = (field) => (event) => onChange({ ...form, [field]: event.target.value });
@@ -89,14 +91,14 @@ function RequestForm({
     });
   };
 
-  const text = (label, value, xs = 12) => (
-    <Grid item xs={xs} sm={6} md={4} key={label}>
+  const text = (label, value, xs = 12, md = 4) => (
+    <Grid item xs={xs} sm={md === 4 ? 6 : 12} md={md} key={label}>
       <Typography className={classes.label}>{label}</Typography>
       <Typography className={classes.value}>{value || '-'}</Typography>
     </Grid>
   );
-  const field = (name, label, shown, props = {}, children = undefined) => (editable ? (
-    <Grid item xs={12} sm={6} md={4} key={name}>
+  const field = (name, label, shown, { md = 4, ...props } = {}, children) => (editable ? (
+    <Grid item xs={12} sm={md === 4 ? 6 : 12} md={md} key={name}>
       <TextField
         fullWidth
         required
@@ -111,7 +113,7 @@ function RequestForm({
         {children}
       </TextField>
     </Grid>
-  ) : text(label, shown));
+  ) : text(label, shown, 12, md));
   const options = (labels) => Object.keys(labels).map((value) => (
     <MenuItem key={value} value={value}>{labels[value]}</MenuItem>
   ));
@@ -136,8 +138,8 @@ function RequestForm({
         {text('ผู้เบิก', person.name)}
         {text('ตำแหน่ง', person.position, 6)}
         {text('แผนก', person.department, 6)}
-        {field('title', 'เรื่องที่ขอเบิก', form.title, { inputProps: { maxLength: 255 } })}
-        {dueDateEditable
+        {field('title', 'เรื่องที่ขอเบิก', form.title, { md: 8, inputProps: { maxLength: 255 } })}
+        {editable
           ? field('dueDate', 'วันที่ต้องทำจ่าย', '', {
             type: 'date', InputLabelProps: { shrink: true }, inputProps: { min: getBangkokDateString() }
           })
@@ -173,7 +175,7 @@ function RequestForm({
       </Grid>
 
       <TableContainer>
-        <Table className={classes.table}>
+        <Table className={clsx(classes.table, compact && classes.compact)}>
           <TableHead>
             <TableRow>
               <TableCell width="34%">รายการ</TableCell>
@@ -254,7 +256,7 @@ RequestForm.propTypes = {
   }).isRequired,
   editable: PropTypes.bool.isRequired,
   /** only the owner sets it; Account edits the rest */
-  dueDateEditable: PropTypes.bool.isRequired,
+  compact: PropTypes.bool.isRequired,
   onChange: PropTypes.func.isRequired
 };
 

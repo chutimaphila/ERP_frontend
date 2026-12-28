@@ -3,7 +3,8 @@ import React, {
 } from 'react';
 import { Link as RouterLink, useHistory, useParams } from 'react-router-dom';
 import {
-  Box, Button, Card, CircularProgress, Container, LinearProgress, Tab, Tabs, Typography, makeStyles
+  Box, Button, Card, CircularProgress, Container, Grid, LinearProgress, Tab, Tabs,
+  Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import ArrowBackOutlinedIcon from '@material-ui/icons/ArrowBackOutlined';
@@ -19,8 +20,10 @@ import {
   paymentRequestErrorMessage, savePaymentRequest, uploadPaymentRequestFile
 } from 'src/services/paymentRequestService';
 import { canUsePaymentRequests } from 'src/utils/permissions';
+import ActionPanel from './ActionPanel';
 import AttachmentsPanel from './AttachmentsPanel';
 import RequestForm from './RequestForm';
+import RequestHistory from './RequestHistory';
 import { PAYMENT_REQUEST_CHANGED_EVENT } from './PaymentRequestBadge';
 import StatusSteps, { RETURNS } from './StatusSteps';
 import {
@@ -38,6 +41,8 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
   },
   card: { marginTop: theme.spacing(2) },
+  // from lg up the actions stay in view beside a long request
+  sticky: { [theme.breakpoints.up('lg')]: { position: 'sticky', top: theme.spacing(2) } },
   tabs: { borderBottom: '1px solid #D9E4EB' },
   total: {
     textAlign: 'right',
@@ -59,7 +64,10 @@ const NEW_REQUEST = {
 
 let lastPendingKey = 0;
 
-/** One request: form, attachments and the five steps; ":requestId" is "new" until saved. */
+/**
+ * One request: the five steps, form, attachments, actions and history;
+ * ":requestId" is "new" until saved.
+ */
 function PaymentRequestDetailView() {
   const classes = useStyles();
   const history = useHistory();
@@ -174,7 +182,7 @@ function PaymentRequestDetailView() {
     const problem = formatProblem(form);
     const missing = problem
       ? { tab: 'form', message: problem }
-      : mustBeComplete && missingPart(form, entries.length, request.can.submit);
+      : mustBeComplete && missingPart(form, entries.length);
     if (!missing) return false;
     setTab(missing.tab);
     setNotice('');
@@ -183,8 +191,8 @@ function PaymentRequestDetailView() {
   };
 
   const handleSave = () => {
-    // the owner may leave a draft half done; the edits of Account count at once
-    if (isBlocked(!request.can.submit)) return;
+    // a draft may be left half done
+    if (isBlocked(false)) return;
     run(persist, 'บันทึกแล้ว');
   };
 
@@ -200,7 +208,7 @@ function PaymentRequestDetailView() {
       setError('ใส่เหตุผลในช่องหมายเหตุก่อนส่งกลับ');
       return;
     }
-    if (editable && isBlocked(true)) return;
+    if (editable && isBlocked(true)) return; // only the owner edits
     run(async () => {
       const id = editable && isDirty() ? await persist() : request.id;
       await actOnPaymentRequest({
@@ -228,6 +236,70 @@ function PaymentRequestDetailView() {
   const title = request && request.requestNo ? `ใบเบิกเงิน ${request.requestNo}` : 'สร้างใบเบิกเงิน';
   const lastReturn = request && request.status === 'returned'
     ? request.log.filter(({ action }) => RETURNS.includes(action)).pop() : null;
+
+  // under the buttons, where the user is looking after pressing one
+  const feedback = (
+    <Box mt={2} role="status">
+      {busy && <LinearProgress />}
+      {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
+      {notice && <Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert>}
+    </Box>
+  );
+  const body = form && (
+    <Card className={classes.card}>
+      <Tabs
+        className={classes.tabs}
+        value={tab}
+        onChange={(event, value) => setTab(value)}
+        indicatorColor="primary"
+        textColor="primary"
+      >
+        <Tab value="form" label="ใบเบิก" />
+        <Tab value="files" label={`ไฟล์แนบ (${entries.length})`} />
+      </Tabs>
+      {tab === 'form' ? (
+        <RequestForm
+          form={form}
+          person={{
+            name: request.ownerName,
+            position: request.ownerPosition,
+            department: request.department
+          }}
+          editable={editable && !busy}
+          compact={!editable}
+          onChange={setForm}
+        />
+      ) : (
+        <AttachmentsPanel
+          entries={entries}
+          editable={editable && !busy}
+          onAdd={addFiles}
+          onRemove={removeFile}
+        />
+      )}
+    </Card>
+  );
+  const actions = form && (
+    <ActionPanel
+      request={request}
+      note={note}
+      onNote={setNote}
+      accountants={accountants}
+      accountantId={accountantId}
+      onAccountant={setAccountantId}
+      payMethod={form.payMethod}
+      total={totalOf(form.items)}
+      paidAmount={paidAmount}
+      onPaidAmount={setPaidAmount}
+      pvNo={pvNo}
+      onPvNo={setPvNo}
+      busy={busy}
+      onSave={handleSave}
+      onAction={handleAction}
+    >
+      {feedback}
+    </ActionPanel>
+  );
 
   return (
     <Page className={classes.root} title={title}>
@@ -265,63 +337,27 @@ function PaymentRequestDetailView() {
         )}
         {form && (
           <>
-            <Card className={classes.card}>
-              <Tabs
-                className={classes.tabs}
-                value={tab}
-                onChange={(event, value) => setTab(value)}
-                indicatorColor="primary"
-                textColor="primary"
-              >
-                <Tab value="form" label="ใบเบิก" />
-                <Tab value="files" label={`ไฟล์แนบ (${entries.length})`} />
-              </Tabs>
-              {tab === 'form' ? (
-                <RequestForm
-                  form={form}
-                  person={{
-                    name: request.ownerName,
-                    position: request.ownerPosition,
-                    department: request.department
-                  }}
-                  editable={editable && !busy}
-                  dueDateEditable={Boolean(request.can.submit) && !busy}
-                  onChange={setForm}
-                />
-              ) : (
-                <AttachmentsPanel
-                  entries={entries}
-                  editable={editable && !busy}
-                  onAdd={addFiles}
-                  onRemove={removeFile}
-                />
-              )}
-            </Card>
-            <StatusSteps
-              request={request}
-              note={note}
-              onNote={setNote}
-              accountants={accountants}
-              accountantId={accountantId}
-              onAccountant={setAccountantId}
-              payMethod={form.payMethod}
-              total={totalOf(form.items)}
-              paidAmount={paidAmount}
-              onPaidAmount={setPaidAmount}
-              pvNo={pvNo}
-              onPvNo={setPvNo}
-              busy={busy}
-              onSave={handleSave}
-              onAction={handleAction}
-            />
+            <StatusSteps request={request} />
+            {editable ? (
+              <>
+                {body}
+                {actions}
+                <RequestHistory log={request.log} />
+              </>
+            ) : (
+              <Grid container spacing={2}>
+                <Grid item xs={12} lg={8}>
+                  {body}
+                  <RequestHistory log={request.log} />
+                </Grid>
+                <Grid item xs={12} lg={4}>
+                  <div className={classes.sticky}>{actions}</div>
+                </Grid>
+              </Grid>
+            )}
           </>
         )}
-        {/* below the buttons, where the user is looking after pressing one */}
-        <Box mt={2} role="status">
-          {busy && <LinearProgress />}
-          {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
-          {notice && <Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert>}
-        </Box>
+        {!form && feedback}
       </Container>
     </Page>
   );

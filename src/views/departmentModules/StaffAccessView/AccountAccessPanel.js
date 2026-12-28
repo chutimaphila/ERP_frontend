@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Box, Button, Card, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
-  Typography, makeStyles
+  Box, Button, Card, Checkbox, CircularProgress, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import SaveOutlinedIcon from '@material-ui/icons/SaveOutlined';
@@ -10,7 +9,7 @@ import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import {
-  accountStaffErrorMessage, listAccountStaff, saveAccountDuties, transferAccountWork
+  accountStaffErrorMessage, listAccountStaff, saveAccountDuties
 } from 'src/services/paymentRequestService';
 import { canManageOpAccess } from 'src/utils/permissions';
 
@@ -27,13 +26,12 @@ const useStyles = makeStyles((theme) => ({
   },
   small: {
     display: 'block', color: theme.palette.text.secondary, fontSize: 12, fontWeight: 400
-  },
-  transfer: { marginLeft: theme.spacing(1) }
+  }
 }));
 
 const sameDuties = (a, b) => a.length === b.length && a.every((duty) => b.includes(duty));
 
-/** The Account tab: the duties of each person, and handing over the work of someone who leaves. */
+/** The Account tab: the duties of each person. Unpaid work moves in the request itself. */
 function AccountAccessPanel() {
   const classes = useStyles();
   const isMountedRef = useIsMountedRef();
@@ -46,8 +44,6 @@ function AccountAccessPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [from, setFrom] = useState(null); // whose work is being handed over
-  const [toUserId, setToUserId] = useState('');
 
   const load = useCallback(async () => {
     if (!allowed) return;
@@ -105,17 +101,6 @@ function AccountAccessPanel() {
     return 'บันทึกสิทธิ์แล้ว มีผลเมื่อเจ้าตัวโหลดหน้าใหม่';
   });
 
-  const transfer = () => {
-    const target = people.find(({ userId }) => userId === toUserId);
-    const { userId, name } = from;
-    setFrom(null);
-    run(async () => {
-      const body = { fromUserId: userId, toUserId };
-      const { transferred } = await transferAccountWork(body, csrfToken);
-      return `โอน ${transferred} ใบ จาก ${name} ให้ ${target.name} แล้ว`;
-    });
-  };
-
   if (profileReady && !allowed) {
     return <Alert severity="warning">บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน</Alert>;
   }
@@ -123,9 +108,6 @@ function AccountAccessPanel() {
   const holds = (duty) => (people || []).some(({ inDepartment, duties }) => (
     inDepartment && duties.includes(duty)
   ));
-  const receivers = from ? people.filter(({ userId, inDepartment, duties }) => (
-    userId !== from.userId && inDepartment && duties.includes('pay')
-  )) : [];
 
   return (
     <>
@@ -177,7 +159,10 @@ function AccountAccessPanel() {
                         <span className={classes.small}>{hint}</span>
                       </TableCell>
                     ))}
-                    <TableCell>ใบที่ยังไม่จ่าย</TableCell>
+                    <TableCell>
+                      ใบที่ยังไม่จ่าย
+                      <span className={classes.small}>เปลี่ยนผู้รับผิดชอบได้ในหน้าใบเบิก</span>
+                    </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -191,36 +176,24 @@ function AccountAccessPanel() {
                       </TableCell>
                       {DUTIES.map(({ id, label }) => {
                         const on = dutiesOf(person).includes(id);
-                        const mustTransfer = id === 'pay' && on && person.openRequests > 0;
+                        const holdsWork = id === 'pay' && on && person.openRequests > 0;
                         return (
                           <TableCell key={id}>
                             <Checkbox
                               color="primary"
                               checked={on}
-                              disabled={busy || !person.inDepartment || mustTransfer}
+                              disabled={busy || !person.inDepartment || holdsWork}
                               onChange={() => toggle(person, id)}
                               inputProps={{ 'aria-label': `${label} ${person.name}` }}
                             />
-                            {mustTransfer && (
-                              <span className={classes.small}>โอนงานก่อนจึงถอดได้</span>
+                            {holdsWork && (
+                              <span className={classes.small}>มีใบค้างจ่าย ถอดไม่ได้</span>
                             )}
                           </TableCell>
                         );
                       })}
                       <TableCell>
                         {`${person.openRequests} ใบ`}
-                        {person.openRequests > 0 && (
-                          <Button
-                            className={classes.transfer}
-                            size="small"
-                            variant="outlined"
-                            color="primary"
-                            disabled={busy || csrfToken === null}
-                            onClick={() => { setToUserId(''); setFrom(person); }}
-                          >
-                            โอนงาน
-                          </Button>
-                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -229,37 +202,6 @@ function AccountAccessPanel() {
             </TableContainer>
           </Card>
         </>
-      )}
-      {from && (
-        <Dialog open onClose={() => setFrom(null)} fullWidth maxWidth="xs" aria-labelledby="transfer-title">
-          <DialogTitle id="transfer-title">{`โอนงานของ ${from.name}`}</DialogTitle>
-          <DialogContent>
-            <Typography gutterBottom>{`ใบเบิกที่ยังไม่จ่ายทั้ง ${from.openRequests} ใบจะย้ายไปให้คนที่เลือก`}</Typography>
-            {receivers.length === 0 ? (
-              <Alert severity="info">ยังไม่มีคนอื่นที่เป็นผู้เตรียมจ่าย ให้สิทธิ์และบันทึกก่อน</Alert>
-            ) : (
-              <TextField
-                select
-                fullWidth
-                variant="outlined"
-                size="small"
-                margin="dense"
-                id="transfer-to"
-                label="ผู้รับงาน"
-                value={toUserId}
-                onChange={(event) => setToUserId(event.target.value)}
-              >
-                {receivers.map(({ userId, name }) => (
-                  <MenuItem key={userId} value={userId}>{name}</MenuItem>
-                ))}
-              </TextField>
-            )}
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setFrom(null)}>ยกเลิก</Button>
-            <Button color="primary" variant="contained" disabled={!toUserId} onClick={transfer}>โอนงาน</Button>
-          </DialogActions>
-        </Dialog>
       )}
     </>
   );

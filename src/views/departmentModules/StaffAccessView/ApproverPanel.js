@@ -152,7 +152,7 @@ function ApproverPanel() {
         )}
         {notice && <Box mb={2}><Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert></Box>}
         {data && !data.canEdit && (
-          <Box mb={2}><Alert severity="info">ดูได้อย่างเดียว เฉพาะ Managing Director ที่เปลี่ยนได้</Alert></Box>
+          <Box mb={2}><Alert severity="info">ดูได้อย่างเดียว เฉพาะ General Manager ที่เปลี่ยนได้</Alert></Box>
         )}
       </div>
       {!data && !error && <Box p={4} textAlign="center"><CircularProgress /></Box>}
@@ -169,10 +169,10 @@ function ApproverPanel() {
                   </TableCell>
                   <TableCell>
                     ผู้อนุมัติแทน
-                    <span className={classes.small}>Managing Director ที่อนุมัติแทนหัวหน้าได้</span>
+                    <span className={classes.small}>General Manager ที่อนุมัติแทนหัวหน้าได้</span>
                   </TableCell>
                   <TableCell>
-                    Managing Director ที่ดูแล
+                    General Manager ที่ดูแล
                     <span className={classes.small}>อนุมัติหลังบัญชีตรวจสอบแล้ว</span>
                   </TableCell>
                   <TableCell>แก้ไขล่าสุด</TableCell>
@@ -192,7 +192,7 @@ function ApproverPanel() {
                       {select(row, 'standInUserId', 'ผู้อนุมัติแทน', data.directors, 'ไม่มี')}
                     </TableCell>
                     <TableCell>
-                      {select(row, 'directorUserId', 'Managing Director ที่ดูแล', data.directors, 'คนไหนก็ได้')}
+                      {select(row, 'directorUserId', 'General Manager ที่ดูแล', data.directors, 'คนไหนก็ได้')}
                     </TableCell>
                     <TableCell>
                       {row.changedBy || '-'}

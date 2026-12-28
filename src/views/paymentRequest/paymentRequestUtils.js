@@ -27,7 +27,7 @@ export const STATUSES = {
   draft: { label: 'ฉบับร่าง' },
   waiting_head: { label: 'รอหัวหน้าแผนกอนุมัติ', color: 'warning' },
   submitted: { label: 'รอบัญชีตรวจสอบ', color: 'warning' },
-  reviewed: { label: 'รอ Managing Director อนุมัติ', color: 'warning' },
+  reviewed: { label: 'รอ General Manager อนุมัติ', color: 'warning' },
   returned: { label: 'ส่งกลับให้ผู้เบิกแก้ไข', color: 'error' },
   approved: { label: 'รอบัญชีทำจ่าย', color: 'primary' },
   // started before the start button was removed (2026-12-28)
@@ -79,6 +79,26 @@ export const lineAmount = (item) => (
 export const totalOf = (items) => (
   items.reduce((sum, item) => sum + Math.round(lineAmount(item) * 100), 0) / 100
 );
+
+export const ALL = 'ALL';
+export const NO_FILTERS = {
+  query: '', department: ALL, from: '', to: ''
+};
+
+/** The list's search box and filters; the dates are those of วันที่ยื่นเบิก, both ends included. */
+export function matchesFilters(request, {
+  query, department, from, to
+}) {
+  const submitted = (request.submittedAt || '').slice(0, 10);
+  const text = [
+    request.requestNo, request.title, request.ownerName, request.department,
+    request.accountantName, request.pvNo, request.total
+  ].join(' ').toLowerCase();
+  return text.includes(query.trim().toLowerCase().replace(/(\d),(?=\d)/g, '$1'))
+    && (department === ALL || request.department === department)
+    && (!from || submitted >= from)
+    && (!to || (submitted !== '' && submitted <= to));
+}
 
 let lastKey = 0;
 /** key: React needs a stable one while lines are added and removed; never sent. */
@@ -141,15 +161,12 @@ export function formatProblem(form) {
   return '';
 }
 
-/**
- * What is still missing before it can be sent: { message, tab } or null.
- * checkDueDate: only for the owner; nobody else can change the date, and it may pass meanwhile.
- */
-export function missingPart(form, fileCount, checkDueDate = true) {
+/** What is still missing before it can be sent: { message, tab } or null. */
+export function missingPart(form, fileCount) {
   const blank = (value) => !value.trim();
   const missing = [];
   if (blank(form.title)) missing.push('เรื่องที่ขอเบิก');
-  if (checkDueDate && !form.dueDate) missing.push('วันที่ต้องทำจ่าย');
+  if (!form.dueDate) missing.push('วันที่ต้องทำจ่าย');
   if (!form.expenseType) missing.push('ประเภทค่าใช้จ่าย');
   if (form.expenseType === 'other' && blank(form.expenseTypeOther)) missing.push('ระบุค่าใช้จ่ายอื่นๆ');
   if (form.payMethod === 'transfer') {
@@ -162,7 +179,7 @@ export function missingPart(form, fileCount, checkDueDate = true) {
     missing.push('รายละเอียดและจำนวนเงินของทุกรายการ');
   }
   if (missing.length) return { tab: 'form', message: `กรอกให้ครบก่อน: ${missing.join(', ')}` };
-  if (checkDueDate && form.dueDate < getBangkokDateString()) {
+  if (form.dueDate < getBangkokDateString()) {
     return { tab: 'form', message: 'วันที่ต้องทำจ่ายต้องเป็นวันนี้หรือหลังจากนี้' };
   }
   if (fileCount < 1) return { tab: 'files', message: 'แนบไฟล์อย่างน้อย 1 ไฟล์ก่อนส่งคำขอ' };

@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import {
-  STATUSES, TABS, bodyOf, changeText, checkFiles, formOf, formatProblem, lineAmount, missingPart,
+  NO_FILTERS, STATUSES, TABS, bodyOf, changeText, checkFiles, formOf, formatProblem, lineAmount,
+  matchesFilters, missingPart,
   newItem, paidAmountOf, totalOf
 } from './paymentRequestUtils';
 import { getBangkokDateString } from '../vehicleInspection/vehicleInspectionDateUtils';
@@ -59,12 +60,38 @@ describe('payment request form', () => {
     expect(missingPart(withForm({ items: [newItem({ description: 'x', unitPrice: '0' })] }), 1).tab).toBe('form');
   });
 
-  it('needs a pay-by date from today on, only from the owner', () => {
+  it('needs a pay-by date from today on', () => {
     expect(missingPart(withForm({ dueDate: '' }), 1).message).toContain('วันที่ต้องทำจ่าย');
     expect(missingPart(withForm({ dueDate: '2020-01-31' }), 1).message).toContain('วันนี้หรือหลังจากนี้');
     expect(missingPart(withForm({ dueDate: getBangkokDateString() }), 1)).toBeNull();
-    expect(missingPart(withForm({ dueDate: '2020-01-31' }), 1, false)).toBeNull();
-    expect(missingPart(withForm({ dueDate: '' }), 1, false)).toBeNull();
+  });
+
+  it('filters the list by text, department and the days it was sent', () => {
+    const row = {
+      requestNo: 'PR-2026-0007',
+      title: 'ค่าบูธ',
+      ownerName: 'ผู้เบิก ทดสอบ',
+      department: 'Safety',
+      accountantName: null,
+      pvNo: 'PV-2026-0009',
+      total: '45000.00',
+      submittedAt: '2026-12-27 23:59:00'
+    };
+    const match = (filters, extra) => (
+      matchesFilters({ ...row, ...extra }, { ...NO_FILTERS, ...filters })
+    );
+    expect(match({})).toBe(true);
+    ['pr-2026-0007', ' บูธ ', 'pv-2026-0009', '45,000.00', 'ผู้เบิก'].forEach((query) => expect(match({ query })).toBe(true));
+    expect(match({ query: 'ไม่มี' })).toBe(false);
+    expect(match({ department: 'Safety' })).toBe(true);
+    expect(match({ department: 'Account' })).toBe(false);
+    expect(match({ from: '2026-12-27', to: '2026-12-27' })).toBe(true);
+    expect(match({ from: '2026-12-28' })).toBe(false);
+    expect(match({ to: '2026-12-26' })).toBe(false);
+    // a draft was never sent, so it is in no range
+    expect(match({ to: '2026-12-27' }, { submittedAt: null })).toBe(false);
+    expect(match({ from: '2026-12-27' }, { submittedAt: null })).toBe(false);
+    expect(match({}, { submittedAt: null })).toBe(true);
   });
 
   it('takes PDF and photos up to 10 MB', () => {

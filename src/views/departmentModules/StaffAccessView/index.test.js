@@ -5,7 +5,7 @@ import { act, Simulate } from 'react-dom/test-utils';
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import {
   changeUserAccount, listAccountStaff, listApprovers, listUserAccounts, saveAccountDuties,
-  saveApprover, transferAccountWork
+  saveApprover
 } from 'src/services/paymentRequestService';
 import StaffAccessView from './index';
 
@@ -25,8 +25,7 @@ jest.mock('src/services/paymentRequestService', () => ({
   listUserAccounts: jest.fn(),
   listApprovers: jest.fn(),
   saveApprover: jest.fn(),
-  saveAccountDuties: jest.fn(),
-  transferAccountWork: jest.fn()
+  saveAccountDuties: jest.fn()
 }));
 
 const CSRF = 'b'.repeat(64);
@@ -55,7 +54,6 @@ describe('StaffAccessView', () => {
     changeUserAccount.mockReset().mockResolvedValue({ saved: true });
     saveApprover.mockReset().mockResolvedValue({ saved: true });
     saveAccountDuties.mockReset().mockResolvedValue({ saved: true });
-    transferAccountWork.mockReset().mockResolvedValue({ transferred: 3 });
     panel = 'account';
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -102,19 +100,12 @@ describe('StaffAccessView', () => {
     expect(button('บันทึก').disabled).toBe(false);
   });
 
-  it('hands unpaid work over before the pay duty can be taken away', async () => {
+  it('keeps the pay duty of someone who holds unpaid work', async () => {
     listAccountStaff.mockResolvedValue([
       person(1, { duties: ['pay'], openRequests: 3 }), person(2, { duties: ['pay'] }), person(3)
     ]);
     await open();
     expect(box('ผู้เตรียมจ่าย คน 1').disabled).toBe(true);
-    await press('โอนงาน');
-    expect(button('โอนงาน').disabled).toBe(true); // nobody chosen yet
-    act(() => { Simulate.mouseDown(document.querySelector('#transfer-to'), { button: 0 }); });
-    act(() => { Simulate.click(document.querySelector('li[role="option"]')); });
-    await press('โอนงาน');
-    expect(transferAccountWork).toHaveBeenCalledWith({ fromUserId: 1, toUserId: 2 }, CSRF);
-    expect(container.textContent).toContain('โอน 3 ใบ จาก คน 1 ให้ คน 2 แล้ว');
   });
 
   const approvers = (extra) => ({
@@ -151,7 +142,7 @@ describe('StaffAccessView', () => {
   it('shows the approvers read only to anyone else', async () => {
     listApprovers.mockResolvedValue(approvers({ canEdit: false }));
     await open();
-    expect(container.textContent).toContain('เฉพาะ Managing Director ที่เปลี่ยนได้');
+    expect(container.textContent).toContain('เฉพาะ General Manager ที่เปลี่ยนได้');
     expect(field('standInUserId-Maintenance').className).toContain('Mui-disabled');
   });
 

@@ -55,6 +55,15 @@ export const getPaymentRequest = (id) => get('/api/payment-request', { id });
 /** Account users the Managing Director can assign: [{ userId, name, position }] */
 export const listAccountants = () => get('/api/payment-request/accountants');
 
+/**
+ * What was paid in period (YYYY-MM-DD or YYYY-MM); needs viewer.canReport.
+ * -> { period, total,
+ *   rows: [{ requestNo, pvNo, title, ownerName, department, payMethod, amount, paidAt }],
+ *   signers: [{ part: accountant | approver, isSelf, name, position, requests,
+ *     signature: { image, width, height } | null }] }
+ */
+export const getPaymentReport = (period) => get('/api/payment-request/report', { period });
+
 /** No id = a new draft. -> { id } */
 export const savePaymentRequest = (body, csrfToken) => post('/api/payment-request/save', body, csrfToken);
 
@@ -94,9 +103,6 @@ export const listAccountStaff = async () => (await get('/api/account-access/user
 
 /** duties: the full set of review | pay | spending; it replaces the user's old one */
 export const saveAccountDuties = (body, csrfToken) => post('/api/account-access/user', body, csrfToken);
-
-/** body: { fromUserId, toUserId } -> { transferred } */
-export const transferAccountWork = (body, csrfToken) => post('/api/account-access/transfer', body, csrfToken);
 
 /**
  * Who approves each department's requests.
@@ -165,12 +171,12 @@ export const approverErrorMessage = (error) => pageErrorMessage(error, {
 });
 
 export const userAccountErrorMessage = (error) => pageErrorMessage(error, {
-  CONFLICT: 'ทำรายการไม่ได้ คนนี้อาจถือใบเบิกที่ยังไม่จ่าย เป็น Managing Director คนสุดท้าย หรือมีบัญชีอีเมลนี้อยู่แล้ว โหลดหน้าใหม่แล้วตรวจอีกครั้ง',
+  CONFLICT: 'ทำรายการไม่ได้ คนนี้อาจถือใบเบิกที่ยังไม่จ่าย เป็น General Manager คนสุดท้าย หรือมีบัญชีอีเมลนี้อยู่แล้ว โหลดหน้าใหม่แล้วตรวจอีกครั้ง',
   NOT_FOUND: 'ไม่พบบัญชีนี้แล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง',
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน'
 });
 
 export const accountStaffErrorMessage = (error) => pageErrorMessage(error, {
-  CONFLICT: 'ยังมีใบเบิกที่ไม่ได้จ่าย ต้องโอนงานก่อนถอดสิทธิ์ผู้เตรียมจ่าย',
+  CONFLICT: 'ยังมีใบเบิกที่ไม่ได้จ่าย ให้ General Manager เปลี่ยนผู้รับผิดชอบในใบก่อนถอดสิทธิ์ผู้เตรียมจ่าย',
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน'
 });
