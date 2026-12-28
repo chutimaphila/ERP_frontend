@@ -100,13 +100,26 @@ export const transferAccountWork = (body, csrfToken) => post('/api/account-acces
 
 /**
  * Who approves each department's requests.
- * -> { canEdit, directors, departments: [{ department, heads, people, standInUserId,
+ * -> { canEdit, directors, departments: [{ department, heads, standInUserId,
  *      directorUserId, changedBy, changedAt }] }; a person = { userId, name, position }
  */
 export const listApprovers = () => get('/api/account-access/approvers');
 
 /** body: { department, standInUserId, directorUserId }; null = nobody chosen */
 export const saveApprover = (body, csrfToken) => post('/api/account-access/approver', body, csrfToken);
+
+/**
+ * Portal accounts. -> { roles, positions,
+ *   users: [{ userId, name, email, role, position, isSelf, openRequests, changedBy, changedAt }],
+ *   deleted: [{ logId, name, email, role, position, deletedBy, deletedAt }] }
+ */
+export const listUserAccounts = () => get('/api/account-access/accounts');
+
+/**
+ * body: { action: update, userId, role, position } | { action: delete, userId }
+ *   | { action: restore, logId }
+ */
+export const changeUserAccount = (body, csrfToken) => post('/api/account-access/account', body, csrfToken);
 
 /** Every vehicle with its owner and payee account (null = not entered yet). */
 export const listPayees = async () => (await get('/api/vehicle/bank-accounts')).vehicles;
@@ -148,6 +161,12 @@ export const payeeErrorMessage = (error) => pageErrorMessage(error, {
 
 export const approverErrorMessage = (error) => pageErrorMessage(error, {
   INVALID_REQUEST: 'คนที่เลือกย้ายแผนกหรือออกไปแล้ว โหลดหน้าใหม่แล้วเลือกอีกครั้ง',
+  PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน'
+});
+
+export const userAccountErrorMessage = (error) => pageErrorMessage(error, {
+  CONFLICT: 'ทำรายการไม่ได้ คนนี้อาจถือใบเบิกที่ยังไม่จ่าย เป็น Managing Director คนสุดท้าย หรือมีบัญชีอีเมลนี้อยู่แล้ว โหลดหน้าใหม่แล้วตรวจอีกครั้ง',
+  NOT_FOUND: 'ไม่พบบัญชีนี้แล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง',
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน'
 });
 

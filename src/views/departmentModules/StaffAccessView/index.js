@@ -8,11 +8,13 @@ import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import OpAccessView from '../OpAccessView';
 import AccountAccessPanel from './AccountAccessPanel';
 import ApproverPanel from './ApproverPanel';
+import UserAccountPanel from './UserAccountPanel';
 
 const TABS = [
   { id: 'op', label: 'จัดการ OP', Panel: OpAccessView },
   { id: 'account', label: 'จัดการ Account', Panel: AccountAccessPanel },
-  { id: 'approvers', label: 'ผู้ดูแลแผนก', Panel: ApproverPanel }
+  { id: 'approvers', label: 'ผู้ดูแลแผนก', Panel: ApproverPanel },
+  { id: 'users', label: 'ผู้ใช้งาน', Panel: UserAccountPanel }
 ];
 
 const useStyles = makeStyles((theme) => ({

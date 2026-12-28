@@ -110,7 +110,12 @@ function ApproverPanel() {
     >
       <MenuItem value="">{empty}</MenuItem>
       {people.map((person) => (
-        <MenuItem key={person.userId} value={person.userId}>{withPosition(person)}</MenuItem>
+        <MenuItem key={person.userId} value={person.userId}>
+          <div>
+            {person.name}
+            <span className={classes.small}>{person.position}</span>
+          </div>
+        </MenuItem>
       ))}
     </TextField>
   );
@@ -119,7 +124,9 @@ function ApproverPanel() {
     <>
       <Box mb={2} display="flex" alignItems="center" justifyContent="space-between">
         <Typography color="textSecondary">
-          หัวหน้ามาจากตำแหน่งสูงสุดในแผนก แผนกที่มีแต่ Staff จะข้ามขั้นหัวหน้าไปให้บัญชีตรวจสอบเลย
+          หัวหน้ามาจากตำแหน่งสูงสุดในแผนก
+          {' '}
+          แผนกที่มีแต่ Staff และไม่ได้เลือกผู้อนุมัติแทน จะข้ามขั้นหัวหน้าไปให้บัญชีตรวจสอบเลย
         </Typography>
         <Button
           variant="contained"
@@ -162,7 +169,7 @@ function ApproverPanel() {
                   </TableCell>
                   <TableCell>
                     ผู้อนุมัติแทน
-                    <span className={classes.small}>อนุมัติแทนหรือร่วมกับหัวหน้า</span>
+                    <span className={classes.small}>Managing Director ที่อนุมัติแทนหัวหน้าได้</span>
                   </TableCell>
                   <TableCell>
                     Managing Director ที่ดูแล
@@ -182,7 +189,7 @@ function ApproverPanel() {
                       ))}
                     </TableCell>
                     <TableCell>
-                      {select(row, 'standInUserId', 'ผู้อนุมัติแทน', row.people, 'ไม่มี')}
+                      {select(row, 'standInUserId', 'ผู้อนุมัติแทน', data.directors, 'ไม่มี')}
                     </TableCell>
                     <TableCell>
                       {select(row, 'directorUserId', 'Managing Director ที่ดูแล', data.directors, 'คนไหนก็ได้')}
