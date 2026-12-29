@@ -131,12 +131,27 @@ describe('StaffAccessView', () => {
     expect(container.textContent).toContain('ไม่มี (มีแต่ Staff)');
     expect(button('บันทึก').disabled).toBe(true);
     act(() => { Simulate.mouseDown(field('standInUserId-Maintenance'), { button: 0 }); });
-    act(() => { Simulate.click(document.querySelectorAll('li[role="option"]')[1]); });
+    act(() => { Simulate.click(document.querySelectorAll('li[role="option"]')[2]); });
     await press('บันทึก');
     expect(saveApprover.mock.calls).toEqual([
       [{ department: 'Maintenance', standInUserId: 20, directorUserId: null }, CSRF]
     ]);
     expect(container.textContent).toContain('มีผลทันที');
+  });
+
+  it('lets a Managing Director skip the head step of a department', async () => {
+    listApprovers.mockResolvedValue(approvers());
+    await open();
+    panel = 'approvers';
+    act(() => { Simulate.mouseDown(field('standInUserId-Operation'), { button: 0 }); });
+    const option = document.querySelectorAll('li[role="option"]')[1];
+    expect(option.textContent).toBe('ไม่ต้องมี (ข้ามขั้นหัวหน้า)');
+    act(() => { Simulate.click(option); });
+    expect(field('standInUserId-Operation').textContent).toBe('ไม่ต้องมี (ข้ามขั้นหัวหน้า)');
+    await press('บันทึก');
+    expect(saveApprover.mock.calls).toEqual([
+      [{ department: 'Operation', standInUserId: 0, directorUserId: 20 }, CSRF]
+    ]);
   });
 
   it('shows the approvers read only to anyone else', async () => {

@@ -111,7 +111,8 @@ export const saveAccountDuties = (body, csrfToken) => post('/api/account-access/
  */
 export const listApprovers = () => get('/api/account-access/approvers');
 
-/** body: { department, standInUserId, directorUserId }; null = nobody chosen */
+/** body: { department, standInUserId, directorUserId }; null = nobody chosen,
+ * standInUserId 0 = skip the head step */
 export const saveApprover = (body, csrfToken) => post('/api/account-access/approver', body, csrfToken);
 
 /**

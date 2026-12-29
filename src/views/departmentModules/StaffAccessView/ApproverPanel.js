@@ -24,6 +24,9 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
+/** standInUserId: new requests skip the head step */
+const SKIP_HEAD = 0;
+
 const withPosition = ({ name, position }) => (position ? `${name} (${position})` : name);
 
 /** "ผู้ดูแลแผนก": who approves each department's payment requests. */
@@ -96,7 +99,7 @@ function ApproverPanel() {
     return <Alert severity="warning">บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน</Alert>;
   }
 
-  const select = (row, field, label, people, empty) => (
+  const select = (row, field, label, people, empty, skip) => (
     <TextField
       select
       fullWidth
@@ -109,6 +112,7 @@ function ApproverPanel() {
       onChange={(event) => choose(row, field, event.target.value)}
     >
       <MenuItem value="">{empty}</MenuItem>
+      {skip && <MenuItem value={SKIP_HEAD}>{skip}</MenuItem>}
       {people.map((person) => (
         <MenuItem key={person.userId} value={person.userId}>
           <div>
@@ -127,6 +131,10 @@ function ApproverPanel() {
           หัวหน้ามาจากตำแหน่งสูงสุดในแผนก
           {' '}
           แผนกที่มีแต่ Staff และไม่ได้เลือกผู้อนุมัติแทน จะข้ามขั้นหัวหน้าไปให้บัญชีตรวจสอบเลย
+          {' '}
+          แผนกที่มีหัวหน้าเลือก &quot;ไม่ต้องมี&quot; เพื่อข้ามได้
+          {' '}
+          ใบที่รอหัวหน้าอยู่แล้วยังต้องให้หัวหน้าอนุมัติ
         </Typography>
         <Button
           variant="contained"
@@ -189,7 +197,7 @@ function ApproverPanel() {
                       ))}
                     </TableCell>
                     <TableCell>
-                      {select(row, 'standInUserId', 'ผู้อนุมัติแทน', data.directors, 'ไม่มี')}
+                      {select(row, 'standInUserId', 'ผู้อนุมัติแทน', data.directors, 'ไม่มี', 'ไม่ต้องมี (ข้ามขั้นหัวหน้า)')}
                     </TableCell>
                     <TableCell>
                       {select(row, 'directorUserId', 'General Manager ที่ดูแล', data.directors, 'คนไหนก็ได้')}
