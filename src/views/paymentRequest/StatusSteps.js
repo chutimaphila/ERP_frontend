@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import {
   Card, Step, StepLabel, Stepper, makeStyles
 } from '@material-ui/core';
+import { dateTimeText } from './paymentRequestUtils';
 
 const useStyles = makeStyles((theme) => ({
   card: { marginTop: theme.spacing(2) },
@@ -58,6 +59,20 @@ export function placeLog(log) {
   });
 }
 
+const FINISHES = [
+  'submit', 'resubmit', 'head_approve', 'review', 'approve', 'complete', ...RETURNS
+];
+
+/** When each step was finished or sent back in this round, which starts when the owner sends. */
+export function stepTimes(log) {
+  return placeLog(log).reduce((times, { action, step, createdAt }) => {
+    if (!FINISHES.includes(action)) return times;
+    const next = step === 0 ? Array(STEPS.length).fill('') : times.slice();
+    next[step] = createdAt;
+    return next;
+  }, Array(STEPS.length).fill(''));
+}
+
 /** The state of the five steps: what each card's label says, and which one is being waited for. */
 export function stepsOf({
   status, headName, reviewerName, log
@@ -95,6 +110,7 @@ export function stepsOf({
 function StatusSteps({ request }) {
   const classes = useStyles();
   const { active, labels } = stepsOf(request);
+  const times = stepTimes(request.log);
 
   return (
     <Card className={classes.card} component="section" aria-label="สถานะคำขอ">
@@ -102,12 +118,17 @@ function StatusSteps({ request }) {
         {STEPS.map((title, step) => {
           const { label, color } = labels[step];
           const error = color === 'error';
+          // the owner's step in red waits for a fix: it has no time yet
+          const time = color === 'success' || (error && step > 0) ? times[step] : '';
           return (
             <Step key={title} active={step === active} completed={color === 'success'}>
               <StepLabel
                 error={error}
                 optional={labels[step] === WAITING ? null : (
-                  <div className={`${classes.state} ${error ? classes.error : ''}`}>{label}</div>
+                  <div className={`${classes.state} ${error ? classes.error : ''}`}>
+                    {label}
+                    {time && <div>{`${dateTimeText(time)} น.`}</div>}
+                  </div>
                 )}
               >
                 {title}

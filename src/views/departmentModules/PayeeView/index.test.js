@@ -4,7 +4,7 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
 import {
-  deletePayee, getPayeeHistory, listPayees, savePayee
+  deletePayee, getPayeeHistory, listPayeeDocuments, listPayees, savePayee, uploadPayeeDocument
 } from 'src/services/paymentRequestService';
 import { downloadWorkbook, workbookBlob } from 'src/utils/xlsxExport';
 import PayeeView from './index';
@@ -32,16 +32,24 @@ jest.mock('src/services/paymentRequestService', () => ({
   ...jest.requireActual('src/services/paymentRequestService'),
   deletePayee: jest.fn(),
   getPayeeHistory: jest.fn(),
+  listPayeeDocuments: jest.fn(),
   listPayees: jest.fn(),
-  savePayee: jest.fn()
+  savePayee: jest.fn(),
+  uploadPayeeDocument: jest.fn()
 }));
+
+jest.mock('src/views/paymentRequest/AttachmentsPanel', () => {
+  const ReactForPanel = jest.requireActual('react');
+  // eslint-disable-next-line react/prop-types
+  return ({ entries }) => entries.map(({ key, name, detail }) => ReactForPanel.createElement('p', { key }, `${name} | ${detail}`));
+});
 
 const CSRF = 'b'.repeat(64);
 const vehicle = (vehicleId, account = null) => ({
   vehicleId, code: `T-${vehicleId}`, type: 'รถบัส', plate: `10-000${vehicleId}`, province: 'ระยอง', ownerName: `เจ้าของ ${vehicleId}`, companyOwned: vehicleId === 3, gps: vehicleId === 1 ? 'GPS ทดสอบ' : null, customerCode: 'C1', customerShortName: 'SYN', customerFullName: 'Synthetic Customer', account
 });
 const ACCOUNT = {
-  bankName: 'ธนาคารทดสอบ', accountName: 'ผู้รับ ทดสอบ', accountNumber: '0001234567', updatedByName: 'บัญชี ทดสอบ', updatedAt: '2026-12-28 10:00:00', ownerChanged: true, savedOwnerName: 'เจ้าของเก่า'
+  bankName: 'ธนาคารทดสอบ', accountName: 'ผู้รับ ทดสอบ', accountNumber: '0001234567', branchCode: '0012', updatedByName: 'บัญชี ทดสอบ', updatedAt: '2026-12-28 10:00:00', ownerChanged: true, savedOwnerName: 'เจ้าของเก่า'
 };
 
 describe('PayeeView', () => {
@@ -100,8 +108,9 @@ describe('PayeeView', () => {
     expect(container.textContent).toContain('ข้อมูลผู้รับเงิน (เจ้าของรถประจำ)');
     expect(container.textContent).toContain('ยังไม่มีข้อมูล');
     expect(Array.from(container.querySelectorAll('th')).map((cell) => cell.textContent)).toEqual([
-      '', 'เบอร์รถ /บริษัทที่วิ่งงาน', 'ทะเบียนรถ', 'GPS', 'เจ้าของ / ประเภทรถ', 'ธนาคาร', 'ชื่อบัญชี', 'เลขบัญชี'
+      '', 'เบอร์รถ /บริษัทที่วิ่งงาน', 'ทะเบียนรถ', 'GPS', 'เจ้าของ / ประเภทรถ', 'ธนาคาร', 'ชื่อบัญชี', 'เลขบัญชี', 'รหัสสาขา'
     ]);
+    expect(row(0).textContent).toContain('00012345670012');
     expect(row(0).textContent).toContain('T-1SYN10-0001ระยองGPS ทดสอบเจ้าของ 1รถบัส');
     expect(container.textContent).toContain('เจ้าของเปลี่ยน ตรวจบัญชี');
     expect(button('เพิ่มบัญชี')).toBeUndefined();
@@ -125,15 +134,44 @@ describe('PayeeView', () => {
     expect(savePayee).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain('เลขบัญชีต้องเป็นตัวเลข 6-20 หลัก');
     type('#payee-accountNumber', '000-1-23456-7');
+    type('#payee-branchCode', '3a');
+    await submit();
+    expect(document.body.textContent).toContain('รหัสสาขาต้องเป็นตัวเลข');
+    type('#payee-branchCode', '0034');
     mockConfirm.mockResolvedValueOnce(false);
     await submit();
     expect(savePayee).not.toHaveBeenCalled();
     await submit();
     expect(savePayee).toHaveBeenCalledWith({
-      vehicleId: 2, bankName: 'ธนาคารทดสอบ', accountName: 'ผู้รับ สอง', accountNumber: '000-1-23456-7', seen: { ownerName: 'เจ้าของ 2', updatedAt: null }
+      vehicleId: 2, bankName: 'ธนาคารทดสอบ', accountName: 'ผู้รับ สอง', accountNumber: '000-1-23456-7', branchCode: '0034', seen: { ownerName: 'เจ้าของ 2', updatedAt: null }
     }, CSRF);
     expect(mockNotify).toHaveBeenCalledWith({ success: true, message: 'บันทึกข้อมูลผู้รับเงินแล้ว' });
     expect(listPayees).toHaveBeenCalledTimes(2);
+  });
+
+  it('attaches documents and keeps the older ones readable', async () => {
+    mockUser = { permissions: ['payee.read', 'payee.write', 'payee.document.read'] };
+    const saved = (id, name) => ({
+      id, kind: 'id_card', name, mimeType: 'application/pdf', size: 9, ownerName: id === 1 ? 'เจ้าของเก่า' : 'เจ้าของ 1', uploadedByName: 'บัญชี ทดสอบ', createdAt: '2026-12-29 10:00:00'
+    });
+    listPayeeDocuments.mockReset().mockResolvedValueOnce([saved(1, 'old.pdf')])
+      .mockResolvedValue([saved(2, 'new.pdf'), saved(1, 'old.pdf')]);
+    uploadPayeeDocument.mockReset().mockResolvedValue({ saved: true });
+    await open();
+    await choose(0, 'เอกสาร');
+    expect(document.body.textContent).toContain('ยังไม่มี: หน้าสมุดบัญชี');
+    expect(document.body.textContent).toContain('เจ้าของรถตอนนั้น: เจ้าของเก่า');
+    const input = document.querySelector('input[data-kind="id_card"]');
+    const pick = (file) => act(async () => {
+      Simulate.change(input, { target: { files: [file], value: '' } });
+    });
+    await pick({ name: 'a.txt', type: 'text/plain', size: 9 });
+    expect(uploadPayeeDocument).not.toHaveBeenCalled();
+    const file = { name: 'new.pdf', type: 'application/pdf', size: 9 };
+    await pick(file);
+    expect(uploadPayeeDocument).toHaveBeenCalledWith({ vehicleId: 1, kind: 'id_card', file }, CSRF);
+    expect(document.body.textContent).toContain('สำเนาบัตรประชาชน · new.pdf');
+    expect(document.body.textContent).toContain('สำเนาบัตรประชาชน (ฉบับเก่า) · old.pdf');
   });
 
   it('asks before deleting and keeps the dialog open when it fails', async () => {
@@ -185,8 +223,8 @@ describe('PayeeView', () => {
     });
     await press('ดาวน์โหลดไฟล์ Excel');
     expect(workbookBlob).toHaveBeenCalledWith([
-      ['เบอร์รถ', 'บริษัทที่วิ่งงาน', 'ทะเบียนรถ', 'จังหวัดทะเบียน', 'เจ้าของรถ', 'ประเภทรถ', 'ธนาคาร', 'ชื่อบัญชี', 'เลขบัญชี'],
-      ['T-1', 'SYN', '10-0001', 'ระยอง', 'เจ้าของ 1', 'รถบัส', 'ธนาคารทดสอบ', 'ผู้รับ ทดสอบ', '0001234567']
+      ['เบอร์รถ', 'บริษัทที่วิ่งงาน', 'ทะเบียนรถ', 'จังหวัดทะเบียน', 'เจ้าของรถ', 'ประเภทรถ', 'ธนาคาร', 'ชื่อบัญชี', 'เลขบัญชี', 'รหัสสาขา'],
+      ['T-1', 'SYN', '10-0001', 'ระยอง', 'เจ้าของ 1', 'รถบัส', 'ธนาคารทดสอบ', 'ผู้รับ ทดสอบ', '0001234567', '0012']
     ], 'ข้อมูลผู้รับเงิน');
     expect(downloadWorkbook).toHaveBeenCalledWith('blob', expect.stringMatching(/^ข้อมูลผู้รับเงิน_\d{4}-\d\d-\d\d\.xlsx$/));
   });
@@ -228,6 +266,7 @@ describe('PayeeView', () => {
       bankName: ACCOUNT.bankName,
       accountName: ACCOUNT.accountName,
       accountNumber: ACCOUNT.accountNumber,
+      branchCode: ACCOUNT.branchCode,
       seen: { ownerName: 'เจ้าของ 2', updatedAt: ACCOUNT.updatedAt }
     }, CSRF);
     expect(row(0).textContent).toContain('T-1');

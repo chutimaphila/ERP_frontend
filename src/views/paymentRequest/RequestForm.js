@@ -9,13 +9,45 @@ import { Autocomplete } from '@material-ui/lab';
 import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
 import DeleteOutlinedIcon from '@material-ui/icons/DeleteOutlined';
 import {
-  BANKS, EXPENSE_TYPES, PAY_METHODS, dateText, lineAmount, money, newItem, totalOf
+  BANKS, EXPENSE_TYPES, PAY_METHODS, SIGNERS, dateText, dateTimeText,
+  lineAmount, money, newItem, totalOf
 } from './paymentRequestUtils';
 import { getBangkokDateString } from '../vehicleInspection/vehicleInspectionDateUtils';
 
 const useStyles = makeStyles((theme) => ({
   label: { color: theme.palette.text.secondary, fontSize: 12 },
   value: { overflowWrap: 'anywhere' },
+  // "ผู้เบิกเงิน ........ | ผู้ตรวจสอบ ........ | ผู้อนุมัติ ........", the date under each
+  signatures: {
+    display: 'flex',
+    marginTop: theme.spacing(3),
+    [theme.breakpoints.down('xs')]: { display: 'block' }
+  },
+  signer: {
+    flex: '1 1 0',
+    minWidth: 0,
+    padding: theme.spacing(0, 2),
+    '&:first-child': { paddingLeft: 0 },
+    '&:last-child': { paddingRight: 0 },
+    '& + &': { borderLeft: '1px solid #D9E4EB' },
+    [theme.breakpoints.down('xs')]: {
+      '&&': { padding: theme.spacing(2, 0), borderLeft: 0 },
+      '& + &': { borderTop: '1px solid #D9E4EB' }
+    }
+  },
+  signLine: { display: 'flex', alignItems: 'flex-end' },
+  signLabel: { flex: '0 0 auto', maxWidth: 84, marginRight: theme.spacing(1) },
+  signPicture: {
+    flex: '1 1 0',
+    minWidth: 0,
+    height: 80,
+    display: 'flex',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    borderBottom: `1px dotted ${theme.palette.text.secondary}`,
+    '& img': { maxWidth: '100%', maxHeight: 76, objectFit: 'contain' }
+  },
+  signText: { minHeight: 20, textAlign: 'center', overflowWrap: 'anywhere' },
   table: {
     minWidth: 860,
     marginTop: theme.spacing(3),
@@ -79,7 +111,7 @@ const useStyles = makeStyles((theme) => ({
 
 /** "แบบฟอร์ม" tab: fields while the user may edit, plain text otherwise. */
 function RequestForm({
-  form, person, editable, compact, onChange
+  form, person, signatures, editable, compact, onChange
 }) {
   const classes = useStyles();
   const set = (field) => (event) => onChange({ ...form, [field]: event.target.value });
@@ -154,6 +186,10 @@ function RequestForm({
               <Grid item xs={12} sm={6} md={4}>
                 <Autocomplete
                   freeSolo
+                  forcePopupIcon
+                  openOnFocus
+                  openText="แสดงตัวเลือก"
+                  closeText="ปิดตัวเลือก"
                   options={BANKS}
                   inputValue={form.bankName}
                   value={form.bankName || null}
@@ -170,6 +206,7 @@ function RequestForm({
             ) : text('ธนาคาร', form.bankName)}
             {field('accountName', 'ชื่อเจ้าของบัญชี', form.accountName, { inputProps: { maxLength: 255 } })}
             {field('accountNumber', 'เลขบัญชี', form.accountNumber, { inputProps: { inputMode: 'numeric', maxLength: 30 } })}
+            {field('branchCode', 'รหัสสาขา (ถ้าทราบ)', form.branchCode, { required: false, inputProps: { inputMode: 'numeric', maxLength: 10 } })}
           </>
         )}
       </Grid>
@@ -245,6 +282,27 @@ function RequestForm({
           </TableBody>
         </Table>
       </TableContainer>
+      {signatures && (
+        <div className={classes.signatures}>
+          {Object.keys(SIGNERS).map((part) => {
+            const signed = signatures[part];
+            return (
+              <div className={classes.signer} key={part}>
+                <div className={classes.signLine}>
+                  <Typography variant="body2" className={classes.signLabel}>{SIGNERS[part]}</Typography>
+                  <div className={classes.signPicture}>
+                    {signed && <img src={signed.image} alt={`ลายเซ็น${SIGNERS[part]}`} />}
+                  </div>
+                </div>
+                <Typography variant="body2" className={classes.signText}>{signed ? signed.name : ''}</Typography>
+                <Typography variant="body2" color="textSecondary" className={classes.signText}>
+                  {signed ? `วันที่ ${dateTimeText(signed.signedAt)} น.` : 'วันที่ ....................'}
+                </Typography>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </Box>
   );
 }
@@ -254,10 +312,16 @@ RequestForm.propTypes = {
   person: PropTypes.shape({
     name: PropTypes.string, position: PropTypes.string, department: PropTypes.string
   }).isRequired,
+  /** owner, reviewer, approver: each null until signed; all of it null while the owner edits */
+  signatures: PropTypes.objectOf(PropTypes.shape({
+    image: PropTypes.string, name: PropTypes.string, signedAt: PropTypes.string
+  })),
   editable: PropTypes.bool.isRequired,
   /** only the owner sets it; Account edits the rest */
   compact: PropTypes.bool.isRequired,
   onChange: PropTypes.func.isRequired
 };
+
+RequestForm.defaultProps = { signatures: null };
 
 export default RequestForm;

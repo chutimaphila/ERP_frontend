@@ -38,6 +38,14 @@ describe('resolveVisibleMenus', () => {
     expect(without.find(({ id }) => id === 'managing-director')).toBeUndefined();
   });
 
+  it('shows the approval page to who approves payment requests, not to everyone who sends them', () => {
+    const shows = (role, permissions) => resolveVisibleMenus(allSections, { role, posit: 'Staff', permissions })
+      .some(({ items }) => items.some(({ id }) => id === 'payment-approval'));
+    expect(shows('Managing Director', ['payment_request.use', 'payment_budget.write'])).toBe(true);
+    expect(shows('Account', ['payment_request.use'])).toBe(false);
+    expect(shows('AdminIT', ['payment_request.use'])).toBe(false); // Production
+  });
+
   it('shows the booking item, not the whole OPERATION CONTROL section, to a Managing Director', () => {
     const items = (permissions) => resolveVisibleMenus(allSections, { role: 'Managing Director', posit: 'Staff', permissions })
       .find(({ id }) => id === 'operation-control').items.map(({ id }) => id);

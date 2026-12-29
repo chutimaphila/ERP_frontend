@@ -1,11 +1,11 @@
 /* global describe, expect, it */
 import {
   NO_FILTERS, STATUSES, TABS, bodyOf, changeText, checkFiles, formOf, formatProblem, lineAmount,
-  matchesFilters, missingPart,
-  newItem, paidAmountOf, totalOf
+  isApproval, matchesFilters, missingPart, netOf,
+  newItem, paidAmountOf, totalOf, whtRateOf, withoutApprovals
 } from './paymentRequestUtils';
 import { getBangkokDateString } from '../vehicleInspection/vehicleInspectionDateUtils';
-import { placeLog, stepsOf } from './StatusSteps';
+import { placeLog, stepTimes, stepsOf } from './StatusSteps';
 
 const complete = {
   ...formOf(null),
@@ -41,12 +41,22 @@ describe('payment request form', () => {
     expect(bodyOf(formOf(saved))).toEqual(bodyOf(complete));
   });
 
+  it('withholds tax the way the backend does', () => {
+    expect([netOf(45000, 3), netOf(45000, 0), netOf(0.5, 1), netOf(33.33, 5), netOf(1000, 1.5)])
+      .toEqual([43650, 45000, 0.49, 31.66, 985]);
+    expect(whtRateOf({ other: false, text: '0' })).toBe(0);
+    expect(whtRateOf({ other: true, text: ' 1.5 ' })).toBe(1.5);
+    ['', '0', '100', '-1', '1.555', 'x'].forEach((text) => expect(whtRateOf({ other: true, text })).toBeNaN());
+  });
+
   it('refuses malformed numbers even in a draft', () => {
     expect(formatProblem(complete)).toBe('');
     expect(formatProblem(formOf(null))).toBe('');
     expect(formatProblem(withForm({ items: [newItem({ unitPrice: '1.234' })] }))).toContain('ทศนิยม');
     expect(formatProblem(withForm({ accountNumber: '12ab' }))).toContain('เลขบัญชี');
     expect(formatProblem(withForm({ accountNumber: '12ab', payMethod: 'cash' }))).toBe('');
+    expect(formatProblem(withForm({ branchCode: '0012' }))).toBe('');
+    expect(formatProblem(withForm({ branchCode: '12a' }))).toContain('รหัสสาขา');
   });
 
   it('names what is missing, and asks for a file last', () => {
@@ -105,6 +115,18 @@ describe('payment request form', () => {
 });
 
 describe('payment request list and log', () => {
+  it('keeps what a Managing Director approves on its own page', () => {
+    const requests = [
+      { id: 1, status: 'reviewed', todo: true }, { id: 2, status: 'waiting_head', todo: true },
+      { id: 3, status: 'reviewed', todo: false }, { id: 4, status: 'returned', todo: true }
+    ];
+    expect(requests.filter(isApproval).map(({ id }) => id)).toEqual([1, 2]);
+    const left = (approves) => withoutApprovals({ viewer: { approves }, requests })
+      .map(({ id }) => id);
+    expect(left(true)).toEqual([3, 4]);
+    expect(left(false)).toEqual([1, 2, 3, 4]); // a department head approves in ใบเบิกเงิน
+  });
+
   it('puts each request in one of three tabs', () => {
     const tabOf = (status, todo) => TABS.filter(({ match }) => match({ status, todo }))
       .map(({ id }) => id);
@@ -141,6 +163,14 @@ describe('payment request list and log', () => {
     expect(labels(['submit', 'head_return'], null)).toEqual(['รอแก้ไข', 'ส่งกลับแล้ว', later, later, later]);
     expect(labels(['submit', 'head_approve', 'return'])).toEqual(['รอแก้ไข', 'อนุมัติแล้ว', 'ส่งกลับแล้ว', later, later]);
     expect(labels(['submit', 'review', 'return'], null)).toEqual(['รอแก้ไข', 'ไม่ต้องผ่านขั้นนี้', 'ตรวจสอบแล้ว', 'ส่งกลับแล้ว', later]);
+  });
+
+  it('dates each step by its last round, not by a new accountant', () => {
+    const times = (actions) => stepTimes(actions.map((action, at) => ({ action, createdAt: `${at}` })));
+    expect(times(['submit', 'head_approve', 'review', 'approve', 'assign', 'complete'])).toEqual(['0', '1', '2', '3', '5']);
+    expect(times(['submit', 'head_approve', 'review', 'return'])).toEqual(['0', '1', '2', '3', '']);
+    expect(times(['submit', 'head_approve', 'review', 'return', 'resubmit'])).toEqual(['4', '', '', '', '']);
+    expect(times([])).toEqual(['', '', '', '', '']);
   });
 
   it('takes only a paid amount above 0', () => {

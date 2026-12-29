@@ -1,6 +1,7 @@
 import { formatThaiInspectionShortDate, getBangkokDateString } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
 
 export const LIST_PATH = '/app/account/payment-requests';
+export const APPROVAL_PATH = '/app/managing-director/payment-approvals';
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -59,9 +60,35 @@ export const TABS = [
   { id: 'done', label: 'สำเร็จ', match: ({ status }) => status === 'done' }
 ];
 
+/** Waits for this user's approval: on a Managing Director's own page, not in ใบเบิกเงิน. */
+export const isApproval = ({ status, todo }) => todo && ['waiting_head', 'reviewed'].includes(status);
+
+/** What the list and the badge of ใบเบิกเงิน show. */
+export const withoutApprovals = ({ viewer, requests }) => (
+  viewer.approves ? requests.filter((row) => !isApproval(row)) : requests
+);
+
+/** Percent of withholding tax to tick; any other one is typed. */
+export const WHT_RATES = ['0', '1', '3', '5'];
+/** wht = { other: typed by the accountant, text }. -> the percent; NaN = not a valid one */
+export function whtRateOf({ other, text }) {
+  const rate = text.trim();
+  return /^\d{1,2}(\.\d{1,2})?$/.test(rate) && (!other || Number(rate) > 0) ? Number(rate) : NaN;
+}
+/** What is left to pay after withholding; same rounding as the backend: half satang up. */
+export function netOf(total, rate) {
+  const satang = Math.round(total * 100);
+  return (satang - Math.floor((satang * Math.round(rate * 100) + 5000) / 10000)) / 100;
+}
+
 export const money = (value) => (Number(value) || 0).toLocaleString('en-US', {
   minimumFractionDigits: 2, maximumFractionDigits: 2
 });
+
+/** Who signs a request, as printed on it. */
+export const SIGNERS = { owner: 'ผู้เบิกเงิน', reviewer: 'ผู้ตรวจสอบ (แผนกบัญชี)', approver: 'ผู้อนุมัติ' };
+/** action that needs a signature => whose */
+export const SIGNED_AS = { submit: 'owner', review: 'reviewer', approve: 'approver' };
 
 /** "2026-12-27 09:05:00" (Bangkok time from the backend) */
 export const dateTimeText = (value) => (
@@ -123,6 +150,7 @@ export function formOf(request) {
     bankName: from.bankName || '',
     accountName: from.accountName || '',
     accountNumber: from.accountNumber || '',
+    branchCode: from.branchCode || '',
     items: from.items && from.items.length
       ? from.items.map((item) => newItem({
         description: item.description || '',
@@ -147,6 +175,10 @@ export function bodyOf(form) {
   };
 }
 
+/** Optional, so blank is fine. */
+export const isBranchCode = (value) => /^\d{0,10}$/.test(value.trim());
+export const BRANCH_CODE_PROBLEM = 'รหัสสาขาต้องเป็นตัวเลขไม่เกิน 10 หลัก';
+
 /** Wrong even for a draft: the backend would refuse it. '' = fine */
 export function formatProblem(form) {
   const badNumber = form.items.some((item) => (
@@ -158,6 +190,7 @@ export function formatProblem(form) {
   if (form.payMethod === 'transfer' && account && !/^\d{6,20}$/.test(account)) {
     return 'เลขบัญชีต้องเป็นตัวเลข 6-20 หลัก';
   }
+  if (form.payMethod === 'transfer' && !isBranchCode(form.branchCode)) return BRANCH_CODE_PROBLEM;
   return '';
 }
 
@@ -213,6 +246,8 @@ const FIELD_LABELS = {
   account_number: 'เลขบัญชี',
   total: 'ยอดรวม',
   paid_amount: 'จำนวนเงินที่โอน/จ่าย',
+  wht_rate: 'หัก ณ ที่จ่าย',
+  wht_amount: 'ยอดที่หัก',
   pv_no: 'เลข PV',
   accountant: 'ผู้รับผิดชอบ'
 };
@@ -221,7 +256,8 @@ function fieldValue(field, value) {
   if (value === null || value === '') return '-';
   if (field === 'expense_type') return EXPENSE_TYPES[value] || value;
   if (field === 'pay_method') return PAY_METHODS[value] || value;
-  if (field === 'total' || field === 'paid_amount') return `${money(value)} บาท`;
+  if (field === 'wht_rate') return `${value}%`;
+  if (['total', 'paid_amount', 'wht_amount'].includes(field)) return `${money(value)} บาท`;
   return value;
 }
 
@@ -239,6 +275,6 @@ export function changeText({
     if (after === null) return `ลบรายการที่ ${line}: ${itemText(before)}`;
     return `รายการที่ ${line}: ${itemText(before)} → ${itemText(after)}`;
   }
-  if (['paid_amount', 'pv_no'].includes(field)) return `${FIELD_LABELS[field]}: ${fieldValue(field, after)}`;
+  if (['paid_amount', 'wht_rate', 'wht_amount', 'pv_no'].includes(field)) return `${FIELD_LABELS[field]}: ${fieldValue(field, after)}`;
   return `${FIELD_LABELS[field] || field}: ${fieldValue(field, before)} → ${fieldValue(field, after)}`;
 }

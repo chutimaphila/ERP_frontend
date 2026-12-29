@@ -47,7 +47,10 @@ async function post(path, body, csrfToken, headers = { 'Content-Type': 'applicat
   }
 }
 
-/** -> { viewer: { name, position, department, duties }, requests }; todo = waits for this user */
+/**
+ * -> { viewer: { name, position, department, duties, canReport, approves }, requests }
+ * todo = waits for this user; approves = has the page อนุมัติรายการเบิก
+ */
 export const listPaymentRequests = () => get('/api/payment-requests');
 
 export const getPaymentRequest = (id) => get('/api/payment-request', { id });
@@ -57,8 +60,9 @@ export const listAccountants = () => get('/api/payment-request/accountants');
 
 /**
  * What was paid in period (YYYY-MM-DD or YYYY-MM); needs viewer.canReport.
- * -> { period, total,
- *   rows: [{ requestNo, pvNo, title, ownerName, department, payMethod, amount, paidAt }],
+ * -> { period, total, totalWithheld,
+ *   rows: [{ requestNo, pvNo, title, ownerName, department, payMethod, withheld, amount,
+ *     paidAt }],
  *   signers: [{ part: accountant | approver, isSelf, name, position, requests,
  *     signature: { image, width, height } | null }] }
  */
@@ -68,8 +72,8 @@ export const getPaymentReport = (period) => get('/api/payment-request/report', {
 export const savePaymentRequest = (body, csrfToken) => post('/api/payment-request/save', body, csrfToken);
 
 /**
- * action: submit | head_approve | review | return (note) | approve (accountantId)
- *   | assign (accountantId) | complete (paidAmount, pvNo)
+ * action: submit (signature = data URI, signatureName) | head_approve | review | return (note)
+ *   | approve (accountantId) | assign (accountantId) | complete (paidAmount, whtRate, pvNo)
  * -> the updated request
  */
 export const actOnPaymentRequest = (body, csrfToken) => post('/api/payment-request/action', body, csrfToken);
@@ -121,6 +125,8 @@ export const saveApprover = (body, csrfToken) => post('/api/account-access/appro
  *   deleted: [{ logId, name, email, role, position, deletedBy, deletedAt }] }
  */
 export const listUserAccounts = () => get('/api/account-access/accounts');
+/** Role Preview: [{ role, position, permissions }], what people really hold in Production. */
+export const listMenuPreviews = async () => (await get('/api/account-access/previews')).previews;
 
 /**
  * body: { action: update, userId, role, position } | { action: delete, userId }
@@ -135,14 +141,40 @@ export const getPayeeHistory = async (vehicleId) => (
   (await get('/api/vehicle/bank-account/history', { vehicleId })).history
 );
 
-/** body: { vehicleId, bankName, accountName, accountNumber, seen: { ownerName, updatedAt } } */
+/**
+ * body: { vehicleId, bankName, accountName, accountNumber, branchCode,
+ *   seen: { ownerName, updatedAt } }
+ */
 export const savePayee = (body, csrfToken) => post('/api/vehicle/bank-account/save', body, csrfToken);
 
 export const deletePayee = (vehicleId, csrfToken) => post('/api/vehicle/bank-account/delete', { vehicleId }, csrfToken);
 
+/**
+ * ID card copies and bank book pages of a vehicle's payee, newest first.
+ * -> [{ id, kind: id_card | bank_book, name, mimeType, size, ownerName, uploadedByName,
+ *   createdAt }]
+ */
+export const listPayeeDocuments = async (vehicleId) => (
+  (await get('/api/vehicle/bank-account/documents', { vehicleId })).documents
+);
+
+export function uploadPayeeDocument({ vehicleId, kind, file }, csrfToken) {
+  const form = new FormData();
+  form.append('vehicleId', String(vehicleId));
+  form.append('kind', kind);
+  form.append('file', file, file.name);
+  return post('/api/vehicle/bank-account/documents/upload', form, csrfToken, {});
+}
+
+/** -> Blob */
+export async function fetchPayeeDocument(id) {
+  const response = await client.get('/api/vehicle/bank-account/document', { params: { id }, responseType: 'blob' });
+  return response.data;
+}
+
 const ERROR_MESSAGES = {
   INVALID_REQUEST: 'ข้อมูลบางช่องไม่ถูกต้อง ตรวจสอบอีกครั้ง',
-  INCOMPLETE: 'กรอกข้อมูลให้ครบ และแนบไฟล์อย่างน้อย 1 ไฟล์',
+  INCOMPLETE: 'กรอกข้อมูลให้ครบ แนบไฟล์อย่างน้อย 1 ไฟล์ และเซ็นชื่อก่อนส่งคำขอ',
   NOT_ALLOWED: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
   NOT_FOUND: 'ไม่พบใบเบิกเงินนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดู',
   CONFLICT: 'สถานะของใบเบิกเงินนี้เปลี่ยนไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง',

@@ -1,7 +1,9 @@
 import React, {
   useCallback, useEffect, useRef, useState
 } from 'react';
-import { Link as RouterLink, useHistory, useParams } from 'react-router-dom';
+import {
+  Link as RouterLink, useHistory, useLocation, useParams
+} from 'react-router-dom';
 import {
   Box, Button, Card, CircularProgress, Container, Grid, LinearProgress, Tab, Tabs,
   Typography, makeStyles
@@ -27,8 +29,8 @@ import RequestHistory from './RequestHistory';
 import { PAYMENT_REQUEST_CHANGED_EVENT } from './PaymentRequestBadge';
 import StatusSteps, { RETURNS } from './StatusSteps';
 import {
-  ACTIONS, LIST_PATH, STATUSES, bodyOf, formOf, formatProblem, missingPart, money,
-  paidAmountOf, totalOf
+  ACTIONS, LIST_PATH, SIGNED_AS, SIGNERS, STATUSES, bodyOf, formOf, formatProblem,
+  missingPart, money, netOf, paidAmountOf, totalOf, whtRateOf
 } from './paymentRequestUtils';
 
 const MODULE = departmentModuleItems.find(({ id }) => id === 'payment-request');
@@ -62,6 +64,8 @@ const NEW_REQUEST = {
   can: { edit: true, submit: true }
 };
 
+const NO_WHT = { other: false, text: '0' };
+
 let lastPendingKey = 0;
 
 /**
@@ -72,6 +76,8 @@ function PaymentRequestDetailView() {
   const classes = useStyles();
   const history = useHistory();
   const { requestId } = useParams();
+  const { state: cameWith } = useLocation();
+  const backPath = (cameWith && cameWith.from) || LIST_PATH;
   const isMountedRef = useIsMountedRef();
   const { user, profileReady } = useNavigationProfile();
   const csrfToken = useCsrfToken();
@@ -86,7 +92,9 @@ function PaymentRequestDetailView() {
   const [accountants, setAccountants] = useState([]);
   const [accountantId, setAccountantId] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
+  const [wht, setWht] = useState(NO_WHT);
   const [pvNo, setPvNo] = useState('');
+  const [signature, setSignature] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -98,6 +106,9 @@ function PaymentRequestDetailView() {
     setRequest(next);
     setForm(nextForm);
     setRemovedIds([]);
+    setSignature(null);
+    setWht(NO_WHT);
+    setPaidAmount(next.can.complete ? money(totalOf(nextForm.items)) : '');
   }, []);
 
   const load = useCallback(async () => {
@@ -209,6 +220,12 @@ function PaymentRequestDetailView() {
       return;
     }
     if (editable && isBlocked(true)) return; // only the owner edits
+    const signs = SIGNED_AS[action];
+    if (signs && !signature) {
+      setNotice('');
+      setError(`ใส่ลายเซ็น${SIGNERS[signs]}ก่อนส่ง`);
+      return;
+    }
     run(async () => {
       const id = editable && isDirty() ? await persist() : request.id;
       await actOnPaymentRequest({
@@ -216,7 +233,8 @@ function PaymentRequestDetailView() {
         action,
         note,
         ...(chooses ? { accountantId } : {}),
-        ...(action === 'complete' ? { paidAmount: paidAmountOf(paidAmount), pvNo } : {})
+        ...(action === 'complete' ? { paidAmount: paidAmountOf(paidAmount), whtRate: String(whtRateOf(wht)), pvNo } : {}),
+        ...(signs ? { signature: signature.image, signatureName: signature.name } : {})
       }, csrfToken);
       return id;
     }, `${ACTIONS[action]}: บันทึกสถานะแล้ว`);
@@ -265,6 +283,7 @@ function PaymentRequestDetailView() {
             position: request.ownerPosition,
             department: request.department
           }}
+          signatures={editable ? null : request.signatures}
           editable={editable && !busy}
           compact={!editable}
           onChange={setForm}
@@ -291,8 +310,16 @@ function PaymentRequestDetailView() {
       total={totalOf(form.items)}
       paidAmount={paidAmount}
       onPaidAmount={setPaidAmount}
+      wht={wht}
+      onWht={(next) => {
+        setWht(next);
+        setPaidAmount(money(netOf(totalOf(form.items), whtRateOf(next) || 0)));
+      }}
       pvNo={pvNo}
       onPvNo={setPvNo}
+      signature={signature}
+      onSignature={setSignature}
+      signerName={request.can.submit ? request.ownerName : (user && user.fullname) || ''}
       busy={busy}
       onSave={handleSave}
       onAction={handleAction}
@@ -305,7 +332,7 @@ function PaymentRequestDetailView() {
     <Page className={classes.root} title={title}>
       <Container maxWidth="xl" disableGutters>
         <Box mb={1}>
-          <Button color="primary" startIcon={<ArrowBackOutlinedIcon />} component={RouterLink} to={LIST_PATH}>
+          <Button color="primary" startIcon={<ArrowBackOutlinedIcon />} component={RouterLink} to={backPath}>
             กลับไปรายการ
           </Button>
         </Box>

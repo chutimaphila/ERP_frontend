@@ -4,12 +4,14 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
-import { NavigationPreviewProvider, PREVIEW_POSITIONS } from 'src/context/NavigationPreviewContext';
+import { NavigationPreviewProvider } from 'src/context/NavigationPreviewContext';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
+import { listMenuPreviews } from 'src/services/paymentRequestService';
 import RolePreviewBanner from './RolePreviewBanner';
 import RolePreviewControl from './RolePreviewControl';
 
 jest.mock('src/hooks/useNavigationProfile', () => jest.fn());
+jest.mock('src/services/paymentRequestService', () => ({ listMenuPreviews: jest.fn() }));
 jest.mock('@material-ui/core', () => {
   const mockReact = jest.requireActual('react');
   const passthrough = ({ children }) => mockReact.createElement('div', null, children);
@@ -57,6 +59,15 @@ jest.mock('@material-ui/core', () => {
   };
 });
 
+const PREVIEWS = [
+  { role: 'Account', position: 'Staff', permissions: ['payee.read'] },
+  { role: 'Safety', position: 'Manager', permissions: [] },
+  { role: 'Safety', position: 'Senoir', permissions: ['driver.read'] }
+];
+const openDialog = (container) => act(async () => {
+  container.querySelector('[aria-label="Role Preview"]').click();
+});
+
 function renderPreviewApp(container) {
   act(() => {
     ReactDOM.render(
@@ -73,6 +84,7 @@ describe('RolePreviewControl', () => {
   let container;
 
   beforeEach(() => {
+    listMenuPreviews.mockReset().mockResolvedValue(PREVIEWS);
     useNavigationProfile.mockReturnValue({
       user: { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' },
       profileReady: true
@@ -109,19 +121,21 @@ describe('RolePreviewControl', () => {
     expect(container.querySelector('[aria-label="Role Preview"]')).toBeNull();
   });
 
-  it('offers the exact role and position values and applies preview without changing actual profile', () => {
+  it('offers the roles and positions in use and applies preview without changing actual profile', async () => {
     const actualUser = { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' };
     useNavigationProfile.mockReturnValue({ user: actualUser, profileReady: true });
     renderPreviewApp(container);
     const controlButton = container.querySelector('[aria-label="Role Preview"]');
     expect(controlButton).not.toBeNull();
 
-    act(() => controlButton.click());
-    const selects = Array.from(container.querySelectorAll('select'));
-    expect(Array.from(selects[0].options).map(({ value }) => value)).toEqual(KNOWN_OFFICE_ROLES);
-    expect(Array.from(selects[1].options).map(({ value }) => value)).toEqual(PREVIEW_POSITIONS);
+    await openDialog(container);
+    let selects = Array.from(container.querySelectorAll('select'));
+    expect(Array.from(selects[0].options).map(({ value }) => value)).toEqual(['Account', 'Safety']);
+    expect(Array.from(selects[1].options).map(({ value }) => value)).toEqual(['Staff']);
 
     act(() => Simulate.change(selects[0], { target: { value: 'Safety' } }));
+    selects = Array.from(container.querySelectorAll('select'));
+    expect(Array.from(selects[1].options).map(({ value }) => value)).toEqual(['Manager', 'Senoir']);
     act(() => Simulate.change(selects[1], { target: { value: 'Senoir' } }));
     const applyButton = Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'Apply Preview');
@@ -139,9 +153,20 @@ describe('RolePreviewControl', () => {
     expect(container.querySelector('[aria-label="Role Preview"]')).not.toBeNull();
   });
 
-  it('does not apply selections when Cancel is chosen', () => {
+  it('can try again when the list cannot be loaded', async () => {
+    listMenuPreviews.mockRejectedValueOnce(new Error('offline'));
     renderPreviewApp(container);
-    act(() => container.querySelector('[aria-label="Role Preview"]').click());
+    await openDialog(container);
+    expect(container.querySelector('select')).toBeNull();
+    const retry = Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'ลองอีกครั้ง');
+    await act(async () => { retry.click(); });
+    expect(container.querySelectorAll('select')).toHaveLength(2);
+  });
+
+  it('does not apply selections when Cancel is chosen', async () => {
+    renderPreviewApp(container);
+    await openDialog(container);
     const roleSelect = container.querySelector('select[aria-labelledby="role-preview-role-label"]');
     act(() => Simulate.change(roleSelect, { target: { value: 'Safety' } }));
     const cancelButton = Array.from(container.querySelectorAll('button'))
@@ -149,7 +174,7 @@ describe('RolePreviewControl', () => {
     act(() => cancelButton.click());
 
     expect(container.textContent).not.toContain('Preview Mode:');
-    act(() => container.querySelector('[aria-label="Role Preview"]').click());
+    await openDialog(container);
     expect(container.querySelector('select[aria-labelledby="role-preview-role-label"]').value)
       .toBe('Account');
     expect(container.textContent).not.toContain('Preview Mode:');

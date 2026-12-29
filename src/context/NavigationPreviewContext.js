@@ -10,15 +10,6 @@ import PropTypes from 'prop-types';
 import { KNOWN_OFFICE_ROLES } from 'src/config/navigation/menuVisibilityPolicy';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 
-export const PREVIEW_POSITIONS = [
-  'General Manager',
-  'Manager',
-  'Supervisor',
-  'Staff',
-  'Senoir',
-  'Assist'
-];
-
 const NavigationPreviewContext = createContext({
   actualUser: null,
   profileReady: false,
@@ -46,12 +37,15 @@ export function NavigationPreviewProvider({ children }) {
     }
   }, [actualUser, canPreview, previewOwner]);
 
-  const applyPreview = useCallback((role, posit) => {
-    if (!canPreview || !KNOWN_OFFICE_ROLES.includes(role) || !PREVIEW_POSITIONS.includes(posit)) {
+  const applyPreview = useCallback((role, posit, permissions) => {
+    if (!canPreview || !KNOWN_OFFICE_ROLES.includes(role) || !posit
+      || !Array.isArray(permissions)) {
       return false;
     }
 
-    setPreviewProfile({ role, posit, active: true });
+    setPreviewProfile({
+      role, posit, permissions, active: true
+    });
     setPreviewOwner(actualUser);
     return true;
   }, [actualUser, canPreview]);
@@ -62,7 +56,11 @@ export function NavigationPreviewProvider({ children }) {
   }, []);
 
   const effectiveUser = isPreviewActive
-    ? { role: previewProfile.role, posit: previewProfile.posit }
+    ? {
+      role: previewProfile.role,
+      posit: previewProfile.posit,
+      permissions: previewProfile.permissions
+    }
     : actualUser;
 
   const value = useMemo(() => ({

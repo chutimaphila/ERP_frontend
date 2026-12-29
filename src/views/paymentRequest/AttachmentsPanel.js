@@ -45,6 +45,7 @@ const useStyles = makeStyles((theme) => ({
     '& svg': { marginRight: theme.spacing(1), color: theme.palette.primary.main }
   },
   name: { overflowWrap: 'anywhere' },
+  detail: { display: 'block' },
   preview: {
     display: 'flex',
     flexDirection: 'column',
@@ -71,7 +72,7 @@ const useStyles = makeStyles((theme) => ({
  * saved ones (entry.id) are fetched when opened.
  */
 function AttachmentsPanel({
-  entries, editable, onAdd, onRemove
+  entries, editable, onAdd, onRemove, fetchFile
 }) {
   const classes = useStyles();
   const [selectedKey, setSelectedKey] = useState(null);
@@ -95,7 +96,7 @@ function AttachmentsPanel({
     if (activeFile) {
       show(activeFile);
     } else {
-      fetchPaymentRequestFile(activeId).then(show).catch(() => {
+      fetchFile(activeId).then(show).catch(() => {
         if (current) setPreview({ url: '', error: 'เปิดไฟล์ไม่สำเร็จ กรุณาลองใหม่' });
       });
     }
@@ -103,7 +104,7 @@ function AttachmentsPanel({
       current = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [activeKey, activeFile, activeId]);
+  }, [activeKey, activeFile, activeId, fetchFile]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     // no accept filter: checkFiles explains what was refused
@@ -178,6 +179,7 @@ function AttachmentsPanel({
                   {entry.name}
                   <Typography component="span" display="block" variant="caption" color="textSecondary">
                     {`${bytesToSize(entry.size, 1)}${entry.file ? ' · ยังไม่บันทึก' : ''}`}
+                    {entry.detail && <span className={classes.detail}>{entry.detail}</span>}
                   </Typography>
                 </span>
               </ButtonBase>
@@ -204,11 +206,19 @@ AttachmentsPanel.propTypes = {
     file: PropTypes.object,
     name: PropTypes.string.isRequired,
     mimeType: PropTypes.string.isRequired,
-    size: PropTypes.number.isRequired
+    size: PropTypes.number.isRequired,
+    detail: PropTypes.string
   })).isRequired,
   editable: PropTypes.bool.isRequired,
-  onAdd: PropTypes.func.isRequired,
-  onRemove: PropTypes.func.isRequired
+  /** needed while editable */
+  onAdd: PropTypes.func,
+  onRemove: PropTypes.func,
+  /** (id) -> Blob of a saved file */
+  fetchFile: PropTypes.func
+};
+
+AttachmentsPanel.defaultProps = {
+  onAdd: () => {}, onRemove: () => {}, fetchFile: fetchPaymentRequestFile
 };
 
 export default AttachmentsPanel;

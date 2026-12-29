@@ -19,7 +19,8 @@ import { canUsePaymentRequests } from 'src/utils/permissions';
 import ListFilters from './ListFilters';
 import ReportDialog from './ReportDialog';
 import {
-  EXPENSE_TYPES, LIST_PATH, NO_FILTERS, STATUSES, TABS, dateText, matchesFilters, money
+  APPROVAL_PATH, EXPENSE_TYPES, LIST_PATH, NO_FILTERS, STATUSES, TABS, dateText, matchesFilters,
+  money, withoutApprovals
 } from './paymentRequestUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -102,10 +103,12 @@ function PaymentRequestListView({ module }) {
     load();
   }, [load]);
 
+  const requests = data ? withoutApprovals(data) : [];
+  const approvals = data ? data.requests.length - requests.length : 0;
   // until the user picks a tab, open the first one that has something in it
   const tab = TABS.find(({ id }) => id === tabId)
-    || TABS.find(({ match }) => data && data.requests.some(match)) || TABS[0];
-  const found = data ? data.requests.filter((row) => matchesFilters(row, filters)) : [];
+    || TABS.find(({ match }) => requests.some(match)) || TABS[0];
+  const found = requests.filter((row) => matchesFilters(row, filters));
   const rows = found.filter(tab.match);
 
   return (
@@ -153,9 +156,16 @@ function PaymentRequestListView({ module }) {
           </Box>
         )}
         {allowed && !data && !error && <Box py={6} textAlign="center"><CircularProgress /></Box>}
+        {approvals > 0 && (
+          <Box mt={2}>
+            <Alert severity="info" action={<Button color="inherit" size="small" component={RouterLink} to={APPROVAL_PATH}>ไปที่เมนู</Button>}>
+              {`มี ${approvals} ใบรอคุณอนุมัติ อยู่ในเมนูอนุมัติรายการเบิก`}
+            </Alert>
+          </Box>
+        )}
         {data && (
           <Card className={classes.card}>
-            <ListFilters requests={data.requests} filters={filters} onChange={setFilters} />
+            <ListFilters requests={requests} filters={filters} onChange={setFilters} />
             <Tabs
               className={classes.tabs}
               value={tab.id}
@@ -178,7 +188,7 @@ function PaymentRequestListView({ module }) {
             </Tabs>
             {rows.length === 0 && (
               <Typography className={classes.empty} color="textSecondary">
-                {found.length < data.requests.length ? 'ไม่พบรายการที่ตรงกับการค้นหาหรือตัวกรองในกลุ่มนี้' : 'ไม่มีรายการในกลุ่มนี้'}
+                {found.length < requests.length ? 'ไม่พบรายการที่ตรงกับการค้นหาหรือตัวกรองในกลุ่มนี้' : 'ไม่มีรายการในกลุ่มนี้'}
               </Typography>
             )}
             {isNarrow && rows.map((row) => (

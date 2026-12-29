@@ -86,6 +86,8 @@ export const canSetPaymentBudgets = (user) => hasPermission(user && user.permiss
 // Bank accounts of vehicle owners: Account edits, Managing Director reads.
 export const canReadPayees = (user) => hasPermission(user && user.permissions, 'payee.read');
 export const canWritePayees = (user) => hasPermission(user && user.permissions, 'payee.write');
+// ID card copies and bank book pages
+export const canReadPayeeDocuments = (user) => hasPermission(user && user.permissions, 'payee.document.read');
 
 export const canReadArchive = (user) => (
   hasPermission(user && user.permissions, ARCHIVE_READ_PERMISSION)

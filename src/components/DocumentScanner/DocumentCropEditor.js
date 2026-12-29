@@ -17,6 +17,9 @@ const CORNER_LABELS = [
   'Bottom-left document corner'
 ];
 
+// room around the picture, so the handles stay reachable on its edges
+const FRAME_PADDING = 20;
+
 const useStyles = makeStyles((theme) => ({
   instructions: {
     marginBottom: theme.spacing(1)
@@ -24,7 +27,8 @@ const useStyles = makeStyles((theme) => ({
   frame: {
     position: 'relative',
     width: '100%',
-    maxHeight: '58vh',
+    boxSizing: 'border-box',
+    padding: FRAME_PADDING,
     margin: '0 auto',
     overflow: 'hidden',
     borderRadius: theme.shape.borderRadius,
@@ -34,14 +38,17 @@ const useStyles = makeStyles((theme) => ({
     display: 'block',
     width: '100%',
     height: 'auto',
-    maxHeight: '58vh'
+    maxHeight: '58vh',
+    // the overlay keeps the proportions too; a stretched picture would not match the crop
+    objectFit: 'contain'
   },
   overlay: {
     position: 'absolute',
-    inset: 0,
-    width: '100%',
-    height: '100%',
-    overflow: 'hidden',
+    top: FRAME_PADDING,
+    left: FRAME_PADDING,
+    width: `calc(100% - ${2 * FRAME_PADDING}px)`,
+    height: `calc(100% - ${2 * FRAME_PADDING}px)`,
+    overflow: 'visible',
     userSelect: 'none',
     pointerEvents: 'none'
   },
@@ -125,7 +132,6 @@ function DocumentCropEditor({
   const classes = useStyles();
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
-  const frameRef = useRef(null);
   const dragRef = useRef(null);
   const [drawState, setDrawState] = useState('loading');
   const [displayScale, setDisplayScale] = useState(1);
@@ -177,9 +183,9 @@ function DocumentCropEditor({
   }, [sourceImage, rotation, rotatedWidth, rotatedHeight]);
 
   useLayoutEffect(() => {
-    if (!frameRef.current) return undefined;
+    if (!overlayRef.current) return undefined;
     const updateScale = () => {
-      const rect = frameRef.current && frameRef.current.getBoundingClientRect();
+      const rect = overlayRef.current && overlayRef.current.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       setDisplayScale(Math.min(rect.width / rotatedWidth, rect.height / rotatedHeight));
     };
@@ -187,7 +193,7 @@ function DocumentCropEditor({
     const observer = typeof ResizeObserver === 'undefined'
       ? null
       : new ResizeObserver(updateScale);
-    if (observer) observer.observe(frameRef.current);
+    if (observer) observer.observe(overlayRef.current);
     window.addEventListener('resize', updateScale);
     return () => {
       if (observer) observer.disconnect();
@@ -334,7 +340,7 @@ function DocumentCropEditor({
           ไม่สามารถแสดงภาพเพื่อปรับขอบได้ กรุณาลองเลือกรูปใหม่
         </Alert>
       )}
-      <div ref={frameRef} className={classes.frame}>
+      <div className={classes.frame}>
         <canvas
           ref={canvasRef}
           className={classes.sourceCanvas}

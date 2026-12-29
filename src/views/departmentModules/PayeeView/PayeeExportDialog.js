@@ -19,7 +19,8 @@ const COLUMNS = [
   column('type', 'ประเภทรถ', VEHICLE, ({ type }) => type),
   column('bank', 'ธนาคาร', ACCOUNT, ({ account }) => account && account.bankName),
   column('accountName', 'ชื่อบัญชี', ACCOUNT, ({ account }) => account && account.accountName),
-  column('accountNumber', 'เลขบัญชี', ACCOUNT, ({ account }) => account && account.accountNumber)
+  column('accountNumber', 'เลขบัญชี', ACCOUNT, ({ account }) => account && account.accountNumber),
+  column('branchCode', 'รหัสสาขา', ACCOUNT, ({ account }) => account && account.branchCode)
 ];
 const GROUPS = [VEHICLE, ACCOUNT];
 

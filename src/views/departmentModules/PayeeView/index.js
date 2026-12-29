@@ -20,10 +20,11 @@ import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import {
   deletePayee, listPayees, payeeErrorMessage, savePayee
 } from 'src/services/paymentRequestService';
-import { canReadPayees, canWritePayees } from 'src/utils/permissions';
+import { canReadPayeeDocuments, canReadPayees, canWritePayees } from 'src/utils/permissions';
 import Header from 'src/views/shared-data/DriverListView/Header';
 import { PrimarySecondary, RegistrationPlate } from 'src/views/shared-data/VehicleListView/Results';
 import FilterBar from './FilterBar';
+import PayeeDocumentsDialog from './PayeeDocumentsDialog';
 import PayeeExportDialog from './PayeeExportDialog';
 import {
   companyText, PayeeDeleteDialog, PayeeFormDialog, PayeeHistoryDialog
@@ -33,6 +34,7 @@ import { DEFAULT_FILTERS, matchesFilters, sortForReview } from './payeeFilters';
 const FORM = 'form';
 const DELETE = 'delete';
 const HISTORY = 'history';
+const DOCUMENTS = 'documents';
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -78,6 +80,7 @@ function PayeeView({ module }) {
   const csrfToken = useCsrfToken();
   const allowed = profileReady && canReadPayees(user);
   const canWrite = allowed && canWritePayees(user) && csrfToken !== null;
+  const canOpenDocuments = allowed && canReadPayeeDocuments(user);
 
   const [vehicles, setVehicles] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -171,13 +174,15 @@ function PayeeView({ module }) {
   // Saving the same account again ties it to the new owner, which clears the yellow row.
   const keepAccount = async (vehicle) => {
     const {
-      bankName, accountName, accountNumber, savedOwnerName
+      bankName, accountName, accountNumber, branchCode, savedOwnerName
     } = vehicle.account;
     if (await confirm({
       title: 'ยืนยันใช้บัญชีเดิม',
       message: `เจ้าของรถเปลี่ยนจาก ${savedOwnerName || '-'} เป็น ${vehicle.ownerName || '-'} ใช้บัญชี ${bankName} ${accountNumber} ชื่อ ${accountName} ต่อใช่ไหม`
     })) {
-      await run(() => saveSeen(vehicle, { bankName, accountName, accountNumber }), 'ยืนยันใช้บัญชีเดิมแล้ว');
+      await run(() => saveSeen(vehicle, {
+        bankName, accountName, accountNumber, branchCode
+      }), 'ยืนยันใช้บัญชีเดิมแล้ว');
     }
   };
 
@@ -196,8 +201,9 @@ function PayeeView({ module }) {
     }
   });
   const rowHint = ({ account }) => {
-    if (!canWrite) return 'คลิกเพื่อดูประวัติ';
-    return account ? 'คลิกเพื่อดูประวัติ/แก้ไข/ลบ' : 'คลิกเพื่อดูประวัติ/เพิ่มบัญชี';
+    const look = `คลิกเพื่อดูประวัติ${canOpenDocuments ? '/เอกสาร' : ''}`;
+    if (!canWrite) return look;
+    return `${look}${account ? '/แก้ไข/ลบ' : '/เพิ่มบัญชี'}`;
   };
 
   const renderPlate = (vehicle) => (
@@ -264,6 +270,7 @@ function PayeeView({ module }) {
             <TableCell>ธนาคาร</TableCell>
             <TableCell>ชื่อบัญชี</TableCell>
             <TableCell>เลขบัญชี</TableCell>
+            <TableCell>รหัสสาขา</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -282,8 +289,9 @@ function PayeeView({ module }) {
                     <TableCell>{vehicle.account.bankName}</TableCell>
                     <TableCell>{vehicle.account.accountName}</TableCell>
                     <TableCell>{vehicle.account.accountNumber}</TableCell>
+                    <TableCell>{vehicle.account.branchCode || '-'}</TableCell>
                   </>
-                ) : <TableCell colSpan={3}>{renderNoAccount(vehicle)}</TableCell>}
+                ) : <TableCell colSpan={4}>{renderNoAccount(vehicle)}</TableCell>}
               </TableRow>
             </CursorTooltip>
           ))}
@@ -308,7 +316,8 @@ function PayeeView({ module }) {
             ...(vehicle.account ? [
               ['ธนาคาร', vehicle.account.bankName],
               ['ชื่อบัญชี', vehicle.account.accountName],
-              ['เลขบัญชี', vehicle.account.accountNumber]
+              ['เลขบัญชี', vehicle.account.accountNumber],
+              ['รหัสสาขา', vehicle.account.branchCode || '-']
             ] : [['บัญชีธนาคาร', renderNoAccount(vehicle)]])
           ].map(([label, value]) => (
             <Box className={classes.mobileRow} key={label}>
@@ -392,6 +401,7 @@ function PayeeView({ module }) {
         onClose={() => setMenu(null)}
         viewLabel="ดูประวัติ"
         onView={() => open(HISTORY, menu.vehicle)}
+        onDocuments={canOpenDocuments ? () => open(DOCUMENTS, menu.vehicle) : undefined}
         editLabel={menu && !menu.vehicle.account ? 'เพิ่มบัญชี' : 'แก้ไข'}
         onEdit={canWrite ? () => open(FORM, menu.vehicle) : undefined}
         onDelete={canWrite && menu && menu.vehicle.account
@@ -417,6 +427,14 @@ function PayeeView({ module }) {
       )}
       {dialog && dialog.kind === HISTORY && (
         <PayeeHistoryDialog vehicle={dialog.vehicle} onClose={close} />
+      )}
+      {dialog && dialog.kind === DOCUMENTS && (
+        <PayeeDocumentsDialog
+          vehicle={dialog.vehicle}
+          canWrite={canWrite}
+          csrfToken={csrfToken}
+          onClose={close}
+        />
       )}
     </Page>
   );

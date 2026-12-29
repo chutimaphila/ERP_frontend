@@ -5,7 +5,6 @@ import { act } from 'react-dom/test-utils';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import {
   NavigationPreviewProvider,
-  PREVIEW_POSITIONS,
   useNavigationPreview
 } from './NavigationPreviewContext';
 
@@ -27,11 +26,12 @@ function PreviewStateProbe() {
       <span data-testid="actual-position">{actualUser ? actualUser.posit : 'none'}</span>
       <span data-testid="effective-role">{effectiveUser ? effectiveUser.role : 'none'}</span>
       <span data-testid="effective-position">{effectiveUser ? effectiveUser.posit : 'none'}</span>
+      <span data-testid="effective-permissions">{((effectiveUser && effectiveUser.permissions) || []).join()}</span>
       <span data-testid="preview-status">{isPreviewActive ? 'active' : 'inactive'}</span>
       <span data-testid="can-preview">{canPreview ? 'yes' : 'no'}</span>
-      <button type="button" onClick={() => applyPreview('Safety', 'Staff')}>Apply Safety</button>
-      <button type="button" onClick={() => applyPreview('FakeRole', 'Staff')}>Apply Invalid Role</button>
-      <button type="button" onClick={() => applyPreview('Safety', 'Driver')}>Apply Invalid Position</button>
+      <button type="button" onClick={() => applyPreview('Safety', 'Staff', ['driver.read'])}>Apply Safety</button>
+      <button type="button" onClick={() => applyPreview('FakeRole', 'Staff', [])}>Apply Invalid Role</button>
+      <button type="button" onClick={() => applyPreview('Safety', 'Staff')}>Apply Without Permissions</button>
       <button type="button" onClick={exitPreview}>Exit Preview</button>
     </div>
   );
@@ -63,12 +63,6 @@ describe('NavigationPreviewContext', () => {
     container.remove();
   });
 
-  it('exposes only the configured office roles and exact database positions', () => {
-    expect(PREVIEW_POSITIONS).toEqual([
-      'General Manager', 'Manager', 'Supervisor', 'Staff', 'Senoir', 'Assist'
-    ]);
-  });
-
   it('keeps actual profile unchanged while applying and exiting a temporary preview', () => {
     const actualUser = { id: 'actual-admin', role: 'AdminIT', posit: 'Manager' };
     useNavigationProfile.mockReturnValue({ user: actualUser, profileReady: true });
@@ -79,6 +73,7 @@ describe('NavigationPreviewContext', () => {
     expect(container.querySelector('[data-testid="actual-position"]').textContent).toBe('Manager');
     expect(container.querySelector('[data-testid="effective-role"]').textContent).toBe('Safety');
     expect(container.querySelector('[data-testid="effective-position"]').textContent).toBe('Staff');
+    expect(container.querySelector('[data-testid="effective-permissions"]').textContent).toBe('driver.read');
     expect(container.querySelector('[data-testid="preview-status"]').textContent).toBe('active');
     expect(actualUser).toEqual({ id: 'actual-admin', role: 'AdminIT', posit: 'Manager' });
 
@@ -87,7 +82,7 @@ describe('NavigationPreviewContext', () => {
     expect(container.querySelector('[data-testid="effective-role"]').textContent).toBe('AdminIT');
   });
 
-  it('rejects invalid roles and positions and never activates preview for another role', () => {
+  it('rejects invalid roles and missing permissions and never activates preview for another role', () => {
     renderProvider(container);
     act(() => container.querySelectorAll('button')[1].click());
     act(() => container.querySelectorAll('button')[2].click());

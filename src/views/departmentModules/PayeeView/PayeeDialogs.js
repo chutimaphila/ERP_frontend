@@ -11,7 +11,9 @@ import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import FormStepDialog from 'src/components/FormStepDialog';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import { getPayeeHistory, payeeErrorMessage } from 'src/services/paymentRequestService';
-import { BANKS, dateTimeText } from 'src/views/paymentRequest/paymentRequestUtils';
+import {
+  BANKS, BRANCH_CODE_PROBLEM, dateTimeText, isBranchCode
+} from 'src/views/paymentRequest/paymentRequestUtils';
 
 const useStyles = makeStyles((theme) => ({
   entry: { padding: theme.spacing(1.5, 0), '& + &': { borderTop: '1px solid #D9E4EB' } },
@@ -41,25 +43,29 @@ export function PayeeFormDialog({
   const [form, setForm] = useState({
     bankName: saved ? saved.bankName : '',
     accountName: saved ? saved.accountName : '',
-    accountNumber: saved ? saved.accountNumber : ''
+    accountNumber: saved ? saved.accountNumber : '',
+    branchCode: (saved && saved.branchCode) || ''
   });
   const [problem, setProblem] = useState('');
   const set = (name, value) => setForm((current) => ({ ...current, [name]: value }));
 
   const submit = () => {
-    const valid = /^\d{6,20}$/.test(form.accountNumber.replace(/[\s-]/g, ''));
-    setProblem(valid ? '' : 'เลขบัญชีต้องเป็นตัวเลข 6-20 หลัก');
-    if (valid) onSubmit({ vehicleId: vehicle.vehicleId, ...form });
+    let wrong = '';
+    if (!/^\d{6,20}$/.test(form.accountNumber.replace(/[\s-]/g, ''))) wrong = 'เลขบัญชีต้องเป็นตัวเลข 6-20 หลัก';
+    else if (!isBranchCode(form.branchCode)) wrong = BRANCH_CODE_PROBLEM;
+    setProblem(wrong);
+    if (!wrong) onSubmit({ vehicleId: vehicle.vehicleId, ...form });
   };
 
-  const labels = { bankName: 'ธนาคาร', accountName: 'ชื่อบัญชี', accountNumber: 'เลขที่บัญชี' };
+  const required = { bankName: 'ธนาคาร', accountName: 'ชื่อบัญชี', accountNumber: 'เลขที่บัญชี' };
+  const labels = { ...required, branchCode: 'รหัสสาขา (ถ้าทราบ)' };
   const readOnly = (label, value) => (
     <TextField fullWidth disabled variant="outlined" size="small" label={label} InputLabelProps={{ shrink: true }} value={value || '-'} />
   );
   const input = (name, inputProps) => (
     <TextField
       fullWidth
-      required
+      required={name in required}
       variant="outlined"
       size="small"
       id={`payee-${name}`}
@@ -80,7 +86,7 @@ export function PayeeFormDialog({
       editing={Boolean(saved)}
       busy={busy}
       error={problem || error}
-      missing={() => Object.keys(labels).filter((name) => !form[name].trim())
+      missing={() => Object.keys(required).filter((name) => !form[name].trim())
         .map((name) => labels[name])}
       submitLabel={saved ? 'บันทึกการแก้ไข' : 'บันทึก'}
       onClose={onClose}
@@ -106,6 +112,7 @@ export function PayeeFormDialog({
               <Autocomplete
                 freeSolo
                 forcePopupIcon
+                openOnFocus
                 openText="แสดงตัวเลือก"
                 closeText="ปิดตัวเลือก"
                 options={BANKS}
@@ -120,7 +127,8 @@ export function PayeeFormDialog({
               />
             </Grid>
             <Grid item xs={12} sm={6}>{input('accountNumber', { inputMode: 'numeric', maxLength: 30 })}</Grid>
-            <Grid item xs={12}>{input('accountName', { maxLength: 255 })}</Grid>
+            <Grid item xs={12} sm={6}>{input('accountName', { maxLength: 255 })}</Grid>
+            <Grid item xs={12} sm={6}>{input('branchCode', { inputMode: 'numeric', maxLength: 10 })}</Grid>
           </Grid>
         )
       }]}
@@ -167,7 +175,7 @@ PayeeDeleteDialog.propTypes = {
 
 const ACTION_LABELS = { create: 'เพิ่มข้อมูล', update: 'แก้ไขข้อมูล', delete: 'ลบข้อมูล' };
 const FIELD_LABELS = {
-  bank_name: 'ธนาคาร', account_name: 'ชื่อบัญชี', account_number: 'เลขที่บัญชี', owner_name: 'เจ้าของรถ'
+  bank_name: 'ธนาคาร', account_name: 'ชื่อบัญชี', account_number: 'เลขที่บัญชี', branch_code: 'รหัสสาขา', owner_name: 'เจ้าของรถ'
 };
 
 /** Who changed the account of a vehicle, from what to what; newest first. */

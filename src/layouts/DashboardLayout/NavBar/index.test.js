@@ -36,6 +36,7 @@ jest.mock('@material-ui/core', () => {
 });
 
 let pageMountCount = 0;
+let previewPermissions = [];
 
 // only งานของฉัน and the own department are open at first; the others open one by one
 const expandAll = (container) => {
@@ -52,7 +53,7 @@ function PreviewNavigationActions() {
           key={role}
           type="button"
           data-preview-role={role}
-          onClick={() => applyPreview(role, 'Senoir')}
+          onClick={() => applyPreview(role, 'Senoir', previewPermissions)}
         >
           Apply
           {' '}
@@ -160,8 +161,8 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
 
-    expect(new Set(navigationPaths)).toHaveProperty('size', 20);
-    expect(navigationPaths).toHaveLength(40);
+    expect(new Set(navigationPaths)).toHaveProperty('size', 21);
+    expect(navigationPaths).toHaveLength(42);
     [
       'งานของฉัน', 'MASTER DATA', 'ACCOUNT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
@@ -218,6 +219,31 @@ describe('ERP navigation rendering', () => {
     expect(container.textContent).toContain('OPERATION CONTROL');
   });
 
+  it('shows the menus a previewed role gets by permission', () => {
+    previewPermissions = ['payment_request.use', 'payee.read'];
+    useNavigationProfile.mockReturnValue({
+      user: {
+        id: 'actual-admin', role: 'AdminIT', posit: 'Manager', permissions: ['fuel.read']
+      },
+      profileReady: true
+    });
+    ReactDOM.render(
+      <MemoryRouter>
+        <NavigationPreviewProvider>
+          <PreviewNavigationActions />
+          <NavBar />
+        </NavigationPreviewProvider>
+      </MemoryRouter>,
+      container
+    );
+    container.querySelector('[data-preview-role="Account"]').click();
+    previewPermissions = [];
+    expandAll(container);
+    expect(container.querySelector('a[href="/app/account/payment-requests"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/app/account/payees"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('น้ำมัน'); // AdminIT's own permission
+  });
+
   it('keeps the current page mounted while preview navigation changes', () => {
     pageMountCount = 0;
     useNavigationProfile.mockReturnValue({
@@ -253,7 +279,7 @@ describe('ERP navigation rendering', () => {
       AdminHR: 3,
       'Managing Director': 4,
       Safety: 3,
-      // a role preview carries no permissions, so permission-gated items
+      // previewed without permissions here, so permission-gated items
       // (vehicle inspection, employee information, fuel, dashboard) stay hidden
       // DOCUMENT SERVICES stays out of the sidebar
       AdminIT: 10

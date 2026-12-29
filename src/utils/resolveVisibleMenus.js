@@ -47,6 +47,8 @@ export default function resolveVisibleMenus(
   const permissionGated = {
     'employee-information': !profileLoading && canReadEmployeeInformation(user),
     'payment-request': !profileLoading && canUsePaymentRequests(user),
+    // the Managing Directors (and AdminIT on the local site), who are the ones holding budgets
+    'payment-approval': !profileLoading && canUsePaymentRequests(user) && canSetPaymentBudgets(user),
     payees: !profileLoading && canReadPayees(user),
     // the same dashboard: in the director's section with budgets, in ACCOUNT without them
     'spending-summary': !profileLoading && canUsePaymentDashboard(user) && !canSetPaymentBudgets(user),

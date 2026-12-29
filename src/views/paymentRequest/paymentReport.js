@@ -12,6 +12,7 @@ const COLUMNS = [
   ['ผู้เบิก', ({ ownerName }) => ownerName, 24, ''],
   ['แผนก', ({ department }) => department, 18, ''],
   ['วิธีจ่าย', ({ payMethod }) => PAY_METHODS[payMethod] || '-', 15, 'center'],
+  ['หัก ณ ที่จ่าย (บาท)', ({ withheld }) => withheld, 18, 'number'],
   ['ยอดที่จ่าย (บาท)', ({ amount }) => amount, 18, 'number']
 ];
 const PAID_ON = ['วันที่จ่าย', ({ paidAt }) => dateText(paidAt), 15, 'code'];
@@ -89,7 +90,7 @@ tr { page-break-inside: avoid; }
 <div class="logos"><img src="${escapeHtml(left)}" alt=""><img src="${escapeHtml(right)}" alt=""></div>
 <h1>${titleOf(report)}</h1><div class="date">${escapeHtml(periodText(report))}</div>
 <table><thead><tr>${columns.map(([label]) => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows}
-<tr class="total"><td colspan="${columns.length - 1}">รวมทั้งสิ้น ${report.rows.length} รายการ</td><td class="number">${money(report.total)}</td></tr>
+<tr class="total"><td colspan="${columns.length - 2}">รวมทั้งสิ้น ${report.rows.length} รายการ</td><td class="number">${money(report.totalWithheld)}</td><td class="number">${money(report.total)}</td></tr>
 </tbody></table><div class="signers">${signers}</div>
 </body></html>`;
 }
@@ -131,7 +132,7 @@ export async function reportWorkbook(report) {
       if (font) cell.font = font;
       if (fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } };
     });
-    row.getCell(last).numFmt = '#,##0.00';
+    [last - 1, last].forEach((column) => { row.getCell(column).numFmt = '#,##0.00'; });
     return row;
   };
   addTableRow(columns.map(([label]) => label), { bold: true, color: { argb: 'FFFFFFFF' } }, 'FF1E6888');
@@ -141,8 +142,9 @@ export async function reportWorkbook(report) {
     )))
   ));
   const total = addTableRow([`รวมทั้งสิ้น ${report.rows.length} รายการ`], { bold: true }, 'FFE8F1F5');
+  total.getCell(last - 1).value = Number(report.totalWithheld);
   total.getCell(last).value = Number(report.total);
-  sheet.mergeCells(total.number, 1, total.number, last - 1);
+  sheet.mergeCells(total.number, 1, total.number, last - 2);
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], { type: XLSX_MIME });
 }

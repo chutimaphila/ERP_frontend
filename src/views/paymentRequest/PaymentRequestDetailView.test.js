@@ -7,6 +7,7 @@ import {
   actOnPaymentRequest, getPaymentRequest, listAccountants, listPaymentRequests, savePaymentRequest,
   uploadPaymentRequestFile
 } from 'src/services/paymentRequestService';
+import { getUserSignature } from 'src/services/userSignatureService';
 import PaymentRequestDetailView from './PaymentRequestDetailView';
 
 jest.mock('src/components/Page', () => {
@@ -40,7 +41,16 @@ jest.mock('src/services/paymentRequestService', () => ({
   uploadPaymentRequestFile: jest.fn()
 }));
 
+// it measures the page, which jsdom cannot do
+jest.mock('popper.js', () => function PopperMock() {
+  this.destroy = () => {};
+  this.update = () => {};
+});
+
+jest.mock('src/services/userSignatureService', () => ({ getUserSignature: jest.fn() }));
+
 const CSRF = 'b'.repeat(64);
+const SIGNATURE = 'data:image/png;base64,AAAA';
 const NOTHING = {
   edit: false,
   submit: false,
@@ -121,6 +131,9 @@ describe('PaymentRequestDetailView', () => {
   beforeEach(() => {
     [actOnPaymentRequest, getPaymentRequest, listAccountants, listPaymentRequests,
       savePaymentRequest, uploadPaymentRequestFile].forEach((mock) => mock.mockReset());
+    getUserSignature.mockReset().mockResolvedValue({
+      hasSignature: true, signatureImage: SIGNATURE, signatureName: 'ผู้เบิก ลงชื่อ'
+    });
     savePaymentRequest.mockResolvedValue({ id: 7 });
     actOnPaymentRequest.mockResolvedValue({});
     uploadPaymentRequestFile.mockResolvedValue({
@@ -176,8 +189,14 @@ describe('PaymentRequestDetailView', () => {
     await open(7);
     type('#payment-request-note', 'ด่วน');
     await press('ส่งคำขอ');
+    expect(container.textContent).toContain('ใส่ลายเซ็นผู้เบิกเงินก่อนส่ง'); // the stored one is not used by itself
+    expect(actOnPaymentRequest).not.toHaveBeenCalled();
+    await press('ใช้ลายเซ็นที่บันทึกไว้');
+    await press('ส่งคำขอ');
     expect(savePaymentRequest).not.toHaveBeenCalled();
-    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'submit', note: 'ด่วน' }, CSRF);
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({
+      id: 7, action: 'submit', note: 'ด่วน', signature: SIGNATURE, signatureName: 'ผู้เบิก ลงชื่อ'
+    }, CSRF);
   });
 
   it('makes the director choose an accountant to approve, but not to return', async () => {
@@ -217,8 +236,14 @@ describe('PaymentRequestDetailView', () => {
     expect(button('บันทึกการแก้ไข')).toBeUndefined();
     expect(button('ส่งกลับผู้เบิก')).toBeDefined();
     await press('ตรวจสอบแล้ว ส่งอนุมัติ');
+    expect(container.textContent).toContain('ใส่ลายเซ็นผู้ตรวจสอบ (แผนกบัญชี)ก่อนส่ง');
+    expect(actOnPaymentRequest).not.toHaveBeenCalled();
+    await press('ใช้ลายเซ็นที่บันทึกไว้');
+    await press('ตรวจสอบแล้ว ส่งอนุมัติ');
     expect(savePaymentRequest).not.toHaveBeenCalled();
-    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'review', note: '' }, CSRF);
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({
+      id: 7, action: 'review', note: '', signature: SIGNATURE, signatureName: 'ผู้เบิก ลงชื่อ'
+    }, CSRF);
   });
 
   it('lets the director hand an approved request to another accountant', async () => {
@@ -263,11 +288,14 @@ describe('PaymentRequestDetailView', () => {
     await press('ไฟล์แนบ (1)');
     await press('add-file');
     await press('remove old.pdf');
+    await press('ใช้ลายเซ็นที่บันทึกไว้');
     await press('ส่งคำขออีกครั้ง');
     expect(savePaymentRequest).toHaveBeenCalledWith(
       expect.objectContaining({ id: 7, title: 'ค่าบูธ (แก้)', removeFileIds: [70] }), CSRF
     );
-    expect(actOnPaymentRequest).toHaveBeenCalledWith({ id: 7, action: 'submit', note: '' }, CSRF);
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({
+      id: 7, action: 'submit', note: '', signature: SIGNATURE, signatureName: 'ผู้เบิก ลงชื่อ'
+    }, CSRF);
   });
 
   it('lets the accountant send it back with a reason instead of editing it', async () => {
@@ -285,7 +313,7 @@ describe('PaymentRequestDetailView', () => {
   it('completes only after the accountant enters the amount paid', async () => {
     getPaymentRequest.mockResolvedValue(request({ status: 'processing' }, { complete: true }));
     await open(7);
-    expect(container.textContent).toContain('จำนวนเงินที่จ่าย (บาท)'); // cash
+    expect(container.textContent).toContain('ยอดสุทธิที่ต้องจ่าย'); // cash
     expect(button('ทำรายการสำเร็จ').disabled).toBe(true);
     type('#payment-request-pvNo', 'PV-69/001');
     type('#payment-request-paidAmount', '0');
@@ -304,8 +332,65 @@ describe('PaymentRequestDetailView', () => {
     type('#payment-request-note', 'หักภาษี');
     await press('ทำรายการสำเร็จ');
     expect(actOnPaymentRequest).toHaveBeenCalledWith({
-      id: 7, action: 'complete', note: 'หักภาษี', paidAmount: '44000', pvNo: 'PV-69/001'
+      id: 7, action: 'complete', note: 'หักภาษี', paidAmount: '44000', whtRate: '0', pvNo: 'PV-69/001'
     }, CSRF);
+  });
+
+  it('fills in the amount after withholding tax, and lets the accountant correct it', async () => {
+    getPaymentRequest.mockResolvedValue(request({ status: 'approved' }, { complete: true }));
+    await open(7);
+    const paid = () => container.querySelector('#payment-request-paidAmount').value;
+    expect(paid()).toBe('45,000.00');
+    expect(container.textContent).toContain('ถ้าแก้ไขยอด ต้องใส่หมายเหตุทุกครั้ง');
+    type('#payment-request-pvNo', 'PV-1');
+    const tick = (value) => act(() => {
+      Simulate.change(container.querySelector(`input[type="radio"][value="${value}"]`), { target: { value, checked: true } });
+    });
+    tick('3');
+    expect(paid()).toBe('43,650.00');
+    expect(container.textContent).toContain('หัก ณ ที่จ่าย 3%-1,350.00 บาท');
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(false); // the calculated amount needs no note
+    type('#payment-request-paidAmount', '45,001');
+    expect(container.textContent).toContain('ต้องไม่เกินยอดในใบ');
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(true);
+    type('#payment-request-paidAmount', '43,738.32');
+    expect(container.textContent).toContain('หัก ณ ที่จ่าย 3%-1,261.68 บาท');
+    expect(container.textContent).toContain('ไม่ตรงกับยอดที่คำนวณ 43,650.00 บาท');
+    expect(container.textContent).toContain('แก้ไขยอดสุทธิแล้ว ต้องใส่หมายเหตุ');
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(true);
+    await press('ใช้ยอดที่คำนวณ');
+    expect(paid()).toBe('43,650.00');
+    tick('other');
+    expect(paid()).toBe('45,000.00');
+    expect(button('ทำรายการสำเร็จ').disabled).toBe(true); // no percent typed yet
+    type('#payment-request-whtRate', '1.5');
+    expect(paid()).toBe('44,325.00');
+    await press('ทำรายการสำเร็จ');
+    expect(actOnPaymentRequest).toHaveBeenCalledWith({
+      id: 7, action: 'complete', note: '', paidAmount: '44325.00', whtRate: '1.5', pvNo: 'PV-1'
+    }, CSRF);
+  });
+
+  it('opens the bank list on the first focus, also when a bank is already filled in', async () => {
+    getPaymentRequest.mockResolvedValue(request({
+      payMethod: 'transfer', bankName: 'ธนาคารกรุงไทย', accountName: 'ผู้รับ ทดสอบ', accountNumber: '0001234567'
+    }, { edit: true, submit: true }));
+    await open(7);
+    act(() => { container.querySelector('#payment-request-bankName').focus(); });
+    expect(document.body.querySelectorAll('[role="option"]').length).toBeGreaterThan(1);
+  });
+
+  it('shows a line for each signer, with the name and date under it', async () => {
+    getPaymentRequest.mockResolvedValue(request({
+      status: 'submitted',
+      signatures: {
+        owner: { image: SIGNATURE, name: 'ผู้เบิก ลงชื่อ', signedAt: '2026-12-29 09:05:00' }, reviewer: null, approver: null
+      }
+    }));
+    await open(7);
+    expect(container.querySelector('img[alt="ลายเซ็นผู้เบิกเงิน"]').getAttribute('src')).toBe(SIGNATURE);
+    expect(container.textContent).toMatch(/ผู้เบิก ลงชื่อวันที่ 29 .* 09:05 น\.ผู้ตรวจสอบ \(แผนกบัญชี\)วันที่ \.+ผู้อนุมัติวันที่ \.+/);
+    expect(getUserSignature).not.toHaveBeenCalled(); // nothing to sign here
   });
 
   it('shows the log and no buttons to the rest of the department', async () => {

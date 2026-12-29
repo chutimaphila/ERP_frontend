@@ -9,6 +9,7 @@ const modulePages = {
   'executive-dashboards': lazy(() => import('src/views/executiveDashboard')),
   'spending-summary': lazy(() => import('src/views/executiveDashboard')),
   'payment-request': lazy(() => import('src/views/paymentRequest/PaymentRequestListView')),
+  'payment-approval': lazy(() => import('src/views/paymentRequest/PaymentApprovalView')),
   payees: lazy(() => import('src/views/departmentModules/PayeeView')),
   'fuel-management': FuelPage,
   'fuel-cards': FuelPage, // only its cards tab

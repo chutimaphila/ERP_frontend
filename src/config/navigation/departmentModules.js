@@ -17,8 +17,9 @@ import LocalGasStationOutlinedIcon from '@material-ui/icons/LocalGasStationOutli
 import PeopleOutlineOutlinedIcon from '@material-ui/icons/PeopleOutlineOutlined';
 import ReceiptOutlinedIcon from '@material-ui/icons/ReceiptOutlined';
 import ReportProblemOutlinedIcon from '@material-ui/icons/ReportProblemOutlined';
+import PlaylistAddCheckOutlinedIcon from '@material-ui/icons/PlaylistAddCheckOutlined';
 import StarBorderOutlinedIcon from '@material-ui/icons/StarBorderOutlined';
-import PaymentRequestBadge from 'src/views/paymentRequest/PaymentRequestBadge';
+import PaymentRequestBadge, { PaymentApprovalBadge } from 'src/views/paymentRequest/PaymentRequestBadge';
 
 const departmentModuleSections = [
   {
@@ -164,6 +165,13 @@ const departmentModuleSections = [
     id: 'managing-director',
     title: 'MANAGING DIRECTOR',
     items: [
+      {
+        id: 'payment-approval',
+        title: 'อนุมัติรายการเบิก',
+        path: '/app/managing-director/payment-approvals',
+        icon: PlaylistAddCheckOutlinedIcon,
+        info: PaymentApprovalBadge
+      },
       {
         id: 'executive-dashboards',
         title: 'แดชบอร์ดผู้บริหาร',

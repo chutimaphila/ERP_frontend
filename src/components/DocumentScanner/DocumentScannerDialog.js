@@ -18,10 +18,7 @@ import {
   RotateCw as RotateRightIcon,
   RefreshCw as RefreshIcon
 } from 'react-feather';
-import {
-  DEFAULT_CROP_INSET,
-  rotateQuadrilateral
-} from 'src/utils/imageProcessing/documentGeometry';
+import { rotateQuadrilateral } from 'src/utils/imageProcessing/documentGeometry';
 import {
   loadImageFile,
   releaseImageDraft
@@ -105,12 +102,10 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-function makeDefaultCrop(inset = DEFAULT_CROP_INSET) {
+/** The whole picture: the user only ever cuts away. */
+function makeDefaultCrop() {
   return [
-    { x: inset, y: inset },
-    { x: 1 - inset, y: inset },
-    { x: 1 - inset, y: 1 - inset },
-    { x: inset, y: 1 - inset }
+    { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }
   ];
 }
 

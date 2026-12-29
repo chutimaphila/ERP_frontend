@@ -10,13 +10,17 @@ const row = (extra) => ({
   ownerName: 'ผู้เบิก สมมติ',
   department: 'Safety',
   payMethod: 'transfer',
+  withheld: '46.41',
   amount: '1500.50',
   paidAt: '2026-12-28 10:00:00',
   ...extra
 });
 const report = {
   period: '2026-12-28',
-  rows: [row(), row({ requestNo: 'PR-2026-0002', pvNo: null, amount: '500.00' })],
+  rows: [row(), row({
+    requestNo: 'PR-2026-0002', pvNo: null, withheld: '0.00', amount: '500.00'
+  })],
+  totalWithheld: '46.41',
   total: '2000.50',
   signers: [{
     part: 'accountant', isSelf: true, name: 'ผู้จ่าย สมมติ', position: 'Staff', requests: 2, signature: null
@@ -45,7 +49,7 @@ describe('paymentReport', () => {
     expect(right).toContain('/static/KPN-Logistics-color.png');
     expect(page.querySelector('tbody').textContent).toContain('PV-2026-0001');
     expect(page.querySelector('tbody').textContent).toContain('ค่าบูธ <b>'); // text, not markup
-    expect(page.querySelector('.total').textContent).toBe('รวมทั้งสิ้น 2 รายการ2,000.50');
+    expect(page.querySelector('.total').textContent).toBe('รวมทั้งสิ้น 2 รายการ46.412,000.50');
     const signers = Array.from(page.querySelectorAll('.signer'));
     expect(signers.map((box) => Boolean(box.querySelector('img')))).toEqual([false, true]);
     expect(signers[1].querySelector('img').getAttribute('src')).toBe(PNG);
@@ -57,9 +61,11 @@ describe('paymentReport', () => {
     await book.xlsx.load(await readBytes(await reportWorkbook(report)));
     const sheet = book.worksheets[0];
     expect(sheet.getCell('B5').value).toBe('PV-2026-0001');
-    expect(sheet.getCell('H5').value).toBe(1500.5);
+    expect(sheet.getCell('H5').value).toBe(46.41);
+    expect(sheet.getCell('I5').value).toBe(1500.5);
     expect(sheet.getCell('A7').value).toBe('รวมทั้งสิ้น 2 รายการ');
-    expect(sheet.getCell('H7').value).toBe(2000.5);
+    expect(sheet.getCell('H7').value).toBe(46.41);
+    expect(sheet.getCell('I7').value).toBe(2000.5);
     expect(sheet.getImages()).toHaveLength(0);
     expect(sheet.rowCount).toBe(7);
   });
@@ -74,6 +80,6 @@ describe('paymentReport', () => {
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(await readBytes(await reportWorkbook(monthly)));
     expect(book.worksheets[0].getCell('B5').value).toBe('28 ธ.ค. 2026');
-    expect(book.worksheets[0].getCell('I7').value).toBe(2000.5);
+    expect(book.worksheets[0].getCell('J7').value).toBe(2000.5);
   });
 });

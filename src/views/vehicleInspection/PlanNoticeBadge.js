@@ -9,7 +9,9 @@ import { waitingForApproval } from './registrationNotices';
 export const PLAN_NOTICE_CHANGED_EVENT = 'vehicle-inspection-plan-notice-changed';
 
 /** Menu badge with a count loaded on every page change and after a notice action. */
-export function NoticeCountBadge({ className, load, describe }) {
+export function NoticeCountBadge({
+  className, load, describe, style
+}) {
   const { pathname } = useLocation();
   const [count, setCount] = useState(0);
   const [refresh, setRefresh] = useState(0);
@@ -31,16 +33,17 @@ export function NoticeCountBadge({ className, load, describe }) {
 
   if (!count) return null;
   return (
-    <Chip className={className} size="small" color="secondary" label={count} aria-label={describe(count)} />
+    <Chip className={className} style={style} size="small" color="secondary" label={count} aria-label={describe(count)} />
   );
 }
 
 NoticeCountBadge.propTypes = {
   className: PropTypes.string,
   load: PropTypes.func.isRequired,
-  describe: PropTypes.func.isRequired
+  describe: PropTypes.func.isRequired,
+  style: PropTypes.objectOf(PropTypes.string)
 };
-NoticeCountBadge.defaultProps = { className: undefined };
+NoticeCountBadge.defaultProps = { className: undefined, style: undefined };
 
 export const loadPlanNoticeCount = () => getNotices().then((data) => data.pendingCount);
 export const loadCorrectionNoticeCount = () => (

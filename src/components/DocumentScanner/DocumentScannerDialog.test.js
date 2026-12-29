@@ -224,8 +224,8 @@ describe('reusable DocumentScannerDialog Phase 2B workflow', () => {
     await chooseFile(new File(['image'], 'scan.png', { type: 'image/png' }));
     expect(container.querySelector('[data-testid="crop-editor"]').getAttribute('data-points'))
       .toBe(JSON.stringify([
-        { x: 0.035, y: 0.035 }, { x: 0.965, y: 0.035 },
-        { x: 0.965, y: 0.965 }, { x: 0.035, y: 0.965 }
+        { x: 0, y: 0 }, { x: 1, y: 0 },
+        { x: 1, y: 1 }, { x: 0, y: 1 }
       ]));
     expect(container.querySelector('[data-testid="crop-tools"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="ตรวจจับขอบเอกสารอีกครั้ง"]')).toBeNull();
@@ -244,8 +244,8 @@ describe('reusable DocumentScannerDialog Phase 2B workflow', () => {
     await act(async () => { Simulate.click(toolGroup.querySelectorAll('button')[2]); });
     const editor = container.querySelector('[data-testid="crop-editor"]');
     expect(editor.getAttribute('data-points')).toBe(JSON.stringify([
-      { x: 0.035, y: 0.035 }, { x: 0.965, y: 0.035 },
-      { x: 0.965, y: 0.965 }, { x: 0.035, y: 0.965 }
+      { x: 0, y: 0 }, { x: 1, y: 0 },
+      { x: 1, y: 1 }, { x: 0, y: 1 }
     ]));
     expect(editor.getAttribute('data-crop-mode')).toBe('rectangle');
     expect(container.querySelector('[data-testid="crop-mode-descriptions"]')
