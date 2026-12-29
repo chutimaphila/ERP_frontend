@@ -4,17 +4,20 @@ import { departmentModuleItems } from 'src/config/navigation/departmentModules';
 const ModulePlaceholderPage = lazy(() => import('src/views/sharedModules/ModulePlaceholderPage'));
 
 // Modules that already have a real page; every other entry stays a placeholder.
+const FuelPage = lazy(() => import('src/views/departmentModules/FuelView'));
 const modulePages = {
   'executive-dashboards': lazy(() => import('src/views/executiveDashboard')),
   'spending-summary': lazy(() => import('src/views/executiveDashboard')),
   'payment-request': lazy(() => import('src/views/paymentRequest/PaymentRequestListView')),
   payees: lazy(() => import('src/views/departmentModules/PayeeView')),
-  'fuel-management': lazy(() => import('src/views/departmentModules/FuelView')),
+  'fuel-management': FuelPage,
+  'fuel-cards': FuelPage, // only its cards tab
   booking: lazy(() => import('src/views/departmentModules/BookingView')),
   'op-access': lazy(() => import('src/views/departmentModules/StaffAccessView')),
   'arrange-status': lazy(() => import('src/views/departmentModules/ArrangeStatusView')),
   'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView')),
   'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView')),
+  'trip-compare': lazy(() => import('src/views/departmentModules/TripCompareView')),
   'extra-links': lazy(() => import('src/views/departmentModules/ExtraLinkView')),
   'conduct-score': lazy(() => import('src/views/departmentModules/ConductScoreView'))
 };

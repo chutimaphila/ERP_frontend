@@ -69,4 +69,24 @@ describe('tripSheetExport', () => {
     worksheet.eachRow((row) => { if (row.getCell(1).value === 'เข้า 06:30') scanned = row.getCell(2); });
     expect(scanned.fill.fgColor.argb).toBe('FFBBF7D0');
   });
+
+  it('merges group headers and writes numbers as numbers', async () => {
+    const blob = await sheetWorkbook({
+      ...sheet,
+      facts: [],
+      legend: [],
+      groups: [{ text: '', span: 1 }, { text: '28-12-26', span: 2 }],
+      head: [{ text: 'สายรถ', width: 30 }, { text: 'วางบิล' }, { text: 'ผลลัพธ์' }],
+      rows: [[{ text: 'สาย 1', first: true }, { value: 2 }, { value: -1 }]]
+    });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await readBlob(blob));
+    const worksheet = workbook.getWorksheet('ตาราง');
+    // title, date, empty line, groups, head, first row
+    expect(worksheet.getCell('B4').value).toBe('28-12-26');
+    expect(worksheet.getCell('C4').master.address).toBe('B4');
+    expect(worksheet.getCell('B5').value).toBe('วางบิล');
+    expect([worksheet.getCell('B6').value, worksheet.getCell('C6').value]).toEqual([2, -1]);
+    expect(worksheet.getColumn(1).width).toBe(30);
+  });
 });

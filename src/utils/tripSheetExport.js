@@ -9,6 +9,8 @@ import { XLSX_MIME, downloadWorkbook } from 'src/utils/xlsxExport';
  *   { fileName, company, logoUrl, title, dateText, facts?: [string],
  *     legend?: [{text, background, color}], head: [{text, sub?}],
  *     rows: [[{text, sub?, note?, background?, color?, first?, total?}]] }
+ * Excel only: groups?: [{text, span}] = a merged header row above head, head[].width, and
+ * a cell with a numeric `value` is written as a number.
  *
  * PDF = a print window (A4 landscape) the browser saves as PDF or prints, like the driver history
  * document: Thai text is drawn by the browser, so it always shows right.
@@ -152,21 +154,34 @@ export async function sheetWorkbook(sheet) {
   if ((sheet.legend || []).length) line(sheet.legend.map((item) => item.text).join(' · '), { italic: true, color: { argb: 'FF64748B' } });
   worksheet.addRow([]);
 
-  const headRow = worksheet.addRow(sheet.head.map((cell) => safeCell(
-    cell.sub ? `${cell.text}\n${cell.sub}` : cell.text
-  )));
-  sheet.head.forEach((source, index) => {
-    const cell = headRow.getCell(index + 1);
+  const headStyle = (row, column) => {
+    const cell = row.getCell(column);
     cell.font = { bold: true };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     cell.border = {
       top: BORDER, left: BORDER, bottom: BORDER, right: BORDER
     };
-  });
+  };
+  if (sheet.groups) {
+    const groupRow = worksheet.addRow([]);
+    let column = 1;
+    sheet.groups.forEach(({ text, span }) => {
+      groupRow.getCell(column).value = safeCell(text);
+      for (let index = 0; index < span; index += 1) headStyle(groupRow, column + index);
+      if (span > 1) {
+        worksheet.mergeCells(groupRow.number, column, groupRow.number, column + span - 1);
+      }
+      column += span;
+    });
+  }
+  const headRow = worksheet.addRow(sheet.head.map((cell) => safeCell(
+    cell.sub ? `${cell.text}\n${cell.sub}` : cell.text
+  )));
+  sheet.head.forEach((source, index) => headStyle(headRow, index + 1));
   sheet.rows.forEach((cells) => {
-    const row = worksheet.addRow(cells.map((cell) => safeCell(
-      [cell.sub, cell.text, cell.note].filter(Boolean).join('\n')
+    const row = worksheet.addRow(cells.map((cell) => (
+      typeof cell.value === 'number' ? cell.value : safeCell([cell.sub, cell.text, cell.note].filter(Boolean).join('\n'))
     )));
     cells.forEach((source, index) => {
       const cell = row.getCell(index + 1);
@@ -180,8 +195,9 @@ export async function sheetWorkbook(sheet) {
       cell.font = { bold: Boolean(source.total), color: { argb: argb(source.color || '#111827') } };
     });
   });
-  worksheet.getColumn(1).width = 22;
-  for (let index = 2; index <= width; index += 1) worksheet.getColumn(index).width = 14;
+  sheet.head.forEach((cell, index) => {
+    worksheet.getColumn(index + 1).width = cell.width || (index === 0 ? 22 : 14);
+  });
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], { type: XLSX_MIME });
 }

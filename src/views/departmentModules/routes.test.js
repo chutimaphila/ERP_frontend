@@ -8,10 +8,10 @@ describe('Department Modules placeholder routes', () => {
     const routePaths = departmentModuleRoutes.map(({ path }) => path);
     const allPaths = sharedModuleItems.concat(departmentModuleItems).map(({ path }) => path);
 
-    expect(departmentModuleRoutes).toHaveLength(14);
+    expect(departmentModuleRoutes).toHaveLength(16);
     expect(routePaths).toEqual(departmentModuleItems
       .filter(({ id }) => !id.startsWith('vehicle-inspection')).map(({ path }) => path));
-    expect(new Set(routePaths).size).toBe(14);
+    expect(new Set(routePaths).size).toBe(16);
     expect(new Set(allPaths).size).toBe(allPaths.length);
     expect(departmentModuleRoutes.every(({ exact, moduleId, component }) => (
       exact && Boolean(moduleId) && typeof component === 'function'

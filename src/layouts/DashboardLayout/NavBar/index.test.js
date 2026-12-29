@@ -37,7 +37,7 @@ jest.mock('@material-ui/core', () => {
 
 let pageMountCount = 0;
 
-// only งานของฉัน is open at first; the others open one by one
+// only งานของฉัน and the own department are open at first; the others open one by one
 const expandAll = (container) => {
   const next = () => container.querySelector('button[aria-expanded="false"]');
   while (next()) next().click();
@@ -101,6 +101,19 @@ describe('ERP navigation rendering', () => {
     expect(container.textContent).toContain('MASTER DATA');
   });
 
+  it('opens the own department too, and a click closes it', () => {
+    useNavigationProfile.mockReturnValue({
+      user: { role: 'Account', permissions: ['payment_request.use', 'trip_compare.read', 'trip.read'] }, profileReady: true
+    });
+    ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
+    const links = (path) => container.querySelectorAll(`a[href="${path}"]`).length;
+    expect(links('/app/account/payment-requests')).toBe(2); // phone and desktop drawer
+    expect(links('/app/operation-control/trip-compare')).toBe(2);
+    expect(links('/app/operation-control/trips')).toBe(0); // another department stays closed
+    Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'ACCOUNT').click();
+    expect(links('/app/account/payment-requests')).toBe(0);
+  });
+
   it('shows the role-mapped department and approved shared menu entries', () => {
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     expandAll(container);
@@ -147,8 +160,8 @@ describe('ERP navigation rendering', () => {
       .map((link) => link.getAttribute('href'))
       .filter((path) => path.startsWith('/app/'));
 
-    expect(new Set(navigationPaths)).toHaveProperty('size', 19);
-    expect(navigationPaths).toHaveLength(38);
+    expect(new Set(navigationPaths)).toHaveProperty('size', 20);
+    expect(navigationPaths).toHaveLength(40);
     [
       'งานของฉัน', 'MASTER DATA', 'ACCOUNT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'

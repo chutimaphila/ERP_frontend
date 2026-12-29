@@ -3,6 +3,8 @@ import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
 import AssignmentTurnedInOutlinedIcon from '@material-ui/icons/AssignmentTurnedInOutlined';
 import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
+import CompareArrowsOutlinedIcon from '@material-ui/icons/CompareArrowsOutlined';
+import CreditCardOutlinedIcon from '@material-ui/icons/CreditCardOutlined';
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
 import DepartureBoardOutlinedIcon from '@material-ui/icons/DepartureBoardOutlined';
 import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
@@ -35,6 +37,12 @@ const departmentModuleSections = [
         title: 'ข้อมูลผู้รับเงิน',
         path: '/app/account/payees',
         icon: AccountBalanceOutlinedIcon
+      },
+      {
+        id: 'fuel-cards',
+        title: 'จัดการบัตรน้ำมัน',
+        path: '/app/account/fuel-cards',
+        icon: CreditCardOutlinedIcon
       },
       {
         id: 'spending-summary',
@@ -83,6 +91,12 @@ const departmentModuleSections = [
         title: 'สรุปเที่ยววิ่ง',
         path: '/app/operation-control/summary',
         icon: AssessmentOutlinedIcon
+      },
+      {
+        id: 'trip-compare',
+        title: 'ตารางเทียบจำนวนเที่ยว',
+        path: '/app/operation-control/trip-compare',
+        icon: CompareArrowsOutlinedIcon
       },
       {
         id: 'extra-links',

@@ -28,12 +28,30 @@ describe('sidebar layout', () => {
     expect(ids(sidebar('Marketing'))).toEqual(['my-work', 'master-data']);
   });
 
-  it('puts ใบเบิกเงิน in my work, and in ACCOUNT for the Account department', () => {
+  it('puts ใบเบิกเงิน in the own department, in my work for roles without a section', () => {
+    const expected = {
+      Account: ['account', 'ACCOUNT'],
+      Admin: ['hr-ga', 'HR & GA'],
+      AdminHR: ['hr-ga', 'HR & GA'],
+      Operation: ['operation-control', 'OPERATION CONTROL'],
+      Maintenance: ['maintenance', 'MAINTENANCE'],
+      Safety: ['safety', 'SAFETY'],
+      'Managing Director': ['managing-director', 'MANAGING DIRECTOR'],
+      Marketing: ['my-work', 'งานของฉัน'],
+      AdminIT: ['my-work', 'งานของฉัน']
+    };
     KNOWN_OFFICE_ROLES.forEach((role) => {
-      const sections = sidebar(role, ['payment_request.use']);
-      expect(itemsOf(sections, 'my-work').includes('payment-request')).toBe(role !== 'Account');
-      expect(itemsOf(sections, 'account')).toEqual(role === 'Account' ? ['payment-request'] : []);
+      const holders = sidebar(role, ['payment_request.use'])
+        .filter(({ items }) => items.some(({ id }) => id === 'payment-request'));
+      expect(holders.map(({ id, title }) => [id, title])).toEqual([expected[role]]);
     });
+  });
+
+  it('puts ตารางเทียบจำนวนเที่ยว in the own department, for AdminIT in OPERATION CONTROL', () => {
+    const sectionOf = (role) => sidebar(role, ['trip_compare.read'])
+      .filter(({ items }) => items.some(({ id }) => id === 'trip-compare')).map(({ id }) => id);
+    expect(['Account', 'Operation', 'Managing Director', 'AdminIT'].map(sectionOf))
+      .toEqual([['account'], ['operation-control'], ['managing-director'], ['operation-control']]);
   });
 
   it('gathers the HR & GA work and titles the section without any of its own items', () => {

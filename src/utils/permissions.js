@@ -73,6 +73,8 @@ export const canReadConduct = (user) => hasPermission(user && user.permissions, 
 export const canWriteConduct = (user) => hasPermission(user && user.permissions, 'conduct.write');
 // Backend: AdminIT and Managing Director by role, in Operation only the highest position.
 export const canReadArrangeStatus = (user) => hasPermission(user && user.permissions, 'arrange_status.read');
+// ตารางเทียบจำนวนเที่ยว: the backend decides which factories (Operation only its own).
+export const canCompareTrips = (user) => hasPermission(user && user.permissions, 'trip_compare.read');
 export const canReadFuel = (user) => hasPermission(user && user.permissions, 'fuel.read');
 export const canWriteFuel = (user) => hasPermission(user && user.permissions, 'fuel.write');
 

@@ -79,7 +79,8 @@ const CARDS = 'cards';
  * "จัดการน้ำมัน" (2026-12-24, replaces Manage Oil of the old ERP): the fills drivers save in the
  * K-PATT Driver app with their receipt number and card. The office checks each one, picks its
  * petrol station and confirms it (2026-12-28): it moves from "รอยืนยัน" to "ยืนยันแล้ว". Every
- * change is logged. Last tab: the company fuel cards, never their PIN.
+ * change is logged. Last tab: the company fuel cards, never their PIN. ACCOUNT's menu
+ * "จัดการบัตรน้ำมัน" (2026-12-29) opens the same page with that tab alone.
  */
 function FuelView({ module }) {
   const classes = useStyles();
@@ -90,7 +91,8 @@ function FuelView({ module }) {
   const canWrite = canRead && canWriteFuel(user) && csrfToken !== null;
   const today = bangkokToday();
 
-  const [tab, setTab] = useState(WAITING);
+  const cardsOnly = module.id === 'fuel-cards';
+  const [tab, setTab] = useState(cardsOnly ? CARDS : WAITING);
   const [records, setRecords] = useState([]);
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -123,7 +125,9 @@ function FuelView({ module }) {
     setLoading(true);
     setError('');
     try {
-      const [rows, cardRows] = await Promise.all([fetchFuelRecords(days), fetchFuelCards()]);
+      const [rows, cardRows] = await Promise.all([
+        cardsOnly ? [] : fetchFuelRecords(days), fetchFuelCards()
+      ]);
       if (!isLatest()) return;
       setRecords(rows);
       setCards(cardRows);
@@ -132,7 +136,7 @@ function FuelView({ module }) {
     } finally {
       if (isLatest()) setLoading(false);
     }
-  }, [canRead, days, daysProblem, isMountedRef]);
+  }, [canRead, cardsOnly, days, daysProblem, isMountedRef]);
 
   useEffect(() => {
     load();
@@ -207,8 +211,8 @@ function FuelView({ module }) {
         {canRead && (
           <>
             <Tabs className={classes.tabs} value={tab} onChange={(event, value) => setTab(value)} indicatorColor="primary" textColor="primary" variant="scrollable">
-              <Tab value={WAITING} label={tabLabel('รอยืนยัน', records.length - confirmedCount)} />
-              <Tab value={CONFIRMED} label={tabLabel('ยืนยันแล้ว', confirmedCount)} />
+              {!cardsOnly && <Tab value={WAITING} label={tabLabel('รอยืนยัน', records.length - confirmedCount)} />}
+              {!cardsOnly && <Tab value={CONFIRMED} label={tabLabel('ยืนยันแล้ว', confirmedCount)} />}
               <Tab value={CARDS} label={tabLabel('บัตรน้ำมัน', cards.length)} />
             </Tabs>
             {notice && <Box mt={2}><Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert></Box>}
@@ -473,6 +477,7 @@ function FuelView({ module }) {
 
 FuelView.propTypes = {
   module: PropTypes.shape({
+    id: PropTypes.string,
     icon: PropTypes.elementType.isRequired,
     sectionTitle: PropTypes.string,
     title: PropTypes.string.isRequired

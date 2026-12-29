@@ -1,8 +1,9 @@
+import departmentModuleSections from 'src/config/navigation/departmentModules';
+
 export const MY_WORK_ID = 'my-work';
 
 // Layout only: which items a user may open is decided by resolveVisibleMenus.
 const SECTION_OF_ITEM = {
-  'payment-request': MY_WORK_ID,
   'my-kpi': MY_WORK_ID,
   'kpi-evaluation': MY_WORK_ID,
   'kpi-criteria': 'hr-ga',
@@ -21,12 +22,18 @@ const SECTION_OF_ROLE = {
   'Managing Director': 'managing-director'
 };
 
+/** Open at first: my work and the own department, so their badges show. */
+export const isOpenByDefault = (sectionId, role) => (
+  sectionId === MY_WORK_ID || sectionId === SECTION_OF_ROLE[role]
+);
+
 /** The visible sections in sidebar order: my work, own department, master data, then others. */
 export default function getSidebarNavigationSections(visibleSections, role) {
   const sectionOf = (item, section) => {
     if (section.id === 'notifications') return MY_WORK_ID;
-    // the Account department works on these requests, so there it belongs to the department
-    if (item.id === 'payment-request' && role === 'Account') return section.id;
+    // in the own department; Marketing and AdminIT have no section of their own
+    if (item.id === 'payment-request') return SECTION_OF_ROLE[role] || MY_WORK_ID;
+    if (item.id === 'trip-compare') return SECTION_OF_ROLE[role] || section.id;
     return SECTION_OF_ITEM[item.id] || section.id;
   };
   const items = {};
@@ -35,8 +42,10 @@ export default function getSidebarNavigationSections(visibleSections, role) {
     items[id] = (items[id] || []).concat(item);
   }));
 
-  const titles = { [MY_WORK_ID]: 'งานของฉัน', 'hr-ga': 'HR & GA' };
-  visibleSections.forEach(({ id, title }) => { titles[id] = title; });
+  const titles = { [MY_WORK_ID]: 'งานของฉัน' };
+  // department titles too: a moved item can be the only one in its section
+  departmentModuleSections.concat(visibleSections)
+    .forEach(({ id, title }) => { titles[id] = title; });
   const first = [MY_WORK_ID, SECTION_OF_ROLE[role], 'master-data'];
   return first.concat(Object.keys(items).filter((id) => !first.includes(id)))
     .filter((id) => items[id] && id !== 'document-services') // hidden on purpose, its routes stay

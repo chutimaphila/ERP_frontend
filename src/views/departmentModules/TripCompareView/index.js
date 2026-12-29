@@ -1,0 +1,414 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
+import {
+  Box, Button, ButtonGroup, Card, CircularProgress, Container, Grid, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, TextField, Typography, makeStyles
+} from '@material-ui/core';
+import RefreshIcon from '@material-ui/icons/Refresh';
+import { Alert, Autocomplete } from '@material-ui/lab';
+import Page from 'src/components/Page';
+import ModulePageHeader from 'src/components/shared/ModulePageHeader';
+import useNavigationProfile from 'src/hooks/useNavigationProfile';
+import {
+  fetchCompareCompanies, fetchTripCompare, tripCompareErrorMessage
+} from 'src/services/tripCompareService';
+import { canCompareTrips } from 'src/utils/permissions';
+import { downloadSheetExcel } from 'src/utils/tripSheetExport';
+import CountModeToggle from '../TripManagementView/CountModeToggle';
+import { shiftDate } from '../TripManagementView/dayGrid';
+import { bangkokToday } from '../TripManagementView/tripRows';
+import {
+  COLUMNS, LESS, MORE, compareSheet, compareTable, periodError, toneOf, waitingNote
+} from './compareTable';
+
+const LINE = '1px solid #CBD5E1';
+const HEAD_HEIGHT = 36;
+// exact widths (fixed table layout): each frozen column starts where the one before it ends.
+// Multiples of 4 are whole pixels at 125% / 150% display scaling, so nothing shows between them.
+const NUMBER_WIDTH = 44;
+const ROUTE_WIDTH = 152;
+const COUNT_WIDTH = 60;
+/** A column that stays while the days scroll; its header and bottom cells stay on top. */
+const frozen = (left) => ({
+  position: 'sticky', left, zIndex: 1, 'thead &&, tr:last-child &&': { zIndex: 3 }
+});
+
+const useStyles = makeStyles((theme) => ({
+  root: {
+    minHeight: '100%',
+    padding: theme.spacing(3),
+    backgroundColor: theme.palette.background.dark,
+    [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
+  },
+  sheet: { marginTop: theme.spacing(2) },
+  filters: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    padding: theme.spacing(1.5),
+    // margins instead of flex `gap`, which did not render here
+    '& > *': { margin: theme.spacing(0.5) }
+  },
+  factory: { width: 260, maxWidth: '100%' },
+  tile: { height: '100%', padding: theme.spacing(2) },
+  tileNumber: { fontSize: 26, fontWeight: 700, lineHeight: 1.4 },
+  bar: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    padding: theme.spacing(1.5),
+    '& > *': { margin: theme.spacing(0.5) }
+  },
+  legend: { ...theme.typography.body2, display: 'inline-flex', alignItems: 'center' },
+  swatch: {
+    width: 14, height: 14, borderRadius: 3, marginRight: theme.spacing(0.75)
+  },
+  // the headers and the total row stay in view on a long list
+  scroll: { [theme.breakpoints.up('md')]: { maxHeight: 'calc(100vh - 140px)' } },
+  table: {
+    tableLayout: 'fixed',
+    borderCollapse: 'separate', // sticky cells lose their borders when collapsed
+    '& th, & td': {
+      padding: theme.spacing(0.75, 0.5),
+      textAlign: 'center',
+      whiteSpace: 'nowrap',
+      backgroundColor: '#FFFFFF'
+    },
+    '& thead th': {
+      position: 'sticky',
+      top: 0,
+      zIndex: 2,
+      height: HEAD_HEIGHT,
+      padding: theme.spacing(0, 0.5),
+      fontWeight: 600,
+      lineHeight: 1.3,
+      backgroundColor: '#F1F5F9'
+    },
+    '& thead tr:last-child th': {
+      top: HEAD_HEIGHT, fontSize: 12, fontWeight: 500, color: '#475569'
+    },
+    '& tbody tr:hover td': { backgroundColor: '#E8F2F7' },
+    '& tbody tr:last-child td': {
+      position: 'sticky', bottom: 0, zIndex: 2, fontWeight: 700, backgroundColor: '#F1F5F9', borderTop: LINE
+    }
+  },
+  shaded: { '&&': { backgroundColor: '#F8FAFC' } },
+  quiet: { '&&': { color: '#64748B' } },
+  dayStart: { borderLeft: LINE },
+  number: { [theme.breakpoints.up('sm')]: frozen(0) },
+  // on a phone only the name stays, the number scrolls away
+  route: {
+    ...frozen(0),
+    '&&': { textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere' },
+    [theme.breakpoints.up('sm')]: { left: NUMBER_WIDTH }
+  },
+  // the period's totals come first and stay on a wide screen
+  total0: { [theme.breakpoints.up('lg')]: frozen(NUMBER_WIDTH + ROUTE_WIDTH) },
+  total1: { [theme.breakpoints.up('lg')]: frozen(NUMBER_WIDTH + ROUTE_WIDTH + COUNT_WIDTH) },
+  totalEnd: { borderRight: '2px solid #94A3B8' },
+  total2: {
+    borderRight: '2px solid #94A3B8',
+    [theme.breakpoints.up('lg')]: frozen(NUMBER_WIDTH + ROUTE_WIDTH + 2 * COUNT_WIDTH)
+  },
+  center: { padding: theme.spacing(4), textAlign: 'center' },
+  note: { padding: theme.spacing(1.5, 2) }
+}));
+
+/**
+ * "ตารางเทียบจำนวนเที่ยว" (2026-12-29): per route and day, the rounds of the booking system's plan
+ * next to the rounds that ran, checked before the invoice is sent. Read only.
+ */
+function TripCompareView({ module }) {
+  const classes = useStyles();
+  const { user, profileReady } = useNavigationProfile();
+  const canRead = profileReady && canCompareTrips(user);
+  const today = bangkokToday();
+  const [companies, setCompanies] = useState(null);
+  const [company, setCompany] = useState(null);
+  const [from, setFrom] = useState(shiftDate(today, -7));
+  const [to, setTo] = useState(shiftDate(today, -1));
+  const [by, setBy] = useState('shift');
+  const [onlyDifferent, setOnlyDifferent] = useState(false);
+  const [reloads, setReloads] = useState(0);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const invalid = periodError(from, to, today);
+
+  useEffect(() => {
+    if (!canRead || companies) return undefined;
+    let current = true;
+    setError('');
+    fetchCompareCompanies().then((list) => {
+      if (!current) return;
+      setCompanies(list);
+      if (list.length === 1) setCompany(list[0]);
+    }).catch((err) => { if (current) setError(tripCompareErrorMessage(err)); });
+    return () => { current = false; };
+  }, [canRead, companies, reloads]);
+
+  useEffect(() => {
+    // never show the numbers of another factory or period under the new filters
+    setData(null);
+    if (!canRead || !company || invalid) {
+      setLoading(false);
+      return undefined;
+    }
+    let current = true;
+    setError('');
+    setLoading(true);
+    fetchTripCompare({
+      company, from, to, by
+    }).then((answer) => { if (current) setData(answer); })
+      .catch((err) => { if (current) setError(tripCompareErrorMessage(err)); })
+      .then(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [canRead, company, from, to, by, invalid, reloads]);
+
+  const table = useMemo(() => (data ? compareTable(data) : null), [data]);
+  const hasRows = Boolean(table && table.rows.length);
+
+  const exportExcel = async () => {
+    setError('');
+    try {
+      await downloadSheetExcel(compareSheet(data, table));
+    } catch (err) {
+      setError('ส่งออก Excel ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+    }
+  };
+
+  const shownRows = hasRows
+    ? table.rows.filter((row) => !onlyDifferent || row.missing + row.extra > 0) : [];
+  // the total comes first on screen: it is the answer, the days are the detail
+  const totalFirst = (cells) => cells.slice(-1).concat(cells.slice(0, -1));
+  // class of a count cell: group 0 = the totals, then one group per day
+  const cellClass = (group, column) => [
+    column === 0 && classes.dayStart,
+    group === 0 && classes[`total${column}`],
+    group > 0 && group % 2 === 0 && classes.shaded
+  ].filter(Boolean).join(' ');
+  const numbers = (cells) => totalFirst(cells).map(({ planned, ran, diff }, group) => {
+    const tone = toneOf(diff);
+    const noRounds = planned === 0 && ran === 0;
+    return [planned, ran, diff].map((value, column) => (
+      <TableCell
+        // eslint-disable-next-line react/no-array-index-key
+        key={`${group}|${column}`}
+        className={`${cellClass(group, column)}${noRounds || (column === 2 && !tone) ? ` ${classes.quiet}` : ''}`}
+        style={column === 2 && tone ? { ...tone, fontWeight: 700 } : undefined}
+      >
+        {noRounds ? '–' : value}
+      </TableCell>
+    ));
+  });
+  const tile = (label, value, note, color) => (
+    <Grid item xs={6} md={3}>
+      <Card className={classes.tile}>
+        <Typography variant="body2" color="textSecondary">{label}</Typography>
+        <Typography className={classes.tileNumber} style={{ color }}>{value}</Typography>
+        <Typography variant="body2" color="textSecondary">{note}</Typography>
+      </Card>
+    </Grid>
+  );
+  const legend = (tone, text) => (
+    <span className={classes.legend}>
+      <span className={classes.swatch} style={{ backgroundColor: tone.background }} />
+      {text}
+    </span>
+  );
+  const countColumns = table
+    ? ['total'].concat(table.days).flatMap((day) => COLUMNS.map((text) => `${day}|${text}`)) : [];
+  const period = table && table.total[table.total.length - 1];
+  const dateField = (label, value, onChange) => (
+    <TextField
+      type="date"
+      label={label}
+      variant="outlined"
+      size="small"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      InputLabelProps={{ shrink: true }}
+      inputProps={{ max: today, 'aria-label': label }}
+    />
+  );
+
+  return (
+    <Page className={classes.root} title={module.title}>
+      <Container maxWidth="xl" disableGutters>
+        <ModulePageHeader
+          icon={module.icon}
+          sectionTitle={module.sectionTitle}
+          title={module.title}
+          description="เทียบรอบตามแผนในระบบจองรถ (วางบิล) กับรอบที่วิ่งจริง (พขร.)"
+        />
+        {profileReady && !canRead && (
+          <Box mt={2}><Alert severity="warning">บัญชีนี้ไม่มีสิทธิ์ใช้งานเมนูนี้</Alert></Box>
+        )}
+        {canRead && (
+          <Card className={classes.sheet}>
+            <div className={classes.filters}>
+              <Autocomplete
+                id="trip-compare-company"
+                className={classes.factory}
+                options={companies || []}
+                value={company}
+                onChange={(event, value) => setCompany(value)}
+                loading={!companies && !error}
+                loadingText="กำลังโหลด..."
+                noOptionsText="ไม่พบโรงงาน"
+                openText="แสดงรายชื่อ"
+                closeText="ปิดรายชื่อ"
+                clearText="ล้าง"
+                renderInput={(params) => (
+                  <TextField {...params} label="โรงงาน" placeholder="เลือกโรงงาน" variant="outlined" size="small" InputLabelProps={{ shrink: true }} />
+                )}
+              />
+              {dateField('ตั้งแต่วันที่', from, setFrom)}
+              {dateField('ถึงวันที่', to, setTo)}
+              <CountModeToggle value={by} onChange={setBy} disabled={loading} />
+              <Button
+                variant="outlined"
+                color="primary"
+                startIcon={<RefreshIcon />}
+                onClick={() => setReloads((count) => count + 1)}
+                disabled={loading}
+              >
+                โหลดใหม่
+              </Button>
+              <Button variant="outlined" color="primary" onClick={exportExcel} disabled={!hasRows}>
+                ส่งออก Excel
+              </Button>
+            </div>
+            {(invalid || error) && (
+              <Box px={2} pb={2}>
+                <Alert severity={invalid ? 'warning' : 'error'}>{invalid || error}</Alert>
+              </Box>
+            )}
+            {data && data.waiting > 0 && (
+              <Box px={2} pb={2}><Alert severity="info">{waitingNote(data.waiting)}</Alert></Box>
+            )}
+            {loading && <Box p={4} textAlign="center"><CircularProgress aria-label="กำลังโหลด" /></Box>}
+            {!company && !error && (
+              <Typography className={classes.center} color="textSecondary">
+                {companies && companies.length === 0 ? 'บัญชีนี้ยังไม่มีโรงงานที่ดูแล' : 'เลือกโรงงานเพื่อดูตาราง'}
+              </Typography>
+            )}
+            {table && !hasRows && (
+              <Typography className={classes.center} color="textSecondary">
+                ไม่มีเที่ยววิ่งในช่วงวันที่เลือก
+              </Typography>
+            )}
+          </Card>
+        )}
+        {hasRows && (
+          <>
+            <Box mt={2}>
+              <Grid container spacing={2}>
+                {tile('วางบิล (ตามแผน)', period.planned.toLocaleString('en-US'), 'เที่ยว')}
+                {tile('พขร. (วิ่งจริง)', period.ran.toLocaleString('en-US'), 'เที่ยว')}
+                {tile(
+                  'ผลลัพธ์รวม',
+                  period.diff.toLocaleString('en-US'),
+                  `ขาด ${table.missing} · เกิน ${table.extra} เที่ยว`,
+                  (toneOf(period.diff) || {}).color
+                )}
+                {tile(
+                  'สายที่ไม่ตรง',
+                  `${table.mismatched} / ${table.rows.length}`,
+                  table.mismatched === 0 ? 'ตรงกันทุกสาย ทุกวัน' : 'สาย',
+                  table.mismatched === 0 ? '#15803D' : MORE.color
+                )}
+              </Grid>
+            </Box>
+            <Card className={classes.sheet}>
+              <div className={classes.bar}>
+                <ButtonGroup size="small" color="primary" aria-label="แสดงสาย">
+                  {[
+                    [false, `ทุกสาย (${table.rows.length})`],
+                    [true, `เฉพาะสายที่ไม่ตรง (${table.mismatched})`]
+                  ].map(([value, text]) => (
+                    <Button
+                      key={text}
+                      variant={onlyDifferent === value ? 'contained' : 'outlined'}
+                      aria-pressed={onlyDifferent === value}
+                      onClick={() => setOnlyDifferent(value)}
+                    >
+                      {text}
+                    </Button>
+                  ))}
+                </ButtonGroup>
+                {legend(MORE, 'ขาด: มีในแผนแต่ไม่ได้วิ่งหรือไม่ได้สแกน')}
+                {legend(LESS, 'เกิน: วิ่งแล้วแต่ไม่มีในแผน')}
+              </div>
+              <TableContainer className={classes.scroll}>
+                <Table size="small" className={classes.table} style={{ width: NUMBER_WIDTH + ROUTE_WIDTH + countColumns.length * COUNT_WIDTH }}>
+                  <colgroup>
+                    <col style={{ width: NUMBER_WIDTH }} />
+                    <col style={{ width: ROUTE_WIDTH }} />
+                    {countColumns.map((key) => <col key={key} style={{ width: COUNT_WIDTH }} />)}
+                  </colgroup>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell rowSpan={2} className={classes.number}>No.</TableCell>
+                      <TableCell rowSpan={2} className={classes.route}>สายรถ</TableCell>
+                      {['รวมทั้งช่วง'].concat(table.dayLabels).map((label, group) => (
+                        <TableCell
+                          key={label}
+                          colSpan={3}
+                          className={`${classes.dayStart} ${group === 0 ? `${classes.total0} ${classes.totalEnd}` : ''}`}
+                        >
+                          {label}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                    <TableRow>
+                      {['total'].concat(table.days).map((day, group) => (
+                        COLUMNS.map((text, column) => (
+                          <TableCell key={`${day}|${text}`} className={cellClass(group, column)}>
+                            {text}
+                          </TableCell>
+                        ))
+                      ))}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {shownRows.map((row) => (
+                      <TableRow key={row.route || ''}>
+                        {/* the same number as in the Excel file, also when filtered */}
+                        <TableCell className={classes.number}>
+                          {table.rows.indexOf(row) + 1}
+                        </TableCell>
+                        <TableCell className={classes.route}>{row.name}</TableCell>
+                        {numbers(row.cells)}
+                      </TableRow>
+                    ))}
+                    <TableRow>
+                      <TableCell className={classes.number} />
+                      <TableCell className={classes.route}>รวมทุกสาย</TableCell>
+                      {numbers(table.total)}
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </TableContainer>
+              <Typography className={classes.note} variant="body2" color="textSecondary">
+                ผลลัพธ์ = วางบิล − พขร. · วางบิลรวมรอบที่ OP ตัดเที่ยว · พขร. รวมรอบที่ OP ยืนยันแทน
+                {' · '}
+                “–” = ไม่มีเที่ยวในวันนั้น
+              </Typography>
+            </Card>
+          </>
+        )}
+      </Container>
+    </Page>
+  );
+}
+
+TripCompareView.propTypes = {
+  module: PropTypes.shape({
+    icon: PropTypes.elementType.isRequired,
+    sectionTitle: PropTypes.string.isRequired,
+    title: PropTypes.string.isRequired
+  }).isRequired
+};
+
+export default TripCompareView;

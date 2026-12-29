@@ -1,6 +1,7 @@
 import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
 import {
-  canAcknowledgeVehicleInspection, canManageOpAccess, canReadArchive, canReadArrangeStatus,
+  canAcknowledgeVehicleInspection, canCompareTrips, canManageOpAccess,
+  canReadArchive, canReadArrangeStatus,
   canReadConduct,
   canReadEmployeeInformation, canReadFuel, canReadPayees,
   canReadTrips, canReadVehicleInspection,
@@ -50,10 +51,14 @@ export default function resolveVisibleMenus(
     // the same dashboard: in the director's section with budgets, in ACCOUNT without them
     'spending-summary': !profileLoading && canUsePaymentDashboard(user) && !canSetPaymentBudgets(user),
     'executive-dashboards': !profileLoading && canSetPaymentBudgets(user),
-    'fuel-management': !profileLoading && canReadFuel(user),
+    // not for Account (user decision 2026-12-29): its menu is จัดการบัตรน้ำมัน in ACCOUNT
+    'fuel-management': !profileLoading && canReadFuel(user) && user.role !== 'Account',
+    // ACCOUNT's own way to the cards; the other fuel.read roles have จัดการน้ำมัน
+    'fuel-cards': !profileLoading && canReadFuel(user) && ['Account', 'AdminIT'].includes(user.role),
     'arrange-status': !profileLoading && canReadArrangeStatus(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
+    'trip-compare': !profileLoading && canCompareTrips(user),
     'extra-links': !profileLoading && canReadTrips(user),
     'conduct-score': !profileLoading && canReadConduct(user),
     'op-access': !profileLoading && canManageOpAccess(user),

@@ -57,7 +57,7 @@ describe('resolveVisibleMenus', () => {
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
       const permissions = [
-        'arrange_status.read', 'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
+        'arrange_status.read', 'trip_compare.read', 'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
         'vehicle_inspection.write', 'employee.read', 'archive.read',
         'payment_request.use', 'payment_dashboard.use', 'payment_budget.write', 'payee.read'
       ];
@@ -69,12 +69,15 @@ describe('resolveVisibleMenus', () => {
     });
   });
 
-  it('shows fuel management to any office role holding fuel.read, and to nobody without it', () => {
+  it('shows fuel management to the roles holding fuel.read except Account, which has only the cards', () => {
     const ids = (role, permissions) => resolveVisibleMenus(allSections, { role, permissions })
       .flatMap((section) => section.items.map((item) => item.id));
     ['Account', 'Admin', 'AdminHR', 'Managing Director', 'AdminIT'].forEach((role) => {
-      expect(ids(role, ['fuel.read'])).toContain('fuel-management');
+      expect(ids(role, ['fuel.read']).includes('fuel-management')).toBe(role !== 'Account');
       expect(ids(role, [])).not.toContain('fuel-management');
+      // the cards entry is ACCOUNT's own
+      expect(ids(role, ['fuel.read']).includes('fuel-cards')).toBe(['Account', 'AdminIT'].includes(role));
+      expect(ids(role, [])).not.toContain('fuel-cards');
     });
   });
 
@@ -252,6 +255,8 @@ it('gates trip navigation by permission independently of role', () => {
   expect(tripVisible({ role: 'Operation', posit: 'Assist Manager', permissions: ['arrange_status.read'] }, 'arrange-status')).toBe(true);
   expect(tripVisible({ role: 'Operation', posit: 'Staff', permissions: ['trip.read'] }, 'arrange-status')).toBe(false);
   expect(tripVisible({ role: 'AdminIT', permissions: ['trip.read'] }, 'arrange-status')).toBe(false);
+  expect(tripVisible({ role: 'Account', permissions: ['trip_compare.read'] }, 'trip-compare')).toBe(true);
+  expect(tripVisible({ role: 'Marketing', permissions: ['trip.read'] }, 'trip-compare')).toBe(false);
 });
 
 it('gates vehicle inspection navigation by vehicle_inspection.read, not vehicle.read', () => {

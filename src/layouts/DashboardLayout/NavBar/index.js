@@ -25,7 +25,7 @@ import checkinModuleSections from 'src/config/navigation/checkinModules';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import resolveVisibleMenus from 'src/utils/resolveVisibleMenus';
-import getSidebarNavigationSections, { MY_WORK_ID } from 'src/utils/getSidebarNavigationSections';
+import getSidebarNavigationSections, { isOpenByDefault } from 'src/utils/getSidebarNavigationSections';
 import NavItem from './NavItem';
 import {
   DESKTOP_NAV_COLLAPSED_WIDTH,
@@ -99,7 +99,7 @@ function NavBar({
     resolveVisibleMenus(ALL_SECTIONS, navigationUser, { profileLoading: !profileReady }),
     navigationUser?.role
   );
-  const [expandedSections, setExpandedSections] = React.useState({ [MY_WORK_ID]: true });
+  const [expandedSections, setExpandedSections] = React.useState({}); // only what the user toggled
 
   useEffect(() => {
     if (openMobile && onMobileClose) onMobileClose();
@@ -107,10 +107,13 @@ function NavBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
+  const isSectionOpen = (sections, sectionId) => (
+    sectionId in sections ? sections[sectionId] : isOpenByDefault(sectionId, navigationUser?.role)
+  );
   const toggleSection = (sectionId) => {
     setExpandedSections((sections) => ({
       ...sections,
-      [sectionId]: !sections[sectionId]
+      [sectionId]: !isSectionOpen(sections, sectionId)
     }));
   };
 
@@ -133,7 +136,7 @@ function NavBar({
         {!collapsed && <Divider />}
         <Box p={collapsed ? 1 : 2}>
           {navigationSections.map((section) => {
-            const isExpanded = Boolean(expandedSections[section.id]);
+            const isExpanded = isSectionOpen(expandedSections, section.id);
             const isVisible = collapsed || isExpanded;
             const sectionListId = `navigation-${section.id}`;
 

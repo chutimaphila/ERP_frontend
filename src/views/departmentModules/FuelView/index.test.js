@@ -93,10 +93,10 @@ describe('FuelView', () => {
     jest.clearAllMocks();
   });
 
-  const render = async (permissions) => {
+  const render = async (permissions, module = moduleInfo) => {
     useNavigationProfile.mockReturnValue({ user: { permissions }, profileReady: true });
     await act(async () => {
-      ReactDOM.render(<FuelView module={moduleInfo} />, container);
+      ReactDOM.render(<FuelView module={module} />, container);
     });
     await flush();
   };
@@ -125,6 +125,14 @@ describe('FuelView', () => {
   it('shows a warning and calls nothing without fuel.read', async () => {
     await render(['trip.read']);
     expect(container.textContent).toContain('ไม่มีสิทธิ์');
+    expect(fetchFuelRecords).not.toHaveBeenCalled();
+  });
+
+  it('opens the cards alone from the ACCOUNT menu, without asking for the fills', async () => {
+    await render(['fuel.read', 'fuel.write'], { ...moduleInfo, id: 'fuel-cards', title: 'จัดการบัตรน้ำมัน' });
+    expect(Array.from(container.querySelectorAll('[role="tab"]')).map((item) => item.textContent)).toEqual(['บัตรน้ำมัน1']);
+    expect(container.querySelector('tbody').textContent).toContain('VIP03');
+    expect(button('+ ลงทะเบียนบัตร')).toBeTruthy();
     expect(fetchFuelRecords).not.toHaveBeenCalled();
   });
 
