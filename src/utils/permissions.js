@@ -88,6 +88,7 @@ export const canReadPayees = (user) => hasPermission(user && user.permissions, '
 export const canWritePayees = (user) => hasPermission(user && user.permissions, 'payee.write');
 // ID card copies and bank book pages
 export const canReadPayeeDocuments = (user) => hasPermission(user && user.permissions, 'payee.document.read');
+export const canWritePayeeDocuments = (user) => hasPermission(user && user.permissions, 'payee.document.write');
 
 export const canReadArchive = (user) => (
   hasPermission(user && user.permissions, ARCHIVE_READ_PERMISSION)

@@ -3,7 +3,6 @@ import PropTypes from 'prop-types';
 import {
   ListItemIcon, ListItemText, Menu, MenuItem, Tooltip
 } from '@material-ui/core';
-import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import VisibilityOutlinedIcon from '@material-ui/icons/VisibilityOutlined';
 import DeleteOutlineOutlinedIcon from '@material-ui/icons/DeleteOutlineOutlined';
@@ -87,7 +86,7 @@ export function menuPosition(event) {
 }
 
 export default function RecordActionMenu({
-  position, onClose, onView, onDocuments, onEdit, onDelete, viewLabel, editLabel
+  position, onClose, onView, onEdit, onDelete, viewLabel, editLabel
 }) {
   const choose = (action) => () => {
     onClose();
@@ -105,12 +104,6 @@ export default function RecordActionMenu({
         <ListItemIcon><VisibilityOutlinedIcon fontSize="small" /></ListItemIcon>
         <ListItemText primary={viewLabel} />
       </MenuItem>
-      {onDocuments && (
-        <MenuItem onClick={choose(onDocuments)}>
-          <ListItemIcon><DescriptionOutlinedIcon fontSize="small" /></ListItemIcon>
-          <ListItemText primary="เอกสาร" />
-        </MenuItem>
-      )}
       {onEdit && (
         <MenuItem onClick={choose(onEdit)}>
           <ListItemIcon><EditOutlinedIcon fontSize="small" /></ListItemIcon>
@@ -131,7 +124,6 @@ RecordActionMenu.propTypes = {
   position: PropTypes.shape({ top: PropTypes.number, left: PropTypes.number }),
   onClose: PropTypes.func.isRequired,
   onView: PropTypes.func.isRequired,
-  onDocuments: PropTypes.func,
   onEdit: PropTypes.func,
   onDelete: PropTypes.func,
   viewLabel: PropTypes.string,

@@ -4,7 +4,8 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
 import {
-  deletePayee, getPayeeHistory, listPayeeDocuments, listPayees, savePayee, uploadPayeeDocument
+  deletePayee, fetchPayeeDocument, getPayeeHistory, listPayees, savePayee,
+  uploadPayeeDocument
 } from 'src/services/paymentRequestService';
 import { downloadWorkbook, workbookBlob } from 'src/utils/xlsxExport';
 import PayeeView from './index';
@@ -31,18 +32,12 @@ jest.mock('src/hooks/useCsrfToken', () => () => 'b'.repeat(64));
 jest.mock('src/services/paymentRequestService', () => ({
   ...jest.requireActual('src/services/paymentRequestService'),
   deletePayee: jest.fn(),
+  fetchPayeeDocument: jest.fn(),
   getPayeeHistory: jest.fn(),
-  listPayeeDocuments: jest.fn(),
   listPayees: jest.fn(),
   savePayee: jest.fn(),
   uploadPayeeDocument: jest.fn()
 }));
-
-jest.mock('src/views/paymentRequest/AttachmentsPanel', () => {
-  const ReactForPanel = jest.requireActual('react');
-  // eslint-disable-next-line react/prop-types
-  return ({ entries }) => entries.map(({ key, name, detail }) => ReactForPanel.createElement('p', { key }, `${name} | ${detail}`));
-});
 
 const CSRF = 'b'.repeat(64);
 const vehicle = (vehicleId, account = null) => ({
@@ -108,7 +103,7 @@ describe('PayeeView', () => {
     expect(container.textContent).toContain('ข้อมูลผู้รับเงิน (เจ้าของรถประจำ)');
     expect(container.textContent).toContain('ยังไม่มีข้อมูล');
     expect(Array.from(container.querySelectorAll('th')).map((cell) => cell.textContent)).toEqual([
-      '', 'เบอร์รถ /บริษัทที่วิ่งงาน', 'ทะเบียนรถ', 'GPS', 'เจ้าของ / ประเภทรถ', 'ธนาคาร', 'ชื่อบัญชี', 'เลขบัญชี', 'รหัสสาขา'
+      '', 'เบอร์รถ /บริษัทที่วิ่งงาน', 'ทะเบียนรถ', 'GPS', 'เจ้าของ / ประเภทรถ', 'ธนาคาร', 'ชื่อบัญชี', 'เลขบัญชี', 'รหัสสาขา', 'อัปเดตล่าสุด'
     ]);
     expect(row(0).textContent).toContain('00012345670012');
     expect(row(0).textContent).toContain('T-1SYN10-0001ระยองGPS ทดสอบเจ้าของ 1รถบัส');
@@ -149,29 +144,73 @@ describe('PayeeView', () => {
     expect(listPayees).toHaveBeenCalledTimes(2);
   });
 
-  it('attaches documents and keeps the older ones readable', async () => {
-    mockUser = { permissions: ['payee.read', 'payee.write', 'payee.document.read'] };
-    const saved = (id, name) => ({
-      id, kind: 'id_card', name, mimeType: 'application/pdf', size: 9, ownerName: id === 1 ? 'เจ้าของเก่า' : 'เจ้าของ 1', uploadedByName: 'บัญชี ทดสอบ', createdAt: '2026-12-29 10:00:00'
-    });
-    listPayeeDocuments.mockReset().mockResolvedValueOnce([saved(1, 'old.pdf')])
-      .mockResolvedValue([saved(2, 'new.pdf'), saved(1, 'old.pdf')]);
+  it('lets AdminIT replace a document with the account locked, after asking', async () => {
+    mockUser = { permissions: ['payee.read', 'payee.document.read', 'payee.document.write'] };
+    listPayees.mockResolvedValue([{ ...vehicle(1, ACCOUNT), documentKinds: ['id_card'] }]);
     uploadPayeeDocument.mockReset().mockResolvedValue({ saved: true });
     await open();
-    await choose(0, 'เอกสาร');
-    expect(document.body.textContent).toContain('ยังไม่มี: หน้าสมุดบัญชี');
-    expect(document.body.textContent).toContain('เจ้าของรถตอนนั้น: เจ้าของเก่า');
-    const input = document.querySelector('input[data-kind="id_card"]');
-    const pick = (file) => act(async () => {
-      Simulate.change(input, { target: { files: [file], value: '' } });
-    });
-    await pick({ name: 'a.txt', type: 'text/plain', size: 9 });
-    expect(uploadPayeeDocument).not.toHaveBeenCalled();
+    await choose(0, 'แนบเอกสาร');
+    expect(document.querySelector('#payee-accountNumber').disabled).toBe(true);
+    await submit();
+    expect(document.body.textContent).toContain('กรุณาเลือกไฟล์ก่อนบันทึก');
     const file = { name: 'new.pdf', type: 'application/pdf', size: 9 };
-    await pick(file);
+    await act(async () => {
+      Simulate.change(document.querySelector('input[data-kind="id_card"]'), { target: { files: [file], value: '' } });
+    });
+    mockConfirm.mockResolvedValueOnce(false);
+    await submit();
+    expect(mockConfirm.mock.calls[0][0].message).toContain('แทนไฟล์เดิม');
+    expect(uploadPayeeDocument).not.toHaveBeenCalled();
+    await submit();
     expect(uploadPayeeDocument).toHaveBeenCalledWith({ vehicleId: 1, kind: 'id_card', file }, CSRF);
-    expect(document.body.textContent).toContain('สำเนาบัตรประชาชน · new.pdf');
-    expect(document.body.textContent).toContain('สำเนาบัตรประชาชน (ฉบับเก่า) · old.pdf');
+    expect(savePayee).not.toHaveBeenCalled();
+  });
+
+  it('opens a stored document from its icon and disables a missing one', async () => {
+    listPayees.mockResolvedValue([{ ...vehicle(1, ACCOUNT), documentKinds: ['id_card'], updatedAt: '2026-12-29 10:00:00' }]);
+    fetchPayeeDocument.mockReset().mockResolvedValue('blob');
+    const tab = { location: {}, close: jest.fn() };
+    window.open = jest.fn(() => tab);
+    URL.createObjectURL = jest.fn(() => 'blob:card');
+    URL.revokeObjectURL = jest.fn();
+    const icon = (label) => container.querySelector(`button[aria-label="${label} 10-0001"]`);
+    mockUser = { permissions: ['payee.read', 'payee.document.read'] };
+    await open();
+    await act(async () => { Simulate.click(icon('ดูสำเนาบัตรประชาชน')); });
+    expect(fetchPayeeDocument).toHaveBeenCalledWith(1, 'id_card');
+    expect(tab.location.href).toBe('blob:card');
+    expect(icon('ไม่มีหน้าสมุดบัญชีในระบบ').disabled).toBe(true);
+    expect(row(0).textContent).toContain('29 ธ.ค. 2026');
+  });
+
+  it('attaches both documents in the account form and never sends one twice', async () => {
+    mockUser = { permissions: ['payee.read', 'payee.write', 'payee.document.read', 'payee.document.write'] };
+    uploadPayeeDocument.mockReset().mockResolvedValue({ saved: true });
+    savePayee.mockReset().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ saved: true });
+    await open();
+    await press('เพิ่มบัญชี');
+    const pick = (kind, file) => act(async () => {
+      Simulate.change(document.querySelector(`input[data-kind="${kind}"]`), { target: { files: [file], value: '' } });
+    });
+    const card = { name: 'card.jpg', type: 'image/jpeg', size: 9 };
+    const book = { name: 'book.pdf', type: 'application/pdf', size: 9 };
+    await pick('id_card', { name: 'a.txt', type: 'text/plain', size: 9 });
+    expect(document.body.textContent).toContain('รับเฉพาะไฟล์ PDF');
+    await pick('id_card', card);
+    await pick('bank_book', book);
+    expect(document.body.textContent).toContain('card.jpg');
+    type('#payee-bankName', 'ธนาคารทดสอบ');
+    type('#payee-accountName', 'ผู้รับ สอง');
+    type('#payee-accountNumber', '1234567');
+    await submit();
+    expect(uploadPayeeDocument.mock.calls.map(([body]) => body)).toEqual([
+      { vehicleId: 2, kind: 'id_card', file: card }, { vehicleId: 2, kind: 'bank_book', file: book }
+    ]);
+    expect(document.querySelector('form')).not.toBeNull();
+    await submit();
+    expect(uploadPayeeDocument).toHaveBeenCalledTimes(2);
+    expect(savePayee).toHaveBeenCalledTimes(2);
+    expect(mockNotify).toHaveBeenLastCalledWith({ success: true, message: 'บันทึกข้อมูลผู้รับเงินแล้ว' });
   });
 
   it('asks before deleting and keeps the dialog open when it fails', async () => {

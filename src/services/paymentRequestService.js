@@ -149,15 +149,7 @@ export const savePayee = (body, csrfToken) => post('/api/vehicle/bank-account/sa
 
 export const deletePayee = (vehicleId, csrfToken) => post('/api/vehicle/bank-account/delete', { vehicleId }, csrfToken);
 
-/**
- * ID card copies and bank book pages of a vehicle's payee, newest first.
- * -> [{ id, kind: id_card | bank_book, name, mimeType, size, ownerName, uploadedByName,
- *   createdAt }]
- */
-export const listPayeeDocuments = async (vehicleId) => (
-  (await get('/api/vehicle/bank-account/documents', { vehicleId })).documents
-);
-
+/** Replaces the vehicle's file of that kind (id_card | bank_book). */
 export function uploadPayeeDocument({ vehicleId, kind, file }, csrfToken) {
   const form = new FormData();
   form.append('vehicleId', String(vehicleId));
@@ -167,8 +159,10 @@ export function uploadPayeeDocument({ vehicleId, kind, file }, csrfToken) {
 }
 
 /** -> Blob */
-export async function fetchPayeeDocument(id) {
-  const response = await client.get('/api/vehicle/bank-account/document', { params: { id }, responseType: 'blob' });
+export async function fetchPayeeDocument(vehicleId, kind) {
+  const response = await client.get('/api/vehicle/bank-account/document', {
+    params: { vehicleId, kind }, responseType: 'blob'
+  });
   return response.data;
 }
 

@@ -8,16 +8,30 @@ import { Alert, Autocomplete } from '@material-ui/lab';
 import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
 import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
 import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
+import OpenInNewOutlinedIcon from '@material-ui/icons/OpenInNewOutlined';
 import FormStepDialog from 'src/components/FormStepDialog';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import { getPayeeHistory, payeeErrorMessage } from 'src/services/paymentRequestService';
 import {
-  BANKS, BRANCH_CODE_PROBLEM, dateTimeText, isBranchCode
+  BANKS, BRANCH_CODE_PROBLEM, FILE_TYPES, checkFiles, dateTimeText, isBranchCode
 } from 'src/views/paymentRequest/paymentRequestUtils';
+import { DOCUMENT_COLUMNS } from './payeeDocuments';
+import useDocumentTab from './useDocumentTab';
 
 const useStyles = makeStyles((theme) => ({
   entry: { padding: theme.spacing(1.5, 0), '& + &': { borderTop: '1px solid #D9E4EB' } },
-  changes: { margin: theme.spacing(0.5, 0, 0), paddingLeft: theme.spacing(2.5), overflowWrap: 'anywhere' }
+  changes: { margin: theme.spacing(0.5, 0, 0), paddingLeft: theme.spacing(2.5), overflowWrap: 'anywhere' },
+  document: {
+    height: '100%',
+    padding: theme.spacing(1.5),
+    border: '1px solid #D9E4EB',
+    borderRadius: 10,
+    '& button, & label': { margin: theme.spacing(1, 1, 0, 0) }
+  },
+  documentTitle: {
+    display: 'flex', alignItems: 'center', '& svg': { marginRight: theme.spacing(1) }
+  },
+  fileName: { overflowWrap: 'anywhere' }
 }));
 
 const vehicleText = ({ plate, province, code }) => (
@@ -32,13 +46,21 @@ export const companyText = ({ customerShortName, customerFullName, customerCode 
 const vehicleType = PropTypes.shape({
   vehicleId: PropTypes.number.isRequired,
   ownerName: PropTypes.string,
+  documentKinds: PropTypes.arrayOf(PropTypes.string),
   account: PropTypes.object
 });
 
-/** Adds or changes the account of one vehicle. The vehicle itself is only shown. */
+/**
+ * Adds or changes the account of one vehicle, with its two documents. The vehicle itself is only
+ * shown, and so is the account without canWrite.
+ * onSubmit(body, files): files = { id_card, bank_book }, only the picked ones.
+ */
 export function PayeeFormDialog({
-  vehicle, busy, error, onClose, onSubmit
+  vehicle, canWrite, canAttach, busy, error, onClose, onSubmit
 }) {
+  const classes = useStyles();
+  const { openFile, openDocument } = useDocumentTab();
+  const [files, setFiles] = useState({});
   const saved = vehicle.account;
   const [form, setForm] = useState({
     bankName: saved ? saved.bankName : '',
@@ -51,10 +73,13 @@ export function PayeeFormDialog({
 
   const submit = () => {
     let wrong = '';
-    if (!/^\d{6,20}$/.test(form.accountNumber.replace(/[\s-]/g, ''))) wrong = 'เลขบัญชีต้องเป็นตัวเลข 6-20 หลัก';
-    else if (!isBranchCode(form.branchCode)) wrong = BRANCH_CODE_PROBLEM;
+    if (!canWrite) {
+      if (!Object.keys(files).length) wrong = 'กรุณาเลือกไฟล์ก่อนบันทึก';
+    } else if (!/^\d{6,20}$/.test(form.accountNumber.replace(/[\s-]/g, ''))) {
+      wrong = 'เลขบัญชีต้องเป็นตัวเลข 6-20 หลัก';
+    } else if (!isBranchCode(form.branchCode)) wrong = BRANCH_CODE_PROBLEM;
     setProblem(wrong);
-    if (!wrong) onSubmit({ vehicleId: vehicle.vehicleId, ...form });
+    if (!wrong) onSubmit({ vehicleId: vehicle.vehicleId, ...form }, files);
   };
 
   const required = { bankName: 'ธนาคาร', accountName: 'ชื่อบัญชี', accountNumber: 'เลขที่บัญชี' };
@@ -71,22 +96,74 @@ export function PayeeFormDialog({
       id={`payee-${name}`}
       label={labels[name]}
       InputLabelProps={{ shrink: true }}
-      disabled={busy}
+      disabled={busy || !canWrite}
       inputProps={inputProps}
       value={form[name]}
       onChange={(event) => set(name, event.target.value)}
     />
   );
 
+  const pick = (kind, file) => {
+    if (!file) return;
+    const checked = checkFiles([file]);
+    setProblem(checked.problem);
+    if (!checked.problem) setFiles((current) => ({ ...current, [kind]: file }));
+  };
+  const drop = (kind) => setFiles(({ [kind]: dropped, ...rest }) => rest);
+  const documentField = (column) => {
+    const { kind, title, Icon } = column;
+    const file = files[kind];
+    const stored = (vehicle.documentKinds || []).includes(kind);
+    let status = stored ? 'มีไฟล์แล้ว' : 'ยังไม่มีไฟล์';
+    if (file) status = `${file.name} (บันทึกเมื่อกดปุ่มบันทึก)`;
+    return (
+      <Grid item xs={12} sm={6} key={kind}>
+        <div className={classes.document}>
+          <Typography className={classes.documentTitle} variant="subtitle2">
+            <Icon color={file || stored ? 'primary' : 'disabled'} />
+            {title}
+          </Typography>
+          <Typography className={classes.fileName} variant="body2" color="textSecondary">{status}</Typography>
+          <Button component="label" size="small" variant="outlined" color="primary" disabled={busy}>
+            {file || stored ? 'เปลี่ยนไฟล์' : 'เลือกไฟล์'}
+            <input
+              hidden
+              type="file"
+              data-kind={kind}
+              accept={FILE_TYPES.join(',')}
+              disabled={busy}
+              onChange={(event) => {
+                const { target } = event;
+                pick(kind, target.files[0]);
+                target.value = ''; // the same file can be picked again
+              }}
+            />
+          </Button>
+          {(file || stored) && (
+            <Button
+              size="small"
+              color="primary"
+              startIcon={<OpenInNewOutlinedIcon />}
+              onClick={() => (file ? openFile(file) : openDocument(vehicle.vehicleId, kind))}
+            >
+              ดูไฟล์
+            </Button>
+          )}
+          {file && <Button size="small" disabled={busy} onClick={() => drop(kind)}>ยกเลิก</Button>}
+        </div>
+      </Grid>
+    );
+  };
+
   return (
     <FormStepDialog
-      title={`${saved ? 'แก้ไข' : 'เพิ่ม'}ข้อมูลผู้รับเงิน`}
+      title={canWrite ? `${saved ? 'แก้ไข' : 'เพิ่ม'}ข้อมูลผู้รับเงิน` : 'แนบเอกสารผู้รับเงิน'}
       subtitle={`ทะเบียน ${vehicleText(vehicle)}`}
       icon={saved ? EditOutlinedIcon : AddOutlinedIcon}
       editing={Boolean(saved)}
       busy={busy}
       error={problem || error}
-      missing={() => Object.keys(required).filter((name) => !form[name].trim())
+      missing={() => Object.keys(required).filter((name) => canWrite && !form[name].trim())
         .map((name) => labels[name])}
       submitLabel={saved ? 'บันทึกการแก้ไข' : 'บันทึก'}
       onClose={onClose}
@@ -116,7 +193,7 @@ export function PayeeFormDialog({
                 openText="แสดงตัวเลือก"
                 closeText="ปิดตัวเลือก"
                 options={BANKS}
-                disabled={busy}
+                disabled={busy || !canWrite}
                 inputValue={form.bankName}
                 value={form.bankName || null}
                 onInputChange={(event, value) => set('bankName', value)}
@@ -129,6 +206,14 @@ export function PayeeFormDialog({
             <Grid item xs={12} sm={6}>{input('accountNumber', { inputMode: 'numeric', maxLength: 30 })}</Grid>
             <Grid item xs={12} sm={6}>{input('accountName', { maxLength: 255 })}</Grid>
             <Grid item xs={12} sm={6}>{input('branchCode', { inputMode: 'numeric', maxLength: 10 })}</Grid>
+            {canAttach && DOCUMENT_COLUMNS.map(documentField)}
+            {canAttach && (
+              <Grid item xs={12}>
+                <Typography variant="caption" color="textSecondary">
+                  PDF, JPG หรือ PNG ไฟล์ละไม่เกิน 10 MB ถ้าเปลี่ยนไฟล์ ไฟล์เดิมจะถูกลบ
+                </Typography>
+              </Grid>
+            )}
           </Grid>
         )
       }]}
@@ -138,6 +223,8 @@ export function PayeeFormDialog({
 
 PayeeFormDialog.propTypes = {
   vehicle: vehicleType.isRequired,
+  canWrite: PropTypes.bool.isRequired,
+  canAttach: PropTypes.bool.isRequired,
   busy: PropTypes.bool.isRequired,
   error: PropTypes.string.isRequired,
   onClose: PropTypes.func.isRequired,

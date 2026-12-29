@@ -1,10 +1,11 @@
 import React, {
-  useCallback, useEffect, useMemo, useState
+  useCallback, useEffect, useMemo, useRef, useState
 } from 'react';
 import PropTypes from 'prop-types';
 import {
-  Box, Button, Card, Checkbox, CircularProgress, Container, Table, TableBody, TableCell,
-  TableContainer, TableHead, TablePagination, TableRow, Typography, makeStyles,
+  Box, Button, Card, Checkbox, CircularProgress, Container, IconButton,
+  Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow,
+  Tooltip, Typography, makeStyles,
   useMediaQuery, useTheme
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
@@ -12,29 +13,34 @@ import { useActionFeedback } from 'src/components/ActionFeedback';
 import Label from 'src/components/Label';
 import Page from 'src/components/Page';
 import RecordActionMenu, {
-  CursorTooltip, isInteractiveClick, menuPosition
+  CursorTooltip, isInteractiveClick, menuPosition, TooltipText
 } from 'src/components/RecordActionMenu';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import {
-  deletePayee, listPayees, payeeErrorMessage, savePayee
+  deletePayee, listPayees, payeeErrorMessage, savePayee, uploadPayeeDocument
 } from 'src/services/paymentRequestService';
-import { canReadPayeeDocuments, canReadPayees, canWritePayees } from 'src/utils/permissions';
+import {
+  canReadPayeeDocuments, canReadPayees, canWritePayeeDocuments, canWritePayees
+} from 'src/utils/permissions';
 import Header from 'src/views/shared-data/DriverListView/Header';
 import { PrimarySecondary, RegistrationPlate } from 'src/views/shared-data/VehicleListView/Results';
+import { dateTimeText } from 'src/views/paymentRequest/paymentRequestUtils';
 import FilterBar from './FilterBar';
-import PayeeDocumentsDialog from './PayeeDocumentsDialog';
 import PayeeExportDialog from './PayeeExportDialog';
 import {
   companyText, PayeeDeleteDialog, PayeeFormDialog, PayeeHistoryDialog
 } from './PayeeDialogs';
+import { DOCUMENT_COLUMNS, KINDS } from './payeeDocuments';
 import { DEFAULT_FILTERS, matchesFilters, sortForReview } from './payeeFilters';
+import useDocumentTab from './useDocumentTab';
 
 const FORM = 'form';
 const DELETE = 'delete';
 const HISTORY = 'history';
-const DOCUMENTS = 'documents';
+
+const updatedText = ({ updatedAt }) => (updatedAt ? dateTimeText(updatedAt) : '-');
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -44,7 +50,8 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: theme.palette.background.dark
   },
   card: { marginTop: theme.spacing(3), overflow: 'hidden', borderRadius: 16 },
-  table: { minWidth: 1100 },
+  table: { minWidth: 1130 },
+  headerLine: { display: 'block', whiteSpace: 'nowrap' },
   header: {
     backgroundColor: '#F2F8FA',
     '& th': { color: theme.palette.primary.main, fontWeight: 700 }
@@ -78,9 +85,12 @@ function PayeeView({ module }) {
   const { confirm, notify } = useActionFeedback();
   const { user, profileReady } = useNavigationProfile();
   const csrfToken = useCsrfToken();
+  const { openDocument } = useDocumentTab();
+  const uploadedRef = useRef(new WeakSet());
   const allowed = profileReady && canReadPayees(user);
   const canWrite = allowed && canWritePayees(user) && csrfToken !== null;
   const canOpenDocuments = allowed && canReadPayeeDocuments(user);
+  const canAttach = canOpenDocuments && canWritePayeeDocuments(user) && csrfToken !== null;
 
   const [vehicles, setVehicles] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -162,13 +172,40 @@ function PayeeView({ module }) {
       updatedAt: vehicle.account ? vehicle.account.updatedAt : null
     }
   }, csrfToken);
-  const save = async (body) => {
+  // Files first: a retry after a failed save sends only what is still missing.
+  const saveWithFiles = async (vehicle, body, files) => {
+    const waiting = Object.keys(files).filter((kind) => !uploadedRef.current.has(files[kind]));
+    try {
+      for (let index = 0; index < waiting.length; index += 1) {
+        const kind = waiting[index];
+        // eslint-disable-next-line no-await-in-loop
+        await uploadPayeeDocument({
+          vehicleId: vehicle.vehicleId, kind, file: files[kind]
+        }, csrfToken);
+        uploadedRef.current.add(files[kind]);
+      }
+      if (canWrite) await saveSeen(vehicle, body);
+    } catch (err) {
+      if (waiting.length) load(); // some files may be in already
+      throw err;
+    }
+  };
+  const save = async (body, files) => {
+    const stored = dialog.vehicle.documentKinds || [];
+    const attached = Object.keys(files)
+      .map((kind) => `${KINDS[kind]}${stored.includes(kind) ? ' (แทนไฟล์เดิม)' : ''}`).join(' และ');
+    if (!canWrite) {
+      if (await confirm({ title: 'ยืนยันการแนบเอกสาร', message: `แนบ${attached} ใช่ไหม` })) {
+        await run(() => saveWithFiles(dialog.vehicle, body, files), 'แนบเอกสารแล้ว');
+      }
+      return;
+    }
     const adding = !dialog.vehicle.account;
     if (await confirm({
       title: adding ? 'ยืนยันการเพิ่มข้อมูล' : 'ยืนยันการแก้ไขข้อมูล',
-      message: `บันทึกบัญชี ${body.bankName} ${body.accountNumber} ชื่อ ${body.accountName} ใช่ไหม`
+      message: `บันทึกบัญชี ${body.bankName} ${body.accountNumber} ชื่อ ${body.accountName}${attached ? ` พร้อมแนบ${attached}` : ''} ใช่ไหม`
     })) {
-      await run(() => saveSeen(dialog.vehicle, body), 'บันทึกข้อมูลผู้รับเงินแล้ว');
+      await run(() => saveWithFiles(dialog.vehicle, body, files), 'บันทึกข้อมูลผู้รับเงินแล้ว');
     }
   };
   // Saving the same account again ties it to the new owner, which clears the yellow row.
@@ -200,9 +237,14 @@ function PayeeView({ module }) {
       setMenu({ vehicle, position: { top: bottom, left: left + 16 } });
     }
   });
+  // Who may attach but not change accounts (AdminIT) gets the same form with the account locked.
+  const editLabel = ({ account }) => {
+    if (!canWrite) return 'แนบเอกสาร';
+    return account ? 'แก้ไข' : 'เพิ่มบัญชี';
+  };
   const rowHint = ({ account }) => {
-    const look = `คลิกเพื่อดูประวัติ${canOpenDocuments ? '/เอกสาร' : ''}`;
-    if (!canWrite) return look;
+    const look = 'คลิกเพื่อดูประวัติ';
+    if (!canWrite) return `${look}${canAttach ? '/แนบเอกสาร' : ''}`;
     return `${look}${account ? '/แก้ไข/ลบ' : '/เพิ่มบัญชี'}`;
   };
 
@@ -249,6 +291,26 @@ function PayeeView({ module }) {
       inputProps={{ 'aria-label': `เลือกรถ ${vehicle.plate || vehicle.code || vehicle.vehicleId}` }}
     />
   );
+  // Like the driver list: opens in a new tab, and greyed out when there is no file.
+  const renderDocument = (vehicle, { kind, title, Icon }) => {
+    const saved = (vehicle.documentKinds || []).includes(kind);
+    const hint = saved ? `ดู${title}` : `ไม่มี${title}ในระบบ`;
+    return (
+      <Tooltip title={<TooltipText>{hint}</TooltipText>}>
+        <span data-row-control>
+          <IconButton
+            size="small"
+            color="primary"
+            aria-label={`${hint} ${vehicle.plate || vehicle.code || vehicle.vehicleId}`}
+            disabled={!saved}
+            onClick={() => openDocument(vehicle.vehicleId, kind)}
+          >
+            <Icon />
+          </IconButton>
+        </span>
+      </Tooltip>
+    );
+  };
   const renderNoAccount = (vehicle) => (canWrite ? (
     <Button size="small" variant="outlined" color="primary" onClick={() => open(FORM, vehicle)}>เพิ่มบัญชี</Button>
   ) : <Typography variant="body2" color="textSecondary">ยังไม่มีข้อมูล</Typography>);
@@ -271,6 +333,13 @@ function PayeeView({ module }) {
             <TableCell>ชื่อบัญชี</TableCell>
             <TableCell>เลขบัญชี</TableCell>
             <TableCell>รหัสสาขา</TableCell>
+            {canOpenDocuments && DOCUMENT_COLUMNS.map(({ kind, label }) => (
+              <TableCell align="center" key={kind}>
+                <span className={classes.headerLine}>เอกสาร</span>
+                <span className={classes.headerLine}>{label}</span>
+              </TableCell>
+            ))}
+            <TableCell>อัปเดตล่าสุด</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -292,6 +361,12 @@ function PayeeView({ module }) {
                     <TableCell>{vehicle.account.branchCode || '-'}</TableCell>
                   </>
                 ) : <TableCell colSpan={4}>{renderNoAccount(vehicle)}</TableCell>}
+                {canOpenDocuments && DOCUMENT_COLUMNS.map((column) => (
+                  <TableCell align="center" key={column.kind}>{renderDocument(vehicle, column)}</TableCell>
+                ))}
+                <TableCell>
+                  <Typography variant="caption" color="textSecondary">{updatedText(vehicle)}</Typography>
+                </TableCell>
               </TableRow>
             </CursorTooltip>
           ))}
@@ -318,7 +393,11 @@ function PayeeView({ module }) {
               ['ชื่อบัญชี', vehicle.account.accountName],
               ['เลขบัญชี', vehicle.account.accountNumber],
               ['รหัสสาขา', vehicle.account.branchCode || '-']
-            ] : [['บัญชีธนาคาร', renderNoAccount(vehicle)]])
+            ] : [['บัญชีธนาคาร', renderNoAccount(vehicle)]]),
+            ...(canOpenDocuments ? DOCUMENT_COLUMNS.map((column) => [
+              column.title, renderDocument(vehicle, column)
+            ]) : []),
+            ['อัปเดตล่าสุด', updatedText(vehicle)]
           ].map(([label, value]) => (
             <Box className={classes.mobileRow} key={label}>
               <Typography className={classes.mobileLabel} variant="caption">{label}</Typography>
@@ -401,15 +480,16 @@ function PayeeView({ module }) {
         onClose={() => setMenu(null)}
         viewLabel="ดูประวัติ"
         onView={() => open(HISTORY, menu.vehicle)}
-        onDocuments={canOpenDocuments ? () => open(DOCUMENTS, menu.vehicle) : undefined}
-        editLabel={menu && !menu.vehicle.account ? 'เพิ่มบัญชี' : 'แก้ไข'}
-        onEdit={canWrite ? () => open(FORM, menu.vehicle) : undefined}
+        editLabel={menu ? editLabel(menu.vehicle) : undefined}
+        onEdit={canWrite || canAttach ? () => open(FORM, menu.vehicle) : undefined}
         onDelete={canWrite && menu && menu.vehicle.account
           ? () => open(DELETE, menu.vehicle) : undefined}
       />
       {dialog && dialog.kind === FORM && (
         <PayeeFormDialog
           vehicle={dialog.vehicle}
+          canWrite={canWrite}
+          canAttach={canAttach}
           busy={busy}
           error={dialogError}
           onClose={close}
@@ -427,14 +507,6 @@ function PayeeView({ module }) {
       )}
       {dialog && dialog.kind === HISTORY && (
         <PayeeHistoryDialog vehicle={dialog.vehicle} onClose={close} />
-      )}
-      {dialog && dialog.kind === DOCUMENTS && (
-        <PayeeDocumentsDialog
-          vehicle={dialog.vehicle}
-          canWrite={canWrite}
-          csrfToken={csrfToken}
-          onClose={close}
-        />
       )}
     </Page>
   );
