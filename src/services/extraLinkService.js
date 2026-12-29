@@ -3,7 +3,7 @@ import { AUTH_CSRF_HEADER } from 'src/config';
 import { extraNoOf } from 'src/utils/extraVehicle';
 
 /**
- * "ลิงก์รถเสริม" (OPERATION CONTROL, 2026-12-22): OP makes a link + 6-digit code for an extra
+ * "ลิงก์รถเสริม" (OPERATION CONTROL, 2026-12-22): OP makes a link + 3-digit code for an extra
  * vehicle's day (รถเสริม) and sends both to its outside driver, who confirms each round from the
  * link. The Backend forwards these calls to KPN DRIVER with its own server-side token; the code
  * only comes back from the POST calls (Origin + CSRF), never from the list.
@@ -119,10 +119,10 @@ async function post(path, body, csrfToken) {
   return readEnvelope(response);
 }
 
-/** { link, code, url } of a made / shown link. */
+/** { link, code, url } of a made / shown link. Links made before 2026-12-29 have 6 digits. */
 function linkAnswer(data) {
   const link = normalizeLink(data.link);
-  const code = typeof data.code === 'string' && /^\d{6}$/.test(data.code) ? data.code : null;
+  const code = typeof data.code === 'string' && /^(\d{3}|\d{6})$/.test(data.code) ? data.code : null;
   const url = typeof data.url === 'string' && /^https?:\/\//.test(data.url) ? data.url : null;
   if (!link || !code || !url) {
     throw new Error('Extra link service returned an invalid link.');
@@ -215,7 +215,7 @@ export function driverMessage({
   return [
     `${who}งานรถเสริม ${link.company || ''} วันที่ ${thaiDateText}`.trim(),
     `เปิดลิงก์: ${url}`,
-    `รหัส 6 หลัก: ${code}`,
+    `รหัส ${code.length} หลัก: ${code}`,
     'วิ่งเสร็จแต่ละรอบ กด "ยืนยันวิ่งแล้ว" ในลิงก์ทุกครั้ง'
   ].join('\n');
 }
