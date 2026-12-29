@@ -27,8 +27,8 @@ function Assert-DeploymentConfig {
         $Config.remoteBaselineManifestSha256 -cne '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f') {
         throw 'Trusted remote baseline manifest configuration was changed.'
     }
-    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261229T033158Z.json' -or
-        $Config.previousProductionManifestSha256 -cne 'c56c99072e13bb2f31b45a3ba273e0a4efca6f1423e4cdab3a5ec1014415d36e') {
+    if ($Config.previousProductionManifest -cne 'deployment-logs/manifest-20261229T094139Z.json' -or
+        $Config.previousProductionManifestSha256 -cne '5ed07e227085188f0a57797a1f90f7a2e425b0e1490ed1a702096c637c00c94a') {
         throw 'Previous approved Production manifest configuration was changed.'
     }
     if ([int]$Config.releaseCandidateArtifactCount -ne 142) {
