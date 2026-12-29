@@ -57,7 +57,7 @@ describe('resolveVisibleMenus', () => {
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
       const permissions = [
-        'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
+        'arrange_status.read', 'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
         'vehicle_inspection.write', 'employee.read', 'archive.read',
         'payment_request.use', 'payment_dashboard.use', 'payment_budget.write', 'payee.read'
       ];
@@ -249,6 +249,9 @@ it('gates trip navigation by permission independently of role', () => {
   expect(tripVisible({ role: 'Operation', permissions: ['conduct.read'] }, 'conduct-score')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'conduct-score')).toBe(false);
   expect(tripVisible({ role: 'AdminIT', permissions: [] }, 'conduct-score')).toBe(false);
+  expect(tripVisible({ role: 'Operation', posit: 'Assist Manager', permissions: ['arrange_status.read'] }, 'arrange-status')).toBe(true);
+  expect(tripVisible({ role: 'Operation', posit: 'Staff', permissions: ['trip.read'] }, 'arrange-status')).toBe(false);
+  expect(tripVisible({ role: 'AdminIT', permissions: ['trip.read'] }, 'arrange-status')).toBe(false);
 });
 
 it('gates vehicle inspection navigation by vehicle_inspection.read, not vehicle.read', () => {

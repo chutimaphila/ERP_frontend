@@ -13,6 +13,7 @@ import {
   canWriteVehicleInspection
 } from 'src/utils/permissions';
 import { acknowledgeNotice, getAgenda, listRegistrations } from 'src/services/vehicleInspectionRecordService';
+import ArrangeStatusCard from 'src/views/executiveDashboard/ArrangeStatusCard';
 import AgendaCalendar from '../AgendaCalendar';
 import {
   PLAN_NOTICE_CHANGED_EVENT, loadApprovalCount, loadCorrectionNoticeCount, loadPlanNoticeCount,
@@ -154,6 +155,7 @@ function NotificationCenterView() {
           description="นัดหมายและเรื่องที่รอคุณดำเนินการ"
           icon={<NotificationsNoneOutlinedIcon />}
         />
+        <ArrangeStatusCard />
         {showCalendar && (
           <Box className={classes.calendar}>
             {agendaError && <Box mb={1.5}><Alert severity="error" role="alert">{agendaError}</Alert></Box>}

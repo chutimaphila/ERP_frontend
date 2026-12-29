@@ -12,6 +12,7 @@ const modulePages = {
   'fuel-management': lazy(() => import('src/views/departmentModules/FuelView')),
   booking: lazy(() => import('src/views/departmentModules/BookingView')),
   'op-access': lazy(() => import('src/views/departmentModules/StaffAccessView')),
+  'arrange-status': lazy(() => import('src/views/departmentModules/ArrangeStatusView')),
   'trip-management': lazy(() => import('src/views/departmentModules/TripManagementView')),
   'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView')),
   'extra-links': lazy(() => import('src/views/departmentModules/ExtraLinkView')),

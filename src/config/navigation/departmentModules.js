@@ -4,6 +4,7 @@ import AssignmentTurnedInOutlinedIcon from '@material-ui/icons/AssignmentTurnedI
 import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
+import DepartureBoardOutlinedIcon from '@material-ui/icons/DepartureBoardOutlined';
 import DirectionsBusOutlinedIcon from '@material-ui/icons/DirectionsBusOutlined';
 import EventNoteOutlinedIcon from '@material-ui/icons/EventNoteOutlined';
 import HistoryOutlinedIcon from '@material-ui/icons/HistoryOutlined';
@@ -59,6 +60,12 @@ const departmentModuleSections = [
     id: 'operation-control',
     title: 'OPERATION CONTROL',
     items: [
+      {
+        id: 'arrange-status',
+        title: 'สถานะจัดรถ',
+        path: '/app/operation-control/arrange-status',
+        icon: DepartureBoardOutlinedIcon
+      },
       {
         id: 'booking',
         title: 'ระบบจองรถ',

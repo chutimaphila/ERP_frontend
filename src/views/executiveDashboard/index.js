@@ -6,6 +6,7 @@ import {
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import PaymentDashboard from 'src/views/paymentDashboard';
+import ArrangeStatusCard from './ArrangeStatusCard';
 
 /** One tab per dashboard; add the next one here. */
 const DASHBOARDS = [
@@ -36,6 +37,7 @@ function ExecutiveDashboardView({ module }) {
           sectionTitle={module.sectionTitle}
           title={module.title}
         />
+        <ArrangeStatusCard />
         <Box mt={1}>
           <Tabs
             className={classes.tabs}
