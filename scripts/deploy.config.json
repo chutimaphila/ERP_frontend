@@ -11,9 +11,9 @@
   "logDirectory": "deployment-logs",
   "remoteBaselineManifest": "deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json",
   "remoteBaselineManifestSha256": "50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f",
-  "previousProductionManifest": "deployment-logs/manifest-20261228T144128Z.json",
-  "previousProductionManifestSha256": "900b0310be6e11302d483bafc05f679736ac2e102ede563c39143d58c926f24b",
-  "releaseCandidateArtifactCount": 142,
+  "previousProductionManifest": "deployment-logs/manifest-20261228T175015Z.json",
+  "previousProductionManifestSha256": "d100bf404db46fbea1f43589faf4011cb3fa19e0ea1de9fd4477ee320e750db9",
+  "releaseCandidateArtifactCount": 145,
   "nodeInstallationCandidates": [
     "%NVM_HOME%\\v16.20.2",
     "%LOCALAPPDATA%\\Author Software\\nvm\\installs\\v16.20.2"
