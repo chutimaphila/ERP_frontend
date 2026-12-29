@@ -37,7 +37,7 @@ export const kmPerLiterOf = (row) => {
   return distance !== null && row.liters > 0 ? distance / row.liters : null;
 };
 
-/** "2026-12-24 15:29" → ["24 ธ.ค. 2569", "15:29"] */
+/** "2026-12-24 15:29" → ["24 ธ.ค. 2026", "15:29"] */
 export const dayAndTime = (value) => (value
   ? [thaiDate(value.slice(0, 10)), value.slice(11, 16)] : ['-', '']);
 

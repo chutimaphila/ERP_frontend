@@ -25,6 +25,7 @@ import { Alert } from '@material-ui/lab';
 import AssignmentTurnedInOutlinedIcon from '@material-ui/icons/AssignmentTurnedInOutlined';
 import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
+import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import {
@@ -256,8 +257,7 @@ export default function DailyCheckReportView() {
             <IconButton size="small" aria-label="วันก่อนหน้า" onClick={() => setDate(shiftDate(date, -1))}>
               <ChevronLeftIcon />
             </IconButton>
-            <TextField
-              type="date"
+            <DateField
               label="วันที่"
               variant="outlined"
               size="small"

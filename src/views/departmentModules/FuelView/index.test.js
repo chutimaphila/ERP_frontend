@@ -110,7 +110,9 @@ describe('FuelView', () => {
   };
   const type = async (label, value) => {
     await act(async () => {
-      Simulate.change(document.querySelector(`input[aria-label="${label}"]`), { target: { value } });
+      const input = document.querySelector(`input[aria-label="${label}"]`);
+      input.value = value;
+      Simulate.change(input);
     });
   };
 
@@ -140,7 +142,7 @@ describe('FuelView', () => {
     await render(['fuel.read']);
     expect(fetchFuelRecords.mock.calls[0][0].from).toMatch(/-01$/);
     expect(container.textContent).toContain('30-1111');
-    expect(container.textContent).toContain('24 ธ.ค. 2569 15:29 น.');
+    expect(container.textContent).toContain('24 ธ.ค. 2026 15:29 น.');
     expect(container.textContent).toContain('R099');
     expect(tab('รอยืนยัน').textContent).toBe('รอยืนยัน1');
     expect(tab('ยืนยันแล้ว').textContent).toBe('ยืนยันแล้ว1');
@@ -148,7 +150,7 @@ describe('FuelView', () => {
     await click(tab('ยืนยันแล้ว'));
     expect(container.textContent).toContain('30-2222');
     expect(container.textContent).not.toContain('30-1111');
-    expect(container.textContent).toContain('24 ธ.ค. 2569 17:00 · บัญชี เอ');
+    expect(container.textContent).toContain('24 ธ.ค. 2026 17:00 · บัญชี เอ');
     expect(button('แก้ไข')).toBeUndefined();
     expect(container.textContent).not.toContain('ปลดล็อก');
   });
@@ -239,13 +241,13 @@ describe('FuelView', () => {
     const dialog = document.querySelector('.MuiDialog-root');
     await type('ชื่อบัตร (VIP)', 'VIP05');
     await type('หมายเลขบัตร', '9999888877776666');
-    await type('วันออกบัตร', '2026-12-01');
-    await type('วันหมดอายุบัตร', '2026-11-01');
+    await type('วันออกบัตร', '01/12/2026');
+    await type('วันหมดอายุบัตร', '01/11/2026');
     await type('ยอดเงินบัตร (บาท)', '5,000');
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
     expect(dialog.textContent).toContain('วันหมดอายุต้องอยู่หลังวันออกบัตร');
     expect(saveFuelCard).not.toHaveBeenCalled();
-    await type('วันหมดอายุบัตร', '2029-12-01');
+    await type('วันหมดอายุบัตร', '01/12/2029');
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
     await flush();
     expect(saveFuelCard).toHaveBeenCalledWith({

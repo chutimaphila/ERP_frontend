@@ -15,6 +15,7 @@ import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import PlayArrowIcon from '@material-ui/icons/PlayArrow';
+import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { fetchVehicleCustomers } from 'src/services/vehicleService';
@@ -419,10 +420,9 @@ function InspectionPlanView() {
                   ถ้าแก้วันที่ สถานที่ หรือบริษัท OP ต้องกดรับทราบใหม่
                 </Alert>
               )}
-              <TextField
+              <DateField
                 className={classes.field}
                 label="วันที่ตรวจ"
-                type="date"
                 value={form.date}
                 onChange={(event) => setForm({ ...form, date: event.target.value })}
                 InputLabelProps={{ shrink: true }}

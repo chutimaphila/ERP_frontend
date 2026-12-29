@@ -4,6 +4,7 @@ import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import DateField from 'src/components/DateField';
 
 const useStyles = makeStyles((theme) => ({
   grid: {
@@ -41,23 +42,26 @@ export default function CardDialog({
   if (!card) return null;
   const field = (name, label, {
     type, maxLength, optional = false
-  } = {}) => (
-    <TextField
-      fullWidth
-      variant="outlined"
-      size="small"
-      label={label}
-      value={form[name] || ''}
-      onChange={(event) => {
-        const { value } = event.target;
-        setForm((current) => ({ ...current, [name]: value }));
-      }}
-      inputProps={{ 'aria-label': label, maxLength }}
-      type={type}
-      required={!optional}
-      InputLabelProps={type === 'date' ? { shrink: true } : undefined}
-    />
-  );
+  } = {}) => {
+    const Field = type === 'date' ? DateField : TextField;
+    return (
+      <Field
+        fullWidth
+        variant="outlined"
+        size="small"
+        label={label}
+        value={form[name] || ''}
+        onChange={(event) => {
+          const { value } = event.target;
+          setForm((current) => ({ ...current, [name]: value }));
+        }}
+        inputProps={{ 'aria-label': label, maxLength }}
+        type={type}
+        required={!optional}
+        InputLabelProps={type === 'date' ? { shrink: true } : undefined}
+      />
+    );
+  };
   const submit = (event) => {
     event.preventDefault();
     const amount = form.amount.trim() === '' ? NaN : Number(form.amount.replace(/,/g, ''));

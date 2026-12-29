@@ -16,7 +16,7 @@ import BudgetMeter from './BudgetMeter';
 import Change from './Change';
 import DepartmentTable from './DepartmentTable';
 import { Legend, MonthChart, TypeBars } from './SpendingCharts';
-import { MONTHS, beYear, dashboardView } from './paymentDashboardUtils';
+import { MONTHS, dashboardView } from './paymentDashboardUtils';
 
 const useStyles = makeStyles((theme) => ({
   intro: {
@@ -171,7 +171,7 @@ function PaymentDashboard() {
               .filter(([value]) => year < thisYear || value <= thisMonth))}
           </Grid>
           <Grid item xs={6} md={2}>
-            {select('year', 'ปี', year, handleYear, years.map((value) => [value, String(beYear(value))]))}
+            {select('year', 'ปี', year, handleYear, years.map((value) => [value, String(value)]))}
           </Grid>
           <Grid item xs={12} md={3}>
             {select('department', 'แผนก', department, setDepartment, [['', 'ทุกแผนก']].concat(data.departments.map((name) => [name, name])))}
@@ -180,8 +180,8 @@ function PaymentDashboard() {
         {loading && <LinearProgress />}
         <Box mt={1}>
           <Grid container spacing={2}>
-            <Grid item xs={12} sm={6} md={5}>{periodCard(`เดือน${MONTHS[month - 1]} ${beYear(data.year)}`, view.month)}</Grid>
-            <Grid item xs={12} sm={6} md={5}>{periodCard(`ปี ${beYear(data.year)} ถึงเดือน${MONTHS[month - 1]}`, view.year)}</Grid>
+            <Grid item xs={12} sm={6} md={5}>{periodCard(`เดือน${MONTHS[month - 1]} ${data.year}`, view.month)}</Grid>
+            <Grid item xs={12} sm={6} md={5}>{periodCard(`ปี ${data.year} ถึงเดือน${MONTHS[month - 1]}`, view.year)}</Grid>
             <Grid item xs={12} md={2}>
               <Card className={classes.card}>
                 <Typography variant="h5" color="textSecondary">รออนุมัติ</Typography>
@@ -193,7 +193,7 @@ function PaymentDashboard() {
             <Grid item xs={12} md={7}>
               <Card className={classes.card}>
                 <Typography variant="h4" gutterBottom>ยอดเบิกรายเดือน ปีนี้เทียบปีที่แล้ว</Typography>
-                <Legend now={`ปี ${beYear(data.year)}`} before={`ปี ${beYear(data.year - 1)}`} />
+                <Legend now={`ปี ${data.year}`} before={`ปี ${data.year - 1}`} />
                 <MonthChart year={data.year} month={month} byMonth={view.byMonth} />
               </Card>
             </Grid>
@@ -229,7 +229,7 @@ function PaymentDashboard() {
         onClose={() => setEditing(false)}
         onSaved={(savedYear) => {
           setEditing(false);
-          setNotice(`บันทึกงบประมาณปี ${beYear(savedYear)} แล้ว`);
+          setNotice(`บันทึกงบประมาณปี ${savedYear} แล้ว`);
           load();
         }}
       />

@@ -10,6 +10,7 @@ import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
+import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useArrangeStatus from 'src/hooks/useArrangeStatus';
@@ -184,8 +185,7 @@ function ArrangeStatusView({ module }) {
             <div className={classes.controls}>
               {dayButton('วันนี้', today)}
               {dayButton('พรุ่งนี้', tomorrow)}
-              <TextField
-                type="date"
+              <DateField
                 label="วันที่"
                 variant="outlined"
                 size="small"

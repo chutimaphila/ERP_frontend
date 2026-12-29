@@ -12,7 +12,7 @@ import {
 } from 'src/services/paymentRequestService';
 import { money } from 'src/views/paymentRequest/paymentRequestUtils';
 import {
-  MONTHS, NO_BUDGET, beYear, budgetBody, budgetForm, isAmount, isBlank, splitYear, sumOf
+  MONTHS, NO_BUDGET, budgetBody, budgetForm, isAmount, isBlank, splitYear, sumOf
 } from './paymentDashboardUtils';
 
 const useStyles = makeStyles((theme) => ({
@@ -124,7 +124,7 @@ function BudgetDialog({
             helperText={changed.length > 0 ? 'บันทึกก่อนจึงจะเปลี่ยนปีได้' : ''}
             onChange={(event) => setYear(event.target.value)}
           >
-            {years.map((value) => <MenuItem key={value} value={value}>{beYear(value)}</MenuItem>)}
+            {years.map((value) => <MenuItem key={value} value={value}>{value}</MenuItem>)}
           </TextField>
         </Box>
         {!form && !error && <Box py={4} textAlign="center"><CircularProgress /></Box>}

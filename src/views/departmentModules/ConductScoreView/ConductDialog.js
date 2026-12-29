@@ -15,6 +15,7 @@ import {
 import AddIcon from '@material-ui/icons/Add';
 import RemoveIcon from '@material-ui/icons/Remove';
 import { Alert } from '@material-ui/lab';
+import DateField from 'src/components/DateField';
 import {
   FULL_SCORE, amountOf, amountRange, clamp, rangeText, reasonOf, scoreAfter, scoreColor
 } from './conductRows';
@@ -232,8 +233,7 @@ function ConductDialog({
           </div>
           <div>
             <Typography className={classes.label}>วันที่เกิดเหตุ *</Typography>
-            <TextField
-              type="date"
+            <DateField
               variant="outlined"
               size="small"
               fullWidth

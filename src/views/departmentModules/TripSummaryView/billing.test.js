@@ -31,9 +31,9 @@ const billing = (drivers, more = {}) => ({
 
 describe('billing helpers', () => {
   it('writes days in Thai and times in Bangkok', () => {
-    expect(cycleLabel(cycle)).toBe('26 พ.ย. 69 – 25 ธ.ค. 69');
+    expect(cycleLabel(cycle)).toBe('26 พ.ย. 2026 – 25 ธ.ค. 2026');
     // 17:30 UTC is already the next day in Bangkok
-    expect(bangkokMoment('2026-12-25T17:30:00Z')).toEqual({ date: '26 ธ.ค. 69', time: '00:30' });
+    expect(bangkokMoment('2026-12-25T17:30:00Z')).toEqual({ date: '26 ธ.ค. 2026', time: '00:30' });
     expect(bangkokMoment(null)).toBeNull();
     expect(tripRound({
       date: '2026-12-26', shiftDate: '2026-12-25', roundTime: '05:00', direction: 'out'
@@ -66,11 +66,11 @@ describe('billing helpers', () => {
 
   it('words each state', () => {
     expect(stateText(confirmed, cycle)).toMatchObject({
-      label: '✓ ยืนยันแล้ว 2 เที่ยว', note: '26 ธ.ค. 69 · 00:30 น.', short: '✓ 26 ธ.ค.'
+      label: '✓ ยืนยันแล้ว 2 เที่ยว', note: '26 ธ.ค. 2026 · 00:30 น.', short: '✓ 26 ธ.ค.'
     });
     expect(stateText(changed, cycle).note).toBe('ยืนยันไว้ 46 · ตอนนี้ 48 · รอกดใหม่');
     expect(stateText(changed, { ...cycle, state: 'closed' }).note).toBe('ยืนยันไว้ 46 · ตอนนี้ 48');
-    expect(stateText(person('waiting'), cycle).note).toBe('กดได้ถึง 28 ธ.ค. 69');
+    expect(stateText(person('waiting'), cycle).note).toBe('กดได้ถึง 28 ธ.ค. 2026');
     expect(stateText(person('other_factory', { confirmsAt: 'AFT' }), cycle).note).toBe('ตอนนี้ผูกรถโรง AFT');
     expect(stateText(person('something new'), cycle).label).toBe('-');
     expect(otherFactoriesNote(confirmed)).toBeNull();

@@ -35,6 +35,7 @@ import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
+import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useCsrfToken from 'src/hooks/useCsrfToken';
@@ -800,7 +801,7 @@ function TripSummaryView({ module }) {
                   </IconButton>
                 </div>
               ) : (
-                <TextField
+                <DateField
                   type="month"
                   label="รอบ (เดือน)"
                   variant="outlined"

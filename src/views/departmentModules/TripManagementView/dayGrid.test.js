@@ -19,8 +19,8 @@ const trip = (busNo, roundTime, direction, status, more = {}) => ({
 
 describe('dayGrid', () => {
   it('writes the date like the paper sheet', () => {
-    expect(thaiLongDate('2026-12-15')).toBe('วันอังคาร ที่ 15 ธันวาคม 2569');
-    expect(thaiLongDate('2027-01-01')).toBe('วันศุกร์ ที่ 1 มกราคม 2570');
+    expect(thaiLongDate('2026-12-15')).toBe('วันอังคาร ที่ 15 ธันวาคม 2026');
+    expect(thaiLongDate('2027-01-01')).toBe('วันศุกร์ ที่ 1 มกราคม 2027');
     expect(thaiLongDate('nope')).toBe('-');
   });
 
@@ -79,7 +79,7 @@ describe('dayGrid', () => {
     const sheet = daySheet(grid, {
       company: 'AFT', date: '2026-12-15', logoUrl: null, by: 'shift'
     });
-    expect(sheet.dateText).toBe('วันอังคาร ที่ 15 ธันวาคม 2569 (นับตามวันกะ)');
+    expect(sheet.dateText).toBe('วันอังคาร ที่ 15 ธันวาคม 2026 (นับตามวันกะ)');
     expect(sheet.rows[2][0].text).toBe('ออก 05:00 (16 ธ.ค.)');
     expect(sheet.rows[2][0]).toMatchObject({ note: '🌙 กะดึก · นับเป็นของวันนี้', background: '#FEF3C7' });
     expect(sheet.rows[0][0].background).toBeUndefined();
@@ -101,7 +101,7 @@ describe('dayGrid', () => {
     ]);
     const sheet = daySheet(grid, { company: 'AFT', date: '2026-12-15', logoUrl: '/x.png' });
     expect(sheet.fileName).toBe('เที่ยววิ่ง-AFT-2026-12-15');
-    expect(sheet.dateText).toBe('วันอังคาร ที่ 15 ธันวาคม 2569');
+    expect(sheet.dateText).toBe('วันอังคาร ที่ 15 ธันวาคม 2026');
     expect(sheet.head.map((cell) => cell.text)).toEqual(['รอบเวลา', 'A1', 'A2', 'ยืนยันแล้ว']);
     expect(sheet.rows[0][1]).toMatchObject({ sub: 'สาย A1', text: '✓ 05:12 ⚠', background: '#BBF7D0' });
     expect(sheet.rows[0][2]).toMatchObject({ text: '✕ ไม่ได้สแกน', background: '#FECACA' });

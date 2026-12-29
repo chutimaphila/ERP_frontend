@@ -8,6 +8,7 @@ import {
 import { Alert, Autocomplete } from '@material-ui/lab';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
+import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import {
@@ -366,10 +367,9 @@ function RegistrationView() {
                   />
                 )}
               />
-              <TextField
+              <DateField
                 className={classes.field}
                 label="วันที่ตรวจ"
-                type="date"
                 value={fields.inspectionDate}
                 onChange={setField('inspectionDate')}
                 InputLabelProps={{ shrink: true }}

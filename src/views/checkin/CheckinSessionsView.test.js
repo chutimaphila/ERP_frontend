@@ -145,7 +145,7 @@ describe('CheckinSessionsView', () => {
     await act(async () => { history.push('/app/checkin?edit=3'); });
     expect(history.location.search).toBe('');
     expect(document.body.textContent).toContain('แก้ไขรอบเช็คชื่อ');
-    expect(document.querySelector('form input[type="date"]').disabled).toBe(true);
+    expect(document.querySelector('form input[placeholder="วว/ดด/ปปปป"]').disabled).toBe(true);
     expect(Array.from(document.querySelectorAll('form input[type="radio"]')).every((radio) => radio.disabled)).toBe(true);
     expect(Array.from(document.querySelectorAll('form input[type="checkbox"]')).every((box) => box.disabled)).toBe(true);
 

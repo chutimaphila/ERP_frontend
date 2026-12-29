@@ -4,6 +4,7 @@ import {
   Box, Button, Collapse, Grid, InputAdornment, MenuItem, TextField, makeStyles
 } from '@material-ui/core';
 import SearchOutlinedIcon from '@material-ui/icons/SearchOutlined';
+import DateField from 'src/components/DateField';
 import { Filter as FilterIcon, RotateCcw as ResetIcon } from 'react-feather';
 import { ALL, NO_FILTERS } from './paymentRequestUtils';
 
@@ -31,9 +32,8 @@ function ListFilters({ requests, filters, onChange }) {
 
   const date = (name, label, inputProps) => (
     <Grid item xs={12} sm={4}>
-      <TextField
+      <DateField
         fullWidth
-        type="date"
         size="small"
         variant="outlined"
         id={`payment-request-filter-${name}`}

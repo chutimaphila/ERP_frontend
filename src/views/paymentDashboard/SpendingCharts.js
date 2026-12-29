@@ -5,7 +5,7 @@ import { money } from 'src/views/paymentRequest/paymentRequestUtils';
 import Change from './Change';
 import useChartTip from './useChartTip';
 import {
-  MONTHS, SHORT_MONTHS, axisLabel, axisStep, beYear, changeOf
+  MONTHS, SHORT_MONTHS, axisLabel, axisStep, changeOf
 } from './paymentDashboardUtils';
 
 const NOW = '#2B799B';
@@ -153,7 +153,7 @@ export function MonthChart({ year, month, byMonth }) {
   const classes = useStyles();
   const { tip, mark, box } = useChartTip();
   const shown = tip ? tip.index : month - 1;
-  const labels = { now: `ปี ${beYear(year)}`, before: `ปี ${beYear(year - 1)}` };
+  const labels = { now: `ปี ${year}`, before: `ปี ${year - 1}` };
   const step = axisStep(Math.max(...byMonth.map(({ now, before }) => Math.max(now, before))));
   const columnStyle = (amount, backgroundColor) => ({
     height: `${(amount / (step * 4)) * 100}%`, backgroundColor

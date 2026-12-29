@@ -233,7 +233,7 @@ describe('TripSummaryView', () => {
     const factorySheet = printSheet.mock.calls[0][0];
     expect(factorySheet.title).toBe('ตารางสรุปเที่ยวรถรับ-ส่งพนักงาน ESSILOR');
     expect(factorySheet.logoUrl).toMatch(/essilor\.jpg$/);
-    expect(factorySheet.dateText).toBe('รอบวันที่ 1 ธ.ค. 2569 – 31 ธ.ค. 2569');
+    expect(factorySheet.dateText).toBe('รอบวันที่ 1 ธ.ค. 2026 – 31 ธ.ค. 2026');
     expect(factorySheet.head.map((cell) => cell.text)).toEqual(['สาย', 'BE01', 'VE17', 'รวมเที่ยว']);
     expect(factorySheet.rows[0].map((cell) => cell.text)).toEqual(['บางแสน', '2', '-', '2']);
 
@@ -262,7 +262,7 @@ describe('TripSummaryView', () => {
       expect(fetchTripSummary).toHaveBeenCalledWith({
         company: 'ESSILOR', from: '2026-11-26', to: '2026-12-25', by: 'shift'
       });
-      expect(container.textContent).toContain('แก้เที่ยวของรอบบิลนี้ได้ถึง 28 ธ.ค. 69');
+      expect(container.textContent).toContain('แก้เที่ยวของรอบบิลนี้ได้ถึง 28 ธ.ค. 2026');
       expect(container.querySelector('[title="คนที่ยังต้องตาม"]').textContent).toBe('1');
       const rows = container.querySelectorAll('tbody tr');
       expect(rows[rows.length - 1].textContent).toBe('คนขับยืนยันรอบบิลรอคนขับกด✓ 26 ธ.ค.1 / 2 คน');
@@ -292,7 +292,7 @@ describe('TripSummaryView', () => {
       await render(all);
       await clickText('ยืนยันรอบบิล1');
       expect(container.textContent).toContain('คนขับยืนยันแล้ว 1 / 2 คน');
-      expect(container.textContent).toContain('26 ธ.ค. 69 · 09:12 น.');
+      expect(container.textContent).toContain('26 ธ.ค. 2026 · 09:12 น.');
       await clickText('ต้องตาม 1');
       expect(container.textContent).not.toContain('Driver B');
       await clickText('ดูและยืนยันแทน');

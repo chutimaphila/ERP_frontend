@@ -38,7 +38,7 @@ jest.mock('@material-ui/core', () => {
 let pageMountCount = 0;
 let previewPermissions = [];
 
-// only งานของฉัน and the own department are open at first; the others open one by one
+// only NOTIFICATION and the own department are open at first; the others open one by one
 const expandAll = (container) => {
   const next = () => container.querySelector('button[aria-expanded="false"]');
   while (next()) next().click();
@@ -95,7 +95,7 @@ describe('ERP navigation rendering', () => {
     container.remove();
   });
 
-  it('opens with only งานของฉัน expanded', () => {
+  it('opens with only NOTIFICATION expanded', () => {
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     expect(Array.from(container.querySelectorAll('a[href^="/app/"]')).map((link) => link.getAttribute('href')))
       .toEqual(['/app/notifications', '/app/notifications']); // phone and desktop drawer
@@ -164,7 +164,7 @@ describe('ERP navigation rendering', () => {
     expect(new Set(navigationPaths)).toHaveProperty('size', 21);
     expect(navigationPaths).toHaveLength(42);
     [
-      'งานของฉัน', 'MASTER DATA', 'ACCOUNT', 'HR & GA',
+      'NOTIFICATION', 'MASTER DATA', 'ACCOUNT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
     ].forEach((sectionTitle) => expect(container.textContent).toContain(sectionTitle));
     expect(navigationPaths).toContain('/app/kpi/evaluation');

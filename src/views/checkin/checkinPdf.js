@@ -13,9 +13,9 @@ const TABLE_HEADER = ['ลำดับ', 'รหัส', 'ชื่อ - นา�
   .map((label) => ({ ...HEAD, text: label, size: 10 }));
 const SIGNATURE_BLOCK = 150;
 
-/** "23/12/2569 10:26:05", Bangkok time, taken once when the export window opens. */
+/** "23/12/2026 10:26:05", Bangkok time, taken once when the export window opens. */
 export const exportStamp = (date = new Date()) => date
-  .toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+  .toLocaleString('en-GB', { timeZone: 'Asia/Bangkok' }).replace(',', '');
 
 /** "ใบตอบรับเข้าร่วมกิจกรรม_<title>_<date>.pdf", without characters Windows rejects. */
 export function checkinPdfFileName(session) {

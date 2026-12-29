@@ -28,8 +28,8 @@ const show = (options) => dashboardView(data, {
 describe('payment dashboard figures', () => {
   it('compares January with December of the year before', () => {
     const view = show();
-    expect(view.month).toMatchObject({ now: 110.3, before: 50, beforeLabel: 'ธ.ค. 2568' });
-    expect(view.labels).toEqual({ now: 'ม.ค. 2569', before: 'ธ.ค. 2568' });
+    expect(view.month).toMatchObject({ now: 110.3, before: 50, beforeLabel: 'ธ.ค. 2025' });
+    expect(view.labels).toEqual({ now: 'ม.ค. 2026', before: 'ธ.ค. 2025' });
   });
 
   it('compares a year up to the chosen month with the same months of the year before', () => {

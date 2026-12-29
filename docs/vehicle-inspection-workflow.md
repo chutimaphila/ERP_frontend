@@ -48,7 +48,7 @@ This document describes the development-only Vehicle Inspection workflow preview
 
 ## Calendar convention
 
-- Vehicle Inspection screens display Buddhist Era years, Arabic numerals, and Thai month names in the `Asia/Bangkok` business timezone.
+- The whole ERP displays day, month and Gregorian year (user decision 2026-12-29); Vehicle Inspection uses Arabic numerals, and Thai month names in the `Asia/Bangkok` business timezone.
 - Business-year values are stored and filtered as Buddhist Era values. Selecting 2569 matches business year 2569 directly; it is not converted to 2026.
 - Internal date values and future API dates/timestamps use Gregorian calendar values. Convert a selected Buddhist Era year to Gregorian only when constructing Gregorian date or timestamp boundaries.
 - Date-only values retain their calendar day when formatted. Null, missing, and invalid dates display a safe placeholder.

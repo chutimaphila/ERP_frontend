@@ -128,7 +128,7 @@ export function InspectionHistoryContent({ records = [], loadState = 'unavailabl
           <TextField
             select
             className={classes.filter}
-            label="ปี พ.ศ."
+            label="ปี ค.ศ."
             variant="outlined"
             size="small"
             value={filters.year}
@@ -137,7 +137,7 @@ export function InspectionHistoryContent({ records = [], loadState = 'unavailabl
               ...current,
               year: event.target.value
             }))}
-            inputProps={{ 'aria-label': 'กรองประวัติตามปี พ.ศ.' }}
+            inputProps={{ 'aria-label': 'กรองประวัติตามปี ค.ศ.' }}
           >
             <MenuItem value="ALL">ทุกปี</MenuItem>
             {options.years.map((year) => (
@@ -333,7 +333,7 @@ export function InspectionHistoryContent({ records = [], loadState = 'unavailabl
             <DialogContent>
               <Box className={classes.dialogDetails}>
                 <Typography>
-                  ปี พ.ศ.:
+                  ปี ค.ศ.:
                   {exportContext.year}
                 </Typography>
                 <Typography>

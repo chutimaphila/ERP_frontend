@@ -37,8 +37,8 @@ describe('sidebar layout', () => {
       Maintenance: ['maintenance', 'MAINTENANCE'],
       Safety: ['safety', 'SAFETY'],
       'Managing Director': ['managing-director', 'MANAGING DIRECTOR'],
-      Marketing: ['my-work', 'งานของฉัน'],
-      AdminIT: ['my-work', 'งานของฉัน']
+      Marketing: ['my-work', 'NOTIFICATION'],
+      AdminIT: ['my-work', 'NOTIFICATION']
     };
     KNOWN_OFFICE_ROLES.forEach((role) => {
       const holders = sidebar(role, ['payment_request.use'])

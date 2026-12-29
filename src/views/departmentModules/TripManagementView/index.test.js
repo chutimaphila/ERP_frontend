@@ -157,7 +157,7 @@ describe('TripManagementView', () => {
     await render(['trip.read']);
     expect(fetchTrips).toHaveBeenCalledWith(expect.objectContaining({ company: 'SOLSTICE' }));
     expect(container.textContent).toContain('เอกสารการรับ - ส่งพนักงานสำหรับพนักงานขับรถ');
-    expect(container.textContent).toContain('วันพฤหัสบดี ที่ 10 ธันวาคม 2569');
+    expect(container.textContent).toContain('วันพฤหัสบดี ที่ 10 ธันวาคม 2026');
     expect(container.querySelector('img[alt="SOLSTICE"]')).not.toBeNull();
 
     const rows = container.querySelectorAll('tbody tr');
@@ -318,7 +318,7 @@ describe('TripManagementView', () => {
     expect(printSheet).toHaveBeenCalledTimes(1);
     const sheet = printSheet.mock.calls[0][0];
     expect(sheet.company).toBe('SOLSTICE');
-    expect(sheet.dateText).toBe('วันพฤหัสบดี ที่ 10 ธันวาคม 2569');
+    expect(sheet.dateText).toBe('วันพฤหัสบดี ที่ 10 ธันวาคม 2026');
     expect(sheet.head.map((cell) => cell.text)).toEqual(['รอบเวลา', 'S01', 'S05', 'ยืนยันแล้ว']);
     expect(sheet.rows[0][1]).toMatchObject({ text: '✓ 08:55 ⚠', background: '#BBF7D0' });
 

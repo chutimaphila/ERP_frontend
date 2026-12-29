@@ -5,6 +5,7 @@ import {
   Grid, TextField, Typography
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import DateField from 'src/components/DateField';
 import { fetchVehicleDetail, updateVehicle } from 'src/services/vehicleService';
 import { formatDateToAD } from 'src/utils/dateConverter';
 
@@ -132,25 +133,28 @@ function VehicleRecordDialog({
             <Grid container spacing={2}>
               {EDITABLE_FIELDS.map(({
                 name, label, type, required
-              }) => (
-                <Grid item xs={12} sm={6} key={name}>
-                  <TextField
-                    fullWidth
-                    variant="outlined"
-                    size="small"
-                    label={label}
-                    type={type || 'text'}
-                    required={Boolean(required)}
-                    value={values[name] || ''}
-                    onChange={(event) => setValues((current) => ({
-                      ...current,
-                      [name]: event.target.value
-                    }))}
-                    InputLabelProps={type === 'date' ? { shrink: true } : undefined}
-                    inputProps={type === 'date' ? {} : { maxLength: name === 'VH_CODE' ? 15 : 100 }}
-                  />
-                </Grid>
-              ))}
+              }) => {
+                const Field = type === 'date' ? DateField : TextField;
+                return (
+                  <Grid item xs={12} sm={6} key={name}>
+                    <Field
+                      fullWidth
+                      variant="outlined"
+                      size="small"
+                      label={label}
+                      type={type || 'text'}
+                      required={Boolean(required)}
+                      value={values[name] || ''}
+                      onChange={(event) => setValues((current) => ({
+                        ...current,
+                        [name]: event.target.value
+                      }))}
+                      InputLabelProps={type === 'date' ? { shrink: true } : undefined}
+                      inputProps={type === 'date' ? {} : { maxLength: name === 'VH_CODE' ? 15 : 100 }}
+                    />
+                  </Grid>
+                );
+              })}
             </Grid>
           ) : (
             <Grid container spacing={2}>

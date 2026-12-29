@@ -60,9 +60,9 @@ describe('ลิงก์รถเสริม', () => {
   });
 
   it('builds the message for the driver', () => {
-    const text = driverMessage({ link, code: '482', url: 'https://example.test/kpndriver/x/abc' }, '22 ธ.ค. 2569');
+    const text = driverMessage({ link, code: '482', url: 'https://example.test/kpndriver/x/abc' }, '22 ธ.ค. 2026');
     expect(text.split('\n')).toEqual([
-      'คุณสมชาย ใจดี งานรถเสริม AFT วันที่ 22 ธ.ค. 2569',
+      'คุณสมชาย ใจดี งานรถเสริม AFT วันที่ 22 ธ.ค. 2026',
       'เปิดลิงก์: https://example.test/kpndriver/x/abc',
       'รหัส 3 หลัก: 482',
       'วิ่งเสร็จแต่ละรอบ กด "ยืนยันวิ่งแล้ว" ในลิงก์ทุกครั้ง'

@@ -20,6 +20,7 @@ import PeopleOutlineIcon from '@material-ui/icons/PeopleOutline';
 import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
 import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import CloudUploadOutlinedIcon from '@material-ui/icons/CloudUploadOutlined';
+import DateField from 'src/components/DateField';
 import { SAFETY_API_BASE_URL, SAFETY_API_CONFIGURATION_ERROR } from 'src/config';
 import { formatDateToAD } from 'src/utils/dateConverter';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
@@ -434,62 +435,65 @@ export function VehicleForm({ creating = false }) {
     setValues((current) => ({ ...current, [name]: value }));
   };
 
-  const renderField = (field) => (
-    <Grid item xs={12} sm={field.name === 'OWNER_ADDRESS' ? 12 : 6} key={field.name}>
-      {['VH_TYPE', 'VH_GPS'].includes(field.name) ? (
-        <Autocomplete
-          freeSolo
-          forcePopupIcon
-          openOnFocus
-          openText="แสดงตัวเลือก"
-          closeText="ปิดตัวเลือก"
-          options={field.name === 'VH_TYPE' ? vehicleTypes : ['ไม่มี GPS', ...gpsOptions.filter((option) => !option.missing && option.value !== '__MISSING__').map((option) => option.value)]}
-          value={field.name === 'VH_GPS' && (!values.VH_GPS || values.VH_GPS === '__MISSING__') ? 'ไม่มี GPS' : values[field.name] || ''}
-          PopperComponent={BottomPopper}
-          disabled={saving}
-          onChange={(event, value) => changeField(field.name, value || '')}
-          onInputChange={(event, value, reason) => {
-            if (reason === 'input') changeField(field.name, value);
-          }}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              fullWidth
-              variant="outlined"
-              size="small"
-              label={field.label}
-              required={Boolean(field.required)}
-              inputProps={{
-                ...params.inputProps,
-                maxLength: field.maxLength,
-                'data-testid': `vehicle-field-${field.name}`
-              }}
-              InputLabelProps={{ shrink: true }}
-            />
-          )}
-        />
-      ) : (
-        <TextField
-          inputProps={{
-            ...(field.maxLength ? { maxLength: field.maxLength } : {}),
-            ...(field.type === 'date' ? DATE_INPUT_LIMITS : {}),
-            'data-testid': `vehicle-field-${field.name}`
-          }}
-          fullWidth
-          variant="outlined"
-          size="small"
-          id={field.name}
-          label={field.label}
-          type={field.type === 'date' ? 'date' : 'text'}
-          disabled={saving}
-          required={Boolean(field.required)}
-          value={values[field.name] || ''}
-          onChange={(event) => changeField(field.name, event.target.value)}
-          InputLabelProps={{ shrink: true }}
-        />
-      )}
-    </Grid>
-  );
+  const renderField = (field) => {
+    const Field = field.type === 'date' ? DateField : TextField;
+    return (
+      <Grid item xs={12} sm={field.name === 'OWNER_ADDRESS' ? 12 : 6} key={field.name}>
+        {['VH_TYPE', 'VH_GPS'].includes(field.name) ? (
+          <Autocomplete
+            freeSolo
+            forcePopupIcon
+            openOnFocus
+            openText="แสดงตัวเลือก"
+            closeText="ปิดตัวเลือก"
+            options={field.name === 'VH_TYPE' ? vehicleTypes : ['ไม่มี GPS', ...gpsOptions.filter((option) => !option.missing && option.value !== '__MISSING__').map((option) => option.value)]}
+            value={field.name === 'VH_GPS' && (!values.VH_GPS || values.VH_GPS === '__MISSING__') ? 'ไม่มี GPS' : values[field.name] || ''}
+            PopperComponent={BottomPopper}
+            disabled={saving}
+            onChange={(event, value) => changeField(field.name, value || '')}
+            onInputChange={(event, value, reason) => {
+              if (reason === 'input') changeField(field.name, value);
+            }}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                fullWidth
+                variant="outlined"
+                size="small"
+                label={field.label}
+                required={Boolean(field.required)}
+                inputProps={{
+                  ...params.inputProps,
+                  maxLength: field.maxLength,
+                  'data-testid': `vehicle-field-${field.name}`
+                }}
+                InputLabelProps={{ shrink: true }}
+              />
+            )}
+          />
+        ) : (
+          <Field
+            inputProps={{
+              ...(field.maxLength ? { maxLength: field.maxLength } : {}),
+              ...(field.type === 'date' ? DATE_INPUT_LIMITS : {}),
+              'data-testid': `vehicle-field-${field.name}`
+            }}
+            fullWidth
+            variant="outlined"
+            size="small"
+            id={field.name}
+            label={field.label}
+            type={field.type}
+            disabled={saving}
+            required={Boolean(field.required)}
+            value={values[field.name] || ''}
+            onChange={(event) => changeField(field.name, event.target.value)}
+            InputLabelProps={{ shrink: true }}
+          />
+        )}
+      </Grid>
+    );
+  };
 
   const pageTitle = creating ? 'ลงทะเบียนยานพาหนะใหม่' : vehicle
     ? `แก้ไขข้อมูลยานพาหนะ ${vehicle.VH_CODE || vehicle.ID}`

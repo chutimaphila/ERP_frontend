@@ -39,7 +39,9 @@ const open = (props) => act(async () => {
   );
 });
 const setDate = (index, value) => act(async () => {
-  Simulate.change(document.querySelectorAll('input[type="date"]')[index], { target: { value } });
+  const input = document.querySelectorAll('input[placeholder="วว/ดด/ปปปป"]')[index];
+  input.value = value.split('-').reverse().join('/');
+  Simulate.change(input);
 });
 const submit = () => document.querySelectorAll('.MuiDialogActions-root button')[1];
 const press = async () => {

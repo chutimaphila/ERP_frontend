@@ -16,11 +16,11 @@ const TONES = {
   grey: { color: '#475569', background: '#f1f5f9' }
 };
 
-/** "2026-12-25" → "25 ธ.ค. 69" */
+/** "2026-12-25" → "25 ธ.ค. 2026" */
 export function shortDate(date) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
   if (!match) return '-';
-  return `${Number(match[3])} ${THAI_MONTHS[Number(match[2]) - 1]} ${String(Number(match[1]) + 543).slice(-2)}`;
+  return `${Number(match[3])} ${THAI_MONTHS[Number(match[2]) - 1]} ${match[1]}`;
 }
 
 export const cycleLabel = (cycle) => `${shortDate(cycle.start)} – ${shortDate(cycle.end)}`;

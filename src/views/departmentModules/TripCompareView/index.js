@@ -6,6 +6,7 @@ import {
 } from '@material-ui/core';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import { Alert, Autocomplete } from '@material-ui/lab';
+import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
@@ -220,8 +221,7 @@ function TripCompareView({ module }) {
     ? ['total'].concat(table.days).flatMap((day) => COLUMNS.map((text) => `${day}|${text}`)) : [];
   const period = table && table.total[table.total.length - 1];
   const dateField = (label, value, onChange) => (
-    <TextField
-      type="date"
+    <DateField
       label={label}
       variant="outlined"
       size="small"

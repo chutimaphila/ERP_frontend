@@ -42,11 +42,11 @@ describe('driver history document preview', () => {
     expect(html).toContain('VH001, VH002');
     expect(html).toContain('<span class="date-value"><strong class="filled">1</strong></span><span>เดือน</span>');
     expect(html).toContain('<span class="date-value month"><strong class="filled">เมษายน</strong></span>');
-    expect(html).toContain('<span class="date-value year"><strong class="filled">2560</strong></span>');
+    expect(html).toContain('<span class="date-value year"><strong class="filled">2017</strong></span>');
     expect(html).toContain('<span class="checkbox-mark filled">(✓)</span> 2');
     expect(html).toContain('<span class="checkbox-mark filled">(✓)</span> ทุกประเภท');
-    expect(html).toContain('10 มีนาคม พ.ศ. 2568');
-    expect(html).toContain('class="resignation-value"><strong class="filled">10 มีนาคม พ.ศ. 2568</strong></span>');
+    expect(html).toContain('10 มีนาคม ค.ศ. 2025');
+    expect(html).toContain('class="resignation-value"><strong class="filled">10 มีนาคม ค.ศ. 2025</strong></span>');
     expect(html).toContain('<strong>คำเตือน</strong> ผู้ประกอบการขนส่ง');
     expect(html).toContain('00001234');
     expect(html).toContain('Chonburi');

@@ -88,12 +88,12 @@ export function daysOf(from, to) {
   return days;
 }
 
-/** "2026-08-21", "2026-09-20" → "21 ส.ค. 2569 – 20 ก.ย. 2569" (Buddhist year, like the paper). */
+/** "2026-08-21", "2026-09-20" → "21 ส.ค. 2026 – 20 ก.ย. 2026". */
 export function periodLabel(from, to) {
   const label = (date) => {
     const at = utcDate(date);
     if (!at) return '-';
-    return `${at.getUTCDate()} ${THAI_MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear() + 543}`;
+    return `${at.getUTCDate()} ${THAI_MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
   };
   return `${label(from)} – ${label(to)}`;
 }

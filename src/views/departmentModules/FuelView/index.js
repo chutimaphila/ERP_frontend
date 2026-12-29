@@ -7,6 +7,7 @@ import {
   TableContainer, TableHead, TableRow, Tabs, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useCsrfToken from 'src/hooks/useCsrfToken';
@@ -224,9 +225,8 @@ function FuelView({ module }) {
               ) : (
                 <>
                   {[['from', 'ตั้งแต่วันที่'], ['to', 'ถึงวันที่']].map(([key, label]) => (
-                    <TextField
+                    <DateField
                       key={key}
-                      type="date"
                       size="small"
                       variant="outlined"
                       label={label}

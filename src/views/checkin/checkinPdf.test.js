@@ -32,7 +32,7 @@ const data = (rows) => ({
   },
   rows,
   filterText: 'ทั้งหมด',
-  exportedAt: '23/12/2569 10:26:05'
+  exportedAt: '23/12/2026 10:26:05'
 });
 const logo = { width: 300, height: 125 };
 const signature = { width: 200, height: 80 };
@@ -46,7 +46,7 @@ it('repeats the table header on every page and signs once under the table', () =
   pages.forEach((page, index) => {
     expect(page.texts).toContain('ใบตอบรับการเข้าร่วมกิจกรรม');
     expect(page.texts).toContain(`หน้า ${index + 1}/${pages.length}`);
-    expect(page.texts.some((text) => text.includes('ส่งออกเมื่อ 23/12/2569 10:26:05'))).toBe(true);
+    expect(page.texts.some((text) => text.includes('ส่งออกเมื่อ 23/12/2026 10:26:05'))).toBe(true);
     expect(page.images).toContain(logo);
     expect(page.texts.includes('ผู้จัดทำเอกสาร')).toBe(index === pages.length - 1);
   });

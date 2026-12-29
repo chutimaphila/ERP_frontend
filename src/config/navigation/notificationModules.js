@@ -9,7 +9,7 @@ import PlanNoticeBadge, { CorrectionNoticeBadge, RegistrationNoticeBadge } from 
 const notificationModuleSections = [
   {
     id: 'notifications',
-    title: 'NOTIFICATIONS',
+    title: 'NOTIFICATION',
     items: [
       {
         id: 'notification-center',

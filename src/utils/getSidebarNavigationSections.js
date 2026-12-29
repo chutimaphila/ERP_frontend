@@ -42,7 +42,7 @@ export default function getSidebarNavigationSections(visibleSections, role) {
     items[id] = (items[id] || []).concat(item);
   }));
 
-  const titles = { [MY_WORK_ID]: 'งานของฉัน' };
+  const titles = { [MY_WORK_ID]: 'NOTIFICATION' };
   // department titles too: a moved item can be the only one in its section
   departmentModuleSections.concat(visibleSections)
     .forEach(({ id, title }) => { titles[id] = title; });

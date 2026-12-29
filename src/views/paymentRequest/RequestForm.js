@@ -8,6 +8,7 @@ import {
 import { Autocomplete } from '@material-ui/lab';
 import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
 import DeleteOutlinedIcon from '@material-ui/icons/DeleteOutlined';
+import DateField from 'src/components/DateField';
 import {
   BANKS, EXPENSE_TYPES, PAY_METHODS, SIGNERS, dateText, dateTimeText,
   lineAmount, money, newItem, totalOf
@@ -129,9 +130,11 @@ function RequestForm({
       <Typography className={classes.value}>{value || '-'}</Typography>
     </Grid>
   );
-  const field = (name, label, shown, { md = 4, ...props } = {}, children) => (editable ? (
+  const field = (name, label, shown, {
+    md = 4, as: Field = TextField, ...props
+  } = {}, children) => (editable ? (
     <Grid item xs={12} sm={md === 4 ? 6 : 12} md={md} key={name}>
-      <TextField
+      <Field
         fullWidth
         required
         variant="outlined"
@@ -143,7 +146,7 @@ function RequestForm({
         {...props}
       >
         {children}
-      </TextField>
+      </Field>
     </Grid>
   ) : text(label, shown, 12, md));
   const options = (labels) => Object.keys(labels).map((value) => (
@@ -173,7 +176,9 @@ function RequestForm({
         {field('title', 'เรื่องที่ขอเบิก', form.title, { md: 8, inputProps: { maxLength: 255 } })}
         {editable
           ? field('dueDate', 'วันที่ต้องทำจ่าย', '', {
-            type: 'date', InputLabelProps: { shrink: true }, inputProps: { min: getBangkokDateString() }
+            as: DateField,
+            InputLabelProps: { shrink: true },
+            inputProps: { min: getBangkokDateString() }
           })
           : text('วันที่ต้องทำจ่าย', dateText(form.dueDate))}
         {field('expenseType', 'ประเภทค่าใช้จ่าย', EXPENSE_TYPES[form.expenseType], { select: true }, options(EXPENSE_TYPES))}

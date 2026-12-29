@@ -202,9 +202,11 @@ describe('VehicleEditView', () => {
       actualUser: { role: 'Admin', permissions: ['vehicle.read', 'vehicle.update'], csrfToken: 'c'.repeat(64) },
       profileReady: true
     });
-    expect(container.querySelector('#ACT_EXP_DATE').value).toBe('2027-03-26');
+    expect(container.querySelector('#ACT_EXP_DATE').value).toBe('26/03/2027');
     act(() => {
-      Simulate.change(container.querySelector('#ACT_EXP_DATE'), { target: { value: '2028-04-03' } });
+      const actDate = container.querySelector('#ACT_EXP_DATE');
+      actDate.value = '03/04/2028';
+      Simulate.change(actDate);
       Simulate.change(container.querySelector('#OWNER_TEL'), { target: { value: '111-1111' } });
       global.mockVehicleCustomerSelect.onChange(null, { CODE: 'C002', FULL_NAME: 'Customer Two' });
     });

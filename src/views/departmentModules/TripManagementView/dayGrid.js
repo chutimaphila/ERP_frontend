@@ -61,12 +61,12 @@ export function thaiShortDate(date) {
   return match ? `${Number(match[3])} ${SHORT_MONTHS[Number(match[2]) - 1]}` : '';
 }
 
-/** "2026-12-15" → "วันอังคาร ที่ 15 ธันวาคม 2569" (the paper sheet's date box). */
+/** "2026-12-15" → "วันอังคาร ที่ 15 ธันวาคม 2026" (the paper sheet's date box). */
 export function thaiLongDate(date) {
   const match = DATE_PATTERN.exec(date || '');
   if (!match) return '-';
   const at = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return `วัน${WEEKDAYS[at.getUTCDay()]} ที่ ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear() + 543}`;
+  return `วัน${WEEKDAYS[at.getUTCDay()]} ที่ ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
 }
 
 /** The day before / after a Y-m-d date. */

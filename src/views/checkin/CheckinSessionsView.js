@@ -13,6 +13,7 @@ import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
 import PeopleAltOutlinedIcon from '@material-ui/icons/PeopleAltOutlined';
 import SearchOutlinedIcon from '@material-ui/icons/SearchOutlined';
+import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import Label from 'src/components/Label';
@@ -442,11 +443,10 @@ function CheckinSessionsView() {
             />
             <Grid container spacing={2} className={classes.fieldRow}>
               <Grid item xs={12} sm={5}>
-                <TextField
+                <DateField
                   fullWidth
                   required
                   variant="outlined"
-                  type="date"
                   label="วันที่"
                   disabled={Boolean(editing)}
                   InputLabelProps={{ shrink: true }}

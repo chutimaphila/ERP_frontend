@@ -44,6 +44,10 @@ jest.mock('@material-ui/core', () => {
   };
 });
 
+jest.mock('src/components/DateField', () => ({ label, value, onChange }) => (
+  jest.requireActual('react').createElement('input', { 'aria-label': label, value, onChange })
+));
+
 jest.mock('@material-ui/lab', () => ({
   Alert: ({ children }) => jest.requireActual('react').createElement('div', null, children)
 }));

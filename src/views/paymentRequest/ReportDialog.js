@@ -4,12 +4,13 @@ import React, {
 import PropTypes from 'prop-types';
 import {
   Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
-  Paper, TextField, Typography, makeStyles
+  Paper, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert, ToggleButton, ToggleButtonGroup } from '@material-ui/lab';
 import AddPhotoAlternateOutlinedIcon from '@material-ui/icons/AddPhotoAlternateOutlined';
 import CloseIcon from '@material-ui/icons/Close';
 import GestureIcon from '@material-ui/icons/Gesture';
+import DateField from 'src/components/DateField';
 import DocumentScannerDialog from 'src/components/DocumentScanner/DocumentScannerDialog';
 import HandwrittenSignatureDialog from 'src/components/HandwrittenSignatureDialog';
 import useCsrfToken from 'src/hooks/useCsrfToken';
@@ -248,7 +249,7 @@ function ReportDialog({ onClose }) {
             <ToggleButton value="day">รายวัน</ToggleButton>
             <ToggleButton value="month">รายเดือน</ToggleButton>
           </ToggleButtonGroup>
-          <TextField
+          <DateField
             key={mode}
             className={classes.period}
             size="small"

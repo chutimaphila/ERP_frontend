@@ -14,6 +14,7 @@ import ErrorOutlineIcon from '@material-ui/icons/ErrorOutline';
 import HowToRegOutlinedIcon from '@material-ui/icons/HowToRegOutlined';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
+import DateField from 'src/components/DateField';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import DriverSupportNotice from './DriverSupportNotice';
 import ImageAttachments from './ImageAttachments';
@@ -291,10 +292,9 @@ function InspectionSummaryStep({
               <EventOutlinedIcon className={classes.sectionIcon} />
               <Typography className={classes.sectionTitle}>กำหนดวันตรวจซ้ำ</Typography>
             </Box>
-            <TextField
+            <DateField
               className={classes.field}
               fullWidth
-              type="date"
               label="วันที่เข้าตรวจอีกครั้ง"
               variant="outlined"
               InputLabelProps={{ shrink: true }}

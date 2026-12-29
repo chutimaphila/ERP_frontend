@@ -8,8 +8,6 @@ export const SHORT_MONTHS = [
   'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
   'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
 ];
-/** The backend speaks Gregorian years, the page Buddhist ones. */
-export const beYear = (year) => year + 543;
 
 const total = (rows) => rows.reduce((sum, { amount }) => sum + Math.round(amount * 100), 0) / 100;
 
@@ -59,10 +57,10 @@ export function dashboardView(data, { month, mode, department }) {
   };
   const labels = {
     month: {
-      now: `${SHORT_MONTHS[month - 1]} ${beYear(year)}`,
-      before: `${SHORT_MONTHS[previous.month - 1]} ${beYear(previous.year)}`
+      now: `${SHORT_MONTHS[month - 1]} ${year}`,
+      before: `${SHORT_MONTHS[previous.month - 1]} ${previous.year}`
     },
-    year: { now: `ปี ${beYear(year)}`, before: `ปี ${beYear(year - 1)}` }
+    year: { now: `ปี ${year}`, before: `ปี ${year - 1}` }
   };
   const budgetFor = (name, period) => {
     const budget = data.budgets.find((item) => item.department === name);

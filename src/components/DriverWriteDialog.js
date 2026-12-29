@@ -13,6 +13,7 @@ import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import CloudUploadOutlinedIcon from '@material-ui/icons/CloudUploadOutlined';
 import PersonAddOutlinedIcon from '@material-ui/icons/PersonAddOutlined';
 import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
+import DateField from 'src/components/DateField';
 import FormStepDialog from 'src/components/FormStepDialog';
 import { Alert, Autocomplete } from '@material-ui/lab';
 import { fetchEmployeeOptions, writeDriver } from 'src/services/driverService';
@@ -265,30 +266,33 @@ export default function DriverWriteDialog({
     }
     return null;
   };
-  const renderText = (name, label, length) => (
-    <TextField
-      fullWidth
-      variant="outlined"
-      size="small"
-      label={label}
-      required={isRequired(name)}
-      disabled={busy || locked(name)}
-      select={Boolean(selectChoices(name))}
-      type={length ? 'text' : 'date'}
-      InputLabelProps={{ shrink: true }}
-      inputProps={length ? { maxLength: length } : DATE_INPUT_LIMITS}
-      value={valueOf(name)}
-      // RFID: card numbers are letters and digits only (the backend refuses anything else).
-      onChange={(event) => setField(name, name === 'RFID'
-        ? event.target.value.replace(/[^0-9A-Za-z]/g, '')
-        : event.target.value)}
-    >
-      {(selectChoices(name) || []).map((choice) => {
-        const [value, text] = Array.isArray(choice) ? choice : [choice, choice || 'ไม่ระบุ'];
-        return <MenuItem key={value || 'none'} value={value}>{text}</MenuItem>;
-      })}
-    </TextField>
-  );
+  const renderText = (name, label, length) => {
+    const Field = length ? TextField : DateField;
+    return (
+      <Field
+        fullWidth
+        variant="outlined"
+        size="small"
+        label={label}
+        required={isRequired(name)}
+        disabled={busy || locked(name)}
+        select={Boolean(selectChoices(name))}
+        type={length ? 'text' : 'date'}
+        InputLabelProps={{ shrink: true }}
+        inputProps={length ? { maxLength: length } : DATE_INPUT_LIMITS}
+        value={valueOf(name)}
+        // RFID: card numbers are letters and digits only (the backend refuses anything else).
+        onChange={(event) => setField(name, name === 'RFID'
+          ? event.target.value.replace(/[^0-9A-Za-z]/g, '')
+          : event.target.value)}
+      >
+        {(selectChoices(name) || []).map((choice) => {
+          const [value, text] = Array.isArray(choice) ? choice : [choice, choice || 'ไม่ระบุ'];
+          return <MenuItem key={value || 'none'} value={value}>{text}</MenuItem>;
+        })}
+      </Field>
+    );
+  };
   const renderField = ([name, label, length]) => (
     <Grid item xs={12} sm={name === 'ADDRESS' ? 12 : 6} key={name}>
       {name === 'M_CUSTOMER' && customers && renderCustomer(label)}

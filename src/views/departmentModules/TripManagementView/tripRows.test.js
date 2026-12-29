@@ -28,7 +28,7 @@ describe('tripRows', () => {
     expect(thaiDateTime('2026-12-10T02:05:00Z')).toMatch(/10 ธ\.ค\. 09:05$/);
     expect(thaiDateTime('nonsense')).toBe('-');
     expect(thaiDateTime(null)).toBe('-');
-    expect(thaiDate('2026-12-10')).toMatch(/^10 ธ\.ค\. 2569$/);
+    expect(thaiDate('2026-12-10')).toMatch(/^10 ธ\.ค\. 2026$/);
     expect(thaiDate('bad')).toBe('-');
     expect(bangkokToday(new Date('2026-12-10T18:00:00Z'))).toBe('2026-12-11');
     expect(bangkokToday(new Date('2026-12-10T16:59:00Z'))).toBe('2026-12-10');

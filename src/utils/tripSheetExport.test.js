@@ -7,7 +7,7 @@ const sheet = {
   company: 'AFT',
   logoUrl: '/static/factory-logos/aft.png',
   title: 'เอกสารการรับ - ส่งพนักงานสำหรับพนักงานขับรถ',
-  dateText: 'วันอังคาร ที่ 15 ธันวาคม 2569',
+  dateText: 'วันอังคาร ที่ 15 ธันวาคม 2026',
   facts: ['คนขับ <ทดสอบ>'],
   legend: [{ text: 'สแกนแล้ว', background: '#BBF7D0', color: '#14532D' }],
   head: [{ text: 'รอบเวลา' }, { text: 'AFT01', sub: 'Driver A' }],
@@ -31,7 +31,7 @@ describe('tripSheetExport', () => {
     expect(html).toContain('size: A4 landscape');
     expect(html).toContain('<title>เที่ยววิ่ง-AFT-2026-12-15</title>');
     expect(html).toMatch(/<img src="http:\/\/localhost\/static\/factory-logos\/aft\.png"/);
-    expect(html).toContain('วันอังคาร ที่ 15 ธันวาคม 2569');
+    expect(html).toContain('วันอังคาร ที่ 15 ธันวาคม 2026');
     expect(html).toContain('style="background:#BBF7D0;color:#14532D"');
     expect(html).toContain('คนขับ &lt;ทดสอบ&gt;');
     expect(html).not.toContain('<ทดสอบ>');
@@ -60,7 +60,7 @@ describe('tripSheetExport', () => {
     const values = [];
     worksheet.eachRow((row) => values.push(row.values.slice(1)));
     expect(values[0][0]).toBe('AFT · เอกสารการรับ - ส่งพนักงานสำหรับพนักงานขับรถ');
-    expect(values[1][0]).toBe('วันอังคาร ที่ 15 ธันวาคม 2569');
+    expect(values[1][0]).toBe('วันอังคาร ที่ 15 ธันวาคม 2026');
     const headIndex = values.findIndex((row) => row[0] === 'รอบเวลา');
     expect(values[headIndex][1]).toBe('AFT01\nDriver A');
     expect(values[headIndex + 1]).toEqual(['เข้า 06:30', 'สาย 1\n✓ 05:12']);

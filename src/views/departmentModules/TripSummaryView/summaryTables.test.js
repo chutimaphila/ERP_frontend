@@ -61,7 +61,7 @@ describe('summaryTables', () => {
     expect(cycle[0]).toEqual({ date: '2026-08-21', day: 21, weekday: 'ศ.' });
     expect(cycle[30].date).toBe('2026-09-20');
     expect(daysOf('2026-12-31', '2026-12-01')).toEqual([]);
-    expect(periodLabel('2026-08-21', '2026-09-20')).toBe('21 ส.ค. 2569 – 20 ก.ย. 2569');
+    expect(periodLabel('2026-08-21', '2026-09-20')).toBe('21 ส.ค. 2026 – 20 ก.ย. 2026');
   });
 
   it('counts only confirmed rounds (OP confirmations included, cut rounds never) for the scanner, else the driver', () => {

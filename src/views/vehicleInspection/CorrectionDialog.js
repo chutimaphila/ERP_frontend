@@ -10,6 +10,7 @@ import { Alert } from '@material-ui/lab';
 import CheckIcon from '@material-ui/icons/Check';
 import CloseIcon from '@material-ui/icons/Close';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
+import DateField from 'src/components/DateField';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import {
   createInspection, getInspection, uploadInspectionImage
@@ -230,9 +231,8 @@ function CorrectionDialog({ inspectionId, onClose, onSaved }) {
             })}
             <Box className={classes.footer}>
               {anyFailing && (
-                <TextField
+                <DateField
                   label="วันนัดตรวจครั้งถัดไป"
-                  type="date"
                   value={reinspectionDate}
                   onChange={(event) => setReinspectionDate(event.target.value)}
                   InputLabelProps={{ shrink: true }}

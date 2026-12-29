@@ -41,7 +41,7 @@ function formatThaiDateParts(value) {
   return {
     day: String(date.getDate()),
     month: THAI_MONTHS[date.getMonth()],
-    year: String(date.getFullYear() + 543)
+    year: String(date.getFullYear())
   };
 }
 
@@ -112,7 +112,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
   const startDate = formatDateSentence(driver.REGISTOR);
   const resignDate = formatDateSentence(driver.RESIGN);
   const resignationDate = resignDate.day
-    ? `${resignDate.day} ${resignDate.month} พ.ศ. ${resignDate.year}`
+    ? `${resignDate.day} ${resignDate.month} ค.ศ. ${resignDate.year}`
     : '';
   const licenseKind = getLicenseKind(driver);
   const allDriverTypes = hasAllDriverTypes(driver);
@@ -234,7 +234,7 @@ export function buildDriverHistoryDocumentHtml(driver, options = {}) {
       <p>ใบอนุญาตประกอบการขนส่ง เลขที่ใบอนุญาต ${filled(TRANSPORT_LICENSE_NUMBERS)} ขอรายงานประวัติผู้ประจำรถ ดังนี้</p>
       <div class="date-line"><span>เมื่อวันที่เริ่มงาน</span>
         <span class="date-value">${filled(startDate.day)}</span><span>เดือน</span>
-        <span class="date-value month">${filled(startDate.month)}</span><span>พ.ศ.</span>
+        <span class="date-value month">${filled(startDate.month)}</span><span>ค.ศ.</span>
         <span class="date-value year">${filled(startDate.year)}</span></div>
       <p class="indent">ข้าพเจ้าได้ เข้าทำงาน โดยปฏิบัติหน้าที่ ${filled('พนักงานขับรถรับ-ส่งพนักงาน')}</p>
       <p class="resignation-line"><span>วันที่ เลิกจ้าง</span><span class="resignation-value">${resignationDate ? filled(resignationDate) : '(ยังไม่ระบุ)'}</span></p>

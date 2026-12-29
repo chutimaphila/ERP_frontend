@@ -2,6 +2,8 @@
  * Pure helpers for "จัดการเที่ยววิ่ง" (no React, no API), so the rules are easy to test.
  */
 
+import { formatThaiInspectionShortDate } from 'src/views/vehicleInspection/vehicleInspectionDateUtils';
+
 export const STATUS_LABELS = {
   confirmed: 'ยืนยันแล้ว',
   missed: 'ไม่ได้สแกน',
@@ -68,12 +70,10 @@ export function thaiDateTime(iso) {
   return `${day} ${time}`;
 }
 
-/** "2026-12-10" → "10 ธ.ค. 2569". */
+/** "2026-12-10" → "10 ธ.ค. 2026". */
 export function thaiDate(date) {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return '-';
-  return new Date(`${date}T12:00:00+07:00`).toLocaleDateString('th-TH', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Bangkok'
-  });
+  return formatThaiInspectionShortDate(date);
 }
 
 /** Today in Bangkok as Y-m-d (the page's default date). */

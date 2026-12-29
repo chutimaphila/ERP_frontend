@@ -76,7 +76,7 @@ describe('fuelRows', () => {
   });
 
   it('writes each changed value the way the page shows it', () => {
-    expect(changeText('filledAt', '2026-12-24 15:29')).toBe('24 ธ.ค. 2569 15:29 น.');
+    expect(changeText('filledAt', '2026-12-24 15:29')).toBe('24 ธ.ค. 2026 15:29 น.');
     expect(changeText('odometer', 181724)).toBe('181,724');
     expect(changeText('liters', 45)).toBe('45.00');
     expect(changeText('liters', 154.262)).toBe('154.262');

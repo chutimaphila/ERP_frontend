@@ -5,6 +5,7 @@ import {
   TextField, Typography
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import DateField from 'src/components/DateField';
 import { dailyCheckErrorCode } from 'src/services/dailyCheckService';
 import { downloadWorkbook, workbookBlob } from 'src/utils/xlsxExport';
 import { exportTable } from '../historyUtils';
@@ -76,7 +77,7 @@ function DailyCheckExportDialog({
     fullWidth: true, variant: 'outlined', size: 'small', disabled: Boolean(progress)
   };
   const dateField = {
-    ...field, type: 'date', InputLabelProps: { shrink: true }, inputProps: { max: today }
+    ...field, InputLabelProps: { shrink: true }, inputProps: { max: today }
   };
 
   return (
@@ -85,10 +86,10 @@ function DailyCheckExportDialog({
       <DialogContent dividers>
         <Grid container spacing={2}>
           <Grid item xs={12} sm={6}>
-            <TextField {...dateField} label="ตั้งแต่วันที่" value={from} onChange={(event) => setFrom(event.target.value)} />
+            <DateField {...dateField} label="ตั้งแต่วันที่" value={from} onChange={(event) => setFrom(event.target.value)} />
           </Grid>
           <Grid item xs={12} sm={6}>
-            <TextField {...dateField} label="ถึงวันที่" value={to} onChange={(event) => setTo(event.target.value)} />
+            <DateField {...dateField} label="ถึงวันที่" value={to} onChange={(event) => setTo(event.target.value)} />
           </Grid>
           <Grid item xs={12}>
             <TextField
