@@ -136,8 +136,8 @@ function Invoke-RemoteReadOnly {
 }
 
 if (-not $TestConnection) {
-    $pinnedManifest = Join-Path $script:LogRoot 'candidate-arrange-compare-2-frontend.json'
-    $pinnedHash = '1D1CA1C897F6DE52D7D07512CF484BA0D969A0607E71F3E8ED0B89B45DB9902F'
+    $pinnedManifest = Join-Path $script:LogRoot 'candidate-skip-head-frontend.json'
+    $pinnedHash = '32F33A41385CB8EED2342B3FDD88C8818E5C9CF1536D47DA7CFF06901C8C58AA'
     if ($ApprovedManifestPath -and [IO.Path]::GetFullPath($ApprovedManifestPath) -ine $pinnedManifest) { throw 'Unexpected release manifest path.' }
     if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -ine $pinnedHash) { throw 'Unexpected release manifest hash.' }
     $ApprovedManifestPath = $pinnedManifest
@@ -214,8 +214,8 @@ try {
     $expectedBaselineManifest = 'deployment-logs/route-isolation-20261210T074223Z/route-only/deployment-logs/manifest-20261210T084315Z.json'
     $expectedBaselineSha256 = '50df28e1c9aececbd7bc595dd9ca5e6f7cfefcc04d4be82e0c1d8f272da7037f'
     if ($script:Config.remoteBaselineManifest -cne $expectedBaselineManifest -or $script:Config.remoteBaselineManifestSha256 -cne $expectedBaselineSha256) { throw 'Trusted remote baseline configuration differs from the pinned Production release.' }
-    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261228T175015Z.json'
-    $expectedPreviousProductionSha256 = 'd100bf404db46fbea1f43589faf4011cb3fa19e0ea1de9fd4477ee320e750db9'
+    $expectedPreviousProductionManifest = 'deployment-logs/manifest-20261229T030748Z.json'
+    $expectedPreviousProductionSha256 = 'd53d3cac622a54b4cd4267b8572787b3532f4fb3e3dfca82b5e3789e29d93035'
     if ($script:Config.previousProductionManifest -cne $expectedPreviousProductionManifest -or $script:Config.previousProductionManifestSha256 -cne $expectedPreviousProductionSha256) { throw 'Previous approved Production manifest differs from the pinned release.' }
     $baselinePath = [IO.Path]::GetFullPath((Join-Path $script:Root $script:Config.remoteBaselineManifest))
     $baselinePrefix = [IO.Path]::GetFullPath($script:LogRoot).TrimEnd('\') + '\'
@@ -232,18 +232,16 @@ try {
     if (-not $previousProductionPath.StartsWith($baselinePrefix, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $previousProductionPath -PathType Leaf) -or ((Get-Item -LiteralPath $previousProductionPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Previous approved Production manifest path is invalid.' }
     if ((Get-FileHash -LiteralPath $previousProductionPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $script:Config.previousProductionManifestSha256) { throw 'Previous approved Production manifest integrity check failed.' }
     $previousProductionManifest = Get-Content -LiteralPath $previousProductionPath -Raw | ConvertFrom-Json
-    if ($previousProductionManifest.application -cne 'NEWERP' -or $previousProductionManifest.productionUrl -cne $script:Config.productionUrl -or @($previousProductionManifest.files).Count -ne 142) { throw 'Previous approved Production manifest identity is invalid.' }
+    if ($previousProductionManifest.application -cne 'NEWERP' -or $previousProductionManifest.productionUrl -cne $script:Config.productionUrl -or @($previousProductionManifest.files).Count -ne 145) { throw 'Previous approved Production manifest identity is invalid.' }
     $script:PreviousProduction = @{}
     foreach ($previousEntry in $previousProductionManifest.files) {
         if (-not (Test-DeploymentArtifactPath -Path ([string]$previousEntry.path)) -or [long]$previousEntry.size -le 0 -or [string]$previousEntry.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $script:PreviousProduction.ContainsKey([string]$previousEntry.path)) { throw 'Previous approved Production manifest contains invalid or duplicate artifact entries.' }
         $script:PreviousProduction[[string]$previousEntry.path] = [string]$previousEntry.sha256
     }
 
-    # Live files of run 20261229T025722Z (this release under its first file names) and the restored index.html, reviewed 2026-12-29.
+    # Live index.html: the previous release padded with newlines on 2026-12-29 (the host remembers the file size).
     $script:ReviewedRemote = @{
-        'index.html' = 'b01a6c741f7d2b84fc36ed9d7aa1f3ea1770b2a802a2a14302005d92824ce48f'
-        'asset-manifest.json' = '81b922a5e30ce04917bf4c4f57b78996c05c5b448a2fb674618f25f9e1609b44'
-        'service-worker.js' = '568fdc5478e18c35d2319b74c62b4ec1969e075295bcd976c3d751eb0ad185eb'
+        'index.html' = 'f9342d0a27d6f4f9b87c3708f4dfc6a1a2a2fd17f35fe0743924420e278f2d09'
     }
 
     $credentialPath = Expand-DeployPath $script:Config.credentialPath
