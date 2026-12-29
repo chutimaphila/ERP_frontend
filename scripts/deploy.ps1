@@ -136,8 +136,8 @@ function Invoke-RemoteReadOnly {
 }
 
 if (-not $TestConnection) {
-    $pinnedManifest = Join-Path $script:LogRoot 'candidate-arrange-compare-frontend.json'
-    $pinnedHash = '4C42323C292467844C6FC45BBFE3F796C831AFCCD7D0333AA16B69E15C687959'
+    $pinnedManifest = Join-Path $script:LogRoot 'candidate-arrange-compare-2-frontend.json'
+    $pinnedHash = '1D1CA1C897F6DE52D7D07512CF484BA0D969A0607E71F3E8ED0B89B45DB9902F'
     if ($ApprovedManifestPath -and [IO.Path]::GetFullPath($ApprovedManifestPath) -ine $pinnedManifest) { throw 'Unexpected release manifest path.' }
     if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -ine $pinnedHash) { throw 'Unexpected release manifest hash.' }
     $ApprovedManifestPath = $pinnedManifest
@@ -239,11 +239,11 @@ try {
         $script:PreviousProduction[[string]$previousEntry.path] = [string]$previousEntry.sha256
     }
 
-    # Live files of an unlogged 2026-12-14 14:52 upload (main.473a8324), reviewed 2026-12-15: a subset of this release.
+    # Live files of run 20261229T025722Z (this release under its first file names) and the restored index.html, reviewed 2026-12-29.
     $script:ReviewedRemote = @{
-        'index.html' = '5f904fb22dd651040c06f05fb330d9c422aeb85556dcf870afa2e64cf2ca0bda'
-        'asset-manifest.json' = '168368b260c228285436b67e8641d1b5bd35d66afc5271b75aa1db2267cffb2c'
-        'service-worker.js' = 'c1d3dd3b3f62e309e89a35e42e8afec9725ade9f2c3780b857c710d2383e74b2'
+        'index.html' = 'b01a6c741f7d2b84fc36ed9d7aa1f3ea1770b2a802a2a14302005d92824ce48f'
+        'asset-manifest.json' = '81b922a5e30ce04917bf4c4f57b78996c05c5b448a2fb674618f25f9e1609b44'
+        'service-worker.js' = '568fdc5478e18c35d2319b74c62b4ec1969e075295bcd976c3d751eb0ad185eb'
     }
 
     $credentialPath = Expand-DeployPath $script:Config.credentialPath
