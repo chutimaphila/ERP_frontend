@@ -56,14 +56,14 @@ describe('fuelRows', () => {
 
   it('filters by factory, station and words', () => {
     const rows = [row(), row({
-      id: 2, filledAt: '2026-12-20 08:00', company: 'AFT', driverName: 'สมชาย', billNo: 'R77', station: 'ปตท.'
+      id: 2, filledAt: '2026-12-20 08:00', company: 'AFT', driverName: 'สมชาย', billNo: 'R77', station: 'PTT Lo.'
     })];
     const ids = (filter) => filterRecords(rows, { company: '', search: '', ...filter })
       .map(({ id }) => id);
     expect(ids({})).toEqual([1, 2]);
     expect(ids({ company: 'AFT' })).toEqual([2]);
-    expect(ids({ station: 'ปตท.' })).toEqual([2]);
-    expect(ids({ station: 'บางจาก' })).toEqual([]);
+    expect(ids({ station: 'PTT Lo.' })).toEqual([2]);
+    expect(ids({ station: 'Bangchak' })).toEqual([]);
     expect(ids({ search: 'r77' })).toEqual([2]);
     expect(ids({ search: 'มานพ' })).toEqual([1]);
   });

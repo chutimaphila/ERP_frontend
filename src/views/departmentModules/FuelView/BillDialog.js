@@ -31,7 +31,8 @@ export default function BillDialog({
   const [billNo, setBillNo] = useState('');
   const [cardId, setCardId] = useState('');
   useEffect(() => {
-    setStation((record && record.station) || '');
+    // a name no longer on the list is picked again
+    setStation(record && STATIONS.includes(record.station) ? record.station : '');
     setOdometer(record && record.odometer !== null ? String(record.odometer) : '');
     setBillNo((record && record.billNo) || '');
     setCardId(record && record.card ? record.card.id : '');

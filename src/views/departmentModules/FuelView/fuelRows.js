@@ -7,7 +7,7 @@ const EXPIRES_SOON_DAYS = 30;
 const JUMP_KM = 3000;
 
 /** the same list as KPN DRIVER, which refuses any other name */
-export const STATIONS = ['ปตท.', 'บางจาก', 'พีที (PT)', 'เชลล์', 'คาลเท็กซ์', 'ซัสโก้', 'อื่น ๆ'];
+export const STATIONS = ['Caltex Lo.', 'Caltex Tr.', 'PTT Lo.', 'PTT Tr.', 'Bangchak', 'Credit'];
 
 export const money = (value, digits = 2) => value.toLocaleString('en-US', {
   minimumFractionDigits: digits, maximumFractionDigits: digits

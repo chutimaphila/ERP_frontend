@@ -61,7 +61,7 @@ const edited = record({
   ]
 });
 const billed = record({
-  id: 8, plate: '30-2222', billNo: 'R100', billedBy: 'บัญชี เอ', billedAt: '2026-12-24 17:00', station: 'ปตท.'
+  id: 8, plate: '30-2222', billNo: 'R100', billedBy: 'บัญชี เอ', billedAt: '2026-12-24 17:00', station: 'PTT Lo.'
 });
 const card = {
   id: 3, name: 'VIP03', number: '1234567890123456', issuedOn: '2026-01-01', expiresOn: '2030-01-01', amount: 5000, note: '', usedThisMonth: 1600, fillsThisMonth: 1
@@ -172,7 +172,7 @@ describe('FuelView', () => {
     const dialog = document.querySelector('.MuiDialog-root');
     const save = () => button('✓ บันทึกและยืนยัน', dialog);
     expect(save().disabled).toBe(true); // no station yet
-    await choose('ปั๊มน้ำมัน', 'บางจาก');
+    await choose('ปั๊มน้ำมัน', 'Bangchak');
     expect(save().disabled).toBe(false);
     await type('เลขไมล์', '999');
     expect(save().disabled).toBe(true); // below the fill before
@@ -180,7 +180,7 @@ describe('FuelView', () => {
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
     await flush();
     expect(saveFuelBill).toHaveBeenCalledWith({
-      id: 7, billNo: 'R099', cardId: 3, station: 'บางจาก', odometer: 1400
+      id: 7, billNo: 'R099', cardId: 3, station: 'Bangchak', odometer: 1400
     }, CSRF);
     expect(container.textContent).toContain('ยืนยันรายการของ 30-1111 แล้ว');
     expect(fetchFuelRecords).toHaveBeenCalledTimes(2);
@@ -196,8 +196,22 @@ describe('FuelView', () => {
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
     await flush();
     expect(saveFuelBill).toHaveBeenCalledWith({
-      id: 8, billNo: 'R101', cardId: 3, station: 'ปตท.', odometer: 1400
+      id: 8, billNo: 'R101', cardId: 3, station: 'PTT Lo.', odometer: 1400
     }, CSRF);
+  });
+
+  it('asks for the station again when the saved name is no longer on the list', async () => {
+    fetchFuelRecords.mockResolvedValue([record({
+      billedBy: 'บัญชี เอ', billedAt: '2026-12-28 16:16', station: 'ปตท.'
+    })]);
+    await render(['fuel.read', 'fuel.write']);
+    await click(tab('ยืนยันแล้ว'));
+    expect(container.textContent).toContain('ปตท.'); // the table keeps what was saved
+    await click(button('แก้ไข'));
+    const dialog = document.querySelector('.MuiDialog-root');
+    expect(button('✓ บันทึกและยืนยัน', dialog).disabled).toBe(true);
+    await choose('ปั๊มน้ำมัน', 'PTT Tr.');
+    expect(button('✓ บันทึกและยืนยัน', dialog).disabled).toBe(false);
   });
 
   it('does not save an empty receipt and keeps the dialog open when the save is refused', async () => {
@@ -205,7 +219,7 @@ describe('FuelView', () => {
     await render(['fuel.read', 'fuel.write']);
     await click(button('แก้ไข'));
     const dialog = document.querySelector('.MuiDialog-root');
-    await choose('ปั๊มน้ำมัน', 'ปตท.');
+    await choose('ปั๊มน้ำมัน', 'PTT Lo.');
     await type('เลขที่ใบเสร็จ', ' ');
     expect(button('✓ บันทึกและยืนยัน', dialog).disabled).toBe(true);
     await act(async () => { Simulate.submit(dialog.querySelector('form')); });
