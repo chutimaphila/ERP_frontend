@@ -138,7 +138,7 @@ function useCsrfToken() {
 
 /**
  * "ลิงก์รถเสริม" (OPERATION CONTROL, 2026-12-22): the day's extra vehicles (รถเสริม) the queue
- * system planned; OP makes a link + 6-digit code for each and sends both to its outside driver,
+ * system planned; OP makes a link + 3-digit code for each and sends both to its outside driver,
  * who confirms every round from the link. One vehicle, one day, one link; a new link cancels the
  * old one.
  */
@@ -601,7 +601,7 @@ function ExtraLinkView({ module }) {
                 )}
                 {dialog.answer && (
                   <>
-                    <Typography className={classes.muted}>รหัสสำหรับคนขับ (6 หลัก)</Typography>
+                    <Typography className={classes.muted}>{`รหัสสำหรับคนขับ (${dialog.answer.code.length} หลัก)`}</Typography>
                     <div className={classes.code}>{dialog.answer.code}</div>
                     <Typography className={classes.muted}>
                       ข้อความสำหรับส่ง (คัดลอกแล้ววางใน LINE / SMS)
