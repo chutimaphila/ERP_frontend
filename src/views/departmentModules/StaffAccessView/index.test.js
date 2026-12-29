@@ -153,18 +153,20 @@ describe('StaffAccessView', () => {
     roles: ['Account', 'Operation', 'Managing Director'], positions: ['Supervisor', 'Staff'], users, deleted
   });
 
-  it('changes a position, and blocks yourself, holders of unpaid work and the last director', async () => {
+  it('changes a position, and blocks holders of unpaid work and the last director', async () => {
     listUserAccounts.mockResolvedValue(accounts([
       account(1, { isSelf: true }), account(2, { role: 'Account', openRequests: 2 }),
       account(3, { role: 'Managing Director' }), account(4, { position: 'Senoir' })
     ]));
     await open();
     panel = 'users';
-    [1, 2, 3].forEach((id) => {
+    expect(container.querySelector('button[aria-label="ลบบัญชี คน 1"]').disabled).toBe(true);
+    expect(field('role-1').className).not.toContain('Mui-disabled');
+    [2, 3].forEach((id) => {
       expect(container.querySelector(`button[aria-label="ลบบัญชี คน ${id}"]`).disabled).toBe(true);
       expect(field(`role-${id}`).className).toContain('Mui-disabled');
     });
-    expect(field('position-1').className).toContain('Mui-disabled');
+    expect(field('position-1').className).not.toContain('Mui-disabled');
     expect(field('position-2').className).not.toContain('Mui-disabled');
     expect(field('position-4').textContent).toBe('Senoir');
     act(() => { Simulate.mouseDown(field('position-4'), { button: 0 }); });
@@ -175,6 +177,23 @@ describe('StaffAccessView', () => {
         action: 'update', userId: 4, role: 'Operation', position: 'Supervisor'
       }, CSRF]
     ]);
+  });
+
+  it('asks before the own department changes, and saves the own account last', async () => {
+    listUserAccounts.mockResolvedValue(accounts([account(1, { isSelf: true }), account(4)]));
+    await open();
+    panel = 'users';
+    ['role-1', 'role-4'].forEach((id) => {
+      act(() => { Simulate.mouseDown(field(id), { button: 0 }); });
+      // the closed menu of the previous field stays in the page for a moment
+      const menus = document.querySelectorAll('ul[role="listbox"]');
+      act(() => { Simulate.click(menus[menus.length - 1].querySelector('li')); });
+    });
+    await press('บันทึก');
+    expect(changeUserAccount).not.toHaveBeenCalled();
+    await press('เปลี่ยนแผนก');
+    expect(changeUserAccount.mock.calls.map(([{ userId, role }]) => [userId, role]))
+      .toEqual([[4, 'Account'], [1, 'Account']]);
   });
 
   it('asks before deleting, and restores', async () => {

@@ -4,7 +4,7 @@ import {
   Box, Container, Tab, Tabs, makeStyles
 } from '@material-ui/core';
 import Page from 'src/components/Page';
-import ModulePageHeader from 'src/components/shared/ModulePageHeader';
+import SectionHeader from 'src/components/SectionHeader';
 import OpAccessView from '../OpAccessView';
 import AccountAccessPanel from './AccountAccessPanel';
 import ApproverPanel from './ApproverPanel';
@@ -30,15 +30,17 @@ const useStyles = makeStyles((theme) => ({
 /** "จัดการสิทธิ์พนักงาน": what the Managing Director allows each person, one tab per department. */
 function StaffAccessView({ module }) {
   const classes = useStyles();
+  const Icon = module.icon;
   const [tab, setTab] = useState(TABS[0].id);
 
   return (
     <Page className={classes.root} title={module.title}>
       <Container maxWidth="xl" disableGutters>
-        <ModulePageHeader
-          icon={module.icon}
-          sectionTitle={module.sectionTitle}
+        <SectionHeader
+          icon={<Icon />}
+          eyebrow={module.sectionTitle}
           title={module.title}
+          description="กำหนดหน้าที่ แผนก ตำแหน่ง และผู้อนุมัติของพนักงานแต่ละคน"
         />
         <Box mt={1} mb={2}>
           <Tabs

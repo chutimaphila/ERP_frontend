@@ -41,6 +41,7 @@ function UserAccountPanel() {
   const [draft, setDraft] = useState({}); // userId -> { role, position }
   const [search, setSearch] = useState('');
   const [deleting, setDeleting] = useState(null);
+  const [leaving, setLeaving] = useState(false); // asks before the own department changes
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -66,9 +67,11 @@ function UserAccountPanel() {
 
   const users = data ? data.users : [];
   const chosen = (person) => draft[person.userId] || person;
+  // the own account goes last: after it this page may be closed to the user
   const changed = users.filter((person) => (
     chosen(person).role !== person.role || chosen(person).position !== person.position
-  ));
+  )).sort((a, b) => Number(a.isSelf) - Number(b.isSelf));
+  const self = changed.find((person) => person.isSelf && chosen(person).role !== person.role);
   const choose = (person, field, value) => {
     const { role, position } = chosen(person);
     setNotice('');
@@ -93,6 +96,7 @@ function UserAccountPanel() {
   };
 
   const save = () => run(async () => {
+    setLeaving(false);
     for (let index = 0; index < changed.length; index += 1) {
       const { userId } = changed[index];
       const values = draft[userId];
@@ -104,6 +108,7 @@ function UserAccountPanel() {
       }));
     }
     setDraft({});
+    if (self) window.location.reload(); // the menus and rights of this page follow the department
   }, 'บันทึกแล้ว มีผลทันที เจ้าตัวเห็นเมนูใหม่เมื่อโหลดหน้าใหม่');
 
   const remove = () => {
@@ -123,7 +128,6 @@ function UserAccountPanel() {
   const directors = users.filter(({ name, role }) => name && role === DIRECTOR);
   /** why this person must stay where they are; '' = may move or be deleted */
   const stayReason = (person) => {
-    if (person.isSelf) return 'บัญชีของคุณเอง แก้หรือลบเองไม่ได้';
     if (person.openRequests > 0) return `ถือใบเบิกที่ยังไม่จ่าย ${person.openRequests} ใบ ให้ General Manager เปลี่ยนผู้รับผิดชอบในใบก่อน`;
     if (directors.length === 1 && directors[0] === person) return 'ต้องมี Managing Director อย่างน้อย 1 คน';
     return '';
@@ -163,7 +167,7 @@ function UserAccountPanel() {
           style={{ flexShrink: 0, marginLeft: 16 }}
           startIcon={<SaveOutlinedIcon />}
           disabled={busy || changed.length === 0 || csrfToken === null}
-          onClick={save}
+          onClick={self ? () => setLeaving(true) : save}
         >
           บันทึก
         </Button>
@@ -214,15 +218,17 @@ function UserAccountPanel() {
                 <TableBody>
                   {shown.map((person) => {
                     const reason = stayReason(person);
+                    const keepReason = reason || (person.isSelf ? 'ลบบัญชีของตัวเองไม่ได้' : '');
                     return (
                       <TableRow key={person.userId}>
                         <TableCell>
                           {person.name || 'ไม่มีชื่อ'}
                           <span className={classes.small}>{person.email}</span>
+                          {person.isSelf && <span className={classes.small}>บัญชีของคุณเอง</span>}
                           {reason && <span className={classes.small}>{reason}</span>}
                         </TableCell>
                         <TableCell>{select(person, 'role', 'แผนก', data.roles, reason !== '')}</TableCell>
-                        <TableCell>{select(person, 'position', 'ตำแหน่ง', data.positions, person.isSelf)}</TableCell>
+                        <TableCell>{select(person, 'position', 'ตำแหน่ง', data.positions)}</TableCell>
                         <TableCell>
                           {person.changedBy || '-'}
                           {person.changedAt && (
@@ -230,11 +236,11 @@ function UserAccountPanel() {
                           )}
                         </TableCell>
                         <TableCell align="center">
-                          <Tooltip title={reason || 'ลบบัญชี'}>
+                          <Tooltip title={keepReason || 'ลบบัญชี'}>
                             <span>
                               <IconButton
                                 aria-label={`ลบบัญชี ${person.name || person.email}`}
-                                disabled={busy || reason !== '' || csrfToken === null}
+                                disabled={busy || keepReason !== '' || csrfToken === null}
                                 onClick={() => setDeleting(person)}
                               >
                                 <DeleteOutlinedIcon />
@@ -298,6 +304,22 @@ function UserAccountPanel() {
             </Box>
           )}
         </>
+      )}
+      {leaving && self && (
+        <Dialog open onClose={() => setLeaving(false)} fullWidth maxWidth="xs" aria-labelledby="own-department-title">
+          <DialogTitle id="own-department-title">เปลี่ยนแผนกของตัวเอง</DialogTitle>
+          <DialogContent>
+            <Typography>
+              {`แผนกของคุณจะเปลี่ยนจาก ${self.role} เป็น ${chosen(self).role} ทันที`}
+              {' '}
+              คุณอาจเข้าหน้านี้ไม่ได้อีก ถ้าจะเปลี่ยนกลับต้องให้ผู้มีสิทธิ์คนอื่นทำให้
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setLeaving(false)}>ยกเลิก</Button>
+            <Button color="primary" variant="contained" onClick={save}>เปลี่ยนแผนก</Button>
+          </DialogActions>
+        </Dialog>
       )}
       {deleting && (
         <Dialog open onClose={() => setDeleting(null)} fullWidth maxWidth="xs" aria-labelledby="delete-account-title">
