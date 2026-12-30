@@ -8,10 +8,10 @@ describe('Department Modules placeholder routes', () => {
     const routePaths = departmentModuleRoutes.map(({ path }) => path);
     const allPaths = sharedModuleItems.concat(departmentModuleItems).map(({ path }) => path);
 
-    expect(departmentModuleRoutes).toHaveLength(17);
+    expect(departmentModuleRoutes).toHaveLength(18);
     expect(routePaths).toEqual(departmentModuleItems
       .filter(({ id }) => !id.startsWith('vehicle-inspection')).map(({ path }) => path));
-    expect(new Set(routePaths).size).toBe(17);
+    expect(new Set(routePaths).size).toBe(18);
     expect(new Set(allPaths).size).toBe(allPaths.length);
     expect(departmentModuleRoutes.every(({ exact, moduleId, component }) => (
       exact && Boolean(moduleId) && typeof component === 'function'
@@ -22,6 +22,7 @@ describe('Department Modules placeholder routes', () => {
     expect(routePaths).toContain('/app/operation-control/summary');
     expect(routePaths).toContain('/app/operation-control/conduct');
     expect(routePaths).toContain('/app/operation-control/extra-links');
+    expect(routePaths).toContain('/app/operation-control/driver-readiness');
     expect(routePaths).not.toContain('/app/safety/drivers');
   });
 });

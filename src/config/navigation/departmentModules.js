@@ -1,5 +1,6 @@
 import AccountBalanceOutlinedIcon from '@material-ui/icons/AccountBalanceOutlined';
 import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
+import AssignmentIndOutlinedIcon from '@material-ui/icons/AssignmentIndOutlined';
 import AssignmentTurnedInOutlinedIcon from '@material-ui/icons/AssignmentTurnedInOutlined';
 import BookOutlinedIcon from '@material-ui/icons/BookOutlined';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
@@ -104,6 +105,12 @@ const departmentModuleSections = [
         title: 'ลิงก์รถเสริม',
         path: '/app/operation-control/extra-links',
         icon: LinkOutlinedIcon
+      },
+      {
+        id: 'driver-readiness',
+        title: 'เช็คความพร้อมคนขับ',
+        path: '/app/operation-control/driver-readiness',
+        icon: AssignmentIndOutlinedIcon
       },
       {
         id: 'conduct-score',

@@ -68,6 +68,8 @@ export const canReadTrips = (user) => hasPermission(user && user.permissions, 't
 export const canManageOpAccess = (user) => hasPermission(user && user.permissions, 'op_access.manage');
 export const canUnlockTrips = (user) => hasPermission(user && user.permissions, 'trip.unlock');
 export const canConfirmTrips = (user) => hasPermission(user && user.permissions, 'trip.confirm');
+// KPN DRIVER's readiness board in the ERP; Operation only (Backend config/authorization.php)
+export const canReadDriverReadiness = (user) => hasPermission(user && user.permissions, 'driver_readiness.read');
 export const canCutTrips = (user) => hasPermission(user && user.permissions, 'trip.cut');
 export const canReadConduct = (user) => hasPermission(user && user.permissions, 'conduct.read');
 export const canWriteConduct = (user) => hasPermission(user && user.permissions, 'conduct.write');

@@ -52,6 +52,7 @@ describe('resolveVisibleMenus', () => {
     expect(items([])).toEqual(['booking']);
     expect(items(['trip.read'])).toEqual(['booking', 'trip-management', 'trip-summary', 'extra-links']);
     expect(items(['trip.read', 'conduct.read'])).toEqual(['booking', 'trip-management', 'trip-summary', 'extra-links', 'conduct-score']);
+    expect(items(['trip.read', 'driver_readiness.read'])).toEqual(['booking', 'trip-management', 'trip-summary', 'extra-links', 'driver-readiness']);
   });
 
   it('shows only the driver and vehicle entries to office roles', () => {
@@ -70,9 +71,11 @@ describe('resolveVisibleMenus', () => {
         'payment_request.use', 'payment_dashboard.use', 'payment_budget.write', 'payee.read'
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
-      // the spending page of ACCOUNT is the dashboard for people without the budget right
+      // the spending page of ACCOUNT is the dashboard for people without the budget right;
+      // เช็คความพร้อมคนขับ is Operation's alone (driver_readiness.read, 2026-12-30)
+      const notAdminIt = ['spending-summary', 'driver-readiness'];
       expect(visible).toEqual(allSections.map((section) => ({
-        ...section, items: section.items.filter(({ id }) => id !== 'spending-summary')
+        ...section, items: section.items.filter(({ id }) => !notAdminIt.includes(id))
       })));
     });
   });
@@ -257,6 +260,8 @@ it('gates trip navigation by permission independently of role', () => {
   expect(tripVisible({ role: 'Operation', permissions: [] }, 'trip-summary')).toBe(false);
   expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'extra-links')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: ['conduct.read'] }, 'extra-links')).toBe(false);
+  expect(tripVisible({ role: 'Operation', permissions: ['driver_readiness.read'] }, 'driver-readiness')).toBe(true);
+  expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'driver-readiness')).toBe(false);
   expect(tripVisible({ role: 'Operation', permissions: ['conduct.read'] }, 'conduct-score')).toBe(true);
   expect(tripVisible({ role: 'Operation', permissions: ['trip.read'] }, 'conduct-score')).toBe(false);
   expect(tripVisible({ role: 'AdminIT', permissions: [] }, 'conduct-score')).toBe(false);

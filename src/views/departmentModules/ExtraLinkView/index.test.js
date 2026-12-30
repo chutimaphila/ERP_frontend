@@ -6,7 +6,8 @@ import LinkOutlinedIcon from '@material-ui/icons/LinkOutlined';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { fetchTripCompanies } from 'src/services/tripService';
 import {
-  createExtraLink, fetchExtraVehicles, revokeExtraLink, saveExtraSlip, showExtraLink, showExtraSlip
+  createExtraLink, deleteExtraDriver, fetchExtraDrivers, fetchExtraVehicles, matchExtraDriver,
+  revokeExtraLink, saveExtraSlip, showExtraLink, showExtraSlip
 } from 'src/services/extraLinkService';
 import { printHtml } from 'src/utils/tripSheetExport';
 import ExtraLinkView from './index';
@@ -37,7 +38,10 @@ jest.mock('src/services/extraLinkService', () => ({
   showExtraLink: jest.fn(),
   revokeExtraLink: jest.fn(),
   saveExtraSlip: jest.fn(),
-  showExtraSlip: jest.fn()
+  showExtraSlip: jest.fn(),
+  fetchExtraDrivers: jest.fn(),
+  matchExtraDriver: jest.fn(),
+  deleteExtraDriver: jest.fn()
 }));
 jest.mock('src/utils/tripSheetExport', () => ({ printHtml: jest.fn() }));
 
@@ -97,6 +101,9 @@ describe('ExtraLinkView', () => {
     createExtraLink.mockResolvedValue(answer);
     showExtraLink.mockResolvedValue(answer);
     revokeExtraLink.mockResolvedValue({ revoked: true });
+    fetchExtraDrivers.mockResolvedValue([]);
+    matchExtraDriver.mockResolvedValue(null);
+    deleteExtraDriver.mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -146,7 +153,8 @@ describe('ExtraLinkView', () => {
     await click(button('สร้างลิงก์', rowOf('AFT12')));
     const dialog = document.querySelector('.MuiDialog-root');
     expect(dialog.textContent).toContain('สร้างลิงก์รถเสริม 1 (AFT12) · AFT');
-    const [name, plate] = dialog.querySelectorAll('input');
+    const name = dialog.querySelector('input[aria-label="ชื่อคนขับพิเศษ"]');
+    const plate = dialog.querySelector('input[aria-label="ทะเบียนรถ"]');
     await act(async () => { Simulate.change(name, { target: { value: 'สมหญิง คนนอก' } }); });
     await act(async () => { Simulate.change(plate, { target: { value: 'กข 1234' } }); });
     await click(button('สร้างลิงก์ + รหัส', dialog));
@@ -157,6 +165,71 @@ describe('ExtraLinkView', () => {
     expect(shown.textContent).toContain('482915');
     expect(shown.textContent).toContain('เปิดลิงก์: https://example.test/kpndriver/x/abc');
     expect(fetchExtraVehicles).toHaveBeenCalledTimes(2);
+  });
+
+  const saved = {
+    id: 3,
+    name: 'สมชาย ขับดี',
+    plate: 'กข 9999',
+    phone: '0899999999',
+    bank: 'กรุงเทพ',
+    branchCode: '0123',
+    accountNumber: null,
+    accountName: 'สมชาย ขับดี',
+    accountLast4: '7890',
+    hasBankBook: true,
+    lastCompany: 'AFT',
+    lastDate: '2026-12-29'
+  };
+
+  it('fills the link\'s name and plate from a driver who ran before', async () => {
+    fetchExtraDrivers.mockResolvedValue([saved]);
+    jest.useFakeTimers();
+    try {
+      await render(['trip.read', 'trip.confirm']);
+      await click(button('สร้างลิงก์', rowOf('AFT12')));
+      const dialog = document.querySelector('.MuiDialog-root');
+      await act(async () => {
+        Simulate.focus(dialog.querySelector('input[aria-label="คนขับที่เคยวิ่ง"]'));
+      });
+      await act(async () => { jest.advanceTimersByTime(400); });
+      await flush();
+      expect(fetchExtraDrivers).toHaveBeenCalledWith('');
+      expect(dialog.textContent).toContain('กรุงเทพ ···7890');
+      await click(Array.from(dialog.querySelectorAll('button'))
+        .find((item) => item.textContent.startsWith('สมชาย ขับดี')));
+      expect(dialog.querySelector('input[aria-label="ชื่อคนขับพิเศษ"]').value).toBe('สมชาย ขับดี');
+      expect(dialog.querySelector('input[aria-label="ทะเบียนรถ"]').value).toBe('กข 9999');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('lists the saved drivers and deletes one after asking', async () => {
+    fetchExtraDrivers.mockResolvedValue([saved]);
+    jest.useFakeTimers();
+    try {
+      await render(['trip.read', 'trip.confirm']);
+      await click(button('👥\u00a0คนขับที่เคยวิ่ง', container));
+      await act(async () => { jest.advanceTimersByTime(400); });
+      await flush();
+      const dialog = document.querySelector('.MuiDialog-root');
+      expect(dialog.textContent).toContain('สมชาย ขับดี');
+      expect(dialog.textContent).toContain('มีสำเนาสมุดบัญชี');
+      await click(button('ลบ', dialog));
+      expect(deleteExtraDriver).not.toHaveBeenCalled();
+      expect(document.querySelector('.MuiDialog-root').textContent).toContain('ใบสรุปที่ทำไปแล้วยังอยู่ครบ');
+      await click(button('ลบ', document.querySelector('.MuiDialog-root')));
+      expect(deleteExtraDriver).toHaveBeenCalledWith(3, CSRF);
+      expect(document.querySelector('.MuiDialog-root').textContent).toContain('ยังไม่มีคนขับที่ตรงกัน');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('hides the saved drivers without trip.confirm', async () => {
+    await render(['trip.read']);
+    expect(button('👥\u00a0คนขับที่เคยวิ่ง', container)).toBeUndefined();
   });
 
   it('shows the code again and cancels a link after confirming', async () => {
@@ -179,6 +252,8 @@ describe('ExtraLinkView', () => {
     busNo: 'AFT14',
     tripCount: 1,
     bank: 'กสิกรไทย',
+    branchCode: '',
+    files: [],
     accountNumber: '1234567890',
     accountName: 'สมหญิง <คนนอก>',
     phone: '0812345678',
@@ -195,7 +270,7 @@ describe('ExtraLinkView', () => {
   });
 
   it('makes a payment slip once the account is complete, then prints it', async () => {
-    saveExtraSlip.mockResolvedValue(slip);
+    saveExtraSlip.mockResolvedValue({ slip, driver: null });
     await render(['trip.read', 'trip.confirm']);
     expect(rowOf('AFT12').textContent).toContain('ยังไม่มีเที่ยวที่ยืนยัน');
     await click(button('ทำใบ 1 เที่ยว', rowOf('AFT14')));
@@ -213,7 +288,16 @@ describe('ExtraLinkView', () => {
     await act(async () => { Simulate.change(dialog.querySelector('input[aria-label="เลขที่บัญชี"]'), { target: { value: '123-4-56789-0' } }); });
     await click(button('ทำใบสรุป', dialog));
     expect(saveExtraSlip).toHaveBeenCalledWith({
-      company: 'AFT', date: '2026-12-22', busNo: 'AFT14', bank: 'กสิกรไทย', accountNumber: '123-4-56789-0', accountName: 'สมหญิง คนนอก', phone: ''
+      company: 'AFT',
+      date: '2026-12-22',
+      busNo: 'AFT14',
+      bank: 'กสิกรไทย',
+      branchCode: '',
+      accountNumber: '123-4-56789-0',
+      accountName: 'สมหญิง คนนอก',
+      phone: '',
+      driverId: null,
+      useBankBook: false
     }, CSRF);
     expect(fetchExtraVehicles).toHaveBeenCalledTimes(2);
     expect(dialog.textContent).toContain('ใบสรุปเที่ยวรถเสริม');

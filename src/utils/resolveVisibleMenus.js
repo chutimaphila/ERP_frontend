@@ -2,7 +2,7 @@ import menuVisibilityPolicy from 'src/config/navigation/menuVisibilityPolicy';
 import {
   canAcknowledgeVehicleInspection, canCompareTrips, canManageOpAccess,
   canReadArchive, canReadArrangeStatus,
-  canReadConduct,
+  canReadConduct, canReadDriverReadiness,
   canReadEmployeeInformation, canReadFuel, canReadPayees,
   canReadTrips, canReadVehicleInspection,
   canReceiveVehicleRegistration, canSetPaymentBudgets, canUseCheckin, canUsePaymentDashboard,
@@ -62,6 +62,7 @@ export default function resolveVisibleMenus(
     'trip-summary': !profileLoading && canReadTrips(user),
     'trip-compare': !profileLoading && canCompareTrips(user),
     'extra-links': !profileLoading && canReadTrips(user),
+    'driver-readiness': !profileLoading && canReadDriverReadiness(user),
     'conduct-score': !profileLoading && canReadConduct(user),
     'op-access': !profileLoading && canManageOpAccess(user),
     'vehicle-inspection': !profileLoading && maintenanceViewer,

@@ -14,12 +14,16 @@ export const BANKS = [
 
 const digits = (value) => String(value || '').replace(/[\s-]+/g, '');
 
-/** What is still wrong in the form: { bank, accountNumber, accountName, phone } → text. */
+/**
+ * What is still wrong in the form
+ * ({ bank, branchCode, accountNumber, accountName, phone } → text).
+ */
 export function slipErrors({
-  bank, accountNumber, accountName, phone
+  bank, branchCode, accountNumber, accountName, phone
 }) {
   const errors = {};
   if (!BANKS.includes(bank)) errors.bank = 'เลือกธนาคาร';
+  if (digits(branchCode) && !/^\d{1,10}$/.test(digits(branchCode))) errors.branchCode = 'ใส่ตัวเลข';
   if (!/^\d{10,15}$/.test(digits(accountNumber))) errors.accountNumber = 'ใส่ตัวเลข 10–15 หลัก';
   if (!String(accountName || '').trim()) errors.accountName = 'ใส่ชื่อบัญชี';
   if (digits(phone) && !/^0\d{8,9}$/.test(digits(phone))) errors.phone = 'เบอร์โทรไม่ถูกต้อง';
@@ -32,6 +36,12 @@ export function accountText(number) {
   return /^\d{10}$/.test(value)
     ? `${value.slice(0, 3)}-${value.slice(3, 4)}-${value.slice(4, 9)}-${value.slice(9)}`
     : value;
+}
+
+/** 182311 → "178 KB". */
+export function sizeText(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 /** "0812345678" → "081-234-5678". */
@@ -63,7 +73,8 @@ export function slipContent({ slip, vehicle }) {
       round.confirmedAt ? `${thaiDateTime(round.confirmedAt)} น.` : '-'
     ]),
     total: `${rounds.length} เที่ยว`,
-    bank: slip.bank,
+    bank: slip.branchCode ? `${slip.bank} · สาขา ${slip.branchCode}` : slip.bank,
+    files: (slip.files || []).map((file) => file.name),
     account: accountText(slip.accountNumber),
     holder: slip.phone ? `${slip.accountName} · โทร ${phoneText(slip.phone)}` : slip.accountName,
     by: slip.by || '-'
@@ -103,6 +114,7 @@ th { background: #F1F5F9; }
 <div class="facts">${facts}</div>
 <table><thead><tr><th>รอบ</th><th>สายวิ่ง</th><th>ยืนยันเมื่อ</th></tr></thead><tbody>${rows}<tr class="total"><td colspan="2">รวม</td><td>${escapeHtml(slip.total)}</td></tr></tbody></table>
 <div class="account"><small>บัญชีรับเงิน</small><br>${escapeHtml(slip.bank)}<strong>${escapeHtml(slip.account)}</strong>${escapeHtml(slip.holder)}</div>
+${slip.files.length ? `<p>📎 เอกสารแนบ ${slip.files.length} ไฟล์: ${escapeHtml(slip.files.join(', '))}</p>` : ''}
 <span>ผู้ทำ: ${escapeHtml(slip.by)}</span>
 </body></html>`;
 }

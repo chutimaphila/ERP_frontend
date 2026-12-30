@@ -20,6 +20,7 @@ const modulePages = {
   'trip-summary': lazy(() => import('src/views/departmentModules/TripSummaryView')),
   'trip-compare': lazy(() => import('src/views/departmentModules/TripCompareView')),
   'extra-links': lazy(() => import('src/views/departmentModules/ExtraLinkView')),
+  'driver-readiness': lazy(() => import('src/views/departmentModules/DriverReadinessView')),
   'conduct-score': lazy(() => import('src/views/departmentModules/ConductScoreView'))
 };
 

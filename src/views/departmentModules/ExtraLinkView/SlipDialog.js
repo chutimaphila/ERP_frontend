@@ -3,11 +3,13 @@ import PropTypes from 'prop-types';
 import {
   Box,
   Button,
+  Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   MenuItem,
   Table,
   TableBody,
@@ -19,18 +21,51 @@ import {
   makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
-import { extraLinkErrorCode, saveExtraSlip, showExtraSlip } from 'src/services/extraLinkService';
+import {
+  SLIP_FILE_MAX_BYTES, SLIP_FILE_TYPES, SLIP_MAX_FILES, deleteSlipFile, extraLinkErrorCode,
+  matchExtraDriver, openBankBook, openSlipFile, saveExtraSlip, showExtraDriver, showExtraSlip,
+  uploadSlipFile
+} from 'src/services/extraLinkService';
 import { printHtml } from 'src/utils/tripSheetExport';
 import { vehicleName } from 'src/utils/extraVehicle';
 import { thaiDate, thaiDateTime } from '../TripManagementView/tripRows';
 import { errorText } from './extraRows';
 import {
-  BANKS, confirmedRounds, roundText, slipContent, slipErrors, slipHtml
+  BANKS, confirmedRounds, roundText, sizeText, slipContent, slipErrors, slipHtml
 } from './slip';
+import DriverPicker from './DriverPicker';
 
 const EMPTY = {
-  bank: '', accountNumber: '', accountName: '', phone: ''
+  bank: '', branchCode: '', accountNumber: '', accountName: '', phone: ''
 };
+
+const formOf = (source) => ({
+  bank: source.bank || '',
+  branchCode: source.branchCode || '',
+  accountNumber: source.accountNumber || '',
+  accountName: source.accountName || '',
+  phone: source.phone || ''
+});
+
+/**
+ * Open a file link KPN DRIVER gives for 5 minutes. The tab is opened at the click, before the
+ * answer, so the browser doesn't block it as a pop-up.
+ */
+async function openInTab(getLink) {
+  const tab = window.open('', '_blank');
+  try {
+    const { url } = await getLink();
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      window.location.assign(url);
+    }
+  } catch (err) {
+    if (tab) tab.close();
+    throw err;
+  }
+}
 
 const useStyles = makeStyles((theme) => ({
   muted: { color: theme.palette.text.secondary, fontSize: 13 },
@@ -59,8 +94,29 @@ const useStyles = makeStyles((theme) => ({
     border: '2px solid #111827', borderRadius: 8, padding: theme.spacing(1.5, 2), margin: theme.spacing(2, 0, 1)
   },
   number: { fontSize: 22, fontWeight: 800 },
-  center: { textAlign: 'center' }
+  center: { textAlign: 'center' },
+  two: {
+    display: 'grid', gridTemplateColumns: '2fr 1fr', gridGap: theme.spacing(0, 2), [theme.breakpoints.down('xs')]: { gridTemplateColumns: '1fr' }
+  },
+  filled: {
+    background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 8, padding: theme.spacing(1, 1.5), margin: theme.spacing(2, 0, 0), fontSize: 14
+  },
+  drop: {
+    border: '2px dashed #A78BFA', borderRadius: 10, background: '#FAF5FF', padding: theme.spacing(1.5), marginTop: theme.spacing(2)
+  },
+  file: {
+    display: 'flex', alignItems: 'center', background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 8, padding: theme.spacing(0.75, 1), marginTop: theme.spacing(1), fontSize: 14
+  },
+  fileName: {
+    flex: 1, minWidth: 0, wordBreak: 'break-all', margin: theme.spacing(0, 1)
+  },
+  kind: {
+    flex: 'none', borderRadius: 6, color: '#FFFFFF', fontSize: 11, fontWeight: 700, padding: '3px 6px'
+  },
+  attached: { marginTop: theme.spacing(1.5), fontSize: 14 }
 }));
+
+const kindOf = (mime) => (mime === 'application/pdf' ? ['PDF', '#DC2626'] : ['รูป', '#2563EB']);
 
 /**
  * "ใบส่งบัญชี" of one extra vehicle's day (2026-12-28): OP checks the confirmed rounds, types the
@@ -75,6 +131,13 @@ function SlipDialog({
   const [form, setForm] = useState({
     ...EMPTY, accountName: (vehicle.link && vehicle.link.driverName) || ''
   });
+  // 2026-12-30: the saved driver the form came from, their bank book page, and files to attach
+  const [driver, setDriver] = useState(null);
+  const [filledFrom, setFilledFrom] = useState('');
+  const [useBankBook, setUseBankBook] = useState(false);
+  const [pending, setPending] = useState([]); // [{ id, file, bankBook }]
+  const pendingSeq = useRef(0);
+  const [fileNote, setFileNote] = useState('');
   const [editing, setEditing] = useState(!vehicle.slip);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -87,6 +150,33 @@ function SlipDialog({
   useEffect(() => () => {
     mounted.current = false;
   }, []);
+
+  const fill = (saved, how) => {
+    setDriver(saved);
+    setForm(formOf(saved));
+    setUseBankBook(saved.hasBankBook);
+    setFilledFrom(how);
+  };
+
+  // a new slip fills itself from the saved driver of the link's name / plate (2026-12-30)
+  useEffect(() => {
+    if (wasMade.current) return;
+    matchExtraDriver({ company, date, busNo }, csrfToken)
+      .then((saved) => {
+        if (mounted.current && saved && saved.accountNumber) fill(saved, 'match');
+      })
+      .catch(() => {});
+  }, [company, date, busNo, csrfToken]);
+
+  const pickDriver = async (picked) => {
+    setError('');
+    try {
+      const saved = await showExtraDriver(picked.id, csrfToken);
+      if (mounted.current) fill(saved, 'pick');
+    } catch (err) {
+      if (mounted.current) setError(errorText(extraLinkErrorCode(err)));
+    }
+  };
 
   useEffect(() => {
     if (!wasMade.current) return;
@@ -105,16 +195,66 @@ function SlipDialog({
   };
 
   const edit = () => {
-    setForm({
-      bank: slip.bank,
-      accountNumber: slip.accountNumber,
-      accountName: slip.accountName,
-      phone: slip.phone || ''
-    });
+    setForm(formOf(slip));
+    setPending([]);
+    setFileNote('');
     setChecked(false);
     setError('');
     setEditing(true);
   };
+
+  const existing = slip ? slip.files : [];
+  const bankBookExtra = useBankBook && driver && driver.hasBankBook ? 1 : 0;
+  const room = SLIP_MAX_FILES - existing.length - pending.length - bankBookExtra;
+
+  const addFiles = (event) => {
+    const input = event.target;
+    const chosen = Array.from(input.files || []);
+    input.value = '';
+    const refused = [];
+    const fit = [];
+    chosen.forEach((file) => {
+      if (!SLIP_FILE_TYPES.includes(file.type)) refused.push(`${file.name}: แนบได้เฉพาะรูปหรือ PDF`);
+      else if (file.size > SLIP_FILE_MAX_BYTES) refused.push(`${file.name}: ใหญ่เกิน 5 MB`);
+      else if (fit.length >= room) refused.push(`${file.name}: แนบได้ไม่เกิน ${SLIP_MAX_FILES} ไฟล์`);
+      else {
+        pendingSeq.current += 1;
+        fit.push({ id: pendingSeq.current, file, bankBook: false });
+      }
+    });
+    setPending((current) => current.concat(fit));
+    setFileNote(refused.join(' · '));
+  };
+
+  const markBankBook = (index) => (event) => {
+    const { checked: on } = event.target;
+    // only one pending file can be the bank book
+    const next = (item, i) => {
+      if (i === index) return on;
+      return on ? false : item.bankBook;
+    };
+    setPending((current) => current.map((item, i) => ({ ...item, bankBook: next(item, i) })));
+  };
+
+  const removeExisting = async (file) => {
+    setError('');
+    try {
+      await deleteSlipFile({
+        company, date, busNo, id: file.id
+      }, csrfToken);
+      if (mounted.current) {
+        setSlip((current) => ({
+          ...current, files: current.files.filter((f) => f.id !== file.id)
+        }));
+      }
+    } catch (err) {
+      if (mounted.current) setError(errorText(extraLinkErrorCode(err)));
+    }
+  };
+
+  const open = (file) => openInTab(() => openSlipFile({
+    company, date, busNo, id: file.id
+  }, csrfToken)).catch((err) => setError(errorText(extraLinkErrorCode(err))));
 
   const save = async () => {
     setChecked(true);
@@ -123,11 +263,39 @@ function SlipDialog({
     setError('');
     try {
       const answer = await saveExtraSlip({
-        company, date, busNo, ...form
+        company,
+        date,
+        busNo,
+        ...form,
+        driverId: driver ? driver.id : null,
+        useBankBook: bankBookExtra === 1
       }, csrfToken);
+      // the slip is made; now the files, one by one (a failed one doesn't undo the slip)
+      const failed = [];
+      for (let i = 0; i < pending.length; i += 1) {
+        const item = pending[i];
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          await uploadSlipFile({
+            company,
+            date,
+            busNo,
+            file: item.file,
+            bankBookFor: item.bankBook && answer.driver ? answer.driver.id : null
+          }, csrfToken);
+        } catch (err) {
+          failed.push(`${item.file.name}: ${errorText(extraLinkErrorCode(err))}`);
+        }
+      }
+      const fresh = pending.length
+        ? await showExtraSlip({ company, date, busNo }, csrfToken)
+        : answer.slip;
       if (!mounted.current) return;
-      setSlip(answer);
+      setSlip(fresh);
+      setPending([]);
+      if (answer.driver) setDriver(answer.driver);
       setEditing(false);
+      if (failed.length) setError(`ทำใบแล้ว แต่แนบไฟล์ไม่สำเร็จ: ${failed.join(' · ')}`);
       onSaved();
     } catch (err) {
       if (mounted.current) setError(errorText(extraLinkErrorCode(err)));
@@ -166,22 +334,49 @@ function SlipDialog({
               </div>
             </div>
             <Typography variant="h6">บัญชีรับเงิน</Typography>
-            <TextField
-              select
-              required
-              fullWidth
-              id="slip-bank"
-              label="ธนาคาร"
-              variant="outlined"
-              size="small"
-              className={classes.field}
-              value={form.bank}
-              onChange={change('bank')}
-              error={Boolean(errors.bank)}
-              helperText={errors.bank}
-            >
-              {BANKS.map((bank) => <MenuItem key={bank} value={bank}>{bank}</MenuItem>)}
-            </TextField>
+            <Box mt={1.5}><DriverPicker onPick={pickDriver} disabled={busy} /></Box>
+            {filledFrom && driver && (
+              <div className={classes.filled}>
+                {`✓ กรอกบัญชีให้แล้วจากครั้งก่อนของ ${driver.name} · ตรวจแล้วแก้ได้`}
+                <br />
+                <span className={classes.muted}>
+                  เลขบัญชีเปลี่ยน แก้ในช่องข้างล่างได้เลย
+                  กด &quot;ทำใบสรุป&quot; แล้วระบบจำค่าใหม่ไว้ใช้ครั้งหน้า
+                </span>
+              </div>
+            )}
+            <div className={classes.two}>
+              <TextField
+                select
+                required
+                fullWidth
+                id="slip-bank"
+                label="ธนาคาร"
+                variant="outlined"
+                size="small"
+                className={classes.field}
+                value={form.bank}
+                onChange={change('bank')}
+                error={Boolean(errors.bank)}
+                helperText={errors.bank}
+              >
+                {BANKS.map((bank) => <MenuItem key={bank} value={bank}>{bank}</MenuItem>)}
+              </TextField>
+              <TextField
+                fullWidth
+                label="รหัสสาขา"
+                variant="outlined"
+                size="small"
+                className={classes.field}
+                value={form.branchCode}
+                onChange={change('branchCode')}
+                error={Boolean(errors.branchCode)}
+                helperText={errors.branchCode || 'ไม่บังคับ'}
+                inputProps={{
+                  inputMode: 'numeric', maxLength: 12, autoComplete: 'off', 'aria-label': 'รหัสสาขา'
+                }}
+              />
+            </div>
             <TextField
               required
               fullWidth
@@ -224,6 +419,65 @@ function SlipDialog({
                 inputMode: 'tel', maxLength: 15, autoComplete: 'off', 'aria-label': 'เบอร์โทร'
               }}
             />
+            <div className={classes.drop}>
+              <strong>
+                <span role="img" aria-label="แนบ">📎</span>
+                {' เอกสารแนบ'}
+              </strong>
+              <span className={classes.muted}>{` · รูปหรือ PDF · ไม่เกิน ${SLIP_MAX_FILES} ไฟล์ · ไฟล์ละไม่เกิน 5 MB · ไม่บังคับ`}</span>
+              {driver && driver.hasBankBook && (
+                <div className={classes.file}>
+                  <span className={classes.kind} style={{ background: '#7C3AED' }}>สมุด</span>
+                  <span className={classes.fileName}>{`สำเนาสมุดบัญชีของ ${driver.name} (จำไว้จากครั้งก่อน)`}</span>
+                  <Button size="small" onClick={() => openInTab(() => openBankBook(driver.id, csrfToken)).catch(() => setError(errorText(null)))}>ดู</Button>
+                  <FormControlLabel
+                    control={<Checkbox size="small" checked={useBankBook} onChange={(event) => setUseBankBook(event.target.checked)} />}
+                    label="แนบใบนี้"
+                  />
+                </div>
+              )}
+              {existing.map((file) => {
+                const [label, color] = kindOf(file.mime);
+                return (
+                  <div key={file.id} className={classes.file}>
+                    <span className={classes.kind} style={{ background: color }}>{label}</span>
+                    <span className={classes.fileName}>{`${file.name} · ${sizeText(file.size)}`}</span>
+                    <Button size="small" onClick={() => open(file)}>ดู</Button>
+                    <Button size="small" style={{ color: '#B91C1C' }} onClick={() => removeExisting(file)} disabled={busy}>ลบ</Button>
+                  </div>
+                );
+              })}
+              {pending.map((item, index) => {
+                const [label, color] = kindOf(item.file.type);
+                return (
+                  <div key={item.id} className={classes.file}>
+                    <span className={classes.kind} style={{ background: color }}>{label}</span>
+                    <span className={classes.fileName}>{`${item.file.name} · ${sizeText(item.file.size)} · แนบตอนกดทำใบ`}</span>
+                    <FormControlLabel
+                      control={<Checkbox size="small" checked={item.bankBook} onChange={markBankBook(index)} />}
+                      label="เป็นสำเนาสมุดบัญชี"
+                    />
+                    <Button size="small" style={{ color: '#B91C1C' }} onClick={() => setPending((current) => current.filter((_, i) => i !== index))} disabled={busy}>เอาออก</Button>
+                  </div>
+                );
+              })}
+              {room > 0 && (
+                <Box mt={1}>
+                  <Button variant="outlined" size="small" component="label" disabled={busy}>
+                    + เพิ่มไฟล์
+                    <input hidden type="file" multiple accept={SLIP_FILE_TYPES.join(',')} onChange={addFiles} aria-label="เพิ่มไฟล์แนบ" />
+                  </Button>
+                </Box>
+              )}
+              {fileNote && (
+                <Typography className={classes.muted} style={{ color: '#B91C1C', marginTop: 6 }}>
+                  {fileNote}
+                </Typography>
+              )}
+              <Typography className={classes.muted} style={{ marginTop: 6 }}>
+                ติ๊ก &quot;เป็นสำเนาสมุดบัญชี&quot; แล้วระบบจำไว้ใช้กับคนขับคนนี้ครั้งหน้า
+              </Typography>
+            </div>
           </>
         )}
 
@@ -283,6 +537,17 @@ function SlipDialog({
               <div className={classes.number}>{content.account}</div>
               <div>{content.holder}</div>
             </div>
+            {existing.length > 0 && (
+              <div className={classes.attached}>
+                {`📎 เอกสารแนบ ${existing.length} ไฟล์: `}
+                {existing.map((file, index) => (
+                  <React.Fragment key={file.id}>
+                    {index > 0 && ', '}
+                    <Button size="small" color="primary" onClick={() => open(file)}>{file.name}</Button>
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
             <Typography className={classes.muted}>{`ผู้ทำ: ${content.by}`}</Typography>
           </>
         )}

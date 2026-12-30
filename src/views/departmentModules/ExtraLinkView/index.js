@@ -50,6 +50,8 @@ import {
 } from '../TripManagementView/tripRows';
 import { shiftDate } from '../TripManagementView/dayGrid';
 import SlipDialog from './SlipDialog';
+import DriverPicker from './DriverPicker';
+import ExtraDriversDialog from './ExtraDriversDialog';
 import {
   LINK_STATE_COLORS, errorText, linkStateText, roundsText, routesText
 } from './extraRows';
@@ -167,6 +169,7 @@ function ExtraLinkView({ module }) {
   // { mode: 'create' | 'result' | 'revoke', vehicle, answer? }
   const [dialog, setDialog] = useState(null);
   const [slipFor, setSlipFor] = useState(null); // the vehicle whose payment slip is open
+  const [driversOpen, setDriversOpen] = useState(false); // "คนขับที่เคยวิ่ง"
   const [driverName, setDriverName] = useState('');
   const [plate, setPlate] = useState('');
   const [busy, setBusy] = useState(false);
@@ -452,6 +455,12 @@ function ExtraLinkView({ module }) {
               <Button variant="outlined" color="primary" onClick={load} disabled={loading || !company}>
                 โหลดใหม่
               </Button>
+              {canMake && (
+                <Button variant="outlined" onClick={() => setDriversOpen(true)}>
+                  <span role="img" aria-label="คนขับ">👥</span>
+                  &nbsp;คนขับที่เคยวิ่ง
+                </Button>
+              )}
               {loaded && vehicles.length > 0 && (
                 <Typography variant="body2" className={classes.summary}>
                   {`รถเสริมวันนี้ ${vehicles.length} คัน · ยืนยันแล้ว ${confirmed} / ${total} เที่ยว`}
@@ -542,6 +551,12 @@ function ExtraLinkView({ module }) {
           />
         )}
 
+        <ExtraDriversDialog
+          open={driversOpen}
+          csrfToken={csrfToken}
+          onClose={() => setDriversOpen(false)}
+        />
+
         <Dialog open={Boolean(dialog)} onClose={closeDialog} fullWidth maxWidth="sm">
           {dialog && dialog.mode === 'create' && (
             <>
@@ -557,6 +572,15 @@ function ExtraLinkView({ module }) {
                 <Typography className={classes.muted}>
                   {`รอบ: ${roundsText(dialog.vehicle.rounds)} · ชื่อและทะเบียนไม่บังคับ (ให้ OP รู้ว่าใครขับ)`}
                 </Typography>
+                <Box mt={2}>
+                  <DriverPicker
+                    disabled={busy}
+                    onPick={(driver) => {
+                      setDriverName(driver.name);
+                      setPlate(driver.plate || '');
+                    }}
+                  />
+                </Box>
                 <Box display="flex" mt={2}>
                   <Box flex={1} mr={2}>
                     <TextField
@@ -566,7 +590,7 @@ function ExtraLinkView({ module }) {
                       fullWidth
                       value={driverName}
                       onChange={(event) => setDriverName(event.target.value)}
-                      inputProps={{ maxLength: 200 }}
+                      inputProps={{ maxLength: 200, 'aria-label': 'ชื่อคนขับพิเศษ' }}
                     />
                   </Box>
                   <Box flex={1}>
@@ -577,7 +601,7 @@ function ExtraLinkView({ module }) {
                       fullWidth
                       value={plate}
                       onChange={(event) => setPlate(event.target.value)}
-                      inputProps={{ maxLength: 30 }}
+                      inputProps={{ maxLength: 30, 'aria-label': 'ทะเบียนรถ' }}
                     />
                   </Box>
                 </Box>
