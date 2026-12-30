@@ -66,14 +66,13 @@ describe('resolveVisibleMenus', () => {
   it('gives an authenticated AdminIT profile every current section and item, regardless of position', () => {
     ['Staff', 'Unknown Position', undefined].forEach((posit) => {
       const permissions = [
-        'arrange_status.read', 'trip_compare.read', 'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
+        'arrange_status.read', 'trip_compare.read', 'driver_readiness.read', 'trip.read', 'conduct.read', 'fuel.read', 'op_access.manage', 'vehicle_inspection.read',
         'vehicle_inspection.write', 'employee.read', 'archive.read',
         'payment_request.use', 'payment_dashboard.use', 'payment_budget.write', 'payee.read'
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
-      // the spending page of ACCOUNT is the dashboard for people without the budget right;
-      // เช็คความพร้อมคนขับ is Operation's alone (driver_readiness.read, 2026-12-30)
-      const notAdminIt = ['spending-summary', 'driver-readiness'];
+      // the spending page of ACCOUNT is the dashboard for people without the budget right
+      const notAdminIt = ['spending-summary'];
       expect(visible).toEqual(allSections.map((section) => ({
         ...section, items: section.items.filter(({ id }) => !notAdminIt.includes(id))
       })));
