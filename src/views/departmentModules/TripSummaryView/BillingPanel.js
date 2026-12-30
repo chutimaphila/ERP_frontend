@@ -49,6 +49,10 @@ const useStyles = makeStyles((theme) => ({
   bold: { fontWeight: 600 },
   bad: { color: '#b91c1c', fontWeight: 600 },
   zero: { color: '#B0BEC5' },
+  // the driver's finger signature on the cycle (2026-12-30)
+  sign: {
+    display: 'block', maxWidth: 120, maxHeight: 36, objectFit: 'contain'
+  },
   tag: {
     display: 'inline-block', padding: '3px 12px', borderRadius: 14, fontWeight: 600, whiteSpace: 'nowrap'
   },
@@ -112,7 +116,7 @@ export default function BillingPanel({
           <Table size="small" className={classes.table}>
             <TableHead>
               <TableRow>
-                {['คนขับ', 'รถ', 'เที่ยวที่ได้รับ', 'สแกนยืนยันเที่ยววิ่งแล้ว', 'ยังไม่ยืนยันเที่ยว', 'คนขับกดยืนยันรอบบิล', ''].map((head) => (
+                {['คนขับ', 'รถ', 'เที่ยวที่ได้รับ', 'สแกนยืนยันเที่ยววิ่งแล้ว', 'ยังไม่ยืนยันเที่ยว', 'คนขับกดยืนยันรอบบิล', 'ลายเซ็น', ''].map((head) => (
                   <TableCell key={head}>{head}</TableCell>
                 ))}
               </TableRow>
@@ -146,6 +150,13 @@ export default function BillingPanel({
                       {other && <span className={classes.small}>{other}</span>}
                     </TableCell>
                     <TableCell>
+                      {driver.confirmed && driver.confirmed.signature ? (
+                        <a href={driver.confirmed.signature.url} target="_blank" rel="noopener noreferrer">
+                          <img className={classes.sign} src={driver.confirmed.signature.url} alt={`ลายเซ็น ${driverName(driver)}`} />
+                        </a>
+                      ) : <span className={classes.zero}>-</span>}
+                    </TableCell>
+                    <TableCell>
                       <Button variant="outlined" color="primary" size="small" onClick={() => onOpen(driver)}>
                         {canConfirm && driver.unconfirmed > 0 ? 'ดูและยืนยันแทน' : 'ดูรายวัน'}
                       </Button>
@@ -163,6 +174,7 @@ export default function BillingPanel({
                     {summary.unconfirmed}
                   </TableCell>
                   <TableCell>{summary.asked ? `${summary.confirmed} / ${summary.people} คน` : '-'}</TableCell>
+                  <TableCell />
                   <TableCell />
                 </TableRow>
               )}

@@ -291,6 +291,12 @@ function ExtraLinkView({ module }) {
         <span className={classes.state} style={LINK_STATE_COLORS[link.state]}>
           {linkStateText(link)}
         </span>
+        {link.signed && (
+          <span className={classes.sub}>
+            <span role="img" aria-label="ลายเซ็น">✍️</span>
+            {' เซ็นจบงานแล้ว'}
+          </span>
+        )}
         <span className={classes.sub}>{`สร้างโดย ${link.createdBy || '-'}`}</span>
       </>
     );

@@ -36,7 +36,10 @@ describe('ลิงก์รถเสริม', () => {
       ]
     });
     expect(vehicle.rounds).toHaveLength(1);
-    expect(vehicle.link).toEqual(link);
+    expect(vehicle.link).toEqual({ ...link, signed: false });
+    // the driver signed the end of the day through the link (2026-12-30)
+    expect(normalizeLink({ ...link, signed: true }).signed).toBe(true);
+    expect(normalizeLink({ ...link, signed: 'yes' }).signed).toBe(false);
     expect(vehicle.link.code).toBeUndefined();
     expect(normalizeExtraVehicle({ busNo: '' })).toBeNull();
     expect(normalizeLink({ id: '7' })).toBeNull();

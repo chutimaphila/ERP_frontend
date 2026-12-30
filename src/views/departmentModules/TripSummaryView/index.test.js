@@ -16,6 +16,16 @@ jest.mock('src/components/Page', () => {
   return ({ children }) => ReactForPage.createElement('div', null, children);
 });
 jest.mock('src/hooks/useNavigationProfile', () => jest.fn());
+// OP's saved signature (2026-12-30): one button that picks it
+jest.mock('src/views/paymentRequest/RequestSignature', () => {
+  const ReactLocal = jest.requireActual('react');
+  // eslint-disable-next-line react/prop-types
+  return function MockRequestSignature({ onChange }) {
+    return ReactLocal.createElement('button', {
+      type: 'button', onClick: () => onChange({ image: 'data:image/png;base64,AAAA', name: 'OP A' })
+    }, 'ใช้ลายเซ็นของฉัน');
+  };
+});
 jest.mock('src/hooks/useCsrfToken', () => () => 'c'.repeat(64));
 jest.mock('src/services/tripBillingService', () => ({
   fetchTripBilling: jest.fn(),
@@ -305,13 +315,17 @@ describe('TripSummaryView', () => {
       // a reason is required
       expect(buttonIn(dialog, '✓ ยืนยันแทน 2 เที่ยว').disabled).toBe(true);
       await type(dialog.querySelector('input[type="text"]'), 'คนขับยังไม่ได้เริ่มใช้แอป');
+      // OP signs first (2026-12-30)
+      expect(buttonIn(dialog, '✓ ยืนยันแทน 2 เที่ยว').disabled).toBe(true);
+      await act(async () => { Simulate.click(buttonIn(dialog, 'ใช้ลายเซ็นของฉัน')); });
       await act(async () => { Simulate.click(buttonIn(dialog, '✓ ยืนยันแทน 2 เที่ยว')); });
       await flush();
 
       expect(confirmTripsForDriver).toHaveBeenCalledWith({
         company: 'ESSILOR',
         reason: 'คนขับยังไม่ได้เริ่มใช้แอป',
-        rounds: billing.drivers[0].trips.slice(0, 2)
+        rounds: billing.drivers[0].trips.slice(0, 2),
+        signature: { image: 'data:image/png;base64,AAAA', name: 'OP A' }
       }, 'c'.repeat(64));
       expect(dialog.textContent).toContain('ยืนยันแทนแล้ว 1 เที่ยว');
       expect(dialog.textContent).toContain('คนขับยืนยันรอบนี้แล้ว');

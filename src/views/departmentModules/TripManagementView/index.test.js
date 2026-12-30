@@ -20,6 +20,16 @@ jest.mock('./ScanMap', () => {
   return () => ReactForMap.createElement('div', { 'data-testid': 'scan-map' });
 });
 jest.mock('src/hooks/useNavigationProfile', () => jest.fn());
+// OP's saved signature (2026-12-30): one button that picks it
+jest.mock('src/views/paymentRequest/RequestSignature', () => {
+  const ReactLocal = jest.requireActual('react');
+  // eslint-disable-next-line react/prop-types
+  return function MockRequestSignature({ onChange }) {
+    return ReactLocal.createElement('button', {
+      type: 'button', onClick: () => onChange({ image: 'data:image/png;base64,AAAA', name: 'OP A' })
+    }, 'ใช้ลายเซ็นของฉัน');
+  };
+});
 // the page opens on Bangkok's today: fixed for the tests
 jest.mock('./tripRows', () => ({ ...jest.requireActual('./tripRows'), bangkokToday: () => '2026-12-10' }));
 jest.mock('src/auth/developmentAuth', () => ({
@@ -239,11 +249,19 @@ describe('TripManagementView', () => {
 
     const input = document.querySelector('.MuiDrawer-paper textarea');
     await act(async () => { Simulate.change(input, { target: { value: 'มือถือพัง' } }); });
+    expect(buttonsNamed('ยืนยันแทน').pop().disabled).toBe(true); // OP signs first (2026-12-30)
+    await act(async () => { Simulate.click(buttonsNamed('ใช้ลายเซ็นของฉัน').pop()); });
     await act(async () => { Simulate.click(buttonsNamed('ยืนยันแทน').pop()); });
     await flush();
 
     expect(confirmTripForDriver).toHaveBeenCalledWith({
-      company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: 'มือถือพัง'
+      company: 'SOLSTICE',
+      date: '2026-12-10',
+      busNo: 'S05',
+      roundTime: '17:00',
+      direction: 'out',
+      reason: 'มือถือพัง',
+      signature: { image: 'data:image/png;base64,AAAA', name: 'OP A' }
     }, 'b'.repeat(64));
     expect(container.textContent).toContain('นับเที่ยวให้ Driver A (SUB001)');
   });

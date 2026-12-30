@@ -1,6 +1,7 @@
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 import { AUTH_CSRF_HEADER } from 'src/config';
 import { extraLinkOf, extraNoOf } from 'src/utils/extraVehicle';
+import { signatureFields, signatureOf } from 'src/utils/tripSignature';
 
 /**
  * "จัดการเที่ยววิ่ง" (OPERATION CONTROL): the Backend forwards these calls to KPN DRIVER
@@ -68,6 +69,12 @@ function opAction(value) {
   return { at: text(value.at), by: text(value.by), reason: text(value.reason) };
 }
 
+/** An OP confirmation + OP's own signature kept with the round (2026-12-30; null before that). */
+function opConfirmOf(value) {
+  const action = opAction(value);
+  return action && { ...action, signature: signatureOf(value.signature) };
+}
+
 /** One row of GET /api/trip/read, keeping only the fields the page shows. */
 export function normalizeTrip(row) {
   const source = row && typeof row === 'object' ? row : {};
@@ -101,7 +108,7 @@ export function normalizeTrip(row) {
       active: unlock.active === true
     },
     flags: Array.isArray(source.flags) ? FLAGS.filter((flag) => source.flags.includes(flag)) : [],
-    opConfirm: opAction(source.opConfirm),
+    opConfirm: opConfirmOf(source.opConfirm),
     cut: opAction(source.cut),
     // an extra vehicle (รถเสริม, 2026-12-22): its column reads "รถเสริม 2" (extraNo);
     // extraLink = the link's driver name / plate
@@ -190,7 +197,7 @@ export async function unlockTrip({
 /** POST a confirm / cut with the CSRF header; the reason is required (2026-12-14). */
 async function postAction(path, {
   company, date, busNo, roundTime, direction, reason
-}, csrfToken) {
+}, csrfToken, extra = {}) {
   if (typeof csrfToken !== 'string' || !CSRF_TOKEN_PATTERN.test(csrfToken)) {
     throw new Error('A verified account session is required for this action.');
   }
@@ -207,7 +214,8 @@ async function postAction(path, {
     busNo,
     roundTime,
     direction,
-    reason: cleanReason
+    reason: cleanReason,
+    ...extra
   }, {
     withCredentials: true,
     headers: {
@@ -221,10 +229,12 @@ async function postAction(path, {
 /**
  * OP confirms a round for the driver (e.g. the phone broke). KPN DRIVER counts it for whoever held
  * the vehicle at the round's time. Who confirmed is taken by the Backend from the session.
+ * OP signs with their own signature (round.signature = { image, name }, 2026-12-30).
  */
 export async function confirmTripForDriver(round, csrfToken) {
-  const data = await postAction('/api/trip/confirm', round, csrfToken);
-  return { opConfirm: opAction(data.opConfirm), driver: person(data.driver) };
+  const fields = signatureFields(round && round.signature);
+  const data = await postAction('/api/trip/confirm', round, csrfToken, fields);
+  return { opConfirm: opConfirmOf(data.opConfirm), driver: person(data.driver) };
 }
 
 /** OP cuts a round: it ran, but is not counted. It can't be undone. */

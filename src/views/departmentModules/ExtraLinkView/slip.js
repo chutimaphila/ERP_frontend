@@ -77,7 +77,9 @@ export function slipContent({ slip, vehicle }) {
     files: (slip.files || []).map((file) => file.name),
     account: accountText(slip.accountNumber),
     holder: slip.phone ? `${slip.accountName} · โทร ${phoneText(slip.phone)}` : slip.accountName,
-    by: slip.by || '-'
+    by: slip.by || '-',
+    // the driver's end-of-day signature (2026-12-30) · null = not signed yet
+    signature: slip.signature || null
   };
 }
 
@@ -109,12 +111,16 @@ th { background: #F1F5F9; }
 .total td { background: #F8FAFC; font-weight: 700; }
 .account { border: 2px solid #111827; border-radius: 8px; padding: 12px 16px; margin: 16px 0; page-break-inside: avoid; }
 .account strong { display: block; font-size: 24px; margin: 2px 0; }
+.sign { width: 260px; margin: 28px 0 12px auto; text-align: center; page-break-inside: avoid; }
+.sign .line { height: 70px; border-bottom: 1px dotted #111827; display: flex; align-items: flex-end; justify-content: center; }
+.sign img { max-width: 240px; max-height: 66px; }
 </style></head><body>
 <div class="head"><div><b style="font-size:18px">กุ้งพัฒนา</b><br><small>K-PATT</small></div><div style="text-align:right"><h1>ใบสรุปเที่ยวรถเสริม</h1><small>วันที่ทำ ${escapeHtml(slip.madeAt)}</small></div></div>
 <div class="facts">${facts}</div>
 <table><thead><tr><th>รอบ</th><th>สายวิ่ง</th><th>ยืนยันเมื่อ</th></tr></thead><tbody>${rows}<tr class="total"><td colspan="2">รวม</td><td>${escapeHtml(slip.total)}</td></tr></tbody></table>
 <div class="account"><small>บัญชีรับเงิน</small><br>${escapeHtml(slip.bank)}<strong>${escapeHtml(slip.account)}</strong>${escapeHtml(slip.holder)}</div>
 ${slip.files.length ? `<p>📎 เอกสารแนบ ${slip.files.length} ไฟล์: ${escapeHtml(slip.files.join(', '))}</p>` : ''}
+<div class="sign"><div class="line">${slip.signature ? `<img src="${escapeHtml(slip.signature.url)}" alt="ลายเซ็นคนขับ">` : ''}</div><div>คนขับ${slip.signature && slip.signature.name ? ` (${escapeHtml(slip.signature.name)})` : ''}</div>${slip.signature && slip.signature.at ? `<small>เซ็นเมื่อ ${escapeHtml(thaiDateTime(slip.signature.at))} น.</small>` : '<small>ยังไม่ได้เซ็นในลิงก์</small>'}</div>
 <span>ผู้ทำ: ${escapeHtml(slip.by)}</span>
 </body></html>`;
 }

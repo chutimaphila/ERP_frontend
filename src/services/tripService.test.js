@@ -83,7 +83,8 @@ describe('tripService', () => {
     });
     expect(trip.status).toBe('cut');
     expect(trip.cut).toEqual({ at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' });
-    expect(trip.opConfirm).toEqual(trip.cut);
+    // OP's signature comes only with a confirmation (2026-12-30)
+    expect(trip.opConfirm).toEqual({ ...trip.cut, signature: null });
     expect(trip.canConfirm).toBe(true);
     expect(trip.canCut).toBe(false);
     expect(normalizeTrip(row)).toMatchObject({
@@ -102,21 +103,44 @@ describe('tripService', () => {
     const round = {
       company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: '  มือถือพัง  '
     };
+    const signature = { image: 'data:image/png;base64,AAAA', name: ' OP A ' };
+    const signatureUrl = 'https://staging.khungpattana.com/kpndriver/api/extra-file?t=x';
     mockClient.post.mockResolvedValueOnce(ok({
-      opConfirm: { at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' }, driver: null
+      opConfirm: {
+        at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง', signature: { name: 'OP A', url: signatureUrl }
+      },
+      driver: null
     }));
-    await expect(confirmTripForDriver(round, CSRF)).resolves.toEqual({
-      opConfirm: { at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' }, driver: null
+    await expect(confirmTripForDriver({ ...round, signature }, CSRF)).resolves.toEqual({
+      opConfirm: {
+        at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง', signature: { name: 'OP A', at: null, url: signatureUrl }
+      },
+      driver: null
     });
     mockClient.post.mockResolvedValueOnce(ok({ cut: { at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' } }));
     await expect(cutTrip(round, CSRF)).resolves.toEqual({ cut: { at: '2026-12-10T11:00:00Z', by: 'OP', reason: 'มือถือพัง' } });
 
     expect(mockClient.post.mock.calls.map((call) => call[0])).toEqual(['/api/trip/confirm', '/api/trip/cut']);
+    const [[, confirmBody], [, cutBody]] = mockClient.post.mock.calls;
+    // OP signs a confirmation with their own signature (2026-12-30), never a cut
+    expect(confirmBody).toEqual({
+      ...round, reason: 'มือถือพัง', signature: signature.image, signatureName: 'OP A'
+    });
+    expect(cutBody).toEqual({ ...round, reason: 'มือถือพัง' });
     mockClient.post.mock.calls.forEach(([, body, config]) => {
-      expect(body).toEqual({ ...round, reason: 'มือถือพัง' });
       expect(body.by).toBeUndefined();
       expect(config.headers['X-CSRF-Token']).toBe(CSRF);
     });
+  });
+
+  it('refuses to confirm for the driver without a signature (2026-12-30)', async () => {
+    const round = {
+      company: 'SOLSTICE', date: '2026-12-10', busNo: 'S05', roundTime: '17:00', direction: 'out', reason: 'x'
+    };
+    await expect(confirmTripForDriver(round, CSRF)).rejects.toThrow('signature');
+    await expect(confirmTripForDriver({ ...round, signature: { image: 'data:x', name: ' ' } }, CSRF))
+      .rejects.toThrow('signature');
+    expect(mockClient.post).not.toHaveBeenCalled();
   });
 
   it('refuses to confirm or cut without a reason or a valid CSRF token', async () => {

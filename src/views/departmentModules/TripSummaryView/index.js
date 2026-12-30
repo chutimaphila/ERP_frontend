@@ -894,6 +894,7 @@ function TripSummaryView({ module }) {
                 canConfirm={canConfirm}
                 canCut={canCut}
                 csrfToken={csrfToken}
+                signerName={(user && user.fullname) || ''}
                 onChanged={afterAction}
                 onClose={() => setOpenPerson(null)}
               />

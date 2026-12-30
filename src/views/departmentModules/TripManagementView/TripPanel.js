@@ -12,6 +12,7 @@ import {
 import CloseIcon from '@material-ui/icons/Close';
 import { Alert } from '@material-ui/lab';
 import { vehicleName } from 'src/utils/extraVehicle';
+import RequestSignature from 'src/views/paymentRequest/RequestSignature';
 import ScanMap from './ScanMap';
 import {
   STATE_COLORS, cellState, cellText
@@ -54,6 +55,10 @@ const useStyles = makeStyles((theme) => ({
     '& > span:last-child': { textAlign: 'right' }
   },
   section: { fontWeight: 700, marginTop: theme.spacing(2) },
+  // OP's signature kept with the round (2026-12-30)
+  signature: {
+    display: 'block', maxWidth: 220, maxHeight: 80, objectFit: 'contain', borderBottom: '1px dashed #94a3b8'
+  },
   legend: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -144,11 +149,13 @@ Fact.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node.
  * its state allows. Tapping a cell of the day grid opens it.
  */
 function TripPanel({
-  trip, company, allowed, busy, error, onClose, onSubmit
+  trip, company, allowed, busy, error, signerName, onClose, onSubmit
 }) {
   const classes = useStyles();
   const [mode, setMode] = useState(null);
   const [reason, setReason] = useState('');
+  // OP confirming for the driver signs with their own signature (2026-12-30)
+  const [signature, setSignature] = useState(null);
 
   const actions = trip ? Object.keys(ACTIONS).filter((key) => allowed[key]) : [];
   // A new round (or a change in what it allows) starts the form again; one action is preselected.
@@ -156,6 +163,7 @@ function TripPanel({
   useEffect(() => {
     setMode(actionKey !== '' && !actionKey.includes(',') ? actionKey : null);
     setReason('');
+    setSignature(null);
   }, [trip, actionKey]);
 
   if (!trip) return <Drawer anchor="right" open={false} onClose={onClose} />;
@@ -200,6 +208,18 @@ function TripPanel({
           </Fact>
         )}
         {actionInfo && actionInfo.reason && <Fact label="เหตุผล">{actionInfo.reason}</Fact>}
+        {trip.opConfirm && trip.opConfirm.signature && (
+          <Fact label="ลายเซ็น (เซ็นแทน)">
+            <a href={trip.opConfirm.signature.url} target="_blank" rel="noopener noreferrer">
+              <img
+                className={classes.signature}
+                src={trip.opConfirm.signature.url}
+                alt={`ลายเซ็น ${trip.opConfirm.signature.name || ''} (เซ็นแทน)`}
+              />
+            </a>
+            {`${trip.opConfirm.signature.name || '-'} (เซ็นแทนคนขับ)`}
+          </Fact>
+        )}
       </div>
 
       {(trip.flags || []).map((flag) => (
@@ -291,14 +311,24 @@ function TripPanel({
                 onChange={(event) => setReason(event.target.value)}
                 inputProps={{ maxLength: 255 }}
               />
+              {mode === 'confirm' && (
+                <RequestSignature
+                  value={signature}
+                  label="ลายเซ็น OP (เซ็นแทนคนขับ)"
+                  ownerName={signerName}
+                  stacked
+                  disabled={busy}
+                  onChange={setSignature}
+                />
+              )}
               {error && <Alert severity="error">{error}</Alert>}
               <Box mt={1}>
                 <Button
                   fullWidth
                   color="primary"
                   variant="contained"
-                  disabled={busy || (reasonRequired && reason.trim() === '')}
-                  onClick={() => onSubmit(mode, reason)}
+                  disabled={busy || (reasonRequired && reason.trim() === '') || (mode === 'confirm' && !signature)}
+                  onClick={() => onSubmit(mode, reason, signature)}
                 >
                   {busy ? 'กำลังบันทึก…' : ACTIONS[mode].button}
                 </Button>
@@ -324,10 +354,13 @@ TripPanel.propTypes = {
   }).isRequired,
   busy: PropTypes.bool,
   error: PropTypes.string,
+  signerName: PropTypes.string,
   onClose: PropTypes.func.isRequired,
   onSubmit: PropTypes.func.isRequired
 };
 
-TripPanel.defaultProps = { trip: null, busy: false, error: '' };
+TripPanel.defaultProps = {
+  trip: null, busy: false, error: '', signerName: ''
+};
 
 export default TripPanel;

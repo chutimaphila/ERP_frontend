@@ -548,6 +548,16 @@ function SlipDialog({
                 ))}
               </div>
             )}
+            <Box mt={2} mb={1}>
+              {content.signature ? (
+                <>
+                  <img src={content.signature.url} alt="ลายเซ็นคนขับ" style={{ maxWidth: 240, maxHeight: 72, display: 'block' }} />
+                  <Typography className={classes.muted}>
+                    {`ลายเซ็นคนขับ${content.signature.name ? ` (${content.signature.name})` : ''} · เซ็นจบงานในลิงก์`}
+                  </Typography>
+                </>
+              ) : <Typography className={classes.muted}>คนขับยังไม่ได้เซ็นจบงานในลิงก์</Typography>}
+            </Box>
             <Typography className={classes.muted}>{`ผู้ทำ: ${content.by}`}</Typography>
           </>
         )}

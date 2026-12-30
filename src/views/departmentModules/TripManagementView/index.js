@@ -251,7 +251,7 @@ function TripManagementView({ module }) {
     if (!busy) setSelectedKey(null);
   };
 
-  const submitAction = async (mode, reason) => {
+  const submitAction = async (mode, reason, signature = null) => {
     const trip = selected;
     if (!trip || !canRead || !allowedActions[mode]) return;
     if (mode !== 'unlock' && reason.trim() === '') {
@@ -272,7 +272,8 @@ function TripManagementView({ module }) {
     try {
       let message;
       if (mode === 'confirm') {
-        const result = await confirmTripForDriver(round, csrfToken);
+        // OP signs with their own signature (2026-12-30)
+        const result = await confirmTripForDriver({ ...round, signature }, csrfToken);
         message = `ยืนยันแทนคนขับ ${name} แล้ว · นับเที่ยวให้ `
           + `${result.driver ? `${result.driver.name || '-'} (${result.driver.employeeCode || '-'})` : 'รถคันนี้ (ยังไม่มีคนขับผูกรถตอนเวลารอบ)'}`;
       } else if (mode === 'cut') {
@@ -572,6 +573,7 @@ function TripManagementView({ module }) {
           }}
           busy={busy}
           error={actionError}
+          signerName={(user && user.fullname) || ''}
           onClose={closePanel}
           onSubmit={submitAction}
         />

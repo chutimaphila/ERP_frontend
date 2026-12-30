@@ -7,6 +7,7 @@ import {
 import { Alert } from '@material-ui/lab';
 import { cutTrip, tripErrorCode } from 'src/services/tripService';
 import { confirmTripsForDriver } from 'src/services/tripBillingService';
+import RequestSignature from 'src/views/paymentRequest/RequestSignature';
 import { errorMessage } from '../TripManagementView/tripRows';
 import {
   billingTripKey, cycleLabel, driverName, isUnconfirmed, shortDate, tripRound, tripStatusText,
@@ -34,6 +35,16 @@ const useStyles = makeStyles((theme) => ({
     display: 'inline-block', padding: '2px 10px', borderRadius: 12, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap'
   },
   cut: { color: '#b91c1c', borderColor: '#b91c1c', whiteSpace: 'nowrap' },
+  // the driver's finger signature on the cycle (2026-12-30)
+  signed: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginBottom: theme.spacing(2),
+    '& img': {
+      maxWidth: 220, maxHeight: 72, objectFit: 'contain', marginRight: theme.spacing(2), borderBottom: '1px dashed #94a3b8'
+    }
+  },
   actions: { padding: theme.spacing(2, 3) }
 }));
 
@@ -45,13 +56,15 @@ const tripName = (trip) => `${shortDate(trip.shiftDate)} · ${tripRound(trip)} �
  * without the permission.
  */
 export default function BillingDialog({
-  company, cycle, driver, canConfirm, canCut, csrfToken, onChanged, onClose
+  company, cycle, driver, canConfirm, canCut, csrfToken, signerName, onChanged, onClose
 }) {
   const classes = useStyles();
   const waiting = driver.trips.filter(isUnconfirmed);
   const [showAll, setShowAll] = useState(waiting.length === 0);
   const [ticked, setTicked] = useState([]);
   const [reason, setReason] = useState('');
+  // OP confirming for the driver signs with their own signature (2026-12-30)
+  const [signature, setSignature] = useState(null);
   const [cutting, setCutting] = useState(null);
   const [cutReason, setCutReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,7 +91,9 @@ export default function BillingDialog({
     setBusy(true);
     setMessage(null);
     try {
-      const result = await confirmTripsForDriver({ company, reason, rounds: chosen }, csrfToken);
+      const result = await confirmTripsForDriver({
+        company, reason, rounds: chosen, signature
+      }, csrfToken);
       const failed = result.failed.map((round) => (
         `${shortDate(round.date)} ${round.roundTime} ${round.busNo}: ${errorMessage(round.code)}`
       ));
@@ -147,6 +162,16 @@ export default function BillingDialog({
               {message.lines.map((line) => <div key={line}>{line}</div>)}
             </Alert>
           </Box>
+        )}
+        {driver.confirmed && driver.confirmed.signature && (
+          <div className={classes.signed}>
+            <a href={driver.confirmed.signature.url} target="_blank" rel="noopener noreferrer">
+              <img src={driver.confirmed.signature.url} alt={`ลายเซ็น ${driverName(driver)}`} />
+            </a>
+            <Typography variant="body2">
+              {`ลายเซ็นคนขับ · ยืนยัน ${driver.confirmed.count} เที่ยว`}
+            </Typography>
+          </div>
         )}
         {!cycle.editable && (
           <Box mb={2}><Alert severity="info">{`รอบบิลนี้ปิดแล้ว (แก้ได้ถึง ${shortDate(cycle.until)}) ดูได้อย่างเดียว`}</Alert></Box>
@@ -246,6 +271,15 @@ export default function BillingDialog({
               InputLabelProps={{ shrink: true }}
               placeholder="เช่น คนขับยังไม่ได้เริ่มใช้แอป"
             />
+            <Box mt={2}>
+              <RequestSignature
+                value={signature}
+                label="ลายเซ็น OP (เซ็นแทนคนขับ)"
+                ownerName={signerName}
+                disabled={busy}
+                onChange={setSignature}
+              />
+            </Box>
           </Box>
         )}
       </DialogContent>
@@ -255,7 +289,7 @@ export default function BillingDialog({
           <Button
             variant="contained"
             color="primary"
-            disabled={busy || chosen.length === 0 || reason.trim() === ''}
+            disabled={busy || chosen.length === 0 || reason.trim() === '' || !signature}
             onClick={confirm}
           >
             {busy ? 'กำลังบันทึก…' : `✓ ยืนยันแทน ${chosen.length} เที่ยว`}
@@ -302,8 +336,9 @@ BillingDialog.propTypes = {
   canConfirm: PropTypes.bool.isRequired,
   canCut: PropTypes.bool.isRequired,
   csrfToken: PropTypes.string,
+  signerName: PropTypes.string,
   onChanged: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired
 };
 
-BillingDialog.defaultProps = { csrfToken: null };
+BillingDialog.defaultProps = { csrfToken: null, signerName: '' };

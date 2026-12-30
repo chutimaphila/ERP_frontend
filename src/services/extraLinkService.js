@@ -1,6 +1,7 @@
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 import { AUTH_CSRF_HEADER } from 'src/config';
 import { extraNoOf } from 'src/utils/extraVehicle';
+import { signatureOf } from 'src/utils/tripSignature';
 
 /**
  * "ลิงก์รถเสริม" (OPERATION CONTROL, 2026-12-22): OP makes a link + 3-digit code for an extra
@@ -43,7 +44,9 @@ export function normalizeLink(value) {
     validUntil: text(value.validUntil),
     lastLoginAt: text(value.lastLoginAt),
     createdBy: text(value.createdBy),
-    createdAt: text(value.createdAt)
+    createdAt: text(value.createdAt),
+    // the driver signed the end of the day through this link (2026-12-30)
+    signed: value.signed === true
   };
 }
 
@@ -217,6 +220,8 @@ function slipAnswer(data) {
     files: Array.isArray(data.slip.files)
       ? data.slip.files.map(normalizeSlipFile).filter(Boolean)
       : [],
+    // the outside driver's end-of-day signature (2026-12-30) · null = not signed
+    signature: signatureOf(data.slip.signature),
     ...mark
   };
   if (!slip || !slip.bank || !slip.accountNumber || !slip.accountName) {

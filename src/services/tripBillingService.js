@@ -1,5 +1,6 @@
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 import { AUTH_CSRF_HEADER } from 'src/config';
+import { signatureFields, signatureOf } from 'src/utils/tripSignature';
 
 /**
  * "ยืนยันรอบบิล" on "สรุปเที่ยววิ่ง" (2026-12-24): one billing cycle of a factory, person by
@@ -62,7 +63,12 @@ function driverOf(row) {
     counted: count(row.counted),
     unconfirmed: count(row.unconfirmed),
     state: row.state,
-    confirmed: confirmed && { count: count(confirmed.count), at: text(confirmed.at) },
+    // the driver's finger signature on the cycle (2026-12-30), null before that
+    confirmed: confirmed && {
+      count: count(confirmed.count),
+      at: text(confirmed.at),
+      signature: signatureOf(confirmed.signature)
+    },
     appCount: Number.isInteger(row.appCount) ? row.appCount : null,
     confirmsAt: text(row.confirmsAt),
     trips: Array.isArray(row.trips) ? row.trips.map(tripOf).filter(Boolean) : []
@@ -111,7 +117,9 @@ export async function fetchTripBilling({ company, start = null }) {
  * and the ones that were not ({ date, busNo, roundTime, direction, code }). When a later request
  * fails, the rounds already confirmed stay confirmed: the error carries `confirmed`.
  */
-export async function confirmTripsForDriver({ company, reason, rounds }, csrfToken) {
+export async function confirmTripsForDriver({
+  company, reason, rounds, signature
+}, csrfToken) {
   if (typeof csrfToken !== 'string' || !CSRF_TOKEN_PATTERN.test(csrfToken)) {
     throw new Error('A verified account session is required for this action.');
   }
@@ -119,6 +127,8 @@ export async function confirmTripsForDriver({ company, reason, rounds }, csrfTok
   if (cleanReason === '') throw new Error('Reason is required.');
   if (cleanReason.length > 255) throw new Error('Reason is too long.');
   if (!Array.isArray(rounds) || rounds.length === 0) throw new Error('Choose at least one round.');
+  // OP signs with their own signature, one copy for every round (2026-12-30)
+  const fields = signatureFields(signature);
 
   const result = { confirmed: 0, failed: [] };
   for (let from = 0; from < rounds.length; from += ROUNDS_PER_REQUEST) {
@@ -128,6 +138,7 @@ export async function confirmTripsForDriver({ company, reason, rounds }, csrfTok
       const response = await client.post('/api/trip/confirm-many', {
         company,
         reason: cleanReason,
+        ...fields,
         rounds: rounds.slice(from, from + ROUNDS_PER_REQUEST).map((round) => ({
           date: round.date,
           busNo: round.busNo,
