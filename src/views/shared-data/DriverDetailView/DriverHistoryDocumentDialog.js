@@ -30,6 +30,7 @@ import {
 } from 'react-feather';
 import DocumentScannerDialog from 'src/components/DocumentScanner/DocumentScannerDialog';
 import HandwrittenSignatureDialog from 'src/components/HandwrittenSignatureDialog';
+import SignatureGuideButton from 'src/components/SignatureGuideButton';
 import {
   developmentAuthEnabled,
   localMsalAuthEnabled,
@@ -782,11 +783,12 @@ function DriverHistoryDocumentDialog({
             />
           </Box>
           <Box className={classes.signatureColumn}>
-            <Typography variant="h6" gutterBottom>
-              ลายเซ็นเอกสาร
-            </Typography>
+            <Box display="flex" flexWrap="wrap" alignItems="center" justifyContent="space-between" mb={0.5}>
+              <Typography variant="h6">ลายเซ็นเอกสาร</Typography>
+              <SignatureGuideButton />
+            </Box>
             <Typography variant="body2" color="textSecondary" paragraph>
-              แนบภาพลายเซ็น ถ่ายภาพ หรือเซ็นด้วยมือ ลายเซ็นจะแสดงบนเอกสารตัวอย่าง
+              อัปโหลดรูปลายเซ็น ถ่ายภาพ หรือเซ็นด้วยมือ ลายเซ็นจะแสดงบนเอกสารตัวอย่าง
             </Typography>
             <Paper className={classes.signaturePanel} elevation={0}>
               <Typography variant="subtitle1" gutterBottom>
@@ -926,7 +928,7 @@ function DriverHistoryDocumentDialog({
                       startIcon={<ImageIcon size={16} />}
                       onClick={() => setScannerOpen(true)}
                     >
-                      เพิ่มรูปภาพลายเซ็น
+                      อัปโหลดรูปลายเซ็น
                     </Button>
                   </Box>
                   <Box className={classes.signatureUploadActions} style={{ marginTop: 8 }}>

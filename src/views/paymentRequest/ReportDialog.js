@@ -13,6 +13,7 @@ import GestureIcon from '@material-ui/icons/Gesture';
 import DateField from 'src/components/DateField';
 import DocumentScannerDialog from 'src/components/DocumentScanner/DocumentScannerDialog';
 import HandwrittenSignatureDialog from 'src/components/HandwrittenSignatureDialog';
+import SignatureGuideButton from 'src/components/SignatureGuideButton';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import { getPaymentReport, paymentRequestErrorMessage } from 'src/services/paymentRequestService';
 import { saveUserSignature } from 'src/services/userSignatureService';
@@ -304,7 +305,10 @@ function ReportDialog({ onClose }) {
             )}
           </div>
           <Box className={classes.column}>
-            <Typography variant="h6" gutterBottom>ลายเซ็นเอกสาร</Typography>
+            <Box display="flex" flexWrap="wrap" alignItems="center" justifyContent="space-between" mb={0.5}>
+              <Typography variant="h6">ลายเซ็นเอกสาร</Typography>
+              <SignatureGuideButton />
+            </Box>
             <Typography variant="body2" color="textSecondary">
               แสดงและเซ็นได้เฉพาะช่องของตัวเอง ถ้าเคยบันทึกลายเซ็นไว้ ระบบใส่ให้แล้ว
             </Typography>
@@ -341,7 +345,7 @@ function ReportDialog({ onClose }) {
                       startIcon={<GestureIcon />}
                       onClick={() => setAdding({ index, by: 'draw' })}
                     >
-                      เซ็นสด
+                      เซ็นด้วยมือ
                     </Button>
                     <Button
                       size="small"
@@ -349,7 +353,7 @@ function ReportDialog({ onClose }) {
                       startIcon={<AddPhotoAlternateOutlinedIcon />}
                       onClick={() => setAdding({ index, by: 'photo' })}
                     >
-                      แนบรูป
+                      อัปโหลดรูปลายเซ็น
                     </Button>
                     {isNew && (
                       <Button size="small" variant="outlined" color="primary" disabled={busy || !csrfToken} onClick={() => store(person)}>

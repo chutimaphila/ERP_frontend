@@ -93,7 +93,7 @@ describe('RequestSignature', () => {
     await press('บันทึกและใช้ลายเซ็น');
     expect(saveUserSignature).toHaveBeenCalledWith({ signature_name: 'ชื่อใหม่ ทดสอบ', signature_image: DRAWN }, 'token');
     expect(value).toEqual({ image: DRAWN, name: 'ชื่อใหม่ ทดสอบ' });
-    expect(container.textContent).toContain('ใช้กับใบเบิกนี้แล้ว');
+    expect(container.textContent).toContain('ใช้ลายเซ็นนี้แล้ว');
   });
 
   it('keeps the old signature when the change is cancelled or cannot be stored', async () => {
@@ -113,7 +113,7 @@ describe('RequestSignature', () => {
     getUserSignature.mockResolvedValue({ hasSignature: false, signatureImage: null, signatureName: '' });
     await open();
     expect(container.querySelector('#payment-request-signatureName').value).toBe('ผู้เบิก ทดสอบ');
-    await press('เพิ่มรูปภาพลายเซ็น');
+    await press('อัปโหลดรูปลายเซ็น');
     await press('photo');
     act(() => { container.querySelector('input[type="checkbox"]').click(); });
     await press('ใช้ลายเซ็นครั้งนี้');

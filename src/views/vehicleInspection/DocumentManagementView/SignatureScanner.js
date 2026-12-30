@@ -234,7 +234,7 @@ function SignatureScanner({
                   </Box>
                   <Box className={classes.actions}>
                     <Button component="label" variant="outlined" startIcon={<PhotoLibraryOutlinedIcon />}>
-                      {image ? 'แทนที่' : 'อัปโหลด'}
+                      {image ? 'แทนที่' : 'อัปโหลดรูปลายเซ็น'}
                       <input
                         className={classes.input}
                         id={uploadId}

@@ -305,7 +305,7 @@ describe('DriverHistoryDocumentDialog shared signature workflow', () => {
 
   const openScanner = () => {
     const button = Array.from(container.querySelectorAll('button'))
-      .find((item) => item.textContent.includes('เพิ่มรูปภาพลายเซ็น'));
+      .find((item) => item.textContent.includes('อัปโหลดรูปลายเซ็น'));
     act(() => { Simulate.click(button); });
   };
 

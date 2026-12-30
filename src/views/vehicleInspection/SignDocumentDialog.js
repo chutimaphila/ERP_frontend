@@ -14,6 +14,7 @@ import GestureIcon from '@material-ui/icons/Gesture';
 import SaveOutlinedIcon from '@material-ui/icons/SaveOutlined';
 import DocumentScannerDialog from 'src/components/DocumentScanner/DocumentScannerDialog';
 import HandwrittenSignatureDialog from 'src/components/HandwrittenSignatureDialog';
+import SignatureGuideButton from 'src/components/SignatureGuideButton';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
 import {
   canAcknowledgeVehicleInspection, canApproveVehicleRegistration, canWriteVehicleInspection
@@ -124,9 +125,9 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const SOURCES = [
-  { key: 'saved', label: 'ที่บันทึกไว้', icon: BookmarkBorderIcon },
-  { key: 'draw', label: 'เซ็นสด', icon: GestureIcon },
-  { key: 'upload', label: 'อัปโหลดรูป', icon: AddPhotoAlternateOutlinedIcon }
+  { key: 'saved', label: 'ใช้ลายเซ็นที่บันทึกไว้', icon: BookmarkBorderIcon },
+  { key: 'draw', label: 'เซ็นด้วยมือ', icon: GestureIcon },
+  { key: 'upload', label: 'อัปโหลดรูปลายเซ็น', icon: AddPhotoAlternateOutlinedIcon }
 ];
 
 /**
@@ -338,7 +339,10 @@ function SignDocumentDialog({
             ))}
           </Box>
           <Box className={classes.column}>
-            <Typography variant="h6" gutterBottom>ลายเซ็นเอกสาร</Typography>
+            <Box display="flex" flexWrap="wrap" alignItems="center" justifyContent="space-between" mb={0.5}>
+              <Typography variant="h6">ลายเซ็นเอกสาร</Typography>
+              <SignatureGuideButton />
+            </Box>
             <Typography variant="body2" color="textSecondary">
               เลือกวิธีใส่ลายเซ็น แล้วตรวจดูบนเอกสารตัวอย่างก่อนบันทึก PDF
             </Typography>

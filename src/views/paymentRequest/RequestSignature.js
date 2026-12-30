@@ -11,6 +11,7 @@ import { Alert } from '@material-ui/lab';
 import { Image as ImageIcon } from 'react-feather';
 import DocumentScannerDialog from 'src/components/DocumentScanner/DocumentScannerDialog';
 import HandwrittenSignatureDialog from 'src/components/HandwrittenSignatureDialog';
+import SignatureGuideButton from 'src/components/SignatureGuideButton';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import { deleteUserSignature, getUserSignature, saveUserSignature } from 'src/services/userSignatureService';
@@ -214,10 +215,11 @@ function RequestSignature({
           <GestureIcon color="primary" />
           <Typography className={classes.title} variant="subtitle1">{`${label} *`}</Typography>
           {value ? (
-            <Chip className={classes.signed} size="small" icon={<CheckCircleIcon />} label={editing ? 'ยังใช้ลายเซ็นเดิมอยู่' : 'ใช้กับใบเบิกนี้แล้ว'} />
+            <Chip className={classes.signed} size="small" icon={<CheckCircleIcon />} label={editing ? 'ยังใช้ลายเซ็นเดิมอยู่' : 'ใช้ลายเซ็นนี้แล้ว'} />
           ) : (
-            <Chip className={classes.unsigned} size="small" label="ต้องใช้ลายเซ็นก่อนส่ง" />
+            <Chip className={classes.unsigned} size="small" label="ต้องใส่ลายเซ็นก่อน" />
           )}
+          <SignatureGuideButton />
         </div>
         {error && (
           <Alert
@@ -295,7 +297,7 @@ function RequestSignature({
                   startIcon={<ImageIcon size={18} />}
                   onClick={() => setAdding('photo')}
                 >
-                  เพิ่มรูปภาพลายเซ็น
+                  อัปโหลดรูปลายเซ็น
                 </Button>
                 <TextField
                   className={classes.name}

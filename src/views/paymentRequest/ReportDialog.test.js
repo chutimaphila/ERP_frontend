@@ -55,7 +55,7 @@ describe('ReportDialog', () => {
     expect(page()).toContain('ผู้อนุมัติ สมมติ');
     expect(document.body.textContent).not.toContain('ผู้อนุมัติ สมมติ');
     const draw = Array.from(document.querySelectorAll('button'))
-      .filter(({ textContent }) => textContent === 'เซ็นสด');
+      .filter(({ textContent }) => textContent === 'เซ็นด้วยมือ');
     expect(draw).toHaveLength(1);
     await settle(() => Simulate.click(button('นำลายเซ็นออก')));
     expect(page().split(signature.image)).toHaveLength(1);
@@ -73,7 +73,7 @@ describe('ReportDialog', () => {
     });
     await settle(() => { ReactDOM.render(<ReportDialog onClose={() => {}} />, container); });
     expect(document.body.textContent).toContain('จึงไม่มีช่องให้เซ็น');
-    expect(button('เซ็นสด')).toBeUndefined();
+    expect(button('เซ็นด้วยมือ')).toBeUndefined();
   });
 
   it('says so when nothing was paid', async () => {

@@ -54,7 +54,7 @@ it('signs with the saved signature, removes it, and saves the previewed pages', 
   });
   await flush();
 
-  await click('ที่บันทึกไว้');
+  await click('ใช้ลายเซ็นที่บันทึกไว้');
   expect(document.body.textContent).toContain('แสดงในเอกสาร: Synthetic Signer');
   const position = [...document.querySelectorAll('input')].find((node) => node.placeholder === 'เช่น HR');
   act(() => { Simulate.change(position, { target: { value: 'HR' } }); });
@@ -86,7 +86,7 @@ it('saves a newly drawn signature over the old one, and keeps the old one when t
   await flush();
   expect(button('บันทึกลายเซ็นใหม่')).toBeUndefined();
 
-  await click('เซ็นสด');
+  await click('เซ็นด้วยมือ');
   act(() => { mockDrawn('data:image/png;base64,NEW='); });
   await flush();
   expect(document.body.textContent).toContain('ลายเซ็นเดิมจะถูกลบและแทนที่');
@@ -95,7 +95,7 @@ it('saves a newly drawn signature over the old one, and keeps the old one when t
   saveUserSignature.mockImplementationOnce(() => Promise.reject(new Error('offline')));
   await click('บันทึกลายเซ็นใหม่');
   expect(document.body.textContent).toContain('ไม่สามารถเชื่อมต่อบริการลายเซ็นได้');
-  await click('ที่บันทึกไว้');
+  await click('ใช้ลายเซ็นที่บันทึกไว้');
   expect(shown()).toBe('data:image/png;base64,OLD=');
 
   act(() => { mockDrawn('data:image/png;base64,NEW='); });
@@ -107,7 +107,7 @@ it('saves a newly drawn signature over the old one, and keeps the old one when t
   }, 'token');
   expect(document.body.textContent).toContain('บันทึกลายเซ็นแล้ว');
   await click('นำลายเซ็นออกจากเอกสาร');
-  await click('ที่บันทึกไว้');
+  await click('ใช้ลายเซ็นที่บันทึกไว้');
   expect(shown()).toBe('data:image/png;base64,NEW=');
   act(() => { ReactDOM.unmountComponentAtNode(root); });
   root.remove();

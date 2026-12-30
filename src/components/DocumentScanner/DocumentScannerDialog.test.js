@@ -179,7 +179,7 @@ describe('reusable DocumentScannerDialog Phase 2B workflow', () => {
     expect(inputs).toHaveLength(1);
     expect(inputs[0].accept).toContain('image/png');
     expect(inputs[0].getAttribute('capture')).toBeNull();
-    expect(button('เพิ่มรูปภาพลายเซ็น')).toBeTruthy();
+    expect(button('อัปโหลดรูปลายเซ็น')).toBeTruthy();
     expect(container.textContent).toContain('50 MiB');
   });
 

@@ -34,7 +34,7 @@ function ImageCaptureStep({ disabled, onSelectFile }) {
           startIcon={<ImageIcon size={18} />}
           onClick={() => imageInput.current && imageInput.current.click()}
         >
-          เพิ่มรูปภาพลายเซ็น
+          อัปโหลดรูปลายเซ็น
         </Button>
       </Box>
     </Box>

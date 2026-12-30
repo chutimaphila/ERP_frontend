@@ -43,7 +43,7 @@ describe('ImageCaptureStep native image picker', () => {
     expect(inputs[0].getAttribute('capture')).toBeNull();
     expect(inputs[0].getAttribute('accept')).toContain('image/jpeg');
     expect(container.querySelectorAll('button')).toHaveLength(1);
-    expect(container.textContent).toContain('เพิ่มรูปภาพลายเซ็น');
+    expect(container.textContent).toContain('อัปโหลดรูปลายเซ็น');
   });
 
   it('routes a selected file through the shared callback and permits selecting it again', () => {
