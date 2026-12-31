@@ -5,6 +5,7 @@ import {
 } from '@material-ui/core';
 import Alert from '@material-ui/lab/Alert';
 import NotificationsNoneOutlinedIcon from '@material-ui/icons/NotificationsNoneOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
@@ -91,6 +92,8 @@ function NotificationCenterView() {
   const [agendaError, setAgendaError] = useState('');
   const [acknowledgingId, setAcknowledgingId] = useState(null);
   const [received, setReceived] = useState([]);
+  const [round, setRound] = useState(0);
+  useAutoRefresh(() => setRound((value) => value + 1), acknowledgingId === null);
 
   useEffect(() => {
     if (!canWrite) return undefined;
@@ -100,7 +103,7 @@ function NotificationCenterView() {
       .then((rows) => active && setReceived(recentlyReceived(rows, getBangkokDateString())))
       .catch(() => active && setReceived([]));
     return () => { active = false; };
-  }, [canWrite]);
+  }, [canWrite, round]);
 
   const loadAgenda = useCallback(async () => {
     setAgendaError('');
@@ -113,7 +116,7 @@ function NotificationCenterView() {
 
   useEffect(() => {
     if (showCalendar) loadAgenda();
-  }, [showCalendar, loadAgenda]);
+  }, [showCalendar, loadAgenda, round]);
 
   const acknowledge = async (appointment) => {
     setAcknowledgingId(appointment.id);
@@ -138,7 +141,7 @@ function NotificationCenterView() {
         .catch(() => active && setCounts((prev) => ({ ...prev, [inbox.id]: null })));
     });
     return () => { active = false; };
-  }, [inboxKey]);
+  }, [inboxKey, round]);
 
   const countLabel = (inbox) => {
     if (!(inbox.id in counts)) return 'กำลังโหลด…';

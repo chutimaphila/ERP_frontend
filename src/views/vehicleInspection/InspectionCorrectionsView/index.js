@@ -1,5 +1,5 @@
 import React, {
-  useCallback, useEffect, useMemo, useState
+  useCallback, useEffect, useMemo, useRef, useState
 } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
@@ -13,6 +13,8 @@ import DoneAllIcon from '@material-ui/icons/DoneAll';
 import ErrorOutlineIcon from '@material-ui/icons/ErrorOutline';
 import ScheduleIcon from '@material-ui/icons/Schedule';
 import SearchIcon from '@material-ui/icons/Search';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { ReportColumnDialog } from 'src/components/ExportReportModal';
@@ -92,10 +94,13 @@ function InspectionCorrectionsView() {
   const { canWrite } = useInspectionSession();
   const today = getBangkokDateString();
   const [rounds, setRounds] = useState(null);
-  const [roundId, setRoundId] = useState('');
+  const [chosenRound, setRoundId] = useSessionState('corrections.round', '');
+  const newestId = rounds && rounds.length > 0 ? String(rounds[0].id) : '';
+  const roundId = (rounds || []).some((item) => String(item.id) === chosenRound)
+    ? chosenRound : newestId;
   const [entries, setEntries] = useState(null);
-  const [tab, setTab] = useState('waiting');
-  const [filters, setFilters] = useState({ customerCode: '', query: '' });
+  const [tab, setTab] = useSessionState('corrections.tab', 'waiting');
+  const [filters, setFilters] = useSessionState('corrections.filters', { customerCode: '', query: '' });
   const [error, setError] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
@@ -105,9 +110,7 @@ function InspectionCorrectionsView() {
   useEffect(() => {
     listInspectionRounds()
       .then((rows) => {
-        const newest = [...rows].reverse();
-        setRounds(newest);
-        if (newest.length > 0) setRoundId(String(newest[0].id));
+        setRounds([...rows].reverse());
       })
       .catch(() => { setRounds([]); setError('โหลดรอบการตรวจไม่สำเร็จ'); });
   }, []);
@@ -123,6 +126,21 @@ function InspectionCorrectionsView() {
       .catch(() => { if (active) { setEntries([]); setError('โหลดรายการแก้ไขไม่สำเร็จ กรุณาลองใหม่'); } });
     return () => { active = false; };
   }, [roundId, reload]);
+
+  const shownEntries = useRef(null);
+  shownEntries.current = entries;
+  useEffect(() => () => { shownEntries.current = undefined; }, []);
+  useAutoRefresh(() => {
+    const before = entries;
+    searchInspections({ roundId: Number(roundId), findings: true })
+      .then((rows) => {
+        // another round or a save meanwhile
+        if (shownEntries.current !== before) return;
+        setError('');
+        setEntries(rows);
+      })
+      .catch(() => { if (shownEntries.current === before) setError('โหลดรายการแก้ไขไม่สำเร็จ กรุณาลองใหม่'); });
+  }, Boolean(entries) && Boolean(roundId));
 
   const round = rounds && rounds.find((item) => String(item.id) === roundId);
   const firsts = useMemo(

@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
+import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import {
   Box, Button, Card, Container, CardActionArea, CardContent, Chip, CircularProgress, Dialog,
   DialogActions,
@@ -47,6 +50,18 @@ export const registrationStage = (registration) => (
   REGISTRATION_TABS.find((tab) => tab.value === registrationTab(registration)).label
 );
 
+/** Loads the list; a failed refresh keeps the rows already on screen. */
+function useQuietList(setRows, setError, message) {
+  const isMountedRef = useIsMountedRef();
+  return useCallback(() => listRegistrations()
+    .then((rows) => { if (isMountedRef.current) { setRows(rows); setError(''); } })
+    .catch(() => {
+      if (!isMountedRef.current) return;
+      setRows((rows) => rows || []);
+      setError(message);
+    }), [isMountedRef, setRows, setError, message]);
+}
+
 /** "ลงทะเบียนรถเข้าใหม่": vehicles checked before they are taken on, by stage. */
 function RegistrationsView() {
   const classes = useStyles();
@@ -55,13 +70,11 @@ function RegistrationsView() {
   const { canWrite, canApprove } = useInspectionSession();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState(canApprove ? 'approval' : 'fixing');
+  const [tab, setTab] = useSessionState('registrations.tab', canApprove ? 'approval' : 'fixing');
 
-  useEffect(() => {
-    listRegistrations()
-      .then(setRows)
-      .catch(() => { setRows([]); setError('โหลดรายการลงทะเบียนไม่สำเร็จ กรุณาลองใหม่'); });
-  }, []);
+  const load = useQuietList(setRows, setError, 'โหลดรายการลงทะเบียนไม่สำเร็จ กรุณาลองใหม่');
+  useEffect(() => { load(); }, [load]);
+  useAutoRefresh(load, rows !== null);
 
   const visible = (rows || []).filter((row) => registrationTab(row) === tab);
   const count = (value) => (rows || []).filter((row) => registrationTab(row) === value).length;
@@ -149,14 +162,13 @@ export function HrRegistrationInboxView() {
   const { canReceive, csrfToken } = useInspectionSession();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('waiting');
+  const [tab, setTab] = useSessionState('hr-registrations.tab', 'waiting');
   const [confirming, setConfirming] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => listRegistrations()
-    .then(setRows)
-    .catch(() => { setRows([]); setError('โหลดรายการไม่สำเร็จ กรุณาลองใหม่'); }), []);
+  const load = useQuietList(setRows, setError, 'โหลดรายการไม่สำเร็จ กรุณาลองใหม่');
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(load, rows !== null && !busy);
 
   const waiting = waitingForHr(rows || []);
   const done = (rows || []).filter((row) => row.hrReceivedAt)

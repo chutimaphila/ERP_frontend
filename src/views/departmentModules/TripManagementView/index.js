@@ -1,5 +1,5 @@
 import React, {
-  useCallback, useEffect, useMemo, useState
+  useCallback, useEffect, useMemo, useRef, useState
 } from 'react';
 import PropTypes from 'prop-types';
 import {
@@ -26,6 +26,8 @@ import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
@@ -179,14 +181,14 @@ function TripManagementView({ module }) {
   };
 
   const [companies, setCompanies] = useState([]);
-  const [company, setCompany] = useState('');
+  const [company, setCompany] = useSessionState('trips.company', '');
   const [factorySearch, setFactorySearch] = useState('');
   const filteredCompanies = companies.filter((name) => (
     name.toLocaleLowerCase().includes(factorySearch.trim().toLocaleLowerCase())
   ));
-  const [date, setDate] = useState(bangkokToday());
+  const [date, setDate] = useSessionState('trips.date', bangkokToday());
   // วันกะ by default (2026-12-18): OP bills the night shift on the day it started
-  const [by, setBy] = useState('shift');
+  const [by, setBy] = useSessionState('trips.by', 'shift');
   const [today, setToday] = useState(bangkokToday());
   const [trips, setTrips] = useState([]);
   const [loaded, setLoaded] = useState(null); // { company, date } of the rounds shown
@@ -211,30 +213,38 @@ function TripManagementView({ module }) {
       });
   }, [canRead, isMountedRef]);
 
-  const loadTrips = useCallback(async () => {
+  const latestLoad = useRef(0);
+  /** quiet = by itself: what is on screen stays, also when it fails */
+  const loadTrips = useCallback(async ({ quiet = false } = {}) => {
     if (!canRead || !company || !date) return;
-    setLoading(true);
+    latestLoad.current += 1;
+    const mine = latestLoad.current;
+    const isLatest = () => isMountedRef.current && mine === latestLoad.current;
+    if (!quiet) setLoading(true);
     setError('');
     try {
       const result = await fetchTrips({ company, date, by });
-      if (!isMountedRef.current) return;
+      if (!isLatest()) return;
       setTrips(result.trips);
       setLoaded({ company, date: result.date || date, by: result.by });
       if (result.today) setToday(result.today);
     } catch (err) {
-      if (isMountedRef.current) {
-        setTrips([]);
-        setLoaded(null);
+      if (isLatest()) {
+        if (!quiet) {
+          setTrips([]);
+          setLoaded(null);
+        }
         setError(errorMessage(tripErrorCode(err)));
       }
     } finally {
-      if (isMountedRef.current) setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [canRead, company, date, by, isMountedRef]);
 
   useEffect(() => {
     loadTrips();
   }, [loadTrips]);
+  useAutoRefresh(() => loadTrips({ quiet: true }), !loading && !busy);
 
   const loadedDate = loaded ? loaded.date : null;
   const grid = useMemo(() => dayGrid(trips, loadedDate), [trips, loadedDate]);

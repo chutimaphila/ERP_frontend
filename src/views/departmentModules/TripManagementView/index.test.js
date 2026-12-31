@@ -307,6 +307,39 @@ describe('TripManagementView', () => {
     expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-10', by: 'shift' });
   });
 
+  /** Another browser tab for a while, then back: the page refreshes by itself. */
+  let away = 0;
+  const comeBackLater = async () => {
+    away += 1;
+    const later = Date.now() + away * 2 * 60 * 1000;
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => later);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    clock.mockRestore();
+  };
+
+  it('keeps the chosen day on coming back, and the grid when a refresh by itself fails', async () => {
+    await render(['trip.read']);
+    await act(async () => { Simulate.click(document.querySelector('[aria-label="วันถัดไป"]')); });
+    await flush();
+    ReactDOM.unmountComponentAtNode(container);
+    await render(['trip.read']);
+    expect(fetchTrips).toHaveBeenLastCalledWith({ company: 'SOLSTICE', date: '2026-12-11', by: 'shift' });
+
+    const calls = fetchTrips.mock.calls.length;
+    fetchTrips.mockResolvedValueOnce({ company: 'SOLSTICE', date: '2026-12-11', trips: [confirmed] });
+    await comeBackLater();
+    await flush();
+    expect(fetchTrips).toHaveBeenCalledTimes(calls + 1);
+    expect(container.textContent).toContain('ยืนยันแล้ว 1 / 1 เที่ยว');
+
+    fetchTrips.mockRejectedValueOnce({ code: 'TRIP_SERVICE_UNAVAILABLE' });
+    await comeBackLater();
+    await flush();
+    expect(fetchTrips).toHaveBeenCalledTimes(calls + 2);
+    expect(container.querySelector('.MuiAlert-standardError')).not.toBeNull();
+    expect(container.textContent).toContain('ยืนยันแล้ว 1 / 1 เที่ยว');
+  });
+
   it('counts by shift day by default and switches to calendar days (2026-12-18)', async () => {
     fetchTrips.mockImplementation(async ({ company, date, by }) => ({
       company,

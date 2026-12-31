@@ -1,6 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback, useEffect, useMemo, useState
+} from 'react';
 import PropTypes from 'prop-types';
 import { useHistory } from 'react-router-dom';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
+import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import {
   Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Container, Dialog,
   MenuItem,
@@ -174,33 +179,35 @@ function InspectionRecordsView() {
     status: 'loading', cards: [], rounds: [], entries: []
   });
   const [picked, setPicked] = useState(null);
-  const [query, setQuery] = useState('');
-  const [outcome, setOutcome] = useState('all');
+  const [query, setQuery] = useSessionState('inspection-history.query', '');
+  const [outcome, setOutcome] = useSessionState('inspection-history.outcome', 'all');
   const [exporting, setExporting] = useState('');
   const [signing, setSigning] = useState(null);
 
-  useEffect(() => {
-    let active = true;
+  const isMountedRef = useIsMountedRef();
+  const load = useCallback((quiet = false) => {
     Promise.all([fetchBookingCustomers(), listInspectionRounds()])
       .then(async ([customers, rounds]) => {
         const latest = rounds.length ? rounds[rounds.length - 1] : null;
         const entries = latest
           ? await searchInspections({ roundId: latest.id, firstOnly: true, findings: true })
           : [];
-        if (!active) return;
+        if (!isMountedRef.current) return;
         setState({
           status: 'ready', cards: factoryCards(customers, entries), rounds, round: latest, entries
         });
       })
       .catch(() => {
-        if (active) {
+        // by itself: what is on screen stays
+        if (isMountedRef.current && !quiet) {
           setState({
             status: 'error', cards: [], rounds: [], entries: []
           });
         }
       });
-    return () => { active = false; };
-  }, []);
+  }, [isMountedRef]);
+  useEffect(() => { load(); }, [load]);
+  useAutoRefresh(() => load(true), state.status === 'ready');
 
   const shown = useMemo(() => {
     const text = query.trim().toLocaleLowerCase();

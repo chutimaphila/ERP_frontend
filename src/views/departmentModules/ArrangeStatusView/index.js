@@ -10,6 +10,7 @@ import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
+import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
@@ -82,9 +83,9 @@ function ArrangeStatusView({ module }) {
   const canRead = profileReady && canReadArrangeStatus(user);
   const today = bangkokToday();
   const tomorrow = shiftDate(today, 1);
-  const [date, setDate] = useState(today);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const [date, setDate] = useSessionState('arrange-status.date', today);
+  const [search, setSearch] = useSessionState('arrange-status.search', '');
+  const [status, setStatus] = useSessionState('arrange-status.status', '');
   const [open, setOpen] = useState([]); // factories whose rounds are shown
   const [foldOpen, setFoldOpen] = useState(false);
   const [exportError, setExportError] = useState('');

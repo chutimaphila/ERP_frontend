@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
 import { Chip } from '@material-ui/core';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import { getCorrectionNotices, getNotices, listRegistrations } from 'src/services/vehicleInspectionRecordService';
 import { waitingForApproval } from './registrationNotices';
 
@@ -15,6 +16,7 @@ export function NoticeCountBadge({
   const { pathname } = useLocation();
   const [count, setCount] = useState(0);
   const [refresh, setRefresh] = useState(0);
+  useAutoRefresh(() => setRefresh((value) => value + 1));
 
   useEffect(() => {
     const bump = () => setRefresh((value) => value + 1);

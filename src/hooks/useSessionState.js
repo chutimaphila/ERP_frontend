@@ -1,25 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+
+// Memory on purpose, not sessionStorage: a browser refresh must start with clean filters.
+const kept = new Map();
+
+/** The next person to sign in on this machine must not find these filters. */
+export const forgetSessionState = () => kept.clear();
 
 /**
- * useState that survives remounts within this browser tab (sessionStorage), so a list keeps its
- * search and filters after an add or edit dialog. A stored value of another type is ignored.
+ * useState that a page finds again when the user comes back to it, for searches and filters.
+ * Only what was set is kept, so an untouched default (e.g. today) is worked out again.
  */
 export default function useSessionState(key, initial) {
   const [value, setValue] = useState(() => {
-    try {
-      const stored = JSON.parse(window.sessionStorage.getItem(key));
-      if (stored === null || typeof stored !== typeof initial) return initial;
-      // Filter objects pick up keys added to `initial` later;
-      // a null initial (no choice yet) takes the stored object.
-      return initial !== null && typeof initial === 'object' ? { ...initial, ...stored } : stored;
-    } catch (error) {
-      return initial;
-    }
+    if (kept.has(key)) return kept.get(key);
+    return typeof initial === 'function' ? initial() : initial;
   });
-  useEffect(() => {
-    try {
-      window.sessionStorage.setItem(key, JSON.stringify(value));
-    } catch (error) { /* storage full or blocked: the list still works, it just forgets */ }
-  }, [key, value]);
-  return [value, setValue];
+  const change = useCallback((next) => setValue((current) => {
+    const chosen = typeof next === 'function' ? next(current) : next;
+    kept.set(key, chosen);
+    return chosen;
+  }), [key]);
+  return [value, change];
 }

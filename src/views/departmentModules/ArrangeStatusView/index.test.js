@@ -162,7 +162,10 @@ describe('arrange status page and card', () => {
     jest.useFakeTimers();
     await render(page);
     fetchArrangeStatus.mockRejectedValue(failure('BOOKING_STATUS_BUSY'));
-    await act(async () => { jest.advanceTimersByTime(5 * 60 * 1000); });
+    const later = Date.now() + 5 * 60 * 1000;
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => later);
+    await act(async () => { jest.advanceTimersByTime(30 * 1000); });
+    clock.mockRestore();
     expect(fetchArrangeStatus).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain('รอ 1 นาที');
     expect(container.textContent).toContain('13 / 58 โรง');

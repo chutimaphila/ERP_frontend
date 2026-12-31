@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import { arrangeStatusErrorMessage, fetchArrangeStatus } from 'src/services/arrangeStatusService';
-
-const REFRESH_MS = 5 * 60 * 1000;
 
 /**
  * The arrange status of a day (no date = today), loaded again every 5 minutes while shown.
@@ -14,11 +13,7 @@ export default function useArrangeStatus(enabled, date = '') {
   const [error, setError] = useState('');
   const reload = useCallback(() => setRound((value) => value + 1), []);
 
-  useEffect(() => {
-    if (!enabled) return undefined;
-    const timer = setInterval(reload, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [enabled, reload]);
+  useAutoRefresh(reload, enabled);
 
   useEffect(() => {
     if (!enabled) return undefined;

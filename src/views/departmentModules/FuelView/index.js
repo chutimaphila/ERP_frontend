@@ -7,6 +7,8 @@ import {
   TableContainer, TableHead, TableRow, Tabs, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
@@ -93,16 +95,16 @@ function FuelView({ module }) {
   const today = bangkokToday();
 
   const cardsOnly = module.id === 'fuel-cards';
-  const [tab, setTab] = useState(cardsOnly ? CARDS : WAITING);
+  const [tab, setTab] = useSessionState(`${module.id}.tab`, cardsOnly ? CARDS : WAITING);
   const [records, setRecords] = useState([]);
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [days, setDays] = useState({ from: `${today.slice(0, 8)}01`, to: today });
-  const [company, setCompany] = useState('');
-  const [station, setStation] = useState('');
-  const [search, setSearch] = useState('');
+  const [days, setDays] = useSessionState(`${module.id}.days`, { from: `${today.slice(0, 8)}01`, to: today });
+  const [company, setCompany] = useSessionState(`${module.id}.company`, '');
+  const [station, setStation] = useSessionState(`${module.id}.station`, '');
+  const [search, setSearch] = useSessionState(`${module.id}.search`, '');
   const [bill, setBill] = useState(null);
   const [log, setLog] = useState(null);
   const [cardForm, setCardForm] = useState(null);
@@ -142,6 +144,7 @@ function FuelView({ module }) {
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(load, !loading && !busy);
 
   const factories = useMemo(() => factoriesOf(records), [records]);
   // a factory with no fill in the new days would hide every row: then all factories show

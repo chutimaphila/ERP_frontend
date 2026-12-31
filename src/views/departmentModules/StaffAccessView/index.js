@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Container, Tab, Tabs, makeStyles
 } from '@material-ui/core';
+import useSessionState from 'src/hooks/useSessionState';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import OpAccessView from '../OpAccessView';
@@ -31,7 +32,7 @@ const useStyles = makeStyles((theme) => ({
 function StaffAccessView({ module }) {
   const classes = useStyles();
   const Icon = module.icon;
-  const [tab, setTab] = useState(TABS[0].id);
+  const [tab, setTab] = useSessionState('staff-access.tab', TABS[0].id);
 
   return (
     <Page className={classes.root} title={module.title}>

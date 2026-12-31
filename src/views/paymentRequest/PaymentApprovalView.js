@@ -6,6 +6,7 @@ import {
   MenuItem, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import { useActionFeedback } from 'src/components/ActionFeedback';
 import Label from 'src/components/Label';
 import Page from 'src/components/Page';
@@ -85,6 +86,7 @@ function PaymentApprovalView({ module }) {
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(load, !busy);
 
   const pick = (row) => {
     setDialogError('');

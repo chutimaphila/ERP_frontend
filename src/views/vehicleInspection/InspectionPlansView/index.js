@@ -14,6 +14,7 @@ import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import EventNoteOutlinedIcon from '@material-ui/icons/EventNoteOutlined';
 import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import LocalShippingOutlinedIcon from '@material-ui/icons/LocalShippingOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { createPlan, listPlans } from 'src/services/vehicleInspectionRecordService';
@@ -116,6 +117,7 @@ function InspectionPlansView() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(load, !busy);
 
   const setGroup = (vehicleGroup) => {
     // the toggle group sends null when the selected button is clicked again

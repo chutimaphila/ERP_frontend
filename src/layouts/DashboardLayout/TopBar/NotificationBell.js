@@ -6,6 +6,7 @@ import {
 } from '@material-ui/core';
 import NotificationsActiveOutlinedIcon from '@material-ui/icons/NotificationsActiveOutlined';
 import useCurrentAppUser from 'src/auth/useCurrentAppUser';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import { getAgenda, listRegistrations } from 'src/services/vehicleInspectionRecordService';
 import {
   canAcknowledgeVehicleInspection, canApproveVehicleRegistration, canReceiveVehicleRegistration,
@@ -77,6 +78,7 @@ function NotificationBell() {
   const { csrfToken } = useInspectionSession();
   const [total, setTotal] = useState(0);
   const [refresh, setRefresh] = useState(0);
+  useAutoRefresh(() => setRefresh((value) => value + 1));
   const permissionKey = user && Array.isArray(user.permissions) ? user.permissions.join() : '';
 
   useEffect(() => {

@@ -22,6 +22,8 @@ import NfcIcon from '@material-ui/icons/Nfc';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import SearchOutlinedIcon from '@material-ui/icons/SearchOutlined';
 import ShareOutlinedIcon from '@material-ui/icons/ShareOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import Label from 'src/components/Label';
@@ -148,9 +150,9 @@ function CheckinSessionView({ match }) {
   const [lastId, setLastId] = useState(null);
   const [pendingIds, setPendingIds] = useState([]);
   const [actionError, setActionError] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [tab, setTab] = useState('all');
-  const [factoryFilter, setFactoryFilter] = useState('ALL');
+  const [keyword, setKeyword] = useSessionState(`checkin.${sessionId}.keyword`, '');
+  const [tab, setTab] = useSessionState(`checkin.${sessionId}.tab`, 'all');
+  const [factoryFilter, setFactoryFilter] = useSessionState(`checkin.${sessionId}.factory`, 'ALL');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [documentData, setDocumentData] = useState(null);
@@ -168,13 +170,26 @@ function CheckinSessionView({ match }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // other people may be scanning the same round; an answer older than an own scan is dropped
+  const changes = useRef(0);
+  useEffect(() => () => { changes.current += 1; }, []);
+  useAutoRefresh(() => {
+    const before = changes.current;
+    getSession(sessionId)
+      .then((data) => { if (changes.current === before) setSession(data); })
+      .catch(() => { /* the list on screen stays; the next round tries again */ });
+  }, loadState === 'ready' && !busy && pendingIds.length === 0);
+
   // Replace one participant and recount, without reloading the whole list.
-  const applyParticipant = (participant) => setSession((current) => {
-    const participants = current.participants
-      .map((row) => (row.id === participant.id ? participant : row));
-    const checked = participants.filter((row) => row.checkedInAt).length;
-    return { ...current, participants, checked };
-  });
+  const applyParticipant = (participant) => {
+    changes.current += 1;
+    setSession((current) => {
+      const participants = current.participants
+        .map((row) => (row.id === participant.id ? participant : row));
+      const checked = participants.filter((row) => row.checkedInAt).length;
+      return { ...current, participants, checked };
+    });
+  };
 
   useEffect(() => {
     const row = lastId && rowRefs.current[lastId];
@@ -226,6 +241,7 @@ function CheckinSessionView({ match }) {
   const handleStatus = async () => {
     setBusy(true);
     setActionError('');
+    changes.current += 1;
     try {
       await setSessionOpen(sessionId, session.status !== 'open', csrfToken);
       await load();

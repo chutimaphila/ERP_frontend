@@ -15,6 +15,7 @@ import EventOutlinedIcon from '@material-ui/icons/EventOutlined';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import PersonOutlineOutlinedIcon from '@material-ui/icons/PersonOutlineOutlined';
 import PlayArrowIcon from '@material-ui/icons/PlayArrow';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
@@ -122,6 +123,7 @@ function InspectionPlanView() {
   }, [planId]);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(load, !busy);
 
   useEffect(() => {
     if (!canWrite) return;

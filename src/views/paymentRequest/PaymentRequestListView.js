@@ -8,6 +8,7 @@ import {
 import { Alert } from '@material-ui/lab';
 import AddOutlinedIcon from '@material-ui/icons/AddOutlined';
 import AssessmentOutlinedIcon from '@material-ui/icons/AssessmentOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import Label from 'src/components/Label';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
@@ -102,6 +103,7 @@ function PaymentRequestListView({ module }) {
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(load);
 
   const requests = data ? withoutApprovals(data) : [];
   const approvals = data ? data.requests.length - requests.length : 0;

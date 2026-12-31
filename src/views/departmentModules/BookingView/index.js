@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback, useEffect, useMemo, useRef, useState
+} from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Button, Card, CardContent, Chip, CircularProgress, Container, Grid,
@@ -7,6 +9,8 @@ import {
 import { Alert } from '@material-ui/lab';
 import SearchIcon from '@material-ui/icons/Search';
 import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import { fetchBookingCustomers } from 'src/services/vehicleService';
@@ -36,23 +40,31 @@ function BookingView({ module }) {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [query, setQuery] = useState('');
-  const [customer, setCustomer] = useState('ALL');
+  const [query, setQuery] = useSessionState('booking.query', '');
+  const [customer, setCustomer] = useSessionState('booking.customer', 'ALL');
   const [reload, setReload] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(false);
+  const latest = useRef(0);
+  const load = useCallback((quiet = false) => {
+    latest.current += 1;
+    const mine = latest.current;
+    if (!quiet) {
+      setLoading(true);
+      setError(false);
+    }
     fetchBookingCustomers().then((rows) => {
-      if (active) {
+      if (mine === latest.current) {
         setCustomers(rows.slice().sort((a, b) => (
           (a.SHORT_NAME || '').localeCompare(b.SHORT_NAME || '', 'th')
         )));
       }
-    }).catch(() => { if (active) setError(true); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [reload]);
+    }).catch(() => { if (mine === latest.current && !quiet) setError(true); })
+      .finally(() => { if (mine === latest.current) setLoading(false); });
+  }, []);
+  useEffect(() => {
+    load();
+    return () => { latest.current += 1; };
+  }, [load, reload]);
+  useAutoRefresh(() => load(true), !loading && !error);
   const shown = useMemo(() => customers.filter((row) => (
     (customer === 'ALL' || row.CODE === customer)
     && `${row.SHORT_NAME || ''} ${row.FULL_NAME || ''}`.toLocaleLowerCase()

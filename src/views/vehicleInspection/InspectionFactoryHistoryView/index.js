@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
+import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import {
   Box, Button, Card, Chip, CircularProgress, Container, Grid, InputAdornment, TextField, Typography
 } from '@material-ui/core';
@@ -44,8 +47,8 @@ function InspectionFactoryHistoryView() {
   const code = decodeURIComponent(params.code);
   const roundId = Number(params.roundId);
   const [state, setState] = useState({ status: 'loading', rounds: [], entries: [] });
-  const [outcome, setOutcome] = useState('all');
-  const [query, setQuery] = useState('');
+  const [outcome, setOutcome] = useSessionState(`history.${code}.outcome`, 'all');
+  const [query, setQuery] = useSessionState(`history.${code}.query`, '');
   const [pdfOpen, setPdfOpen] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -65,6 +68,20 @@ function InspectionFactoryHistoryView() {
       .catch(() => { if (active) setState({ status: 'error', rounds: [], entries: [] }); });
     return () => { active = false; };
   }, [code, roundId]);
+
+  const isMountedRef = useIsMountedRef();
+  const shownRound = useRef('');
+  shownRound.current = `${code}|${roundId}`;
+  useAutoRefresh(() => {
+    const before = shownRound.current;
+    searchInspections({
+      roundId, ...factoryFilter(code), firstOnly: true, findings: true
+    }).then((entries) => {
+      if (isMountedRef.current && shownRound.current === before) {
+        setState((current) => ({ ...current, entries }));
+      }
+    }).catch(() => { /* the list on screen stays; the next round tries again */ });
+  }, state.status === 'ready' && !busy);
 
   const factory = factoryLabel(state.entries, code);
   const round = state.rounds.find((item) => item.id === roundId);

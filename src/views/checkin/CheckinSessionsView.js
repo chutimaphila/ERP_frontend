@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
+import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import {
   Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, CircularProgress, Dialog,
   DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid, InputAdornment, LinearProgress,
@@ -196,8 +199,8 @@ function CheckinSessionsView() {
   const { csrfToken } = useInspectionSession();
   const [sessions, setSessions] = useState([]);
   const [loadState, setLoadState] = useState('loading');
-  const [keyword, setKeyword] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [keyword, setKeyword] = useSessionState('checkin.keyword', '');
+  const [statusFilter, setStatusFilter] = useSessionState('checkin.status', 'ALL');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [factories, setFactories] = useState(null);
@@ -213,6 +216,10 @@ function CheckinSessionsView() {
       .catch(() => { if (active) setLoadState('error'); });
     return () => { active = false; };
   }, []);
+  const isMountedRef = useIsMountedRef();
+  useAutoRefresh(() => listSessions()
+    .then((items) => { if (isMountedRef.current && Array.isArray(items)) setSessions(items); })
+    .catch(() => { /* the list on screen stays; the next round tries again */ }), loadState === 'ready');
 
   const visibleSessions = useMemo(() => {
     const term = keyword.trim().toLowerCase();

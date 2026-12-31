@@ -8,6 +8,7 @@ import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import HourglassEmptyIcon from '@material-ui/icons/HourglassEmpty';
 import NotificationsActiveOutlinedIcon from '@material-ui/icons/NotificationsActiveOutlined';
 import PlaceOutlinedIcon from '@material-ui/icons/PlaceOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { acknowledgeNotice, getNotices } from 'src/services/vehicleInspectionRecordService';
@@ -113,6 +114,7 @@ function PlanNoticeView() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(load, busyId === null);
 
   const acknowledge = async (appointment) => {
     setBusyId(appointment.id);

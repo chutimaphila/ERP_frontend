@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Box,
   Card,
@@ -9,6 +9,7 @@ import {
 } from '@material-ui/core';
 import LockOutlinedIcon from '@material-ui/icons/LockOutlined';
 import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
+import { forgetSessionState } from 'src/hooks/useSessionState';
 import Page from 'src/components/Page';
 import Logo from 'src/components/Logo';
 import LoginForm from './LoginForm';
@@ -216,6 +217,8 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 function LoginView() {
+  // signing out does not reload the page, so the filters are dropped here
+  useEffect(forgetSessionState, []);
   const classes = useStyles();
 
   return (

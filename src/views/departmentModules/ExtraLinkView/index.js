@@ -1,5 +1,5 @@
 import React, {
-  useCallback, useEffect, useState
+  useCallback, useEffect, useRef, useState
 } from 'react';
 import PropTypes from 'prop-types';
 import {
@@ -30,6 +30,8 @@ import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
@@ -154,12 +156,12 @@ function ExtraLinkView({ module }) {
   const canMake = profileReady && canConfirmTrips(user) && csrfToken !== null;
 
   const [companies, setCompanies] = useState([]);
-  const [company, setCompany] = useState('');
+  const [company, setCompany] = useSessionState('extra-link.company', '');
   const [factorySearch, setFactorySearch] = useState('');
   const filteredCompanies = companies.filter((name) => (
     name.toLocaleLowerCase().includes(factorySearch.trim().toLocaleLowerCase())
   ));
-  const [date, setDate] = useState(bangkokToday());
+  const [date, setDate] = useSessionState('extra-link.date', bangkokToday());
   const [today, setToday] = useState(bangkokToday());
   const [vehicles, setVehicles] = useState([]);
   const [loaded, setLoaded] = useState(null);
@@ -190,30 +192,38 @@ function ExtraLinkView({ module }) {
       });
   }, [canRead, isMountedRef]);
 
-  const load = useCallback(async () => {
+  const latestLoad = useRef(0);
+  /** quiet = by itself: what is on screen stays, also when it fails */
+  const load = useCallback(async ({ quiet = false } = {}) => {
     if (!canRead || !company || !date) return;
-    setLoading(true);
+    latestLoad.current += 1;
+    const mine = latestLoad.current;
+    const isLatest = () => isMountedRef.current && mine === latestLoad.current;
+    if (!quiet) setLoading(true);
     setError('');
     try {
       const result = await fetchExtraVehicles({ company, date });
-      if (!isMountedRef.current) return;
+      if (!isLatest()) return;
       setVehicles(result.vehicles);
       setLoaded({ company, date: result.date || date });
       if (result.today) setToday(result.today);
     } catch (err) {
-      if (isMountedRef.current) {
-        setVehicles([]);
-        setLoaded(null);
+      if (isLatest()) {
+        if (!quiet) {
+          setVehicles([]);
+          setLoaded(null);
+        }
         setError(errorText(extraLinkErrorCode(err)));
       }
     } finally {
-      if (isMountedRef.current) setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [canRead, company, date, isMountedRef]);
 
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(() => load({ quiet: true }), !loading && !busy);
 
   const openCreate = (vehicle) => {
     setDriverName(vehicle.link && vehicle.link.driverName ? vehicle.link.driverName : '');

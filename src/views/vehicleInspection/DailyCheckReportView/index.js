@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, {
+  useCallback, useEffect, useRef, useState
+} from 'react';
 import PropTypes from 'prop-types';
 import {
   Box,
@@ -25,6 +27,8 @@ import { Alert } from '@material-ui/lab';
 import AssignmentTurnedInOutlinedIcon from '@material-ui/icons/AssignmentTurnedInOutlined';
 import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
@@ -189,8 +193,8 @@ export default function DailyCheckReportView() {
   const classes = useStyles();
   const today = bangkokToday();
   const [companies, setCompanies] = useState({ loading: true, list: [], error: null });
-  const [company, setCompany] = useState('');
-  const [date, setDate] = useState(today);
+  const [company, setCompany] = useSessionState('daily-checks.company', '');
+  const [date, setDate] = useSessionState('daily-checks.date', today);
   const [result, setResult] = useState({ loading: false, rows: null, error: null });
   const [exporting, setExporting] = useState('');
   const [openId, setOpenId] = useState(null);
@@ -217,6 +221,21 @@ export default function DailyCheckReportView() {
   }, [company, date]);
 
   useEffect(() => load(), [load]);
+
+  const shown = useRef(null);
+  shown.current = result.rows;
+  useEffect(() => () => { shown.current = undefined; }, []);
+  useAutoRefresh(() => {
+    const before = result.rows;
+    fetchDailyChecks({ company, date })
+      .then((next) => {
+        // other filters or a reload meanwhile
+        if (shown.current === before) setResult({ loading: false, rows: next, error: null });
+      })
+      .catch((error) => {
+        if (shown.current === before) setResult((now) => ({ ...now, error: errorText(error) }));
+      });
+  }, Boolean(result.rows) && !result.loading);
 
   const closeGone = useCallback(() => {
     setOpenId(null);

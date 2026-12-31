@@ -35,6 +35,8 @@ import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
@@ -443,14 +445,14 @@ function TripSummaryView({ module }) {
   const canRead = profileReady && canReadTrips(user);
 
   const [companies, setCompanies] = useState([]);
-  const [company, setCompany] = useState('');
+  const [company, setCompany] = useSessionState('trip-summary.company', '');
   const [factorySearch, setFactorySearch] = useState('');
   const filteredCompanies = companies.filter((name) => (
     name.toLocaleLowerCase().includes(factorySearch.trim().toLocaleLowerCase())
   ));
-  const [month, setMonth] = useState(currentMonth(bangkokToday()));
+  const [month, setMonth] = useSessionState('trip-summary.month', currentMonth(bangkokToday()));
   // วันกะ by default (2026-12-18): OP bills the night shift on the day it started
-  const [by, setBy] = useState('shift');
+  const [by, setBy] = useSessionState('trip-summary.by', 'shift');
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -459,12 +461,12 @@ function TripSummaryView({ module }) {
   const [cell, setCell] = useState(null);
   const [exporting, setExporting] = useState(false);
   // by billing cycle (2026-12-24) or by calendar month
-  const [periodMode, setPeriodMode] = useState('cycle');
-  const [cycleStart, setCycleStart] = useState(null);
+  const [periodMode, setPeriodMode] = useSessionState('trip-summary.mode', 'cycle');
+  const [cycleStart, setCycleStart] = useSessionState('trip-summary.cycle', null);
   const [billing, setBilling] = useState(null);
   const [billingLoading, setBillingLoading] = useState(false);
   const [billingFailed, setBillingFailed] = useState(false);
-  const [tab, setTab] = useState('table');
+  const [tab, setTab] = useSessionState('trip-summary.tab', 'table');
   const [openPerson, setOpenPerson] = useState(null);
   // only the latest request's answer is shown (the factory or period may change meanwhile)
   const billingRequest = useRef(0);
@@ -494,8 +496,8 @@ function TripSummaryView({ module }) {
   const from = period ? period.from : null;
   const to = period ? period.to : null;
 
-  /** silent = after confirming / cutting: what is on screen stays until the new numbers arrive */
-  const loadBilling = useCallback(async (silent = false) => {
+  /** silent = what is on screen stays until the new numbers arrive; saved = after an action */
+  const loadBilling = useCallback(async (silent = false, saved = silent) => {
     if (!canRead || !company || periodMode !== 'cycle') return;
     billingRequest.current += 1;
     const request = billingRequest.current;
@@ -509,7 +511,7 @@ function TripSummaryView({ module }) {
     } catch (err) {
       if (!isCurrent()) return;
       if (silent) {
-        setError('บันทึกแล้ว แต่โหลดตัวเลขใหม่ไม่ได้ กด "โหลดใหม่" อีกครั้ง');
+        setError(`${saved ? 'บันทึกแล้ว แต่' : ''}โหลดตัวเลขใหม่ไม่ได้ กด "โหลดใหม่" อีกครั้ง`);
       } else {
         setBilling(null);
         setBillingFailed(true);
@@ -523,7 +525,7 @@ function TripSummaryView({ module }) {
     loadBilling();
   }, [loadBilling]);
 
-  const loadSummary = useCallback(async (silent = false) => {
+  const loadSummary = useCallback(async (silent = false, saved = silent) => {
     if (!canRead || !company || !from || !to) return;
     summaryRequest.current += 1;
     const request = summaryRequest.current;
@@ -544,7 +546,7 @@ function TripSummaryView({ module }) {
       setSummary(result);
     } catch (err) {
       if (isCurrent()) {
-        setSummary(null);
+        if (!silent || saved) setSummary(null);
         setError(errorMessage(tripErrorCode(err)));
       }
     } finally {
@@ -561,6 +563,11 @@ function TripSummaryView({ module }) {
     loadBilling(true);
     loadSummary(true);
   };
+
+  useAutoRefresh(() => {
+    if (periodMode === 'cycle') loadBilling(true, false);
+    loadSummary(true, false);
+  }, !loading && !billingLoading);
 
   const chooseCompany = (next) => {
     setCompany(next);

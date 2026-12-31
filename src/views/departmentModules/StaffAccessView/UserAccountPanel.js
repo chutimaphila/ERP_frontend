@@ -8,6 +8,8 @@ import { Alert } from '@material-ui/lab';
 import DeleteOutlinedIcon from '@material-ui/icons/DeleteOutlined';
 import SaveOutlinedIcon from '@material-ui/icons/SaveOutlined';
 import SearchOutlinedIcon from '@material-ui/icons/SearchOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
@@ -39,7 +41,7 @@ function UserAccountPanel() {
 
   const [data, setData] = useState(null);
   const [draft, setDraft] = useState({}); // userId -> { role, position }
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useSessionState('staff-access.search', '');
   const [deleting, setDeleting] = useState(null);
   const [leaving, setLeaving] = useState(false); // asks before the own department changes
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,7 @@ function UserAccountPanel() {
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(load, !busy && Object.keys(draft).length === 0);
 
   if (profileReady && !allowed) {
     return <Alert severity="warning">บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์พนักงาน</Alert>;

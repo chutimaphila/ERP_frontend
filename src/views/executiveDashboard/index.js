@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Container, Tab, Tabs, makeStyles
 } from '@material-ui/core';
+import useSessionState from 'src/hooks/useSessionState';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import PaymentDashboard from 'src/views/paymentDashboard';
@@ -26,7 +27,7 @@ const useStyles = makeStyles((theme) => ({
 /** "แดชบอร์ดผู้บริหาร": the dashboards of the Managing Director, one per tab. */
 function ExecutiveDashboardView({ module }) {
   const classes = useStyles();
-  const [tab, setTab] = useState(DASHBOARDS[0].id);
+  const [tab, setTab] = useSessionState('executive-dashboard.tab', DASHBOARDS[0].id);
   const { Dashboard } = DASHBOARDS.find(({ id }) => id === tab);
 
   return (

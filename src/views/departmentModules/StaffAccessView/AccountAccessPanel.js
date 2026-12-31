@@ -5,6 +5,7 @@ import {
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import SaveOutlinedIcon from '@material-ui/icons/SaveOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
@@ -59,6 +60,7 @@ function AccountAccessPanel() {
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(load, !busy && Object.keys(draft).length === 0);
 
   const run = async (work) => {
     setBusy(true);

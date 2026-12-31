@@ -79,6 +79,38 @@ describe('OpAccessView', () => {
     expect(button('บันทึก').disabled).toBe(true);
   });
 
+  /** Another browser tab for a while, then back: the page refreshes by itself. */
+  let away = 0;
+  const comeBackLater = async () => {
+    away += 1;
+    const later = Date.now() + away * 2 * 60 * 1000;
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => later);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    clock.mockRestore();
+  };
+
+  it('refreshes by itself, but never over a choice that is not saved', async () => {
+    await render();
+    fetchOpAccess.mockResolvedValue({
+      ...overview, users: overview.users.map((row) => ({ ...row, customerIds: [1, 2] }))
+    });
+    await comeBackLater();
+    expect(fetchOpAccess).toHaveBeenCalledTimes(2);
+    const boxes = () => Array.from(container.querySelectorAll('input[type="checkbox"]'));
+    expect(boxes().map((box) => box.checked)).toEqual([true, true]);
+
+    // ticked off while the next answer is still on its way
+    let answer;
+    fetchOpAccess.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await comeBackLater();
+    expect(fetchOpAccess).toHaveBeenCalledTimes(3);
+    await act(async () => { Simulate.change(boxes()[0], { target: { checked: false } }); });
+    await act(async () => { answer(overview); });
+    expect(boxes().map((box) => box.checked)).toEqual([false, true]);
+    await comeBackLater();
+    expect(fetchOpAccess).toHaveBeenCalledTimes(3);
+  });
+
   it('saves only the changed user with the full selected set', async () => {
     await render();
     const boxes = container.querySelectorAll('input[type="checkbox"]');

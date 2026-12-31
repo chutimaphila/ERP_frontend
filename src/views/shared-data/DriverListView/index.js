@@ -6,6 +6,7 @@ import {
   Box, Container, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import DriverWriteDialog from 'src/components/DriverWriteDialog';
 import { useHistory } from 'react-router-dom';
 import Page from 'src/components/Page';
@@ -265,6 +266,7 @@ function DriverListView({ registry: registryId, creating }) {
   useEffect(() => {
     loadDrivers();
   }, [loadDrivers]);
+  useAutoRefresh(loadDrivers, !isSyncing);
 
   useEffect(() => {
     if (!canExport) setExportModalOpen(false);

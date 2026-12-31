@@ -9,6 +9,8 @@ import {
   useMediaQuery, useTheme
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import { useActionFeedback } from 'src/components/ActionFeedback';
 import Label from 'src/components/Label';
 import Page from 'src/components/Page';
@@ -95,11 +97,11 @@ function PayeeView({ module }) {
   const [vehicles, setVehicles] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [filters, setFilters] = useSessionState('payees.filters', DEFAULT_FILTERS);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [descending, setDescending] = useState(false);
+  const [descending, setDescending] = useSessionState('payees.descending', false);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useSessionState('payees.pageSize', 25);
   const [menu, setMenu] = useState(null); // { vehicle, position }
   const [dialog, setDialog] = useState(null); // { kind, vehicle }
   const [exporting, setExporting] = useState(false);
@@ -123,6 +125,7 @@ function PayeeView({ module }) {
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(load, !loading && !busy);
 
   const shown = useMemo(() => sortForReview(
     (vehicles || []).filter((vehicle) => matchesFilters(vehicle, filters)), descending

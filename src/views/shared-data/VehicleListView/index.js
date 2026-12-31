@@ -6,6 +6,7 @@ import {
   Box, Container, Snackbar, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import Page from 'src/components/Page';
 import { useNavigationPreview } from 'src/context/NavigationPreviewContext';
 import { hasPermission } from 'src/utils/permissions';
@@ -141,6 +142,7 @@ function VehicleListView() {
   const [reloadKey, setReloadKey] = useState(0);
   const showRefreshSuccess = useRef(false);
   const hasLoadedVehicles = useRef(false);
+  const quietRefresh = useRef(false); // by itself: the table stays on screen
   useEffect(() => {
     let active = true;
     // The full names come from the customer master; without them the filter still works with short names.
@@ -168,9 +170,13 @@ function VehicleListView() {
 
   useEffect(() => {
     let active = true;
+    const quiet = quietRefresh.current;
+    quietRefresh.current = false;
     const isInitialLoad = !hasLoadedVehicles.current;
-    setLoading(isInitialLoad);
-    setRefreshing(!isInitialLoad);
+    if (!quiet) {
+      setLoading(isInitialLoad);
+      setRefreshing(!isInitialLoad);
+    }
     setError('');
     const loadPages = async () => {
       const query = {
@@ -194,11 +200,12 @@ function VehicleListView() {
       }
       return rows;
     };
-    setRecords([]);
+    if (!quiet) setRecords([]);
     loadPages().then((rows) => {
       if (!active) return;
       hasLoadedVehicles.current = true;
       setRecords(rows);
+      if (quiet) setSelectedIds((ids) => ids.filter((id) => rows.some((row) => row.ID === id)));
       if (showRefreshSuccess.current) setNotice('โหลดข้อมูลล่าสุดจาก Vehicle Read API แล้ว');
     }).catch((requestError) => {
       if (active) setError(requestError.message || 'ไม่สามารถโหลดข้อมูลยานพาหนะได้');
@@ -213,6 +220,11 @@ function VehicleListView() {
   }, [
     debouncedKeyword, filters, reloadKey
   ]);
+
+  useAutoRefresh(() => {
+    quietRefresh.current = true;
+    setReloadKey((value) => value + 1);
+  }, !loading && !refreshing && !exporting);
 
   const refresh = () => {
     showRefreshSuccess.current = true;

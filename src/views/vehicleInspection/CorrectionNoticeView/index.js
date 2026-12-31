@@ -5,6 +5,7 @@ import {
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import BuildOutlinedIcon from '@material-ui/icons/BuildOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import Page from 'src/components/Page';
 import SectionHeader from 'src/components/SectionHeader';
 import { acknowledgeCorrectionNotice, getCorrectionNotices } from 'src/services/vehicleInspectionRecordService';
@@ -68,6 +69,7 @@ function CorrectionNoticeView() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(load, busyId === null);
 
   const acknowledge = async (notice) => {
     setBusyId(notice.id);

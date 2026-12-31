@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, {
+  useCallback, useEffect, useRef, useState
+} from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Box, Button, Card, CircularProgress, Grid, LinearProgress, MenuItem, TextField,
@@ -6,6 +8,8 @@ import {
 } from '@material-ui/core';
 import { Alert, ToggleButton, ToggleButtonGroup } from '@material-ui/lab';
 import TuneOutlinedIcon from '@material-ui/icons/TuneOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { getPaymentDashboard, paymentRequestErrorMessage } from 'src/services/paymentRequestService';
@@ -52,33 +56,39 @@ function PaymentDashboard() {
   const isMountedRef = useIsMountedRef();
   const { user, profileReady } = useNavigationProfile();
   const allowed = profileReady && canUsePaymentDashboard(user);
-  const [year, setYear] = useState(() => new Date().getFullYear());
-  const [month, setMonth] = useState(() => new Date().getMonth() + 1);
-  const [mode, setMode] = useState('month');
-  const [department, setDepartment] = useState('');
+  const [year, setYear] = useSessionState('payment-dashboard.year', () => new Date().getFullYear());
+  const [month, setMonth] = useSessionState('payment-dashboard.month', () => new Date().getMonth() + 1);
+  const [mode, setMode] = useSessionState('payment-dashboard.mode', 'month');
+  const [department, setDepartment] = useSessionState('payment-dashboard.department', '');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
 
+  const latestLoad = useRef(0);
   const load = useCallback(async () => {
     if (!allowed) return;
+    latestLoad.current += 1;
+    const mine = latestLoad.current;
+    // an answer for the year picked before must not replace the newer one
+    const isLatest = () => isMountedRef.current && mine === latestLoad.current;
     setLoading(true);
     setError('');
     try {
       const next = await getPaymentDashboard(year);
-      if (isMountedRef.current) setData(next);
+      if (isLatest()) setData(next);
     } catch (err) {
-      if (isMountedRef.current) setError(paymentRequestErrorMessage(err));
+      if (isLatest()) setError(paymentRequestErrorMessage(err));
     } finally {
-      if (isMountedRef.current) setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [allowed, isMountedRef, year]);
 
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(load, !loading);
 
   const thisYear = data ? Number(data.today.slice(0, 4)) : year;
   const thisMonth = data ? Number(data.today.slice(5, 7)) : 12;
@@ -105,6 +115,11 @@ function PaymentDashboard() {
       {options.map(([option, text]) => <MenuItem key={option} value={option}>{text}</MenuItem>)}
     </TextField>
   );
+  // both are kept: a month alone would land in the next year after New Year
+  const handleMonth = (next) => {
+    setYear(year);
+    setMonth(next);
+  };
   const handleYear = (next) => {
     setYear(next);
     if (next === thisYear && month > thisMonth) setMonth(thisMonth);
@@ -166,7 +181,7 @@ function PaymentDashboard() {
             </ToggleButtonGroup>
           </Grid>
           <Grid item xs={6} md={2}>
-            {select('month', 'เดือน', month, setMonth, MONTHS
+            {select('month', 'เดือน', month, handleMonth, MONTHS
               .map((name, index) => [index + 1, name])
               .filter(([value]) => year < thisYear || value <= thisMonth))}
           </Grid>

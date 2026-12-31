@@ -1,5 +1,5 @@
 import React, {
-  useCallback, useEffect, useMemo, useState
+  useCallback, useEffect, useMemo, useRef, useState
 } from 'react';
 import {
   Box, Button, Card, Checkbox, Chip, CircularProgress, Grid,
@@ -9,6 +9,8 @@ import {
 import { Alert } from '@material-ui/lab';
 import SearchIcon from '@material-ui/icons/Search';
 import SaveOutlinedIcon from '@material-ui/icons/SaveOutlined';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import { canManageOpAccess } from 'src/utils/permissions';
@@ -66,34 +68,38 @@ function OpAccessView() {
   const [data, setData] = useState({ users: [], customers: [] });
   const [saved, setSaved] = useState({}); // userId -> Set of customer ids on the server
   const [draft, setDraft] = useState({}); // userId -> Set of customer ids being edited
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
-  const [userQuery, setUserQuery] = useState('');
-  const [userFilter, setUserFilter] = useState('all');
-  const [factoryQuery, setFactoryQuery] = useState('');
-  const [factoryFilter, setFactoryFilter] = useState('all');
+  const [userQuery, setUserQuery] = useSessionState('op-access.userQuery', '');
+  const [userFilter, setUserFilter] = useSessionState('op-access.userFilter', 'all');
+  const [factoryQuery, setFactoryQuery] = useSessionState('op-access.factoryQuery', '');
+  const [factoryFilter, setFactoryFilter] = useSessionState('op-access.factoryFilter', 'all');
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState(null); // { severity, text }
+
+  const show = useCallback((next) => {
+    const sets = {};
+    next.users.forEach((row) => { sets[row.id] = new Set(row.customerIds); });
+    setData(next);
+    setSaved(sets);
+    setDraft(sets);
+    setSelectedId((current) => current || (next.users[0] ? next.users[0].id : null));
+  }, []);
 
   useEffect(() => {
     if (!canManage) return undefined;
     let active = true;
     setLoading(true);
     setError(false);
-    fetchOpAccess().then((next) => {
-      if (!active) return;
-      const sets = {};
-      next.users.forEach((row) => { sets[row.id] = new Set(row.customerIds); });
-      setData(next);
-      setSaved(sets);
-      setDraft(sets);
-      setSelectedId((current) => current || (next.users[0] ? next.users[0].id : null));
-    }).catch(() => { if (active) setError(true); })
+    fetchOpAccess().then((next) => { if (active) show(next); })
+      .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [canManage, reload]);
+  }, [canManage, reload, show]);
 
   const total = data.customers.length;
   const selected = data.users.find((row) => row.id === selectedId) || null;
@@ -101,6 +107,17 @@ function OpAccessView() {
   const dirtyIds = useMemo(() => data.users
     .filter((row) => draft[row.id] && saved[row.id] && !sameSet(draft[row.id], saved[row.id]))
     .map((row) => row.id), [data.users, draft, saved]);
+
+  // never over a choice that is not saved yet, also one made while the answer was on its way
+  const settled = useRef(false);
+  settled.current = !loading && !error && !saving && dirtyIds.length === 0;
+  useEffect(() => () => { settled.current = false; }, []);
+  useAutoRefresh(() => {
+    const before = saved;
+    fetchOpAccess().then((next) => {
+      if (settled.current && savedRef.current === before) show(next);
+    }).catch(() => { /* the list on screen stays; the next round tries again */ });
+  }, canManage && settled.current);
 
   const shownUsers = useMemo(() => data.users.filter((row) => {
     const count = (draft[row.id] || new Set()).size;

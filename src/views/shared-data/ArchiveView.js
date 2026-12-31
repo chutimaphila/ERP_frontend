@@ -7,6 +7,7 @@ import {
   TablePagination, TableRow, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import Page from 'src/components/Page';
 import useDriverPermissionFreshness from 'src/auth/useDriverPermissionFreshness';
 import useSessionState from 'src/hooks/useSessionState';
@@ -76,10 +77,11 @@ export default function ArchiveView({ kind }) {
   const [restoring, setRestoring] = useState('');
   const [filters, setFilters] = useSessionState(`newerp.archive.${kind}`, { query: '', type: 'ALL' });
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(25);
+  const [rowsPerPage, setRowsPerPage] = useSessionState('newerp.archive.rowsPerPage', 25);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  /** quiet = by itself: the table stays on screen */
+  const load = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setLoading(true);
     setError('');
     try {
       const [archived, customers] = await Promise.all([
@@ -99,6 +101,7 @@ export default function ArchiveView({ kind }) {
   useEffect(() => {
     if (allowed) load();
   }, [allowed, load]);
+  useAutoRefresh(() => load({ quiet: true }), allowed && !loading && !restoring);
 
   const customerOf = useCallback((row) => (row.M_CUSTOMER
     ? customerNames[row.M_CUSTOMER] || row.M_CUSTOMER : '-'), [customerNames]);

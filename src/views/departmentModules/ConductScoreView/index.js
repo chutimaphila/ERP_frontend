@@ -22,6 +22,8 @@ import {
 } from '@material-ui/core';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
@@ -120,14 +122,14 @@ function ConductScoreView({ module }) {
 
   const [factories, setFactories] = useState([]);
   const [today, setToday] = useState(bangkokToday());
-  const [company, setCompany] = useState('');
+  const [company, setCompany] = useSessionState('conduct.company', '');
   const [drivers, setDrivers] = useState([]);
   const [loadedCompany, setLoadedCompany] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useSessionState('conduct.search', '');
+  const [filter, setFilter] = useSessionState('conduct.filter', 'all');
 
   const [dialog, setDialog] = useState(null); // { driver, kind }
   const requestIdRef = useRef(null);
@@ -153,29 +155,37 @@ function ConductScoreView({ module }) {
       });
   }, [canRead, isMountedRef]);
 
-  const loadDrivers = useCallback(async () => {
+  const latestLoad = useRef(0);
+  /** quiet = by itself: what is on screen stays, also when it fails */
+  const loadDrivers = useCallback(async ({ quiet = false } = {}) => {
     if (!canRead || !company) return;
-    setLoading(true);
+    latestLoad.current += 1;
+    const mine = latestLoad.current;
+    const isLatest = () => isMountedRef.current && mine === latestLoad.current;
+    if (!quiet) setLoading(true);
     setError('');
     try {
       const list = await fetchConductDrivers(company);
-      if (!isMountedRef.current) return;
+      if (!isLatest()) return;
       setDrivers(list);
       setLoadedCompany(company);
     } catch (err) {
-      if (isMountedRef.current) {
-        setDrivers([]);
-        setLoadedCompany(null);
+      if (isLatest()) {
+        if (!quiet) {
+          setDrivers([]);
+          setLoadedCompany(null);
+        }
         setError(conductErrorMessage(conductErrorCode(err)));
       }
     } finally {
-      if (isMountedRef.current) setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [canRead, company, isMountedRef]);
 
   useEffect(() => {
     loadDrivers();
   }, [loadDrivers]);
+  useAutoRefresh(() => loadDrivers({ quiet: true }), !loading && !busy);
 
   const loadHistory = useCallback(async (driver) => {
     setHistoryLoading(true);

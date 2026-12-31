@@ -1,3 +1,8 @@
 /* global afterEach */
-// List pages keep their filters in sessionStorage; tests must not inherit another test's filters.
-afterEach(() => window.sessionStorage.clear());
+import { forgetSessionState } from 'src/hooks/useSessionState';
+
+// Tests must not inherit another test's filters or session marks.
+afterEach(() => {
+  forgetSessionState();
+  window.sessionStorage.clear();
+});

@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, {
+  useEffect, useMemo, useRef, useState
+} from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Button, ButtonGroup, Card, CircularProgress, Container, Grid, Table, TableBody, TableCell,
@@ -6,6 +8,8 @@ import {
 } from '@material-ui/core';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import { Alert, Autocomplete } from '@material-ui/lab';
+import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
@@ -125,11 +129,11 @@ function TripCompareView({ module }) {
   const canRead = profileReady && canCompareTrips(user);
   const today = bangkokToday();
   const [companies, setCompanies] = useState(null);
-  const [company, setCompany] = useState(null);
-  const [from, setFrom] = useState(shiftDate(today, -7));
-  const [to, setTo] = useState(shiftDate(today, -1));
-  const [by, setBy] = useState('shift');
-  const [onlyDifferent, setOnlyDifferent] = useState(false);
+  const [company, setCompany] = useSessionState('trip-compare.company', null);
+  const [from, setFrom] = useSessionState('trip-compare.from', shiftDate(today, -7));
+  const [to, setTo] = useSessionState('trip-compare.to', shiftDate(today, -1));
+  const [by, setBy] = useSessionState('trip-compare.by', 'shift');
+  const [onlyDifferent, setOnlyDifferent] = useSessionState('trip-compare.onlyDifferent', false);
   const [reloads, setReloads] = useState(0);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -165,6 +169,21 @@ function TripCompareView({ module }) {
       .then(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [canRead, company, from, to, by, invalid, reloads]);
+
+  // by itself: the table stays until the new numbers arrive
+  const shown = useRef(null);
+  shown.current = data;
+  useAutoRefresh(() => {
+    const before = data;
+    fetchTripCompare({
+      company, from, to, by
+    }).then((answer) => {
+      if (shown.current !== before) return; // other filters or a reload meanwhile
+      setError('');
+      setData(answer);
+    }).catch((err) => { if (shown.current === before) setError(tripCompareErrorMessage(err)); });
+  }, Boolean(data) && !loading);
+  useEffect(() => () => { shown.current = undefined; }, []);
 
   const table = useMemo(() => (data ? compareTable(data) : null), [data]);
   const hasRows = Boolean(table && table.rows.length);
