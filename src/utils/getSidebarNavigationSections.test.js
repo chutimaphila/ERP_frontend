@@ -37,14 +37,33 @@ describe('sidebar layout', () => {
       Maintenance: ['maintenance', 'MAINTENANCE'],
       Safety: ['safety', 'SAFETY'],
       'Managing Director': ['managing-director', 'MANAGING DIRECTOR'],
-      Marketing: ['my-work', 'NOTIFICATION'],
-      AdminIT: ['my-work', 'NOTIFICATION']
+      Marketing: ['my-work', 'NOTIFICATION']
     };
-    KNOWN_OFFICE_ROLES.forEach((role) => {
+    KNOWN_OFFICE_ROLES.filter((role) => role !== 'AdminIT').forEach((role) => {
       const holders = sidebar(role, ['payment_request.use'])
         .filter(({ items }) => items.some(({ id }) => id === 'payment-request'));
       expect(holders.map(({ id, title }) => [id, title])).toEqual([expected[role]]);
     });
+  });
+
+  it('ends the five department sections with ใบเบิกเงิน', () => {
+    const last = (sections, id) => itemsOf(sections, id).slice(-1)[0];
+    const own = {
+      Account: 'account', AdminHR: 'hr-ga', Operation: 'operation-control', Maintenance: 'maintenance', Safety: 'safety'
+    };
+    const permissions = ['payment_request.use', 'payee.read', 'fuel.read', 'archive.read', 'checkin.use', 'trip.read', 'arrange_status.read', 'vehicle_inspection.read', 'vehicle_inspection.write'];
+    Object.keys(own).forEach((role) => expect(last(sidebar(role, permissions), own[role])).toBe('payment-request'));
+    const adminIt = sidebar('AdminIT', permissions);
+    Object.values(own).forEach((id) => expect(last(adminIt, id)).toBe('payment-request'));
+    expect(itemsOf(adminIt, 'my-work')).not.toContain('payment-request');
+    expect(itemsOf(adminIt, 'managing-director')).not.toContain('payment-request');
+  });
+
+  it('puts สถานะจัดรถ in MANAGING DIRECTOR for the director, in OPERATION CONTROL for Operation', () => {
+    const sectionsOf = (role) => sidebar(role, ['arrange_status.read'])
+      .filter(({ items }) => items.some(({ id }) => id === 'arrange-status')).map(({ id }) => id);
+    expect(['Managing Director', 'Operation', 'AdminIT'].map(sectionsOf))
+      .toEqual([['managing-director'], ['operation-control'], ['operation-control', 'managing-director']]);
   });
 
   it('puts ตารางเทียบจำนวนเที่ยว in ACCOUNT, for Account and AdminIT only', () => {
@@ -61,12 +80,12 @@ describe('sidebar layout', () => {
     expect(itemsOf(sections, 'master-data')).toEqual(['driver-information', 'vehicle-information']);
   });
 
-  it('keeps every visible item exactly once, except DOCUMENT SERVICES', () => {
+  it('keeps every visible item, except DOCUMENT SERVICES', () => {
     const visible = resolveVisibleMenus(ALL, { role: 'AdminIT', permissions: ['payment_request.use', 'archive.read'] });
     const shown = getSidebarNavigationSections(visible, 'AdminIT').flatMap(({ items }) => items.map(({ id }) => id));
     const expected = visible.filter(({ id }) => id !== 'document-services')
       .flatMap(({ items }) => items.map(({ id }) => id));
-    expect(shown.sort()).toEqual(expected.sort());
+    expect([...new Set(shown)].sort()).toEqual(expected.sort());
     expect(sharedModuleItems.map(({ id }) => id)).toContain('document-center'); // its route stays
   });
 

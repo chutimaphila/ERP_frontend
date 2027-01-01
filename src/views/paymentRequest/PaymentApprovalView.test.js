@@ -89,6 +89,28 @@ describe('PaymentApprovalView', () => {
     expect(listPaymentRequests).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps what this user approved in a tab of its own, without the approve button', async () => {
+    listPaymentRequests.mockResolvedValue({
+      viewer: { approves: true },
+      requests: [
+        // approved as head, now waits for the same person as General Manager
+        { ...row(1, 'reviewed'), approvedByMe: true },
+        { ...row(3, 'done', false), approvedByMe: true },
+        { ...row(4, 'approved', false), approvedByMe: false }
+      ]
+    });
+    await open();
+    const tabs = container.querySelectorAll('[role="tab"]');
+    expect(Array.from(tabs).map((node) => node.textContent)).toEqual(['รายการที่ต้องอนุมัติ (1)', 'อนุมัติแล้ว (1)']);
+    expect(container.textContent).toContain('เรื่อง 1');
+    expect(container.textContent).not.toContain('เรื่อง 3');
+    await press(tabs[1]);
+    expect(container.textContent).toContain('เรื่อง 3');
+    ['เรื่อง 1', 'เรื่อง 4'].forEach((text) => expect(container.textContent).not.toContain(text));
+    expect(buttons('อนุมัติ')).toHaveLength(0);
+    await press(tabs[0]); // the tab is remembered for the session
+  });
+
   it('asks for no payer when standing in for a department head', async () => {
     await open();
     await press(buttons('อนุมัติ')[1]);

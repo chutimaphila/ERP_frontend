@@ -22,6 +22,9 @@ const SECTION_OF_ROLE = {
   'Managing Director': 'managing-director'
 };
 
+// ใบเบิกเงิน closes each of these; AdminIT has it in all of them
+const PAYMENT_REQUEST_SECTIONS = ['account', 'maintenance', 'hr-ga', 'operation-control', 'safety'];
+
 /** Open at first: my work and the own department, so their badges show. */
 export const isOpenByDefault = (sectionId, role) => (
   sectionId === MY_WORK_ID || sectionId === SECTION_OF_ROLE[role]
@@ -31,15 +34,28 @@ export const isOpenByDefault = (sectionId, role) => (
 export default function getSidebarNavigationSections(visibleSections, role) {
   const sectionOf = (item, section) => {
     if (section.id === 'notifications') return MY_WORK_ID;
-    // in the own department; Marketing and AdminIT have no section of their own
-    if (item.id === 'payment-request') return SECTION_OF_ROLE[role] || MY_WORK_ID;
     return SECTION_OF_ITEM[item.id] || section.id;
   };
   const items = {};
-  visibleSections.forEach((section) => section.items.forEach((item) => {
-    const id = sectionOf(item, section);
-    items[id] = (items[id] || []).concat(item);
-  }));
+  const add = (item, id) => { items[id] = (items[id] || []).concat(item); };
+  const placedLast = {
+    // user decision 2027-01-01: the director's own section instead of OPERATION CONTROL
+    ...(role === 'Managing Director' && { 'arrange-status': ['managing-director'] }),
+    ...(role === 'AdminIT' && { 'arrange-status': ['operation-control', 'managing-director'] }),
+    // in the own department; Marketing has no section of its own
+    'payment-request': role === 'AdminIT'
+      ? PAYMENT_REQUEST_SECTIONS
+      : [SECTION_OF_ROLE[role] || MY_WORK_ID]
+  };
+  const all = visibleSections.flatMap((section) => (
+    section.items.map((item) => ({ item, section }))
+  ));
+  all.filter(({ item }) => !placedLast[item.id])
+    .forEach(({ item, section }) => add(item, sectionOf(item, section)));
+  Object.keys(placedLast).forEach((itemId) => {
+    const found = all.find(({ item }) => item.id === itemId);
+    if (found) placedLast[itemId].forEach((id) => add(found.item, id));
+  });
 
   const titles = { [MY_WORK_ID]: 'NOTIFICATION' };
   // department titles too: a moved item can be the only one in its section

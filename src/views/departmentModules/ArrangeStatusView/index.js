@@ -212,7 +212,16 @@ function ArrangeStatusView({ module }) {
         {(error || exportError) && <Box mt={2}><Alert severity="error">{error || exportError}</Alert></Box>}
         {canRead && !data && loading && <Box mt={4} textAlign="center"><CircularProgress aria-label="กำลังโหลด" /></Box>}
 
-        {canRead && data && (
+        {canRead && data && data.factories.length === 0 && (
+          <Box mt={2}>
+            <Alert severity="info">
+              ยังไม่มีโรงงานที่คุณรับผิดชอบในระบบจองรถ
+              {' '}
+              ถ้าควรมี ให้แจ้งผู้ดูแลกำหนดที่เมนูจัดการสิทธิ์พนักงาน
+            </Alert>
+          </Box>
+        )}
+        {canRead && data && data.factories.length > 0 && (
           <>
             <Grid container spacing={2} className={classes.tiles}>
               <Grid item xs={12} sm={6} md={4} lg>

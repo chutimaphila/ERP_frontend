@@ -13,8 +13,8 @@ const useStyles = makeStyles((theme) => ({
   number: { fontSize: 26, fontWeight: 700, lineHeight: 1.4 }
 }));
 
-/** "สถานะจัดรถวันนี้": today's factories; opens the page. On the executive dashboard and
- * the notification page everyone lands on; hidden from people without the right. */
+/** "สถานะจัดรถวันนี้": today's factories; opens the page. On the
+ * notification page everyone lands on; hidden from people without the right. */
 function ArrangeStatusCard() {
   const classes = useStyles();
   const { user, profileReady } = useNavigationProfile();

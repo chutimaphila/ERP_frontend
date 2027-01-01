@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Box, Button, Card, CircularProgress, Container, Dialog, DialogActions, DialogContent, DialogTitle,
-  MenuItem, TextField, Typography, makeStyles
+  MenuItem, Tab, Tabs, TextField, Typography, makeStyles
 } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 import useAutoRefresh from 'src/hooks/useAutoRefresh';
@@ -14,6 +14,7 @@ import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
+import useSessionState from 'src/hooks/useSessionState';
 import {
   actOnPaymentRequest, listAccountants, listPaymentRequests, paymentRequestErrorMessage
 } from 'src/services/paymentRequestService';
@@ -32,6 +33,7 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
   },
   card: { marginTop: theme.spacing(2) },
+  tabs: { borderBottom: '1px solid #D9E4EB' },
   empty: { padding: theme.spacing(5, 2), textAlign: 'center' },
   row: {
     display: 'flex',
@@ -54,7 +56,16 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-/** "อนุมัติรายการเบิก": what waits for this Managing Director, from every department. */
+const TABS = [
+  {
+    id: 'waiting', label: 'รายการที่ต้องอนุมัติ', match: isApproval, empty: 'ไม่มีใบเบิกที่รออนุมัติ'
+  },
+  {
+    id: 'approved', label: 'อนุมัติแล้ว', match: (row) => row.approvedByMe && !isApproval(row), empty: 'ยังไม่มีใบเบิกที่คุณอนุมัติ'
+  }
+];
+
+/** "อนุมัติรายการเบิก": what waits for this Managing Director and what they approved. */
 function PaymentApprovalView({ module }) {
   const classes = useStyles();
   const isMountedRef = useIsMountedRef();
@@ -63,6 +74,7 @@ function PaymentApprovalView({ module }) {
   const csrfToken = useCsrfToken();
   const allowed = profileReady && canUsePaymentRequests(user);
   const [data, setData] = useState(null); // { approves, rows, accountants }
+  const [tabId, setTabId] = useSessionState('payment-approval.tab', TABS[0].id);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState(null); // the request in the dialog
   const [accountantId, setAccountantId] = useState('');
@@ -77,7 +89,7 @@ function PaymentApprovalView({ module }) {
       const { viewer, requests } = await listPaymentRequests();
       const accountants = viewer.approves ? await listAccountants() : [];
       if (!isMountedRef.current) return;
-      setData({ approves: viewer.approves, rows: requests.filter(isApproval), accountants });
+      setData({ approves: viewer.approves, rows: requests, accountants });
     } catch (err) {
       if (isMountedRef.current) setError(paymentRequestErrorMessage(err));
     }
@@ -87,6 +99,9 @@ function PaymentApprovalView({ module }) {
     load();
   }, [load]);
   useAutoRefresh(load, !busy);
+
+  const tab = TABS.find(({ id }) => id === tabId);
+  const rows = data ? data.rows.filter(tab.match) : [];
 
   const pick = (row) => {
     setDialogError('');
@@ -126,7 +141,7 @@ function PaymentApprovalView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
-          description="ใบเบิกเงินจากทุกแผนกที่คุณดูแลและกำลังรอคุณอนุมัติ ถ้าต้องการส่งกลับให้แก้ไข กดดูรายละเอียด"
+          description="ใบเบิกเงินจากทุกแผนกที่คุณดูแล ทั้งที่รออนุมัติและที่คุณอนุมัติแล้ว ถ้าต้องการส่งกลับให้แก้ไข กดดูรายละเอียด"
         />
         {profileReady && (!allowed || (data && !data.approves)) && (
           <Box mt={2}><Alert severity="warning">เมนูนี้สำหรับ General Manager ที่อนุมัติใบเบิกเงิน</Alert></Box>
@@ -141,10 +156,22 @@ function PaymentApprovalView({ module }) {
         {allowed && !data && !error && <Box py={6} textAlign="center"><CircularProgress /></Box>}
         {data && data.approves && (
           <Card className={classes.card}>
-            {data.rows.length === 0 && (
-              <Typography className={classes.empty} color="textSecondary">ไม่มีใบเบิกที่รออนุมัติ</Typography>
+            <Tabs
+              className={classes.tabs}
+              value={tab.id}
+              onChange={(event, value) => setTabId(value)}
+              indicatorColor="primary"
+              textColor="primary"
+              aria-label="กลุ่มใบเบิก"
+            >
+              {TABS.map(({ id, label, match }) => (
+                <Tab key={id} value={id} label={`${label} (${data.rows.filter(match).length})`} />
+              ))}
+            </Tabs>
+            {rows.length === 0 && (
+              <Typography className={classes.empty} color="textSecondary">{tab.empty}</Typography>
             )}
-            {data.rows.map((row) => (
+            {rows.map((row) => (
               <div className={classes.row} key={row.id}>
                 <div className={classes.text}>
                   <Typography variant="body2" component="div">
@@ -167,7 +194,9 @@ function PaymentApprovalView({ module }) {
                   >
                     ดูรายละเอียด
                   </Button>
-                  <Button variant="contained" color="primary" disabled={!csrfToken} onClick={() => pick(row)}>อนุมัติ</Button>
+                  {tab.id === 'waiting' && (
+                    <Button variant="contained" color="primary" disabled={!csrfToken} onClick={() => pick(row)}>อนุมัติ</Button>
+                  )}
                 </div>
               </div>
             ))}

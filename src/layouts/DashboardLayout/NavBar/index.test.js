@@ -162,7 +162,7 @@ describe('ERP navigation rendering', () => {
       .filter((path) => path.startsWith('/app/'));
 
     expect(new Set(navigationPaths)).toHaveProperty('size', 21);
-    expect(navigationPaths).toHaveLength(42);
+    expect(navigationPaths).toHaveLength(50); // two drawers; ใบเบิกเงิน closes five sections
     [
       'NOTIFICATION', 'MASTER DATA', 'ACCOUNT', 'HR & GA',
       'OPERATION CONTROL', 'MAINTENANCE', 'SAFETY', 'MANAGING DIRECTOR'
