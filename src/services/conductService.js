@@ -8,7 +8,7 @@ import { AUTH_CSRF_HEADER } from 'src/config';
  */
 const client = createSafetyApiClient({ withCredentials: true });
 const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
-const COMPANY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._&()-]{0,99}$/;
+const COMPANY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 .,_&()-]{0,99}$/;
 const CODE_PATTERN = /^[A-Za-z0-9-]{2,20}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const REF_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
