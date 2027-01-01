@@ -23,8 +23,9 @@ describe('sidebar layout', () => {
     expect(ids(sidebar('Operation', ['trip.read', 'payment_request.use']))).toEqual(['my-work', 'operation-control', 'master-data']);
     expect(ids(sidebar('AdminHR', ['fuel.read', 'archive.read', 'vehicle_inspection.read'])))
       .toEqual(['my-work', 'hr-ga', 'master-data', 'maintenance']);
-    expect(ids(sidebar('Managing Director', ['op_access.manage', 'fuel.read'])))
-      .toEqual(['my-work', 'managing-director', 'master-data', 'hr-ga', 'operation-control']);
+    // the director: these three only, whatever else the permissions allow
+    expect(ids(sidebar('Managing Director', ['op_access.manage', 'fuel.read', 'trip.read', 'archive.read', 'payee.read', 'vehicle_inspection.read'])))
+      .toEqual(['my-work', 'managing-director', 'master-data']);
     expect(ids(sidebar('Marketing'))).toEqual(['my-work', 'master-data']);
   });
 

@@ -62,7 +62,9 @@ export default function getSidebarNavigationSections(visibleSections, role) {
   departmentModuleSections.concat(visibleSections)
     .forEach(({ id, title }) => { titles[id] = title; });
   const first = [MY_WORK_ID, SECTION_OF_ROLE[role], 'master-data'];
-  return first.concat(Object.keys(items).filter((id) => !first.includes(id)))
+  // user decision 2027-01-02: the director sees only these three; other pages open by URL
+  const others = role === 'Managing Director' ? [] : Object.keys(items).filter((id) => !first.includes(id));
+  return first.concat(others)
     .filter((id) => items[id] && id !== 'document-services') // hidden on purpose, its routes stay
     .map((id) => ({ id, title: titles[id], items: items[id] }));
 }

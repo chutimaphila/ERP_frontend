@@ -277,7 +277,7 @@ describe('ERP navigation rendering', () => {
       Maintenance: 3,
       Admin: 3,
       AdminHR: 3,
-      'Managing Director': 4,
+      'Managing Director': 3,
       Safety: 3,
       // previewed without permissions here, so permission-gated items
       // (vehicle inspection, employee information, fuel, dashboard) stay hidden
