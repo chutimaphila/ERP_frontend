@@ -25,6 +25,7 @@ import { Alert } from '@material-ui/lab';
 import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import useSessionState from 'src/hooks/useSessionState';
 import Page from 'src/components/Page';
+import HeaderActions from 'src/components/shared/HeaderActions';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
@@ -50,7 +51,6 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: theme.palette.background.dark,
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
   },
-  intro: { color: theme.palette.text.secondary, fontSize: 13, marginTop: theme.spacing(0.5) },
   cards: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
@@ -282,12 +282,11 @@ function ConductScoreView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description="ทุกคนเริ่มที่ 100 คะแนน เพิ่มคืนได้ไม่เกิน 100 · คนขับเห็นคะแนนและเหตุผลในแอป K-PATT Driver แต่ไม่เห็นชื่อผู้บันทึก"
+          action={canRead && (
+            <HeaderActions onReload={loadDrivers} loading={loading} reloadDisabled={!company} />
+          )}
         />
-        <Typography className={classes.intro}>
-          {'ทุกคนเริ่มที่ 100 คะแนน · '}
-          {'คนขับเห็นคะแนนเดียวกันนี้และเหตุผลในแอป K-PATT Driver '}
-          {'(ไม่เห็นชื่อผู้บันทึก) · เพิ่มคืนได้ไม่เกิน 100'}
-        </Typography>
 
         {profileReady && !canRead && (
           <Box mt={2}>
@@ -351,9 +350,6 @@ function ConductScoreView({ module }) {
                   )
                 }}
               />
-              <Button variant="outlined" color="primary" onClick={loadDrivers} disabled={loading || !company}>
-                โหลดใหม่
-              </Button>
               <div className={classes.chips}>
                 {FILTERS.map((item) => (
                   <button

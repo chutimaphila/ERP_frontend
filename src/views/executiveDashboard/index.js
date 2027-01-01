@@ -37,6 +37,7 @@ function ExecutiveDashboardView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description="ภาพรวมการเบิกเงินของบริษัท และสถานะจัดรถวันนี้"
         />
         <ArrangeStatusCard />
         <Box mt={1}>

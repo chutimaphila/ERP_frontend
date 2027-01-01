@@ -6,6 +6,7 @@ import {
 import OpenInNewIcon from '@material-ui/icons/OpenInNew';
 import { Alert } from '@material-ui/lab';
 import Page from 'src/components/Page';
+import HeaderActions from 'src/components/shared/HeaderActions';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
@@ -100,6 +101,8 @@ function DriverReadinessView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description="ดูความพร้อมของคนขับในโรงงานที่รับผิดชอบ ข้อมูลจาก KPN DRIVER"
+          action={allowed && <HeaderActions onReload={load} loading={loading} />}
         />
         {profileReady && !allowed && (
           <Box mt={2}><Alert severity="warning">{ERROR_TEXT.PERMISSION_DENIED}</Alert></Box>
@@ -112,7 +115,6 @@ function DriverReadinessView({ module }) {
                   ? `โรงที่รับผิดชอบ: ${board.factories.join(', ')} · ข้อมูลจาก KPN DRIVER อัปเดตทุก 30 วินาที`
                   : 'หน้าเช็คความพร้อมคนขับจาก KPN DRIVER'}
               </Typography>
-              <Button variant="outlined" onClick={load} disabled={loading}>โหลดใหม่</Button>
               {board && (
                 <Button
                   className={classes.open}

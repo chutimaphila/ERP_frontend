@@ -131,6 +131,9 @@ function VehicleHeader({
               <Typography className={classes.title} variant="h3" color="textPrimary">
                 ข้อมูลยานพาหนะ
               </Typography>
+              <Typography variant="caption" color="textSecondary">
+                ค้นหา ดูรายละเอียด และส่งออกข้อมูลยานพาหนะ
+              </Typography>
             </Box>
           </Box>
         </Grid>

@@ -7,12 +7,12 @@ import {
 } from '@material-ui/core';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
-import RefreshIcon from '@material-ui/icons/Refresh';
 import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
 import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
+import HeaderActions from 'src/components/shared/HeaderActions';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useArrangeStatus from 'src/hooks/useArrangeStatus';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
@@ -36,9 +36,9 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    '& > *': { margin: theme.spacing(0.5) },
-    [theme.breakpoints.down('xs')]: { justifyContent: 'flex-start' }
+    marginTop: theme.spacing(2),
+    padding: theme.spacing(1.5),
+    '& > *': { margin: theme.spacing(0.5) }
   },
   tiles: { marginTop: theme.spacing(1) },
   tile: { height: '100%', padding: theme.spacing(2) },
@@ -52,8 +52,7 @@ const useStyles = makeStyles((theme) => ({
     flexWrap: 'wrap',
     alignItems: 'center',
     padding: theme.spacing(1.5),
-    '& > *': { margin: theme.spacing(0.5) },
-    '& > button': { marginLeft: 'auto' }
+    '& > *': { margin: theme.spacing(0.5) }
   },
   select: { minWidth: 220 },
   table: {
@@ -180,26 +179,30 @@ function ArrangeStatusView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
-          description={data && data.asOf ? `ข้อมูล ณ ${thaiDateTime(data.asOf)} น.` : ''}
-          stackAction
+          description={`ดูว่าโรงงานไหนจัดรถครบแล้วหรือยังค้างจัด${data && data.asOf ? ` · ข้อมูล ณ ${thaiDateTime(data.asOf)} น.` : ''}`}
           action={canRead && (
-            <div className={classes.controls}>
-              {dayButton('วันนี้', today)}
-              {dayButton('พรุ่งนี้', tomorrow)}
-              <DateField
-                label="วันที่"
-                variant="outlined"
-                size="small"
-                value={date}
-                onChange={(event) => { if (event.target.value) setDate(event.target.value); }}
-                InputLabelProps={{ shrink: true }}
-              />
-              <Button variant="outlined" color="primary" startIcon={<RefreshIcon />} onClick={reload} disabled={loading}>
-                โหลดใหม่
-              </Button>
-            </div>
+            <HeaderActions
+              onReload={reload}
+              loading={loading}
+              onExcel={exportExcel}
+              exportDisabled={rows.length === 0}
+            />
           )}
         />
+        {canRead && (
+          <Card className={classes.controls}>
+            {dayButton('วันนี้', today)}
+            {dayButton('พรุ่งนี้', tomorrow)}
+            <DateField
+              label="วันที่"
+              variant="outlined"
+              size="small"
+              value={date}
+              onChange={(event) => { if (event.target.value) setDate(event.target.value); }}
+              InputLabelProps={{ shrink: true }}
+            />
+          </Card>
+        )}
 
         {profileReady && !canRead && (
           <Box mt={2}>
@@ -274,14 +277,6 @@ function ArrangeStatusView({ module }) {
                     <MenuItem key={id} value={id}>{label}</MenuItem>
                   ))}
                 </TextField>
-                <Button
-                  variant="outlined"
-                  color="primary"
-                  onClick={exportExcel}
-                  disabled={rows.length === 0}
-                >
-                  ส่งออก Excel
-                </Button>
               </div>
               <TableContainer>
                 <Table size="small" className={classes.table}>

@@ -5,7 +5,7 @@ import { act, Simulate } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 import { forgetSessionState } from 'src/hooks/useSessionState';
 import {
-  fetchCompareCompanies, fetchTripCompare, submitTripCompare
+  fetchCompareCompanies, fetchCompareCycles, fetchTripCompare, submitTripCompare
 } from 'src/services/tripCompareService';
 import { downloadSheetExcel } from 'src/utils/tripSheetExport';
 import {
@@ -24,6 +24,7 @@ jest.mock('src/hooks/useNavigationProfile', () => () => ({ user: mockUser, profi
 jest.mock('src/services/tripCompareService', () => ({
   ...jest.requireActual('src/services/tripCompareService'),
   fetchCompareCompanies: jest.fn(),
+  fetchCompareCycles: jest.fn(),
   fetchTripCompare: jest.fn(),
   submitTripCompare: jest.fn()
 }));
@@ -144,8 +145,31 @@ describe('trip comparison page', () => {
   });
   const button = (text) => Array.from(container.querySelectorAll('button')).find((item) => item.textContent.includes(text));
 
-  const renderTab = () => act(async () => {
-    ReactDOM.render(<ComparePanel company="DEMO" onCompany={() => {}} canSubmit />, container);
+  const CYCLES = [{ start: '2026-11-26', end: '2026-12-25' }, { start: '2026-10-26', end: '2026-11-25' }];
+  // eslint-disable-next-line react/prop-types
+  const Tab = ({ period }) => {
+    const [slot, setSlot] = React.useState(null);
+    return (
+      <>
+        <div ref={setSlot} />
+        <ComparePanel
+          company="DEMO"
+          onCompany={() => {}}
+          canSubmit
+          actionSlot={slot}
+          period={period}
+          onPeriodMode={() => {}}
+          onMonth={() => {}}
+          onCycle={() => {}}
+        />
+      </>
+    );
+  };
+  const renderTab = (props = {}) => act(async () => {
+    const period = {
+      mode: 'cycle', month: '2026-11', cycleStart: null, ...props
+    };
+    ReactDOM.render(<Tab period={period} />, container);
   });
 
   beforeEach(() => {
@@ -153,6 +177,7 @@ describe('trip comparison page', () => {
     forgetSessionState();
     mockUser = { role: 'Operation', permissions: ['trip_compare.read'] };
     fetchCompareCompanies.mockResolvedValue(['DEMO']);
+    fetchCompareCycles.mockResolvedValue({ cycles: CYCLES, cycle: CYCLES[1], available: true });
     fetchTripCompare.mockResolvedValue(DATA);
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -203,6 +228,24 @@ describe('trip comparison page', () => {
     expect(dialog.textContent).toContain('27/12/2026เข้า 08:00ไม่ได้สแกน');
     await act(async () => { Simulate.click(button('สาย 2')); });
     expect(row(1).textContent).toContain('สาย 10');
+  });
+
+  it('compares the billing cycle or the month chosen on the page', async () => {
+    await renderTab();
+    expect(fetchTripCompare).toHaveBeenCalledTimes(1);
+    expect(fetchTripCompare).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-10-26', to: '2026-11-25' }));
+    await renderTab({ cycleStart: '2026-11-26' });
+    expect(fetchTripCompare).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-11-26', to: '2026-12-25' }));
+    await renderTab({ mode: 'month' });
+    expect(fetchTripCompare).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-11-01', to: '2026-11-30' }));
+  });
+
+  it('shows the month when the cycles can not be read', async () => {
+    fetchCompareCycles.mockRejectedValue(new Error('down'));
+    await renderTab();
+    expect(fetchTripCompare).toHaveBeenCalledTimes(1);
+    expect(fetchTripCompare).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-11-01', to: '2026-11-30' }));
+    expect(container.textContent).toContain('แสดงเป็นรายเดือนไปก่อน');
   });
 
   it('says on the vehicle and the round, not on the route, that it was taken out of the plan', async () => {

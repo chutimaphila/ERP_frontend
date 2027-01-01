@@ -6,7 +6,6 @@ import {
   Box,
   Breadcrumbs,
   Button,
-  ButtonGroup,
   Card,
   CircularProgress,
   Container,
@@ -14,11 +13,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
-  InputAdornment,
   Link,
-  ListSubheader,
-  MenuItem,
   Tab,
   Table,
   TableBody,
@@ -27,18 +22,14 @@ import {
   TableHead,
   TableRow,
   Tabs,
-  TextField,
   Typography,
   makeStyles
 } from '@material-ui/core';
-import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
-import ChevronRightIcon from '@material-ui/icons/ChevronRight';
-import SearchIcon from '@material-ui/icons/Search';
 import { Alert } from '@material-ui/lab';
 import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import useSessionState from 'src/hooks/useSessionState';
-import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
+import HeaderActions from 'src/components/shared/HeaderActions';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
@@ -62,9 +53,9 @@ import summarySheet from './summarySheet';
 import BillingDialog from './BillingDialog';
 import BillingPanel from './BillingPanel';
 import {
-  billingSheet, billingSummary, busState, cycleLabel, shortDate
+  billingSheet, billingSummary, busState, shortDate
 } from './billing';
-import CountModeToggle from '../TripManagementView/CountModeToggle';
+import FilterBar from './FilterBar';
 import { NIGHT_SHIFT } from '../TripManagementView/dayGrid';
 
 const useStyles = makeStyles((theme) => ({
@@ -74,28 +65,10 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: theme.palette.background.dark,
     [theme.breakpoints.down('xs')]: { padding: theme.spacing(2) }
   },
-  filters: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    padding: theme.spacing(2.5, 3),
-    // margins instead of flex `gap`, which did not render here
-    '& > *': { margin: theme.spacing(0, 3, 1, 0) },
-    marginTop: theme.spacing(2)
-  },
-  factory: { minWidth: 220 },
-  factorySearchHeader: { paddingTop: theme.spacing(1), paddingBottom: theme.spacing(1) },
   muted: { color: theme.palette.text.secondary, fontSize: 13 },
   breadcrumbs: { marginTop: theme.spacing(2) },
   sheet: { marginTop: theme.spacing(2) },
   sheetHead: { padding: theme.spacing(2) },
-  sheetTop: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    '& > div > *': { marginLeft: theme.spacing(1) }
-  },
   sheetFacts: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -141,8 +114,6 @@ const useStyles = makeStyles((theme) => ({
     fontSize: 11
   },
   empty: { padding: theme.spacing(4), textAlign: 'center' },
-  cycle: { display: 'flex', alignItems: 'center' },
-  cycleSelect: { minWidth: 230 },
   tabs: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -185,6 +156,7 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
+const SHIFT_NOTE = ' · วันกะ: รอบออกก่อน 12:00 นับเป็นของวันก่อนหน้า';
 const currentMonth = (today) => today.slice(0, 7);
 
 // KPN DRIVER answers at most this many days of rounds per call
@@ -494,10 +466,6 @@ function TripSummaryView({ module }) {
 
   const [companies, setCompanies] = useState([]);
   const [company, setCompany] = useSessionState('trip-summary.company', '');
-  const [factorySearch, setFactorySearch] = useState('');
-  const filteredCompanies = companies.filter((name) => (
-    name.toLocaleLowerCase().includes(factorySearch.trim().toLocaleLowerCase())
-  ));
   const [month, setMonth] = useSessionState('trip-summary.month', currentMonth(bangkokToday()));
   // วันกะ by default (2026-12-18): OP bills the night shift on the day it started
   const [by, setBy] = useSessionState('trip-summary.by', 'shift');
@@ -516,6 +484,7 @@ function TripSummaryView({ module }) {
   const [billingFailed, setBillingFailed] = useState(false);
   const [tab, setTab] = useSessionState('trip-summary.tab', 'table');
   const [openPerson, setOpenPerson] = useState(null);
+  const [actionSlot, setActionSlot] = useState(null);
   // only the latest request's answer is shown (the factory or period may change meanwhile)
   const billingRequest = useRef(0);
   const summaryRequest = useRef(0);
@@ -630,7 +599,7 @@ function TripSummaryView({ module }) {
   const choosePeriodMode = (next) => {
     setPeriodMode(next);
     setBillingFailed(false);
-    if (next === 'month') setTab('table');
+    if (next === 'month' && tab === 'billing') setTab('table');
   };
 
   useEffect(() => {
@@ -675,7 +644,6 @@ function TripSummaryView({ module }) {
   const tabs = ['table', shownBilling && 'billing', canCompare && 'compare'].filter(Boolean);
   const activeTab = tabs.includes(tab) ? tab : 'table';
   const cycles = shownBilling ? shownBilling.cycles : [];
-  const cycleIndex = cycles.findIndex((item) => item.start === shownBilling.cycle.start);
   const busy = loading || billingLoading;
   const person = shownBilling && openPerson
     ? shownBilling.drivers.find((driver) => personKey(driver) === openPerson) : null;
@@ -741,6 +709,36 @@ function TripSummaryView({ module }) {
     sheet = <FactorySheet table={factory} billing={shownBilling} onOpenBus={openBus} />;
   }
 
+  const headerActions = () => {
+    // that tab keeps its own numbers, so it puts its own buttons here
+    if (activeTab === 'compare') return <div ref={setActionSlot} />;
+    const common = {
+      onReload: reload,
+      loading: busy,
+      reloadDisabled: !company || (!cycleMode && !period),
+      exporting
+    };
+    if (activeTab === 'billing') {
+      return (
+        <HeaderActions
+          {...common}
+          onExcel={() => exportExcel(() => (
+            billingSheet(shownBilling, company, factoryLogoPath(company))
+          ))}
+          exportDisabled={busy || shownBilling.drivers.length === 0}
+        />
+      );
+    }
+    return (
+      <HeaderActions
+        {...common}
+        onPdf={() => printSheet(exportSheet())}
+        onExcel={() => exportExcel(exportSheet)}
+        exportDisabled={busy || !hasRoutes}
+      />
+    );
+  };
+
   return (
     <Page className={classes.root} title={module.title}>
       <Container maxWidth="xl" disableGutters>
@@ -748,6 +746,8 @@ function TripSummaryView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description="สรุปเที่ยวตามรอบบิล ติดตามการยืนยันของคนขับ และเทียบยอดก่อนส่งให้บัญชี"
+          action={canRead && headerActions()}
         />
 
         {profileReady && !canRead && (
@@ -766,133 +766,41 @@ function TripSummaryView({ module }) {
             company={company || null}
             onCompany={(next) => chooseCompany(next || '')}
             canSubmit={canSubmitTripCompare(user)}
+            period={{
+              mode: periodMode, month, cycleStart
+            }}
+            onPeriodMode={choosePeriodMode}
+            onMonth={setMonth}
+            onCycle={setCycleStart}
+            actionSlot={actionSlot}
           />
         )}
         {canRead && activeTab !== 'compare' && (
           <>
-            <Card className={classes.filters}>
-              <TextField
-                select
-                label="บริษัท"
-                variant="outlined"
-                size="small"
-                className={classes.factory}
-                value={companies.includes(company) ? company : ''}
-                onChange={(event) => chooseCompany(event.target.value)}
-                SelectProps={{
-                  autoFocus: false,
-                  MenuProps: {
-                    PaperProps: { style: { maxHeight: 340 } },
-                    onExited: () => setFactorySearch('')
-                  }
-                }}
-              >
-                <ListSubheader
-                  className={classes.factorySearchHeader}
-                  disableSticky
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <TextField
-                    size="small"
-                    fullWidth
-                    variant="outlined"
-                    placeholder="พิมพ์ค้นหาบริษัท..."
-                    value={factorySearch}
-                    onChange={(event) => setFactorySearch(event.target.value)}
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <SearchIcon fontSize="small" color="action" />
-                        </InputAdornment>
-                      )
-                    }}
-                  />
-                </ListSubheader>
-                {filteredCompanies.length === 0 && (
-                  <MenuItem disabled>ไม่พบบริษัทที่ค้นหา</MenuItem>
-                )}
-                {filteredCompanies.map((name) => (
-                  <MenuItem key={name} value={name}>{name}</MenuItem>
-                ))}
-              </TextField>
-              <ButtonGroup size="small" color="primary" aria-label="ดูตาม" disabled={busy}>
-                {[['cycle', 'รอบบิล'], ['month', 'เดือน']].map(([value, label]) => {
-                  const active = cycleMode === (value === 'cycle');
-                  return (
-                    <Button
-                      key={value}
-                      variant={active ? 'contained' : 'outlined'}
-                      aria-pressed={active}
-                      onClick={() => choosePeriodMode(value)}
-                    >
-                      {label}
-                    </Button>
-                  );
-                })}
-              </ButtonGroup>
-              {cycleMode ? (
-                <div className={classes.cycle}>
-                  <IconButton
-                    size="small"
-                    aria-label="รอบบิลก่อนหน้า"
-                    disabled={busy || cycleIndex < 0 || cycleIndex >= cycles.length - 1}
-                    onClick={() => setCycleStart(cycles[cycleIndex + 1].start)}
-                  >
-                    <ChevronLeftIcon />
-                  </IconButton>
-                  <TextField
-                    select
-                    label="รอบบิล"
-                    variant="outlined"
-                    size="small"
-                    className={classes.cycleSelect}
-                    disabled={busy || cycles.length === 0}
-                    value={cycleIndex >= 0 ? cycles[cycleIndex].start : ''}
-                    onChange={(event) => setCycleStart(event.target.value)}
-                  >
-                    {cycles.map((item) => (
-                      <MenuItem key={item.start} value={item.start}>{cycleLabel(item)}</MenuItem>
-                    ))}
-                  </TextField>
-                  <IconButton
-                    size="small"
-                    aria-label="รอบบิลถัดไป"
-                    disabled={busy || cycleIndex <= 0}
-                    onClick={() => setCycleStart(cycles[cycleIndex - 1].start)}
-                  >
-                    <ChevronRightIcon />
-                  </IconButton>
-                </div>
-              ) : (
-                <DateField
-                  type="month"
-                  label="รอบ (เดือน)"
-                  variant="outlined"
-                  size="small"
-                  value={month}
-                  onChange={(event) => setMonth(event.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  inputProps={{ max: currentMonth(bangkokToday()) }}
-                />
+            <FilterBar
+              companies={companies}
+              company={company}
+              onCompany={chooseCompany}
+              cycleMode={cycleMode}
+              onPeriodMode={choosePeriodMode}
+              cycles={cycles}
+              cycleStart={shownBilling ? shownBilling.cycle.start : null}
+              onCycle={setCycleStart}
+              month={month}
+              onMonth={setMonth}
+              by={by}
+              onBy={setBy}
+              countDisabled={activeTab === 'billing'}
+              busy={busy}
+              note={(
+                <>
+                  นับเฉพาะเที่ยวที่ยืนยันแล้ว (คนขับสแกน หรือ OP ยืนยันแทน)
+                  {' · เที่ยวที่ OP ตัดไม่นับ'}
+                  {activeTab === 'billing' && ' · แท็บนี้นับตามวันกะเสมอ ตรงกับแอปคนขับ'}
+                  {activeTab !== 'billing' && by === 'shift' ? SHIFT_NOTE : ''}
+                </>
               )}
-              <CountModeToggle value={by} onChange={setBy} disabled={busy || activeTab === 'billing'} />
-              <Button
-                variant="outlined"
-                color="primary"
-                onClick={reload}
-                disabled={busy || !company || (!cycleMode && !period)}
-              >
-                โหลดใหม่
-              </Button>
-              <Typography className={classes.muted}>
-                นับเฉพาะเที่ยวที่ยืนยันแล้ว (คนขับสแกน หรือ OP ยืนยันแทน)
-                {' · เที่ยวที่ OP ตัดไม่นับ'}
-                {activeTab === 'billing' && ' · แท็บนี้นับตามวันกะเสมอ ตรงกับแอปคนขับ'}
-                {activeTab !== 'billing' && by === 'shift' ? ' · วันกะ: รอบออกก่อน 12:00 นับเป็นของวันก่อนหน้า' : ''}
-              </Typography>
-            </Card>
+            />
 
             {periodMode === 'cycle' && billingFailed && (
               <Box mt={2}>
@@ -921,11 +829,7 @@ function TripSummaryView({ module }) {
                 key={`${company}|${shownBilling.cycle.start}`}
                 billing={shownBilling}
                 canConfirm={canConfirm && shownBilling.cycle.editable}
-                exporting={exporting}
                 onOpen={(driver) => setOpenPerson(personKey(driver))}
-                onExport={() => exportExcel(() => (
-                  billingSheet(shownBilling, company, factoryLogoPath(company))
-                ))}
               />
             ))}
             {person && (
@@ -975,19 +879,7 @@ function TripSummaryView({ module }) {
               {!busy && summary && (
                 <>
                   <div className={classes.sheetHead}>
-                    <div className={classes.sheetTop}>
-                      <Typography variant="h5">{sheetTitle}</Typography>
-                      {hasRoutes && (
-                        <div>
-                          <Button variant="outlined" size="small" onClick={() => printSheet(exportSheet())}>
-                            ส่งออก PDF
-                          </Button>
-                          <Button variant="outlined" size="small" onClick={() => exportExcel(exportSheet)} disabled={exporting}>
-                            {exporting ? 'กำลังสร้างไฟล์…' : 'ส่งออก Excel'}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
+                    <Typography variant="h5">{sheetTitle}</Typography>
                     <div className={classes.sheetFacts}>
                       <Typography variant="body2">
                         {`รอบวันที่ ${periodLabel(summary.from, summary.to)}`}

@@ -74,7 +74,12 @@ function BookingView({ module }) {
   return (
     <Page className={classes.root} title="ระบบจองรถ">
       <Container maxWidth="xl" disableGutters>
-        <ModulePageHeader icon={module.icon} sectionTitle={module.sectionTitle} title="ระบบจองรถ" />
+        <ModulePageHeader
+          icon={module.icon}
+          sectionTitle={module.sectionTitle}
+          title="ระบบจองรถ"
+          description="เลือกบริษัทเพื่อเข้าระบบจองรถของบริษัทนั้น"
+        />
         <Card className={classes.filters}>
           <Grid container spacing={2} alignItems="center">
             <Grid item xs={12} md={5}>

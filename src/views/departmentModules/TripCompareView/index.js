@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Container, makeStyles } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
@@ -7,6 +7,7 @@ import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import useSessionState from 'src/hooks/useSessionState';
 import { canCompareTrips } from 'src/utils/permissions';
+import { bangkokToday } from '../TripManagementView/tripRows';
 import ComparePanel from './ComparePanel';
 
 const useStyles = makeStyles((theme) => ({
@@ -24,6 +25,10 @@ function TripCompareView({ module }) {
   const { user, profileReady } = useNavigationProfile();
   const canRead = profileReady && canCompareTrips(user);
   const [company, setCompany] = useSessionState('trip-compare.company', null);
+  const [actionSlot, setActionSlot] = useState(null);
+  const [mode, setMode] = useSessionState('trip-compare.mode', 'cycle');
+  const [month, setMonth] = useSessionState('trip-compare.month', bangkokToday().slice(0, 7));
+  const [cycleStart, setCycleStart] = useSessionState('trip-compare.cycle', null);
 
   return (
     <Page className={classes.root} title={module.title}>
@@ -33,11 +38,23 @@ function TripCompareView({ module }) {
           sectionTitle={module.sectionTitle}
           title={module.title}
           description="ยอดเที่ยวที่ Operation ส่งให้บัญชีแล้ว วันที่ยังไม่ส่งจะยังไม่แสดงยอด"
+          action={canRead && <div ref={setActionSlot} />}
         />
         {profileReady && !canRead && (
           <Box mt={2}><Alert severity="warning">บัญชีนี้ไม่มีสิทธิ์ใช้งานเมนูนี้</Alert></Box>
         )}
-        {canRead && <ComparePanel company={company} onCompany={setCompany} sentOnly />}
+        {canRead && (
+          <ComparePanel
+            company={company}
+            onCompany={setCompany}
+            sentOnly
+            period={{ mode, month, cycleStart }}
+            onPeriodMode={setMode}
+            onMonth={setMonth}
+            onCycle={setCycleStart}
+            actionSlot={actionSlot}
+          />
+        )}
       </Container>
     </Page>
   );

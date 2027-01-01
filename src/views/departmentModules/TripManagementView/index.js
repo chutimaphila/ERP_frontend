@@ -4,7 +4,6 @@ import React, {
 import PropTypes from 'prop-types';
 import {
   Box,
-  Button,
   Card,
   CircularProgress,
   Container,
@@ -30,6 +29,7 @@ import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
+import HeaderActions from 'src/components/shared/HeaderActions';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
@@ -355,6 +355,18 @@ function TripManagementView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description="ดูเที่ยววิ่งรายวันของแต่ละโรงงาน ปลดล็อก ยืนยันแทนคนขับ หรือตัดเที่ยว"
+          action={canRead && (
+            <HeaderActions
+              onReload={loadTrips}
+              loading={loading}
+              reloadDisabled={!company}
+              onPdf={exportPdf}
+              onExcel={exportExcel}
+              exporting={exporting}
+              exportDisabled={loading || !loaded || !grid.rounds.length}
+            />
+          )}
         />
 
         {profileReady && !canRead && (
@@ -435,9 +447,6 @@ function TripManagementView({ module }) {
                 </IconButton>
               </div>
               <CountModeToggle value={by} onChange={setBy} disabled={loading} />
-              <Button variant="outlined" color="primary" onClick={loadTrips} disabled={loading || !company}>
-                โหลดใหม่
-              </Button>
               {loaded && grid.total.of > 0 && (
                 <div className={classes.progress}>
                   <Typography variant="body2">
@@ -483,17 +492,6 @@ function TripManagementView({ module }) {
                         - = ไม่มีรอบ · ⚠ = มีคำเตือน · แตะช่องเพื่อดูรายละเอียด / จัดการ
                       </span>
                     </div>
-                    <Button variant="outlined" size="small" onClick={exportPdf} disabled={!grid.rounds.length}>
-                      ส่งออก PDF
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={exportExcel}
-                      disabled={!grid.rounds.length || exporting}
-                    >
-                      {exporting ? 'กำลังสร้างไฟล์…' : 'ส่งออก Excel'}
-                    </Button>
                   </div>
                   {grid.rounds.length === 0 ? (
                     <div className={classes.empty}>

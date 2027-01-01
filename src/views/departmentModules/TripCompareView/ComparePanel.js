@@ -1,26 +1,27 @@
 import React, {
   useEffect, useMemo, useRef, useState
 } from 'react';
+import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import {
   Box, Button, ButtonBase, ButtonGroup, Card, CircularProgress, Grid, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, TextField, Typography, makeStyles
+  TableContainer, TableHead, TableRow, Typography, makeStyles
 } from '@material-ui/core';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
-import RefreshIcon from '@material-ui/icons/Refresh';
-import { Alert, Autocomplete } from '@material-ui/lab';
+import { Alert } from '@material-ui/lab';
+import HeaderActions from 'src/components/shared/HeaderActions';
 import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useSessionState from 'src/hooks/useSessionState';
-import DateField from 'src/components/DateField';
 import {
-  fetchCompareCompanies, fetchTripCompare, submitTripCompare, tripCompareErrorMessage
+  fetchCompareCompanies, fetchCompareCycles, fetchTripCompare, submitTripCompare,
+  tripCompareErrorMessage
 } from 'src/services/tripCompareService';
 import { downloadSheetExcel } from 'src/utils/tripSheetExport';
-import CountModeToggle from '../TripManagementView/CountModeToggle';
-import { shiftDate } from '../TripManagementView/dayGrid';
 import { bangkokToday } from '../TripManagementView/tripRows';
+import FilterBar from '../TripSummaryView/FilterBar';
+import { monthPeriod } from '../TripSummaryView/summaryTables';
 import {
   COLUMNS, LESS, MORE, compareSheet, compareTable, periodError, removedNote, slashDay, toneOf,
   vehicleRows, waitingNote
@@ -42,15 +43,6 @@ const frozen = (left) => ({
 
 const useStyles = makeStyles((theme) => ({
   sheet: { marginTop: theme.spacing(2) },
-  filters: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    padding: theme.spacing(1.5),
-    // margins instead of flex `gap`, which did not render here
-    '& > *': { margin: theme.spacing(0.5) }
-  },
-  factory: { width: 260, maxWidth: '100%' },
   tile: { height: '100%', padding: theme.spacing(2) },
   tileNumber: { fontSize: 26, fontWeight: 700, lineHeight: 1.4 },
   bar: {
@@ -136,15 +128,14 @@ const useStyles = makeStyles((theme) => ({
  * the same table, only with the days that were sent.
  */
 function ComparePanel({
-  company, onCompany: setCompany, canSubmit, sentOnly
+  company, onCompany: setCompany, canSubmit, sentOnly, period, onPeriodMode, onMonth,
+  onCycle, actionSlot
 }) {
   const classes = useStyles();
   const today = bangkokToday();
   const [companies, setCompanies] = useState(null);
   const [opened, setOpened] = useState([]);
   const [shownRounds, setShownRounds] = useState(null);
-  const [from, setFrom] = useSessionState('trip-compare.from', shiftDate(today, -7));
-  const [to, setTo] = useSessionState('trip-compare.to', shiftDate(today, -1));
   const [by, setBy] = useSessionState('trip-compare.by', 'shift');
   const [onlyDifferent, setOnlyDifferent] = useSessionState('trip-compare.onlyDifferent', false);
   const [submitting, setSubmitting] = useState(false);
@@ -154,7 +145,20 @@ function ComparePanel({
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const invalid = periodError(from, to, today);
+  // shared with "ตารางเที่ยววิ่ง": a billing cycle, or a month (also when cycles can't be read)
+  const [billing, setBilling] = useState(null);
+  const known = billing && billing.company === company ? billing : null;
+  const cyclesFailed = Boolean(known) && !known.cycle;
+  const cycleMode = period.mode === 'cycle' && !cyclesFailed;
+  const cycle = known
+    && (known.cycles.find(({ start }) => start === period.cycleStart) || known.cycle);
+  const dates = cycleMode
+    ? cycle && { from: cycle.start, to: cycle.end } : monthPeriod(period.month);
+  const from = dates ? dates.from : '';
+  const lastDay = dates ? dates.to : '';
+  const to = lastDay < today ? lastDay : today; // no scans after today
+  const pending = Boolean(company) && cycleMode && !known;
+  const invalid = company && !pending ? periodError(from, to, today) : '';
   const noCompanies = sentOnly ? 'Operation ยังไม่ได้ส่งยอดเที่ยวมา' : 'บัญชีนี้ยังไม่มีโรงงานที่ดูแล';
 
   useEffect(() => {
@@ -170,10 +174,19 @@ function ComparePanel({
   }, [companies, reloads]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (!company) return undefined;
+    let current = true;
+    fetchCompareCycles(company)
+      .then((answer) => { if (current) setBilling({ company, ...answer }); })
+      .catch(() => { if (current) setBilling({ company, cycles: [], cycle: null }); });
+    return () => { current = false; };
+  }, [company, reloads]);
+
+  useEffect(() => {
     // never show the numbers of another factory or period under the new filters
     setData(null);
-    if (!company || invalid) {
-      setLoading(false);
+    if (!company || invalid || pending) {
+      setLoading(pending);
       return undefined;
     }
     let current = true;
@@ -185,7 +198,7 @@ function ComparePanel({
       .catch((err) => { if (current) setError(tripCompareErrorMessage(err)); })
       .then(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [company, from, to, by, sentOnly, invalid, reloads]);
+  }, [company, from, to, by, sentOnly, invalid, pending, reloads]);
 
   // the first day sent decides how the whole billing cycle is counted
   const fixedBy = data && data.fixedBy;
@@ -302,94 +315,74 @@ function ComparePanel({
   );
   const countColumns = table
     ? ['total'].concat(table.days).flatMap((day) => COLUMNS.map((text) => `${day}|${text}`)) : [];
-  const period = table && table.total[table.total.length - 1];
-  const dateField = (label, value, onChange) => (
-    <DateField
-      label={label}
-      variant="outlined"
-      size="small"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      InputLabelProps={{ shrink: true }}
-      inputProps={{ max: today, 'aria-label': label }}
-    />
-  );
+  const sumCell = table && table.total[table.total.length - 1];
+  const choosePeriodMode = (next) => {
+    if (next === 'cycle' && cyclesFailed) {
+      setBilling(null);
+      setReloads((count) => count + 1);
+    }
+    onPeriodMode(next);
+  };
+  const alert = (severity, text) => <Box mt={2}><Alert severity={severity}>{text}</Alert></Box>;
+  const isEmpty = !loading && (!company || (table && !hasRows));
+  const emptyText = () => {
+    if (company) return sentOnly ? 'Operation ยังไม่ได้ส่งยอดในช่วงวันที่เลือก' : 'ไม่มีเที่ยววิ่งในช่วงวันที่เลือก';
+    return companies && companies.length === 0 ? noCompanies : 'เลือกโรงงานเพื่อดูตาราง';
+  };
 
   return (
     <>
-      <Card className={classes.sheet}>
-        <div className={classes.filters}>
-          <Autocomplete
-            id="trip-compare-company"
-            className={classes.factory}
-            options={companies || []}
-            value={company}
-            onChange={(event, value) => setCompany(value)}
-            loading={!companies && !error}
-            loadingText="กำลังโหลด..."
-            noOptionsText="ไม่พบโรงงาน"
-            openText="แสดงรายชื่อ"
-            closeText="ปิดรายชื่อ"
-            clearText="ล้าง"
-            renderInput={(params) => (
-              <TextField {...params} label="โรงงาน" placeholder="เลือกโรงงาน" variant="outlined" size="small" InputLabelProps={{ shrink: true }} />
-            )}
-          />
-          {dateField('ตั้งแต่วันที่', from, setFrom)}
-          {dateField('ถึงวันที่', to, setTo)}
-          {!sentOnly && (
-            <CountModeToggle value={by} onChange={setBy} disabled={loading || Boolean(fixedBy)} />
-          )}
-          <Button
-            variant="outlined"
-            color="primary"
-            startIcon={<RefreshIcon />}
-            onClick={() => setReloads((count) => count + 1)}
-            disabled={loading}
-          >
-            โหลดใหม่
-          </Button>
-          <Button variant="outlined" color="primary" onClick={exportExcel} disabled={!hasRows}>
-            ส่งออก Excel
-          </Button>
-        </div>
-        {(invalid || error) && (
-        <Box px={2} pb={2}>
-          <Alert severity={invalid ? 'warning' : 'error'}>{invalid || error}</Alert>
-        </Box>
-        )}
-        {done && <Box px={2} pb={2}><Alert severity="success">{done}</Alert></Box>}
-        {canSubmit && data && data.submissionsAvailable === false && (
-        <Box px={2} pb={2}>
-          <Alert severity="warning">ตอนนี้ส่งยอดให้บัญชีไม่ได้ และดูไม่ได้ว่าวันไหนส่งไปแล้ว กรุณาแจ้งผู้ดูแลระบบ</Alert>
-        </Box>
-        )}
-        {data && data.waiting > 0 && (
-        <Box px={2} pb={2}><Alert severity="info">{waitingNote(data.waiting)}</Alert></Box>
-        )}
-        {loading && <Box p={4} textAlign="center"><CircularProgress aria-label="กำลังโหลด" /></Box>}
-        {!company && !error && (
-        <Typography className={classes.center} color="textSecondary">
-          {companies && companies.length === 0 ? noCompanies : 'เลือกโรงงานเพื่อดูตาราง'}
-        </Typography>
-        )}
-        {table && !hasRows && (
-        <Typography className={classes.center} color="textSecondary">
-          {sentOnly ? 'Operation ยังไม่ได้ส่งยอดในช่วงวันที่เลือก' : 'ไม่มีเที่ยววิ่งในช่วงวันที่เลือก'}
-        </Typography>
-        )}
-      </Card>
+      {actionSlot && createPortal(
+        <HeaderActions
+          onReload={() => setReloads((count) => count + 1)}
+          loading={loading}
+          onExcel={exportExcel}
+          exportDisabled={!hasRows}
+        />, actionSlot
+      )}
+      <FilterBar
+        companies={companies || []}
+        company={company || ''}
+        onCompany={setCompany}
+        cycleMode={cycleMode}
+        onPeriodMode={choosePeriodMode}
+        cycles={known ? known.cycles : []}
+        cycleStart={cycle ? cycle.start : null}
+        onCycle={onCycle}
+        month={period.month}
+        onMonth={onMonth}
+        by={by}
+        onBy={sentOnly ? null : setBy}
+        countDisabled={Boolean(fixedBy)}
+        busy={loading}
+        note={!sentOnly && by === 'shift' ? 'วันกะ: รอบออกก่อน 12:00 นับเป็นของวันก่อนหน้า' : null}
+      />
+      {period.mode === 'cycle' && cyclesFailed
+        && alert('info', 'อ่านรอบบิลไม่ได้ตอนนี้ แสดงเป็นรายเดือนไปก่อน (กด "รอบบิล" เพื่อลองใหม่)')}
+      {cycleMode && cycle && !known.available
+        && alert('warning', 'อ่านวันตัดรอบของโรงนี้ไม่ได้ตอนนี้ แสดงเป็นเดือนปฏิทิน อาจไม่ตรงรอบบิลจริง')}
+      {(invalid || error) && alert(invalid ? 'warning' : 'error', invalid || error)}
+      {done && alert('success', done)}
+      {canSubmit && data && data.submissionsAvailable === false
+        && alert('warning', 'ตอนนี้ส่งยอดให้บัญชีไม่ได้ และดูไม่ได้ว่าวันไหนส่งไปแล้ว กรุณาแจ้งผู้ดูแลระบบ')}
+      {data && data.waiting > 0 && alert('info', waitingNote(data.waiting))}
+      {loading && <Box p={4} textAlign="center"><CircularProgress aria-label="กำลังโหลด" /></Box>}
+      {isEmpty && !error && (
+        <Card className={classes.sheet}>
+          <Typography className={classes.center} color="textSecondary">{emptyText()}</Typography>
+        </Card>
+      )}
       {hasRows && (
       <>
         <Box mt={2}>
           <Grid container spacing={2}>
-            {tile('วางบิล (ตามแผน)', period.planned.toLocaleString('en-US'), 'เที่ยว')}
-            {tile('พขร. (วิ่งจริง)', period.ran.toLocaleString('en-US'), 'เที่ยว')}
+            {tile('วางบิล (ตามแผน)', sumCell.planned.toLocaleString('en-US'), 'เที่ยว')}
+            {tile('พขร. (วิ่งจริง)', sumCell.ran.toLocaleString('en-US'), 'เที่ยว')}
             {tile(
               'ผลลัพธ์รวม',
-              period.diff.toLocaleString('en-US'),
+              sumCell.diff.toLocaleString('en-US'),
               `ขาด ${table.missing} · เกิน ${table.extra} เที่ยว`,
-              (toneOf(period.diff) || {}).color
+              (toneOf(sumCell.diff) || {}).color
             )}
             {tile(
               'สายที่ไม่ตรง',
@@ -574,9 +567,22 @@ ComparePanel.propTypes = {
   company: PropTypes.string,
   onCompany: PropTypes.func.isRequired,
   canSubmit: PropTypes.bool,
-  sentOnly: PropTypes.bool
+  sentOnly: PropTypes.bool,
+  // cycleStart = first day of the chosen billing cycle; null = the one KPN DRIVER picks
+  period: PropTypes.shape({
+    mode: PropTypes.oneOf(['cycle', 'month']).isRequired,
+    month: PropTypes.string,
+    cycleStart: PropTypes.string
+  }).isRequired,
+  onPeriodMode: PropTypes.func.isRequired,
+  onMonth: PropTypes.func.isRequired,
+  onCycle: PropTypes.func.isRequired,
+  // the element in the page header that gets the buttons
+  actionSlot: PropTypes.object
 };
 
-ComparePanel.defaultProps = { company: null, canSubmit: false, sentOnly: false };
+ComparePanel.defaultProps = {
+  company: null, canSubmit: false, sentOnly: false, actionSlot: null
+};
 
 export default ComparePanel;

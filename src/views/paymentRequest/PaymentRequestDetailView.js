@@ -340,7 +340,7 @@ function PaymentRequestDetailView() {
           icon={MODULE.icon}
           sectionTitle={MODULE.sectionTitle}
           title={title}
-          stackAction
+          description="รายละเอียดการเบิก เอกสารแนบ และขั้นตอนอนุมัติ"
           action={form ? (
             <div className={classes.total}>
               <Label color={STATUSES[request.status].color}>{STATUSES[request.status].label}</Label>

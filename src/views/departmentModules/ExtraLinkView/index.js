@@ -34,6 +34,7 @@ import useAutoRefresh from 'src/hooks/useAutoRefresh';
 import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import Page from 'src/components/Page';
+import HeaderActions from 'src/components/shared/HeaderActions';
 import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
@@ -389,6 +390,10 @@ function ExtraLinkView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description="สร้างลิงก์ใบงานให้คนขับรถเสริม และติดตามการยืนยันเที่ยวของแต่ละคัน"
+          action={canRead && (
+            <HeaderActions onReload={load} loading={loading} reloadDisabled={!company} />
+          )}
         />
 
         {profileReady && !canRead && (
@@ -468,9 +473,6 @@ function ExtraLinkView({ module }) {
                   <ChevronRightIcon />
                 </IconButton>
               </div>
-              <Button variant="outlined" color="primary" onClick={load} disabled={loading || !company}>
-                โหลดใหม่
-              </Button>
               {canMake && (
                 <Button variant="outlined" onClick={() => setDriversOpen(true)}>
                   <span role="img" aria-label="คนขับ">👥</span>

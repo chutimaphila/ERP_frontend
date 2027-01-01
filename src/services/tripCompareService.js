@@ -35,6 +35,13 @@ export const fetchCompareCompanies = async (sentOnly = false) => (
   (await read('/api/trip/compare/companies', sentOnly ? { sent: 1 } : {}, 'companies')).companies
 );
 
+/** The factory's billing cycles, as on "ตารางเที่ยววิ่ง"; cycle = the one it opens with. */
+export const fetchCompareCycles = async (company) => {
+  const { cycles, cycle, available } = await read('/api/trip/compare/cycles', { company }, 'cycles');
+  if (!cycle || !cycle.start || !cycle.end) throw new Error('Trip comparison returned an invalid response.');
+  return { cycles, cycle, available: available === true };
+};
+
 export const fetchTripCompare = async ({
   company, from, to, by, sentOnly = false
 }) => {

@@ -433,6 +433,7 @@ function DriverListView({ registry: registryId, creating }) {
         <Header
           title={registry.title}
           eyebrow={registry.eyebrow}
+          description={registry.description}
           onRefresh={loadDrivers}
           onOpenExport={handleOpenExport}
           isSyncing={isSyncing}

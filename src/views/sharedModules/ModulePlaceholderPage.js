@@ -27,6 +27,7 @@ function ModulePlaceholderPage({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description="เมนูนี้อยู่ระหว่างพัฒนา"
         />
         <ModulePlaceholder title={module.title} />
       </Container>

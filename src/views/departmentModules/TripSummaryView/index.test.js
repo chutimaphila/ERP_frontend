@@ -8,12 +8,15 @@ import { confirmTripsForDriver, fetchTripBilling } from 'src/services/tripBillin
 import { cutTrip, fetchTripCompanies } from 'src/services/tripService';
 import { fetchTripSummary } from 'src/services/tripSummaryService';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
-import { fetchCompareCompanies, fetchTripCompare } from 'src/services/tripCompareService';
+import {
+  fetchCompareCompanies, fetchCompareCycles, fetchTripCompare
+} from 'src/services/tripCompareService';
 import TripSummaryView from './index';
 
 jest.mock('src/services/tripCompareService', () => ({
   ...jest.requireActual('src/services/tripCompareService'),
   fetchCompareCompanies: jest.fn(),
+  fetchCompareCycles: jest.fn(),
   fetchTripCompare: jest.fn()
 }));
 
@@ -215,6 +218,8 @@ describe('TripSummaryView', () => {
 
   it('has the comparison as a tab, for the factory already chosen', async () => {
     fetchCompareCompanies.mockResolvedValue(['ESSILOR', 'OTHER']);
+    const chosen = { start: '2026-10-26', end: '2026-11-25' };
+    fetchCompareCycles.mockResolvedValue({ cycles: [chosen], cycle: chosen, available: true });
     fetchTripCompare.mockResolvedValue({
       company: 'ESSILOR', from: '2026-12-01', to: '2026-12-01', by: 'shift', waiting: 0, routes: [], rounds: [], vehicles: []
     });
@@ -222,7 +227,7 @@ describe('TripSummaryView', () => {
     expect(fetchTripCompare).not.toHaveBeenCalled();
     await clickText('เทียบและส่งยอด');
     await flush();
-    expect(fetchTripCompare).toHaveBeenCalledWith(expect.objectContaining({ company: 'ESSILOR' }));
+    expect(fetchTripCompare).toHaveBeenCalledWith(expect.objectContaining({ company: 'ESSILOR', from: '2026-10-26', to: '2026-11-25' }));
     expect(container.textContent).not.toContain('รอบ (เดือน)');
     await clickText('ตารางเที่ยววิ่ง');
     expect(container.textContent).toContain('รอบ (เดือน)');

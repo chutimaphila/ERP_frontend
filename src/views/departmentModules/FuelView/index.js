@@ -206,6 +206,9 @@ function FuelView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
+          description={cardsOnly
+            ? 'ลงทะเบียนบัตรน้ำมันของบริษัท และดูยอดที่ใช้ไปในเดือนนี้'
+            : 'ตรวจรายการเติมน้ำมันที่คนขับบันทึกในแอป K-PATT Driver แล้วยืนยันบิล'}
         />
         {profileReady && !canRead && (
           <Box mt={2}>

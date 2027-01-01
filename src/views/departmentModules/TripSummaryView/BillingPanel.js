@@ -64,7 +64,7 @@ const useStyles = makeStyles((theme) => ({
  * missing.
  */
 export default function BillingPanel({
-  billing, canConfirm, onOpen, onExport, exporting
+  billing, canConfirm, onOpen
 }) {
   const classes = useStyles();
   const [filter, setFilter] = useState('all');
@@ -102,9 +102,6 @@ export default function BillingPanel({
               {label}
             </Button>
           ))}
-          <Button variant="outlined" size="small" onClick={onExport} disabled={exporting || billing.drivers.length === 0}>
-            {exporting ? 'กำลังสร้างไฟล์…' : 'ส่งออก Excel'}
-          </Button>
         </div>
       </div>
       {drivers.length === 0 ? (
@@ -194,7 +191,5 @@ export default function BillingPanel({
 BillingPanel.propTypes = {
   billing: PropTypes.object.isRequired,
   canConfirm: PropTypes.bool.isRequired,
-  onOpen: PropTypes.func.isRequired,
-  onExport: PropTypes.func.isRequired,
-  exporting: PropTypes.bool.isRequired
+  onOpen: PropTypes.func.isRequired
 };
