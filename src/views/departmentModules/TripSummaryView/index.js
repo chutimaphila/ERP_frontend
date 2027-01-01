@@ -44,7 +44,7 @@ import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import {
-  canCompareTrips, canConfirmTrips, canCutTrips, canReadTrips
+  canCompareTrips, canConfirmTrips, canCutTrips, canReadTrips, canSubmitTripCompare
 } from 'src/utils/permissions';
 import { fetchTripBilling } from 'src/services/tripBillingService';
 import { fetchCompareCompanies } from 'src/services/tripCompareService';
@@ -762,7 +762,11 @@ function TripSummaryView({ module }) {
           <SummaryTabs tabs={tabs} active={activeTab} billing={shownBilling} onChange={setTab} />
         )}
         {canRead && activeTab === 'compare' && (
-          <ComparePanel company={company || null} onCompany={(next) => chooseCompany(next || '')} />
+          <ComparePanel
+            company={company || null}
+            onCompany={(next) => chooseCompany(next || '')}
+            canSubmit={canSubmitTripCompare(user)}
+          />
         )}
         {canRead && activeTab !== 'compare' && (
           <>

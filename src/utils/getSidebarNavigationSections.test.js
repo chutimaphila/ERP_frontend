@@ -47,11 +47,11 @@ describe('sidebar layout', () => {
     });
   });
 
-  it('puts ตารางเทียบจำนวนเที่ยว in the own department, for AdminIT in OPERATION CONTROL', () => {
+  it('puts ตารางเทียบจำนวนเที่ยว in ACCOUNT, for Account and AdminIT only', () => {
     const sectionOf = (role) => sidebar(role, ['trip_compare.read'])
       .filter(({ items }) => items.some(({ id }) => id === 'trip-compare')).map(({ id }) => id);
     expect(['Account', 'Operation', 'Managing Director', 'AdminIT'].map(sectionOf))
-      .toEqual([['account'], ['operation-control'], ['managing-director'], ['operation-control']]);
+      .toEqual([['account'], [], [], ['account']]);
   });
 
   it('gathers the HR & GA work and titles the section without any of its own items', () => {

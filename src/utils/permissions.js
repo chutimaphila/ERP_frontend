@@ -77,6 +77,7 @@ export const canWriteConduct = (user) => hasPermission(user && user.permissions,
 export const canReadArrangeStatus = (user) => hasPermission(user && user.permissions, 'arrange_status.read');
 // ตารางเทียบจำนวนเที่ยว: the backend decides which factories (Operation only its own).
 export const canCompareTrips = (user) => hasPermission(user && user.permissions, 'trip_compare.read');
+export const canSubmitTripCompare = (user) => hasPermission(user && user.permissions, 'trip_compare.submit');
 export const canReadFuel = (user) => hasPermission(user && user.permissions, 'fuel.read');
 export const canWriteFuel = (user) => hasPermission(user && user.permissions, 'fuel.write');
 

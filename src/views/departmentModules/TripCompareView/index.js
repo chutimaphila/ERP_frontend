@@ -18,7 +18,7 @@ const useStyles = makeStyles((theme) => ({
   }
 }));
 
-/** "ตารางเทียบจำนวนเที่ยว" on its own page: Account, who can't open "สรุปเที่ยววิ่ง". */
+/** ACCOUNT's "ตารางเทียบจำนวนเที่ยว": the totals Operation sent from "สรุปเที่ยววิ่ง". */
 function TripCompareView({ module }) {
   const classes = useStyles();
   const { user, profileReady } = useNavigationProfile();
@@ -32,12 +32,12 @@ function TripCompareView({ module }) {
           icon={module.icon}
           sectionTitle={module.sectionTitle}
           title={module.title}
-          description="เทียบรอบตามแผนในระบบจองรถ (วางบิล) กับรอบที่วิ่งจริง (พขร.)"
+          description="ยอดเที่ยวที่ Operation ส่งให้บัญชีแล้ว วันที่ยังไม่ส่งจะยังไม่แสดงยอด"
         />
         {profileReady && !canRead && (
           <Box mt={2}><Alert severity="warning">บัญชีนี้ไม่มีสิทธิ์ใช้งานเมนูนี้</Alert></Box>
         )}
-        {canRead && <ComparePanel company={company} onCompany={setCompany} />}
+        {canRead && <ComparePanel company={company} onCompany={setCompany} sentOnly />}
       </Container>
     </Page>
   );

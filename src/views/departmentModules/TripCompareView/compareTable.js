@@ -28,12 +28,14 @@ export function periodError(from, to, today) {
   return '';
 }
 
+/** "2026-12-28" → "28/12/2026" */
+export const slashDay = (day) => day.split('-').reverse().join('/');
+
 const cellOf = (planned, ran) => ({ planned, ran, diff: planned - ran });
 const sum = (cells) => cellOf(
   cells.reduce((total, cell) => total + cell.planned, 0),
   cells.reduce((total, cell) => total + cell.ran, 0)
 );
-
 /**
  * Rows = routes, cells = one per day, then the total; `total` = the bottom row.
  * missing / extra add up the days apart: one round short and one too many must not read as equal.
@@ -73,8 +75,13 @@ export const NO_BUS = 'ไม่ระบุเบอร์รถ';
 /** One route split by vehicle; cells as in compareTable, so the vehicles add up to the route. */
 export function vehicleRows(data, days, route) {
   const buses = new Map();
+  // a vehicle of another factory comes as its plate: shown and grouped by its bus number
+  const nameOf = (busNo) => {
+    const known = data.vehicles.find((item) => item.busNo === busNo);
+    return (known && known.code) || busNo;
+  };
   data.rounds.filter((round) => round.route === route).forEach((round) => {
-    const busNo = round.trip ? round.trip.busNo : NO_BUS;
+    const busNo = round.trip ? nameOf(round.trip.busNo) : NO_BUS;
     buses.set(busNo, (buses.get(busNo) || []).concat(round));
   });
   return Array.from(buses, ([busNo, rounds]) => {
@@ -82,15 +89,19 @@ export function vehicleRows(data, days, route) {
     const cells = days.map((day) => {
       const mine = rounds.filter((round) => round.day === day);
       return cellOf(
-        mine.filter(({ planned }) => planned).length, mine.filter(({ ran }) => ran).length
+        mine.filter(({ planned }) => planned).length,
+        mine.filter(({ ran }) => ran).length
       );
     });
-    const vehicle = data.vehicles.find((item) => item.busNo === busNo);
+    const vehicle = data.vehicles.find((item) => (item.code || item.busNo) === busNo);
+    const drivers = driversOf(trips);
+    // no round has a driver yet: the one the vehicle belongs to
+    if (drivers.length === 0 && vehicle && vehicle.driver) drivers.push(vehicle.driver);
     const extras = Array.from(new Set(trips.map(({ extraBusNo }) => extraBusNo).filter(Boolean)));
     return {
       busNo,
       plate: extras.join(', ') || (vehicle && vehicle.plate) || '',
-      drivers: driversOf(trips).map(({ name, employeeCode }) => name || employeeCode),
+      drivers: drivers.map(({ name, employeeCode }) => name || employeeCode),
       rounds,
       cells: cells.concat(sum(cells))
     };

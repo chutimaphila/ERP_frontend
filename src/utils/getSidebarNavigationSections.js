@@ -33,7 +33,6 @@ export default function getSidebarNavigationSections(visibleSections, role) {
     if (section.id === 'notifications') return MY_WORK_ID;
     // in the own department; Marketing and AdminIT have no section of their own
     if (item.id === 'payment-request') return SECTION_OF_ROLE[role] || MY_WORK_ID;
-    if (item.id === 'trip-compare') return SECTION_OF_ROLE[role] || section.id;
     return SECTION_OF_ITEM[item.id] || section.id;
   };
   const items = {};

@@ -47,6 +47,13 @@ const departmentModuleSections = [
         icon: CreditCardOutlinedIcon
       },
       {
+        // the path it had in OPERATION CONTROL: Account's saved links keep working
+        id: 'trip-compare',
+        title: 'ตารางเทียบจำนวนเที่ยว',
+        path: '/app/operation-control/trip-compare',
+        icon: CompareArrowsOutlinedIcon
+      },
+      {
         id: 'spending-summary',
         title: 'ยอดรวมรายจ่าย',
         path: '/app/account/spending',
@@ -93,12 +100,6 @@ const departmentModuleSections = [
         title: 'สรุปเที่ยววิ่ง',
         path: '/app/operation-control/summary',
         icon: AssessmentOutlinedIcon
-      },
-      {
-        id: 'trip-compare',
-        title: 'ตารางเทียบจำนวนเที่ยว',
-        path: '/app/operation-control/trip-compare',
-        icon: CompareArrowsOutlinedIcon
       },
       {
         id: 'extra-links',

@@ -12,7 +12,7 @@ describe('Department Modules navigation configuration', () => {
       'SAFETY',
       'MANAGING DIRECTOR'
     ]);
-    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([4, 1, 8, 5, 1, 4]);
+    expect(departmentModuleSections.map(({ items }) => items.length)).toEqual([5, 1, 7, 5, 1, 4]);
     expect(departmentModuleItems).toHaveLength(23);
     expect(departmentModuleItems.find(({ id }) => id === 'arrange-status')).toMatchObject({
       title: 'สถานะจัดรถ',

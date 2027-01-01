@@ -72,7 +72,7 @@ describe('resolveVisibleMenus', () => {
       ];
       const visible = resolveVisibleMenus(allSections, { role: 'AdminIT', posit, permissions });
       // the spending page of ACCOUNT is the dashboard for people without the budget right
-      const notAdminIt = ['spending-summary', 'trip-compare']; // the latter is a tab of trip-summary
+      const notAdminIt = ['spending-summary'];
       expect(visible).toEqual(allSections.map((section) => ({
         ...section, items: section.items.filter(({ id }) => !notAdminIt.includes(id))
       })));
@@ -269,9 +269,9 @@ it('gates trip navigation by permission independently of role', () => {
   expect(tripVisible({ role: 'AdminIT', permissions: ['trip.read'] }, 'arrange-status')).toBe(false);
   expect(tripVisible({ role: 'Account', permissions: ['trip_compare.read'] }, 'trip-compare')).toBe(true);
   expect(tripVisible({ role: 'Marketing', permissions: ['trip.read'] }, 'trip-compare')).toBe(false);
-  // whoever opens สรุปเที่ยววิ่ง has it there as a tab
+  // Operation has the comparison in สรุปเที่ยววิ่ง; this menu is ACCOUNT's, AdminIT sees both
   expect(tripVisible({ role: 'Operation', permissions: ['trip.read', 'trip_compare.read'] }, 'trip-compare')).toBe(false);
-  expect(tripVisible({ role: 'AdminIT', permissions: ['trip.read', 'trip_compare.read'] }, 'trip-compare')).toBe(false);
+  expect(tripVisible({ role: 'AdminIT', permissions: ['trip.read', 'trip_compare.read'] }, 'trip-compare')).toBe(true);
 });
 
 it('gates vehicle inspection navigation by vehicle_inspection.read, not vehicle.read', () => {

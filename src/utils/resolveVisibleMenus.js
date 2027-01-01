@@ -60,8 +60,8 @@ export default function resolveVisibleMenus(
     'arrange-status': !profileLoading && canReadArrangeStatus(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
-    // a tab of "สรุปเที่ยววิ่ง" for everyone who can open that page
-    'trip-compare': !profileLoading && canCompareTrips(user) && !canReadTrips(user),
+    // the totals Operation sent to Account; the comparison itself is a tab of "สรุปเที่ยววิ่ง"
+    'trip-compare': !profileLoading && canCompareTrips(user) && ['Account', 'AdminIT'].includes(user.role),
     'extra-links': !profileLoading && canReadTrips(user),
     'driver-readiness': !profileLoading && canReadDriverReadiness(user),
     'conduct-score': !profileLoading && canReadConduct(user),

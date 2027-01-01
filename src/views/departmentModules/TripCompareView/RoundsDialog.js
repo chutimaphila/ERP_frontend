@@ -5,14 +5,13 @@ import {
   TableHead, TableRow
 } from '@material-ui/core';
 import { isNextMorning, roundLabel, tripDetail } from '../TripSummaryView/summaryTables';
-import { LESS, MORE } from './compareTable';
+import { LESS, MORE, slashDay } from './compareTable';
 
 /** Red = planned but not driven, yellow = driven but not in the plan; as in the table. */
 const toneOfRound = ({ planned, ran }) => {
   if (planned === ran) return undefined;
   return planned ? MORE : LESS;
 };
-const dayText = (day) => day.split('-').reverse().join('/');
 const orderOf = ({ day, trip }) => `${day}|${trip && isNextMorning(trip) ? 1 : 0}|${trip ? trip.roundTime : ''}`;
 
 /** What happened to each round behind one vehicle's number. */
@@ -33,7 +32,7 @@ export default function RoundsDialog({ title, rounds, onClose }) {
               // a fixed list, never reordered
               // eslint-disable-next-line react/no-array-index-key
               <TableRow key={index} style={toneOfRound(round)}>
-                <TableCell>{dayText(round.day)}</TableCell>
+                <TableCell>{slashDay(round.day)}</TableCell>
                 <TableCell>
                   {round.trip ? roundLabel(
                     round.trip.direction, round.trip.roundTime, isNextMorning(round.trip)

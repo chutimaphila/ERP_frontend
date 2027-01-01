@@ -11,19 +11,22 @@ import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import { Alert, Autocomplete } from '@material-ui/lab';
 import useAutoRefresh from 'src/hooks/useAutoRefresh';
+import useCsrfToken from 'src/hooks/useCsrfToken';
 import useSessionState from 'src/hooks/useSessionState';
 import DateField from 'src/components/DateField';
 import {
-  fetchCompareCompanies, fetchTripCompare, tripCompareErrorMessage
+  fetchCompareCompanies, fetchTripCompare, submitTripCompare, tripCompareErrorMessage
 } from 'src/services/tripCompareService';
 import { downloadSheetExcel } from 'src/utils/tripSheetExport';
 import CountModeToggle from '../TripManagementView/CountModeToggle';
 import { shiftDate } from '../TripManagementView/dayGrid';
 import { bangkokToday } from '../TripManagementView/tripRows';
 import {
-  COLUMNS, LESS, MORE, compareSheet, compareTable, periodError, toneOf, vehicleRows, waitingNote
+  COLUMNS, LESS, MORE, compareSheet, compareTable, periodError, slashDay, toneOf, vehicleRows,
+  waitingNote
 } from './compareTable';
 import RoundsDialog from './RoundsDialog';
+import SubmitDialog from './SubmitDialog';
 
 const LINE = '1px solid #CBD5E1';
 const HEAD_HEIGHT = 36;
@@ -57,6 +60,8 @@ const useStyles = makeStyles((theme) => ({
     padding: theme.spacing(1.5),
     '& > *': { margin: theme.spacing(0.5) }
   },
+  sentDay: { '&&': { backgroundColor: '#DCFCE7', color: '#14532D' } },
+  send: { marginLeft: 'auto !important' },
   legend: { ...theme.typography.body2, display: 'inline-flex', alignItems: 'center' },
   swatch: {
     width: 14, height: 14, borderRadius: 3, marginRight: theme.spacing(0.75)
@@ -124,10 +129,14 @@ const useStyles = makeStyles((theme) => ({
 
 /**
  * "ตารางเทียบจำนวนเที่ยว" (2026-12-29): per route and day, the rounds of the booking system's plan
- * next to the rounds that ran, checked before the invoice is sent. Read only. A tab of
- * "สรุปเที่ยววิ่ง", and Account's own menu. A route opens its vehicles, a vehicle its rounds.
+ * next to the rounds that ran. A route opens its vehicles, a vehicle its rounds. As a tab of
+ * "สรุปเที่ยววิ่ง" Operation (canSubmit) sends days to Account, which locks them. Numbers are never
+ * changed here, only at their source (user decision 2027-01-01); sentOnly = Account's own menu:
+ * the same table, only with the days that were sent.
  */
-function ComparePanel({ company, onCompany: setCompany }) {
+function ComparePanel({
+  company, onCompany: setCompany, canSubmit, sentOnly
+}) {
   const classes = useStyles();
   const today = bangkokToday();
   const [companies, setCompanies] = useState(null);
@@ -137,17 +146,21 @@ function ComparePanel({ company, onCompany: setCompany }) {
   const [to, setTo] = useSessionState('trip-compare.to', shiftDate(today, -1));
   const [by, setBy] = useSessionState('trip-compare.by', 'shift');
   const [onlyDifferent, setOnlyDifferent] = useSessionState('trip-compare.onlyDifferent', false);
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState('');
+  const csrfToken = useCsrfToken();
   const [reloads, setReloads] = useState(0);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const invalid = periodError(from, to, today);
+  const noCompanies = sentOnly ? 'Operation ยังไม่ได้ส่งยอดเที่ยวมา' : 'บัญชีนี้ยังไม่มีโรงงานที่ดูแล';
 
   useEffect(() => {
     if (companies) return undefined;
     let current = true;
     setError('');
-    fetchCompareCompanies().then((list) => {
+    fetchCompareCompanies(sentOnly).then((list) => {
       if (!current) return;
       setCompanies(list);
       if (list.length === 1) setCompany(list[0]);
@@ -166,12 +179,19 @@ function ComparePanel({ company, onCompany: setCompany }) {
     setError('');
     setLoading(true);
     fetchTripCompare({
-      company, from, to, by
+      company, from, to, by, sentOnly
     }).then((answer) => { if (current) setData(answer); })
       .catch((err) => { if (current) setError(tripCompareErrorMessage(err)); })
       .then(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [company, from, to, by, invalid, reloads]);
+  }, [company, from, to, by, sentOnly, invalid, reloads]);
+
+  // the first day sent decides how the whole billing cycle is counted
+  const fixedBy = data && data.fixedBy;
+  useEffect(() => {
+    if (fixedBy && fixedBy !== by && !sentOnly) setBy(fixedBy);
+  }, [fixedBy, by, sentOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDone(''); }, [company, from, to]);
 
   // by itself: the table stays until the new numbers arrive
   const shown = useRef(null);
@@ -179,7 +199,7 @@ function ComparePanel({ company, onCompany: setCompany }) {
   useAutoRefresh(() => {
     const before = data;
     fetchTripCompare({
-      company, from, to, by
+      company, from, to, by, sentOnly
     }).then((answer) => {
       if (shown.current !== before) return; // other filters or a reload meanwhile
       setError('');
@@ -188,6 +208,9 @@ function ComparePanel({ company, onCompany: setCompany }) {
   }, Boolean(data) && !loading);
   useEffect(() => () => { shown.current = undefined; }, []);
 
+  const sentDays = useMemo(
+    () => new Map(((data && data.submissions) || []).map((row) => [row.day, row])), [data]
+  );
   const table = useMemo(() => (data ? compareTable(data) : null), [data]);
   const hasRows = Boolean(table && table.rows.length);
 
@@ -212,13 +235,40 @@ function ComparePanel({ company, onCompany: setCompany }) {
     title: `${vehicle.busNo} · ${row.name}`,
     rounds: vehicle.rounds.filter((round) => day === null || round.day === day)
   });
+  // what "ส่งยอด" covers: days that are over, not sent yet and without a round left to scan
+  const unsent = table && canSubmit && data.submissionsAvailable
+    ? table.days.map((day, index) => ({ day, cell: table.total[index] }))
+      .filter(({ day }) => day < today && !sentDays.has(day)) : [];
+  const waitingDays = (data && data.waitingDays) || {};
+  const sendable = unsent.filter(({ day }) => !waitingDays[day]);
+  const sendLabel = () => {
+    if (sendable.length > 0) return `ส่งยอดให้บัญชี (${sendable.length} วัน)`;
+    return unsent.length > 0 ? `ยังส่งไม่ได้ (รอสแกน ${unsent.length} วัน)` : 'ไม่มีวันที่ต้องส่ง';
+  };
+  const send = async () => {
+    try {
+      await submitTripCompare({
+        company,
+        by,
+        days: sendable.map(({ day }) => ({ day, version: data.versions[day] || '' }))
+      }, csrfToken);
+    } catch (err) {
+      return tripCompareErrorMessage(err);
+    }
+    setSubmitting(false);
+    setDone(`ส่งยอด ${sendable.length} วันให้บัญชีแล้ว`);
+    setReloads((count) => count + 1);
+    return '';
+  };
   // class of a count cell: group 0 = the totals, then one group per day
   const cellClass = (group, column) => [
     column === 0 && classes.dayStart,
     group === 0 && classes[`total${column}`],
     group > 0 && group % 2 === 0 && classes.shaded
   ].filter(Boolean).join(' ');
-  const numbers = (cells, onOpen) => totalFirst(cells).map(({ planned, ran, diff }, group) => {
+  const numbers = (cells, onOpen) => totalFirst(cells).map(({
+    planned, ran, diff
+  }, group) => {
     const tone = toneOf(diff);
     const noRounds = planned === 0 && ran === 0;
     const open = onOpen && !noRounds;
@@ -286,7 +336,9 @@ function ComparePanel({ company, onCompany: setCompany }) {
           />
           {dateField('ตั้งแต่วันที่', from, setFrom)}
           {dateField('ถึงวันที่', to, setTo)}
-          <CountModeToggle value={by} onChange={setBy} disabled={loading} />
+          {!sentOnly && (
+            <CountModeToggle value={by} onChange={setBy} disabled={loading || Boolean(fixedBy)} />
+          )}
           <Button
             variant="outlined"
             color="primary"
@@ -305,18 +357,24 @@ function ComparePanel({ company, onCompany: setCompany }) {
           <Alert severity={invalid ? 'warning' : 'error'}>{invalid || error}</Alert>
         </Box>
         )}
+        {done && <Box px={2} pb={2}><Alert severity="success">{done}</Alert></Box>}
+        {canSubmit && data && data.submissionsAvailable === false && (
+        <Box px={2} pb={2}>
+          <Alert severity="warning">ตอนนี้ส่งยอดให้บัญชีไม่ได้ และดูไม่ได้ว่าวันไหนส่งไปแล้ว กรุณาแจ้งผู้ดูแลระบบ</Alert>
+        </Box>
+        )}
         {data && data.waiting > 0 && (
         <Box px={2} pb={2}><Alert severity="info">{waitingNote(data.waiting)}</Alert></Box>
         )}
         {loading && <Box p={4} textAlign="center"><CircularProgress aria-label="กำลังโหลด" /></Box>}
         {!company && !error && (
         <Typography className={classes.center} color="textSecondary">
-          {companies && companies.length === 0 ? 'บัญชีนี้ยังไม่มีโรงงานที่ดูแล' : 'เลือกโรงงานเพื่อดูตาราง'}
+          {companies && companies.length === 0 ? noCompanies : 'เลือกโรงงานเพื่อดูตาราง'}
         </Typography>
         )}
         {table && !hasRows && (
         <Typography className={classes.center} color="textSecondary">
-          ไม่มีเที่ยววิ่งในช่วงวันที่เลือก
+          {sentOnly ? 'Operation ยังไม่ได้ส่งยอดในช่วงวันที่เลือก' : 'ไม่มีเที่ยววิ่งในช่วงวันที่เลือก'}
         </Typography>
         )}
       </Card>
@@ -359,7 +417,37 @@ function ComparePanel({ company, onCompany: setCompany }) {
             </ButtonGroup>
             {legend(MORE, 'ขาด: มีในแผนแต่ไม่ได้วิ่งหรือไม่ได้สแกน')}
             {legend(LESS, 'เกิน: วิ่งแล้วแต่ไม่มีในแผน')}
+            {sentDays.size > 0 && legend({ background: '#86EFAC' }, `ส่งบัญชีแล้ว ${sentDays.size} จาก ${table.days.length} วัน`)}
+            {canSubmit && data.submissionsAvailable && (
+              <Button
+                className={classes.send}
+                variant="contained"
+                color="primary"
+                disabled={loading || sendable.length === 0}
+                onClick={() => setSubmitting(true)}
+              >
+                {sendLabel()}
+              </Button>
+            )}
           </div>
+          {canSubmit && (
+            <Box px={2} pb={2}>
+              <Alert severity="info">
+                <b>
+                  หมายเหตุ: ไม่สามารถแก้ไขยอดตัวเลขในหน้านี้ได้
+                  {' '}
+                  หากยอดไม่ถูกต้อง ให้แก้ไขที่ต้นทางก่อนส่งยอดให้บัญชี
+                </b>
+                <div>
+                  • ยอด พขร. ขาด เพราะ พขร. วิ่งจริงแต่ลืมยืนยันเที่ยว:
+                  {' '}
+                  ยืนยันเที่ยวแทนได้ที่แท็บ “คนขับยืนยันเที่ยว”
+                </div>
+                <div>• ยอดวางบิลไม่ถูกต้อง: แก้ไขจำนวนรอบที่เมนู “ระบบจองรถ”</div>
+                <div>แก้ไขแล้วกด “โหลดใหม่” เพื่อตรวจยอดล่าสุดก่อนส่ง</div>
+              </Alert>
+            </Box>
+          )}
           <TableContainer className={classes.scroll}>
             <Table size="small" className={classes.table} style={{ width: NUMBER_WIDTH + ROUTE_WIDTH + countColumns.length * COUNT_WIDTH }}>
               <colgroup>
@@ -371,15 +459,20 @@ function ComparePanel({ company, onCompany: setCompany }) {
                 <TableRow>
                   <TableCell rowSpan={2} className={classes.number}>No.</TableCell>
                   <TableCell rowSpan={2} className={classes.route}>สายรถ</TableCell>
-                  {['รวมทั้งช่วง'].concat(table.dayLabels).map((label, group) => (
-                    <TableCell
-                      key={label}
-                      colSpan={3}
-                      className={`${classes.dayStart} ${group === 0 ? `${classes.total0} ${classes.totalEnd}` : ''}`}
-                    >
-                      {label}
-                    </TableCell>
-                  ))}
+                  {['รวมทั้งช่วง'].concat(table.dayLabels).map((label, group) => {
+                    const sent = group > 0 && sentDays.get(table.days[group - 1]);
+                    return (
+                      <TableCell
+                        key={label}
+                        colSpan={3}
+                        className={`${classes.dayStart} ${group === 0 ? `${classes.total0} ${classes.totalEnd}` : ''} ${sent ? classes.sentDay : ''}`}
+                        title={sent ? `ส่งโดย ${sent.submittedBy} เมื่อ ${slashDay(sent.submittedAt.slice(0, 10))} ${sent.submittedAt.slice(11, 16)}` : undefined}
+                      >
+                        {label}
+                        {sent && ' · ส่งแล้ว'}
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
                 <TableRow>
                   {['total'].concat(table.days).map((day, group) => (
@@ -446,25 +539,38 @@ function ComparePanel({ company, onCompany: setCompany }) {
             </Table>
           </TableContainer>
           <Typography className={classes.note} variant="body2" color="textSecondary">
-            ผลลัพธ์ = วางบิล − พขร. · วางบิลรวมรอบที่ OP ตัดเที่ยว · พขร. รวมรอบที่ OP ยืนยันแทน
-            {' · '}
-            “–” = ไม่มีเที่ยวในวันนั้น
-            {' · '}
+            ผลลัพธ์ = วางบิล − พขร. (วางบิลรวมรอบที่ OP ตัดเที่ยว , พขร. รวมรอบที่ OP ยืนยันแทน ,
+            {' '}
+            “–” = ไม่มีเที่ยวในวันนั้น , ผลลัพธ์ติดลบ = พขร. ยืนยันเที่ยวเกินแผน)
+            <br />
             กดที่ตัวเลขเพื่อดูแยกตามเบอร์รถ แล้วกดที่ตัวเลขของรถเพื่อดูรายรอบ
           </Typography>
         </Card>
       </>
       )}
-      {shownRounds && <RoundsDialog {...shownRounds} onClose={() => setShownRounds(null)} />}
+      {shownRounds && data && (
+        <RoundsDialog {...shownRounds} onClose={() => setShownRounds(null)} />
+      )}
+      {submitting && data && (
+        <SubmitDialog
+          company={company}
+          days={sendable}
+          waiting={unsent.filter(({ day }) => waitingDays[day]).map(({ day }) => day)}
+          onSend={send}
+          onClose={() => setSubmitting(false)}
+        />
+      )}
     </>
   );
 }
 
 ComparePanel.propTypes = {
   company: PropTypes.string,
-  onCompany: PropTypes.func.isRequired
+  onCompany: PropTypes.func.isRequired,
+  canSubmit: PropTypes.bool,
+  sentOnly: PropTypes.bool
 };
 
-ComparePanel.defaultProps = { company: null };
+ComparePanel.defaultProps = { company: null, canSubmit: false, sentOnly: false };
 
 export default ComparePanel;

@@ -1,3 +1,4 @@
+import { AUTH_CSRF_HEADER } from 'src/config';
 import createSafetyApiClient from 'src/utils/safetyApiClient';
 import { tripErrorCode } from 'src/services/tripService';
 import { normalizeSummaryTrip } from 'src/services/tripSummaryService';
@@ -7,7 +8,12 @@ const client = createSafetyApiClient({ withCredentials: true });
 
 const ERROR_MESSAGES = {
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์ดูโรงงานนี้',
-  INVALID_REQUEST: 'โรงงานหรือช่วงวันที่ไม่ถูกต้อง กรุณาเลือกใหม่'
+  INVALID_REQUEST: 'โรงงานหรือช่วงวันที่ไม่ถูกต้อง กรุณาเลือกใหม่',
+  TRIP_DAY_ALREADY_SENT: 'มีวันที่ถูกส่งไปแล้ว กรุณากดโหลดใหม่',
+  TRIP_DAY_STILL_OPEN: 'มีวันที่ยังส่งไม่ได้ เพราะวันนั้นยังไม่จบหรือยังมีรอบรอสแกน กรุณากดโหลดใหม่',
+  TRIP_NUMBERS_CHANGED: 'ยอดในระบบเปลี่ยนไปจากที่เห็นบนหน้าจอ จึงยังไม่ได้ส่ง กรุณากดโหลดใหม่แล้วตรวจอีกครั้ง',
+  TRIP_COUNT_MODE_FIXED: 'รอบบิลนี้ส่งยอดด้วยวิธีนับอีกแบบไปแล้ว กรุณากดโหลดใหม่',
+  TRIP_BILLING_CYCLE_UNKNOWN: 'ยังอ่านรอบบิลของโรงงานนี้ไม่ได้ จึงยังไม่ได้ส่ง กรุณาลองใหม่ภายหลัง'
 };
 
 export const tripCompareErrorMessage = (error) => (
@@ -24,16 +30,16 @@ async function read(path, params, field) {
   return data;
 }
 
-/** The factories this user may compare. */
-export const fetchCompareCompanies = async () => (
-  (await read('/api/trip/compare/companies', {}, 'companies')).companies
+/** The factories this user may compare; sentOnly = those with totals sent to Account. */
+export const fetchCompareCompanies = async (sentOnly = false) => (
+  (await read('/api/trip/compare/companies', sentOnly ? { sent: 1 } : {}, 'companies')).companies
 );
 
 export const fetchTripCompare = async ({
-  company, from, to, by
+  company, from, to, by, sentOnly = false
 }) => {
   const data = await read('/api/trip/compare', {
-    company, from, to, by
+    company, from, to, by, ...(sentOnly && { sent: 1 })
   }, 'routes');
   return {
     ...data,
@@ -44,7 +50,18 @@ export const fetchTripCompare = async ({
       day: round.day,
       planned: round.planned === true,
       ran: round.ran === true,
-      trip: normalizeSummaryTrip(round, by)
+      trip: normalizeSummaryTrip(round, data.by || by)
     }))
   };
+};
+
+/**
+ * Sends days to Account, which locks them. days = [{ day, version }] as read: the Backend refuses
+ * when a number changed since.
+ */
+export const submitTripCompare = async ({ company, by, days }, csrfToken) => {
+  if (!csrfToken) throw new Error('A verified account session is required for this action.');
+  await client.post('/api/trip/compare/submit', {
+    company, by, days
+  }, { headers: { 'Content-Type': 'application/json', [AUTH_CSRF_HEADER]: csrfToken } });
 };

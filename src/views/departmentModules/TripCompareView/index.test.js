@@ -3,11 +3,15 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
-import { fetchCompareCompanies, fetchTripCompare } from 'src/services/tripCompareService';
+import { forgetSessionState } from 'src/hooks/useSessionState';
+import {
+  fetchCompareCompanies, fetchTripCompare, submitTripCompare
+} from 'src/services/tripCompareService';
 import { downloadSheetExcel } from 'src/utils/tripSheetExport';
 import {
   NO_BUS, compareSheet, compareTable, periodError, vehicleRows
 } from './compareTable';
+import ComparePanel from './ComparePanel';
 import TripCompareView from './index';
 
 jest.mock('src/components/Page', () => {
@@ -20,8 +24,10 @@ jest.mock('src/hooks/useNavigationProfile', () => () => ({ user: mockUser, profi
 jest.mock('src/services/tripCompareService', () => ({
   ...jest.requireActual('src/services/tripCompareService'),
   fetchCompareCompanies: jest.fn(),
-  fetchTripCompare: jest.fn()
+  fetchTripCompare: jest.fn(),
+  submitTripCompare: jest.fn()
 }));
+jest.mock('src/hooks/useCsrfToken', () => () => 'token');
 jest.mock('src/utils/tripSheetExport', () => ({ downloadSheetExcel: jest.fn() }));
 
 const DATA = {
@@ -61,6 +67,22 @@ const WITH_ROUNDS = {
 };
 
 describe('trip comparison numbers', () => {
+  it('names a vehicle of another factory by its bus number, with the driver it belongs to', () => {
+    const data = {
+      rounds: ['1กก1234', 'X05'].map((busNo) => {
+        const missed = round('สาย 2', '2026-12-27', busNo, 'missed');
+        return { ...missed, trip: { ...missed.trip, driver: null } };
+      }),
+      vehicles: [{
+        busNo: '1กก1234', code: 'X05', plate: '1กก 1234', driver: { name: 'คนขับ ข', employeeCode: 'X2' }
+      }]
+    };
+    const rows = vehicleRows(data, ['2026-12-27'], 'สาย 2');
+    expect(rows).toHaveLength(1); // the plate and the bus number are one vehicle
+    expect(rows[0]).toMatchObject({ busNo: 'X05', plate: '1กก 1234', drivers: ['คนขับ ข'] });
+    expect(rows[0].cells[0].planned).toBe(2);
+  });
+
   it('splits a route by vehicle, and the vehicles add up to the route', () => {
     const { days, rows } = compareTable(DATA);
     const vehicles = vehicleRows(WITH_ROUNDS, days, 'สาย 2');
@@ -122,8 +144,13 @@ describe('trip comparison page', () => {
   });
   const button = (text) => Array.from(container.querySelectorAll('button')).find((item) => item.textContent.includes(text));
 
+  const renderTab = () => act(async () => {
+    ReactDOM.render(<ComparePanel company="DEMO" onCompany={() => {}} canSubmit />, container);
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
+    forgetSessionState();
     mockUser = { role: 'Operation', permissions: ['trip_compare.read'] };
     fetchCompareCompanies.mockResolvedValue(['DEMO']);
     fetchTripCompare.mockResolvedValue(DATA);
@@ -138,7 +165,11 @@ describe('trip comparison page', () => {
 
   it('opens the only factory, shows the table and exports it', async () => {
     await render();
-    expect(fetchTripCompare).toHaveBeenCalledWith(expect.objectContaining({ company: 'DEMO', by: 'shift' }));
+    expect(fetchCompareCompanies).toHaveBeenCalledWith(true); // Account's page: only what was sent
+    expect(fetchTripCompare).toHaveBeenCalledWith(expect.objectContaining({ company: 'DEMO', by: 'shift', sentOnly: true }));
+    expect(button('ส่งยอด')).toBeUndefined();
+    expect(container.textContent).not.toContain('หมายเหตุ');
+    expect(button('นับตามวันที่ตามเวลา')).toBeUndefined();
     const rows = Array.from(container.querySelectorAll('tbody tr'))
       .map((row) => Array.from(row.children).map((cell) => cell.textContent));
     expect(rows[0]).toEqual(['1', 'สาย 2', '5', '3', '2', '3', '1', '2', '2', '2', '0']);
@@ -174,8 +205,73 @@ describe('trip comparison page', () => {
     expect(row(1).textContent).toContain('สาย 10');
   });
 
+  const SENDABLE = {
+    ...WITH_ROUNDS,
+    waiting: 0,
+    waitingDays: {},
+    submissionsAvailable: true,
+    submissions: [],
+    versions: { '2026-12-27': 'v27', '2026-12-28': 'v28' }
+  };
+  const click = (target) => act(async () => { Simulate.click(target); });
+  const inDialog = (text) => Array.from(document.querySelectorAll('[role="dialog"] button'))
+    .find((item) => item.textContent.includes(text));
+
+  it('says where to correct a number, offers no way to change one, and sends what was on screen', async () => {
+    fetchTripCompare.mockResolvedValue(SENDABLE);
+    submitTripCompare.mockResolvedValue(undefined);
+    await renderTab();
+    expect(container.textContent).toContain('ไม่สามารถแก้ไขยอดตัวเลขในหน้านี้ได้');
+    await click(container.querySelectorAll('tbody tr')[0].children[2]);
+    await click(container.querySelectorAll('tbody tr')[1].children[5]);
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"] input')).toBeNull();
+    await click(inDialog('ปิด'));
+    await click(button('ส่งยอดให้บัญชี (2 วัน)'));
+    await click(inDialog('ยืนยันส่ง 2 วัน'));
+    expect(submitTripCompare).toHaveBeenCalledWith({
+      company: 'DEMO',
+      by: 'shift',
+      days: [{ day: '2026-12-27', version: 'v27' }, { day: '2026-12-28', version: 'v28' }]
+    }, 'token');
+    expect(container.textContent).toContain('ส่งยอด 2 วันให้บัญชีแล้ว');
+  });
+
+  it('keeps the dialog open when sending is refused', async () => {
+    fetchTripCompare.mockResolvedValue(SENDABLE);
+    submitTripCompare.mockRejectedValue({ response: { data: { data: { code: 'TRIP_NUMBERS_CHANGED' } } } });
+    await renderTab();
+    await click(button('ส่งยอดให้บัญชี'));
+    await click(inDialog('ยืนยันส่ง'));
+    expect(document.querySelector('[role="dialog"]').textContent).toContain('จึงยังไม่ได้ส่ง');
+  });
+
+  it('locks a day that was sent, leaves out one with rounds to scan, and keeps its way of counting', async () => {
+    fetchTripCompare.mockResolvedValue({
+      ...SENDABLE,
+      fixedBy: 'date',
+      waitingDays: { '2026-12-28': 1 },
+      submissions: [{
+        day: '2026-12-27', by: 'date', planned: 7, ran: 5, sent: 5, submittedBy: 'OP A', submittedAt: '2026-12-29 09:30:00'
+      }]
+    });
+    await renderTab();
+    expect(fetchTripCompare).toHaveBeenLastCalledWith(expect.objectContaining({ by: 'date' }));
+    expect(button('นับตามวันกะ').disabled).toBe(true);
+    expect(button('ยังส่งไม่ได้ (รอสแกน 1 วัน)').disabled).toBe(true);
+    expect(container.querySelector('[title="ส่งโดย OP A เมื่อ 29/12/2026 09:30"]').textContent).toContain('ส่งแล้ว');
+  });
+
+  it('shows the numbers but offers no sending while the sent days can not be read', async () => {
+    fetchTripCompare.mockResolvedValue({ ...SENDABLE, submissionsAvailable: false });
+    await renderTab();
+    expect(container.querySelector('table')).not.toBeNull();
+    expect(button('ส่งยอดให้บัญชี')).toBeUndefined();
+    expect(container.textContent).toContain('ตอนนี้ส่งยอดให้บัญชีไม่ได้');
+  });
+
   it('counts by calendar day on request, and drops the old numbers when that fails', async () => {
-    await render();
+    await renderTab();
     fetchTripCompare.mockRejectedValue(new Error('down'));
     await act(async () => { Simulate.click(button('นับตามวันที่ตามเวลา')); });
     expect(fetchTripCompare).toHaveBeenLastCalledWith(expect.objectContaining({ by: 'date' }));
