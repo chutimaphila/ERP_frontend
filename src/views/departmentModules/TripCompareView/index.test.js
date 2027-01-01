@@ -205,6 +205,18 @@ describe('trip comparison page', () => {
     expect(row(1).textContent).toContain('สาย 10');
   });
 
+  it('says on the vehicle and the round, not on the route, that it was taken out of the plan', async () => {
+    fetchTripCompare.mockResolvedValue(WITH_ROUNDS);
+    await render();
+    const row = (index) => container.querySelectorAll('tbody tr')[index];
+    await act(async () => { Simulate.click(row(2).children[2]); });
+    expect(row(2).textContent).not.toContain('ถูกถอดออกจากแผน');
+    expect(row(3).textContent).toContain('D02');
+    expect(row(3).textContent).toContain('เที่ยววิ่งถูกถอดออกจากแผนแล้ว 1 เที่ยว');
+    await act(async () => { Simulate.click(row(3).children[2]); });
+    expect(document.querySelector('[role="dialog"]').textContent).toContain('เที่ยววิ่งถูกถอดออกจากแผนแล้ว');
+  });
+
   const SENDABLE = {
     ...WITH_ROUNDS,
     waiting: 0,

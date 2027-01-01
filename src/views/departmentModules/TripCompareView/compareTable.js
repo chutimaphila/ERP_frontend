@@ -112,6 +112,13 @@ export function vehicleRows(data, days, route) {
   ));
 }
 
+/** A round that ran without being in the plan was in it once: KPN DRIVER marks it as taken out. */
+export const REMOVED = 'เที่ยววิ่งถูกถอดออกจากแผนแล้ว';
+export const removedNote = (rounds) => {
+  const count = rounds.filter(({ planned }) => !planned).length;
+  return count > 0 ? `${REMOVED} ${count} เที่ยว` : '';
+};
+
 export const waitingNote = (waiting) => (
   `ยังมี ${waiting} รอบที่รอสแกน ผลลัพธ์ยังเปลี่ยนได้`
 );

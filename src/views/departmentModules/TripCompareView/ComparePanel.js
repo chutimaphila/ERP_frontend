@@ -22,8 +22,8 @@ import CountModeToggle from '../TripManagementView/CountModeToggle';
 import { shiftDate } from '../TripManagementView/dayGrid';
 import { bangkokToday } from '../TripManagementView/tripRows';
 import {
-  COLUMNS, LESS, MORE, compareSheet, compareTable, periodError, slashDay, toneOf, vehicleRows,
-  waitingNote
+  COLUMNS, LESS, MORE, compareSheet, compareTable, periodError, removedNote, slashDay, toneOf,
+  vehicleRows, waitingNote
 } from './compareTable';
 import RoundsDialog from './RoundsDialog';
 import SubmitDialog from './SubmitDialog';
@@ -123,6 +123,7 @@ const useStyles = makeStyles((theme) => ({
   },
   vehicle: { '& > td': { backgroundColor: '#F0F7FA' } },
   small: { display: 'block', fontSize: 12, color: '#64748B' },
+  removed: { display: 'block', fontSize: 12, color: LESS.color },
   center: { padding: theme.spacing(4), textAlign: 'center' },
   note: { padding: theme.spacing(1.5, 2) }
 }));
@@ -416,7 +417,7 @@ function ComparePanel({
               ))}
             </ButtonGroup>
             {legend(MORE, 'ขาด: มีในแผนแต่ไม่ได้วิ่งหรือไม่ได้สแกน')}
-            {legend(LESS, 'เกิน: วิ่งแล้วแต่ไม่มีในแผน')}
+            {legend(LESS, 'เกิน: วิ่งแล้ว แต่เที่ยววิ่งถูกถอดออกจากแผนแล้ว')}
             {sentDays.size > 0 && legend({ background: '#86EFAC' }, `ส่งบัญชีแล้ว ${sentDays.size} จาก ${table.days.length} วัน`)}
             {canSubmit && data.submissionsAvailable && (
               <Button
@@ -521,6 +522,11 @@ function ComparePanel({
                                 {[vehicle.plate, vehicle.drivers.join(', ')].filter(Boolean).map((text) => (
                                   <span key={text} className={classes.small}>{text}</span>
                                 ))}
+                                {removedNote(vehicle.rounds) && (
+                                  <span className={classes.removed}>
+                                    {removedNote(vehicle.rounds)}
+                                  </span>
+                                )}
                               </span>
                             </ButtonBase>
                           </TableCell>

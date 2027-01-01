@@ -5,7 +5,9 @@ import {
   TableHead, TableRow
 } from '@material-ui/core';
 import { isNextMorning, roundLabel, tripDetail } from '../TripSummaryView/summaryTables';
-import { LESS, MORE, slashDay } from './compareTable';
+import {
+  LESS, MORE, REMOVED, slashDay
+} from './compareTable';
 
 /** Red = planned but not driven, yellow = driven but not in the plan; as in the table. */
 const toneOfRound = ({ planned, ran }) => {
@@ -40,7 +42,7 @@ export default function RoundsDialog({ title, rounds, onClose }) {
                 </TableCell>
                 <TableCell>
                   {round.trip ? tripDetail(round.trip) : 'อ่านรายละเอียดรอบนี้ไม่ได้'}
-                  {!round.planned && ' · ไม่มีในแผน'}
+                  {!round.planned && ` · ${REMOVED}`}
                 </TableCell>
               </TableRow>
             ))}
