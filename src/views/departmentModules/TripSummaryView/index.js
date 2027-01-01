@@ -43,12 +43,16 @@ import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useCsrfToken from 'src/hooks/useCsrfToken';
 import useIsMountedRef from 'src/hooks/useIsMountedRef';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
-import { canConfirmTrips, canCutTrips, canReadTrips } from 'src/utils/permissions';
+import {
+  canCompareTrips, canConfirmTrips, canCutTrips, canReadTrips
+} from 'src/utils/permissions';
 import { fetchTripBilling } from 'src/services/tripBillingService';
+import { fetchCompareCompanies } from 'src/services/tripCompareService';
 import { fetchTripCompanies, tripErrorCode } from 'src/services/tripService';
 import { fetchTripSummary } from 'src/services/tripSummaryService';
 import { factoryLogoPath } from 'src/utils/factoryLogos';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
+import ComparePanel from '../TripCompareView/ComparePanel';
 import { bangkokToday, errorMessage } from '../TripManagementView/tripRows';
 import {
   NIGHT_ROUND_NOTE, STATUS_TEXT, daysOf, factoryTable, monthPeriod, periodLabel, roundTable,
@@ -438,11 +442,55 @@ RoundSheet.propTypes = {
   onOpenCell: PropTypes.func.isRequired
 };
 
+/** billing null = no billing cycles to read: no such tab. */
+function SummaryTabs({
+  tabs, active, billing, onChange
+}) {
+  const classes = useStyles();
+  const follow = billing && billing.cycle.state === 'open' ? billingSummary(billing).follow : 0;
+  return (
+    <div className={classes.tabs}>
+      <Tabs value={active} onChange={(event, next) => onChange(next)} indicatorColor="primary" textColor="primary" variant="scrollable" scrollButtons="off">
+        <Tab value="table" label="ตารางเที่ยววิ่ง" />
+        {billing && (
+          <Tab
+            value="billing"
+            label={(
+              <span>
+                คนขับยืนยันเที่ยว
+                {follow > 0 && <span className={classes.badge} title="คนที่ยังต้องตาม">{follow}</span>}
+              </span>
+            )}
+          />
+        )}
+        {tabs.includes('compare') && <Tab value="compare" label="เทียบและส่งยอด" />}
+      </Tabs>
+      {billing && active !== 'compare' && (
+        <div className={`${classes.until} ${billing.cycle.editable ? '' : classes.closed}`}>
+          {billing.cycle.editable
+            ? `แก้เที่ยวของรอบบิลนี้ได้ถึง ${shortDate(billing.cycle.until)}`
+            : 'รอบบิลนี้ปิดแล้ว ดูได้อย่างเดียว'}
+        </div>
+      )}
+    </div>
+  );
+}
+
+SummaryTabs.propTypes = {
+  tabs: PropTypes.arrayOf(PropTypes.string).isRequired,
+  active: PropTypes.string.isRequired,
+  billing: PropTypes.object,
+  onChange: PropTypes.func.isRequired
+};
+
+SummaryTabs.defaultProps = { billing: null };
+
 function TripSummaryView({ module }) {
   const classes = useStyles();
   const isMountedRef = useIsMountedRef();
   const { user, profileReady } = useNavigationProfile();
   const canRead = profileReady && canReadTrips(user);
+  const canCompare = canCompareTrips(user);
 
   const [companies, setCompanies] = useState([]);
   const [company, setCompany] = useSessionState('trip-summary.company', '');
@@ -477,7 +525,8 @@ function TripSummaryView({ module }) {
 
   useEffect(() => {
     if (!canRead) return;
-    fetchTripCompanies()
+    // the comparison's list has every factory for the head of Operation
+    (canCompare ? fetchCompareCompanies() : fetchTripCompanies())
       .then((list) => {
         if (!isMountedRef.current) return;
         setCompanies(list);
@@ -486,7 +535,7 @@ function TripSummaryView({ module }) {
       .catch((err) => {
         if (isMountedRef.current) setError(errorMessage(tripErrorCode(err)));
       });
-  }, [canRead, isMountedRef]);
+  }, [canRead, canCompare, isMountedRef]);
 
   // the billing cycles can't be read (e.g. an older Backend): calendar months, as before
   const cycleMode = periodMode === 'cycle' && !billingFailed;
@@ -623,9 +672,8 @@ function TripSummaryView({ module }) {
     : '-';
 
   const shownBilling = cycleMode ? billing : null;
-  const activeTab = shownBilling ? tab : 'table';
-  const follow = shownBilling && shownBilling.cycle.state === 'open'
-    ? billingSummary(shownBilling).follow : 0;
+  const tabs = ['table', shownBilling && 'billing', canCompare && 'compare'].filter(Boolean);
+  const activeTab = tabs.includes(tab) ? tab : 'table';
   const cycles = shownBilling ? shownBilling.cycles : [];
   const cycleIndex = cycles.findIndex((item) => item.start === shownBilling.cycle.start);
   const busy = loading || billingLoading;
@@ -710,7 +758,13 @@ function TripSummaryView({ module }) {
           </Box>
         )}
 
-        {canRead && (
+        {canRead && tabs.length > 1 && (
+          <SummaryTabs tabs={tabs} active={activeTab} billing={shownBilling} onChange={setTab} />
+        )}
+        {canRead && activeTab === 'compare' && (
+          <ComparePanel company={company || null} onCompany={(next) => chooseCompany(next || '')} />
+        )}
+        {canRead && activeTab !== 'compare' && (
           <>
             <Card className={classes.filters}>
               <TextField
@@ -831,7 +885,7 @@ function TripSummaryView({ module }) {
               <Typography className={classes.muted}>
                 นับเฉพาะเที่ยวที่ยืนยันแล้ว (คนขับสแกน หรือ OP ยืนยันแทน)
                 {' · เที่ยวที่ OP ตัดไม่นับ'}
-                {activeTab === 'billing' && ' · แท็บยืนยันรอบบิลนับตามวันกะเสมอ ตรงกับแอปคนขับ'}
+                {activeTab === 'billing' && ' · แท็บนี้นับตามวันกะเสมอ ตรงกับแอปคนขับ'}
                 {activeTab !== 'billing' && by === 'shift' ? ' · วันกะ: รอบออกก่อน 12:00 นับเป็นของวันก่อนหน้า' : ''}
               </Typography>
             </Card>
@@ -852,28 +906,6 @@ function TripSummaryView({ module }) {
 
             {error && (
               <Box mt={2}><Alert severity="error">{error}</Alert></Box>
-            )}
-
-            {shownBilling && (
-              <div className={classes.tabs}>
-                <Tabs value={activeTab} onChange={(event, next) => setTab(next)} indicatorColor="primary" textColor="primary">
-                  <Tab value="table" label="ตารางเที่ยววิ่ง" />
-                  <Tab
-                    value="billing"
-                    label={(
-                      <span>
-                        ยืนยันรอบบิล
-                        {follow > 0 && <span className={classes.badge} title="คนที่ยังต้องตาม">{follow}</span>}
-                      </span>
-                    )}
-                  />
-                </Tabs>
-                <div className={`${classes.until} ${shownBilling.cycle.editable ? '' : classes.closed}`}>
-                  {shownBilling.cycle.editable
-                    ? `แก้เที่ยวของรอบบิลนี้ได้ถึง ${shortDate(shownBilling.cycle.until)}`
-                    : 'รอบบิลนี้ปิดแล้ว ดูได้อย่างเดียว'}
-                </div>
-              </div>
             )}
 
             {activeTab === 'billing' && (billingLoading ? (

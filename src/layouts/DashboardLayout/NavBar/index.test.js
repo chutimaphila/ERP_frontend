@@ -104,13 +104,13 @@ describe('ERP navigation rendering', () => {
 
   it('opens the own department too, and a click closes it', () => {
     useNavigationProfile.mockReturnValue({
-      user: { role: 'Account', permissions: ['payment_request.use', 'trip_compare.read', 'trip.read'] }, profileReady: true
+      user: { role: 'Account', permissions: ['payment_request.use', 'trip_compare.read', 'conduct.read'] }, profileReady: true
     });
     ReactDOM.render(<MemoryRouter><NavBar /></MemoryRouter>, container);
     const links = (path) => container.querySelectorAll(`a[href="${path}"]`).length;
     expect(links('/app/account/payment-requests')).toBe(2); // phone and desktop drawer
     expect(links('/app/operation-control/trip-compare')).toBe(2);
-    expect(links('/app/operation-control/trips')).toBe(0); // another department stays closed
+    expect(links('/app/operation-control/conduct')).toBe(0); // another department stays closed
     Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'ACCOUNT').click();
     expect(links('/app/account/payment-requests')).toBe(0);
   });

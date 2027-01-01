@@ -8,7 +8,14 @@ import { confirmTripsForDriver, fetchTripBilling } from 'src/services/tripBillin
 import { cutTrip, fetchTripCompanies } from 'src/services/tripService';
 import { fetchTripSummary } from 'src/services/tripSummaryService';
 import { downloadSheetExcel, printSheet } from 'src/utils/tripSheetExport';
+import { fetchCompareCompanies, fetchTripCompare } from 'src/services/tripCompareService';
 import TripSummaryView from './index';
+
+jest.mock('src/services/tripCompareService', () => ({
+  ...jest.requireActual('src/services/tripCompareService'),
+  fetchCompareCompanies: jest.fn(),
+  fetchTripCompare: jest.fn()
+}));
 
 jest.mock('src/components/Page', () => {
   const ReactForPage = jest.requireActual('react');
@@ -206,6 +213,21 @@ describe('TripSummaryView', () => {
     expect(fetchTripSummary).not.toHaveBeenCalled();
   });
 
+  it('has the comparison as a tab, for the factory already chosen', async () => {
+    fetchCompareCompanies.mockResolvedValue(['ESSILOR', 'OTHER']);
+    fetchTripCompare.mockResolvedValue({
+      company: 'ESSILOR', from: '2026-12-01', to: '2026-12-01', by: 'shift', waiting: 0, routes: [], rounds: [], vehicles: []
+    });
+    await render(['trip.read', 'trip_compare.read']);
+    expect(fetchTripCompare).not.toHaveBeenCalled();
+    await clickText('เทียบและส่งยอด');
+    await flush();
+    expect(fetchTripCompare).toHaveBeenCalledWith(expect.objectContaining({ company: 'ESSILOR' }));
+    expect(container.textContent).not.toContain('รอบ (เดือน)');
+    await clickText('ตารางเที่ยววิ่ง');
+    expect(container.textContent).toContain('รอบ (เดือน)');
+  });
+
   it('loads a calendar month and drills from the factory to a vehicle to its rounds', async () => {
     await render(['trip.read']);
     expect(fetchTripSummary).toHaveBeenCalledWith(expect.objectContaining({ company: 'ESSILOR' }));
@@ -300,7 +322,7 @@ describe('TripSummaryView', () => {
         }]
       });
       await render(all);
-      await clickText('ยืนยันรอบบิล1');
+      await clickText('คนขับยืนยันเที่ยว1');
       expect(container.textContent).toContain('คนขับยืนยันแล้ว 1 / 2 คน');
       expect(container.textContent).toContain('26 ธ.ค. 2026 · 09:12 น.');
       await clickText('ต้องตาม 1');
@@ -336,7 +358,7 @@ describe('TripSummaryView', () => {
     it('cuts one round only after a reason in a second step', async () => {
       cutTrip.mockResolvedValue({ cut: {} });
       await render(all);
-      await clickText('ยืนยันรอบบิล1');
+      await clickText('คนขับยืนยันเที่ยว1');
       await clickText('ดูและยืนยันแทน');
       const dialog = document.querySelector('[role="dialog"]');
       await act(async () => { Simulate.click(buttonIn(dialog, 'ตัดเที่ยว')); });
@@ -354,9 +376,19 @@ describe('TripSummaryView', () => {
       expect(fetchTripBilling).toHaveBeenCalledTimes(2);
     });
 
+    it('lets the head of Operation confirm and cut in a factory that is not assigned', async () => {
+      fetchTripCompanies.mockResolvedValue([]);
+      fetchCompareCompanies.mockResolvedValue(['ESSILOR']);
+      await render(all.concat('trip_compare.read'));
+      expect(fetchTripSummary).toHaveBeenCalledWith(expect.objectContaining({ company: 'ESSILOR' }));
+      await clickText('คนขับยืนยันเที่ยว1');
+      await clickText('ดูและยืนยันแทน');
+      expect(buttonIn(document.querySelector('[role="dialog"]'), 'ตัดเที่ยว')).toBeTruthy();
+    });
+
     it('is view only without the permissions and once the cycle is closed', async () => {
       await render(['trip.read']);
-      await clickText('ยืนยันรอบบิล1');
+      await clickText('คนขับยืนยันเที่ยว1');
       expect(container.textContent).not.toContain('ดูและยืนยันแทน');
       await clickText('ดูรายวัน');
       let dialog = document.querySelector('[role="dialog"]');
@@ -370,7 +402,7 @@ describe('TripSummaryView', () => {
       });
       await render(all);
       expect(container.textContent).toContain('รอบบิลนี้ปิดแล้ว ดูได้อย่างเดียว');
-      await clickText('ยืนยันรอบบิล');
+      await clickText('คนขับยืนยันเที่ยว');
       expect(container.textContent).toContain('ไม่ได้ยืนยัน');
       await clickText('ดูรายวัน');
       dialog = document.querySelector('[role="dialog"]');

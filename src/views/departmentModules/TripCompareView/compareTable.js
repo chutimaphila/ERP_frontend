@@ -1,5 +1,7 @@
 import { thaiShortDate } from '../TripManagementView/dayGrid';
-import { NO_ROUTE, daysOf, periodLabel } from '../TripSummaryView/summaryTables';
+import {
+  NO_ROUTE, daysOf, driversOf, periodLabel
+} from '../TripSummaryView/summaryTables';
 
 /** The three columns of one day, as in the accountants' Excel form. */
 export const COLUMNS = ['วางบิล', 'พขร.', 'ผลลัพธ์'];
@@ -64,6 +66,39 @@ export function compareTable(data) {
     extra: rows.reduce((count, row) => count + row.extra, 0),
     mismatched: rows.filter((row) => row.missing + row.extra > 0).length
   };
+}
+
+export const NO_BUS = 'ไม่ระบุเบอร์รถ';
+
+/** One route split by vehicle; cells as in compareTable, so the vehicles add up to the route. */
+export function vehicleRows(data, days, route) {
+  const buses = new Map();
+  data.rounds.filter((round) => round.route === route).forEach((round) => {
+    const busNo = round.trip ? round.trip.busNo : NO_BUS;
+    buses.set(busNo, (buses.get(busNo) || []).concat(round));
+  });
+  return Array.from(buses, ([busNo, rounds]) => {
+    const trips = rounds.map(({ trip }) => trip).filter(Boolean);
+    const cells = days.map((day) => {
+      const mine = rounds.filter((round) => round.day === day);
+      return cellOf(
+        mine.filter(({ planned }) => planned).length, mine.filter(({ ran }) => ran).length
+      );
+    });
+    const vehicle = data.vehicles.find((item) => item.busNo === busNo);
+    const extras = Array.from(new Set(trips.map(({ extraBusNo }) => extraBusNo).filter(Boolean)));
+    return {
+      busNo,
+      plate: extras.join(', ') || (vehicle && vehicle.plate) || '',
+      drivers: driversOf(trips).map(({ name, employeeCode }) => name || employeeCode),
+      rounds,
+      cells: cells.concat(sum(cells))
+    };
+  }).sort((a, b) => (
+    Number(a.busNo === NO_BUS) - Number(b.busNo === NO_BUS)
+    || Number(a.busNo.startsWith('รถเสริม')) - Number(b.busNo.startsWith('รถเสริม'))
+    || a.busNo.localeCompare(b.busNo, 'en', { numeric: true })
+  ));
 }
 
 export const waitingNote = (waiting) => (

@@ -60,7 +60,8 @@ export default function resolveVisibleMenus(
     'arrange-status': !profileLoading && canReadArrangeStatus(user),
     'trip-management': !profileLoading && canReadTrips(user),
     'trip-summary': !profileLoading && canReadTrips(user),
-    'trip-compare': !profileLoading && canCompareTrips(user),
+    // a tab of "สรุปเที่ยววิ่ง" for everyone who can open that page
+    'trip-compare': !profileLoading && canCompareTrips(user) && !canReadTrips(user),
     'extra-links': !profileLoading && canReadTrips(user),
     'driver-readiness': !profileLoading && canReadDriverReadiness(user),
     'conduct-score': !profileLoading && canReadConduct(user),

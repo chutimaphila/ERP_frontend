@@ -5,7 +5,9 @@ import { act, Simulate } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 import { fetchCompareCompanies, fetchTripCompare } from 'src/services/tripCompareService';
 import { downloadSheetExcel } from 'src/utils/tripSheetExport';
-import { compareSheet, compareTable, periodError } from './compareTable';
+import {
+  NO_BUS, compareSheet, compareTable, periodError, vehicleRows
+} from './compareTable';
 import TripCompareView from './index';
 
 jest.mock('src/components/Page', () => {
@@ -35,7 +37,46 @@ const DATA = {
   ]
 };
 
+const round = (route, day, busNo, status, more = {}) => ({
+  route,
+  day,
+  planned: true,
+  ran: status === 'confirmed',
+  trip: busNo && {
+    date: day, calendarDate: day, busNo, extraBusNo: null, roundTime: '08:00', direction: 'in', status, driver: { name: 'คนขับ ก', employeeCode: 'X1' }
+  },
+  ...more
+});
+const WITH_ROUNDS = {
+  ...DATA,
+  vehicles: [{ busNo: 'D02', plate: '30-0002' }],
+  rounds: [
+    round('สาย 2', '2026-12-27', 'D10', 'confirmed'),
+    round('สาย 2', '2026-12-27', 'D02', 'missed'),
+    round('สาย 2', '2026-12-27', null, 'missed'),
+    round('สาย 2', '2026-12-28', 'D02', 'confirmed'),
+    round('สาย 2', '2026-12-28', 'D02', 'confirmed'),
+    round(null, '2026-12-28', 'D02', 'confirmed', { planned: false })
+  ]
+};
+
 describe('trip comparison numbers', () => {
+  it('splits a route by vehicle, and the vehicles add up to the route', () => {
+    const { days, rows } = compareTable(DATA);
+    const vehicles = vehicleRows(WITH_ROUNDS, days, 'สาย 2');
+    expect(vehicles.map(({ busNo, plate }) => [busNo, plate]))
+      .toEqual([['D02', '30-0002'], ['D10', ''], [NO_BUS, '']]);
+    expect(vehicles.map(({ cells }) => cells.map(({ diff }) => diff)))
+      .toEqual([[1, 0, 1], [0, 0, 0], [1, 0, 1]]);
+    rows[0].cells.forEach((cell, index) => {
+      ['planned', 'ran', 'diff'].forEach((key) => {
+        expect(vehicles.reduce((sum, { cells }) => sum + cells[index][key], 0)).toBe(cell[key]);
+      });
+    });
+    expect(vehicleRows(WITH_ROUNDS, days, null)[0].cells.map(({ diff }) => diff))
+      .toEqual([0, -1, -1]);
+  });
+
   it('sorts the routes, fills days without rounds and adds the totals up', () => {
     const {
       days, dayLabels, rows, total, ...summary
@@ -113,6 +154,24 @@ describe('trip comparison page', () => {
     const rows = Array.from(container.querySelectorAll('tbody tr'))
       .map((row) => Array.from(row.children).slice(0, 4).map((cell) => cell.textContent));
     expect(rows).toEqual([['1', 'สาย 2', '5', '3'], ['3', 'ไม่ระบุสาย', '0', '1'], ['', 'รวมทุกสาย', '9', '8']]);
+  });
+
+  it('opens a route by vehicle, then a vehicle number by round', async () => {
+    fetchTripCompare.mockResolvedValue(WITH_ROUNDS);
+    await render();
+    const row = (index) => container.querySelectorAll('tbody tr')[index];
+    expect(row(1).textContent).toContain('สาย 10');
+    await act(async () => { Simulate.click(row(0).children[2]); });
+    expect(button('สาย 2').getAttribute('aria-expanded')).toBe('true');
+    expect(Array.from(row(1).children).map((cell) => cell.textContent))
+      .toEqual(['', 'D0230-0002คนขับ ก', '3', '2', '1', '1', '0', '1', '2', '2', '0']);
+    await act(async () => { Simulate.click(row(1).children[5]); });
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog.textContent).toContain('D02 · สาย 2');
+    expect(dialog.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(dialog.textContent).toContain('27/12/2026เข้า 08:00ไม่ได้สแกน');
+    await act(async () => { Simulate.click(button('สาย 2')); });
+    expect(row(1).textContent).toContain('สาย 10');
   });
 
   it('counts by calendar day on request, and drops the old numbers when that fails', async () => {
