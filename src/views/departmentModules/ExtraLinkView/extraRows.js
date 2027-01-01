@@ -23,6 +23,7 @@ const ERROR_TEXTS = {
   EXTRA_FILE_TOO_BIG: 'ไฟล์ใหญ่เกิน 5 MB',
   PERMISSION_DENIED: 'บัญชีนี้ไม่มีสิทธิ์สำหรับบริษัทนี้',
   INVALID_REQUEST: 'ข้อมูลไม่ถูกต้อง ลองใหม่อีกครั้ง',
+  TRIP_DAY_ALREADY_SENT: 'วันนี้ส่งยอดให้บัญชีแล้ว สร้างลิงก์เพิ่มไม่ได้',
   TRIP_SERVICE_UNAVAILABLE: 'ระบบ KPN DRIVER ไม่ตอบ ลองใหม่อีกครั้ง',
   TRIP_ACCESS_UNAVAILABLE: 'ยังใช้งานเมนูนี้ไม่ได้ในระบบนี้'
 };

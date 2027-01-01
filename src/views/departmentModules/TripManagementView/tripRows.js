@@ -45,6 +45,7 @@ const ERROR_MESSAGES = {
   TRIP_NOT_YET: 'ยังไม่ถึงเวลาของรอบนี้ (ยืนยันแทนได้ตั้งแต่เวลาออก)',
   TRIP_CUT: 'รอบนี้ถูกตัดเที่ยวแล้ว',
   TRIP_OUTSIDE_BILLING_CYCLE: 'วันนี้อยู่ในรอบบิลที่ปิดไปแล้ว แก้ไขไม่ได้',
+  TRIP_DAY_ALREADY_SENT: 'วันนี้ส่งยอดให้บัญชีแล้ว แก้ไขไม่ได้',
   // OP confirming for the driver signs (2026-12-30)
   SIGNATURE_REQUIRED: 'ต้องเซ็นชื่อก่อนยืนยันแทนคนขับ',
   SIGNATURE_INVALID: 'อ่านลายเซ็นไม่ได้ ลองเซ็นใหม่อีกครั้ง',
