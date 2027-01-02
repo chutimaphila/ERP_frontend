@@ -36,6 +36,7 @@ const HEAD_HEIGHT = 36;
 const NUMBER_WIDTH = 44;
 const ROUTE_WIDTH = 152;
 const COUNT_WIDTH = 60;
+const SINGLE_WIDTH = 96; // one column per day: the date must fit over it
 /** A column that stays while the days scroll; its header and bottom cells stay on top. */
 const frozen = (left) => ({
   position: 'sticky', left, zIndex: 1, 'thead &&, tr:last-child &&': { zIndex: 3 }
@@ -101,10 +102,8 @@ const useStyles = makeStyles((theme) => ({
   total0: { [theme.breakpoints.up('lg')]: frozen(NUMBER_WIDTH + ROUTE_WIDTH) },
   total1: { [theme.breakpoints.up('lg')]: frozen(NUMBER_WIDTH + ROUTE_WIDTH + COUNT_WIDTH) },
   totalEnd: { borderRight: '2px solid #94A3B8' },
-  total2: {
-    borderRight: '2px solid #94A3B8',
-    [theme.breakpoints.up('lg')]: frozen(NUMBER_WIDTH + ROUTE_WIDTH + 2 * COUNT_WIDTH)
-  },
+  total2: { [theme.breakpoints.up('lg')]: frozen(NUMBER_WIDTH + ROUTE_WIDTH + 2 * COUNT_WIDTH) },
+  single: { '& thead tr:first-child th': { whiteSpace: 'normal', fontSize: 13 } },
   // a route opens its vehicles, a vehicle opens its rounds
   open: { cursor: 'pointer' },
   name: {
@@ -138,6 +137,10 @@ function ComparePanel({
   const [shownRounds, setShownRounds] = useState(null);
   const [by, setBy] = useSessionState('trip-compare.by', 'shift');
   const [onlyDifferent, setOnlyDifferent] = useSessionState('trip-compare.onlyDifferent', false);
+  // one of COLUMNS, or null = all three
+  const [onlyColumn, setOnlyColumn] = useSessionState('trip-compare.onlyColumn', null);
+  const columns = onlyColumn === null ? COLUMNS.map((text, index) => index) : [onlyColumn];
+  const countWidth = onlyColumn === null ? COUNT_WIDTH : SINGLE_WIDTH;
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState('');
   const csrfToken = useCsrfToken();
@@ -274,10 +277,12 @@ function ComparePanel({
     setReloads((count) => count + 1);
     return '';
   };
-  // class of a count cell: group 0 = the totals, then one group per day
-  const cellClass = (group, column) => [
-    column === 0 && classes.dayStart,
-    group === 0 && classes[`total${column}`],
+  // class of a count cell: group 0 = the totals, then one group per day;
+  // position = its place among the columns shown
+  const cellClass = (group, position) => [
+    position === 0 && classes.dayStart,
+    group === 0 && classes[`total${position}`],
+    group === 0 && position === columns.length - 1 && classes.totalEnd,
     group > 0 && group % 2 === 0 && classes.shaded
   ].filter(Boolean).join(' ');
   const numbers = (cells, onOpen) => totalFirst(cells).map(({
@@ -286,15 +291,15 @@ function ComparePanel({
     const tone = toneOf(diff);
     const noRounds = planned === 0 && ran === 0;
     const open = onOpen && !noRounds;
-    return [planned, ran, diff].map((value, column) => (
+    return columns.map((column, position) => (
       <TableCell
         // eslint-disable-next-line react/no-array-index-key
         key={`${group}|${column}`}
-        className={`${cellClass(group, column)}${noRounds || (column === 2 && !tone) ? ` ${classes.quiet}` : ''}${open ? ` ${classes.open}` : ''}`}
+        className={`${cellClass(group, position)}${noRounds || (column === 2 && !tone) ? ` ${classes.quiet}` : ''}${open ? ` ${classes.open}` : ''}`}
         onClick={open ? () => onOpen(group === 0 ? null : table.days[group - 1]) : undefined}
         style={column === 2 && tone ? { ...tone, fontWeight: 700 } : undefined}
       >
-        {noRounds ? '–' : value}
+        {noRounds ? '–' : [planned, ran, diff][column]}
       </TableCell>
     ));
   });
@@ -314,7 +319,7 @@ function ComparePanel({
     </span>
   );
   const countColumns = table
-    ? ['total'].concat(table.days).flatMap((day) => COLUMNS.map((text) => `${day}|${text}`)) : [];
+    ? ['total'].concat(table.days).flatMap((day) => columns.map((column) => `${day}|${column}`)) : [];
   const sumCell = table && table.total[table.total.length - 1];
   const choosePeriodMode = (next) => {
     if (next === 'cycle' && cyclesFailed) {
@@ -394,6 +399,18 @@ function ComparePanel({
         </Box>
         <Card className={classes.sheet}>
           <div className={classes.bar}>
+            <ButtonGroup size="small" color="primary" aria-label="แสดงยอด">
+              {[[null, 'ทุกยอด']].concat(COLUMNS.map((text, index) => [index, text])).map(([value, text]) => (
+                <Button
+                  key={text}
+                  variant={onlyColumn === value ? 'contained' : 'outlined'}
+                  aria-pressed={onlyColumn === value}
+                  onClick={() => setOnlyColumn(value)}
+                >
+                  {text}
+                </Button>
+              ))}
+            </ButtonGroup>
             <ButtonGroup size="small" color="primary" aria-label="แสดงสาย">
               {[
                 [false, `ทุกสาย (${table.rows.length})`],
@@ -409,8 +426,8 @@ function ComparePanel({
                 </Button>
               ))}
             </ButtonGroup>
-            {legend(MORE, 'ขาด: มีในแผนแต่ไม่ได้วิ่งหรือไม่ได้สแกน')}
-            {legend(LESS, 'เกิน: วิ่งแล้ว แต่เที่ยววิ่งถูกถอดออกจากแผนแล้ว')}
+            {columns.includes(2) && legend(MORE, 'ขาด: มีในแผนแต่ไม่ได้วิ่งหรือไม่ได้สแกน')}
+            {columns.includes(2) && legend(LESS, 'เกิน: วิ่งแล้ว แต่เที่ยววิ่งถูกถอดออกจากแผนแล้ว')}
             {sentDays.size > 0 && legend({ background: '#86EFAC' }, `ส่งบัญชีแล้ว ${sentDays.size} จาก ${table.days.length} วัน`)}
             {canSubmit && data.submissionsAvailable && (
               <Button
@@ -443,11 +460,11 @@ function ComparePanel({
             </Box>
           )}
           <TableContainer className={classes.scroll}>
-            <Table size="small" className={classes.table} style={{ width: NUMBER_WIDTH + ROUTE_WIDTH + countColumns.length * COUNT_WIDTH }}>
+            <Table size="small" className={`${classes.table} ${onlyColumn === null ? '' : classes.single}`} style={{ width: NUMBER_WIDTH + ROUTE_WIDTH + countColumns.length * countWidth }}>
               <colgroup>
                 <col style={{ width: NUMBER_WIDTH }} />
                 <col style={{ width: ROUTE_WIDTH }} />
-                {countColumns.map((key) => <col key={key} style={{ width: COUNT_WIDTH }} />)}
+                {countColumns.map((key) => <col key={key} style={{ width: countWidth }} />)}
               </colgroup>
               <TableHead>
                 <TableRow>
@@ -458,21 +475,22 @@ function ComparePanel({
                     return (
                       <TableCell
                         key={label}
-                        colSpan={3}
+                        colSpan={columns.length}
                         className={`${classes.dayStart} ${group === 0 ? `${classes.total0} ${classes.totalEnd}` : ''} ${sent ? classes.sentDay : ''}`}
                         title={sent ? `ส่งโดย ${sent.submittedBy} เมื่อ ${slashDay(sent.submittedAt.slice(0, 10))} ${sent.submittedAt.slice(11, 16)}` : undefined}
                       >
                         {label}
-                        {sent && ' · ส่งแล้ว'}
+                        {sent && ' '}
+                        {sent && <span style={{ whiteSpace: 'nowrap' }}>· ส่งแล้ว</span>}
                       </TableCell>
                     );
                   })}
                 </TableRow>
                 <TableRow>
                   {['total'].concat(table.days).map((day, group) => (
-                    COLUMNS.map((text, column) => (
-                      <TableCell key={`${day}|${text}`} className={cellClass(group, column)}>
-                        {text}
+                    columns.map((column, position) => (
+                      <TableCell key={`${day}|${column}`} className={cellClass(group, position)}>
+                        {COLUMNS[column]}
                       </TableCell>
                     ))
                   ))}

@@ -4,8 +4,6 @@ import ReactDOM from 'react-dom';
 import { MemoryRouter } from 'react-router-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { fetchArrangeStatus } from 'src/services/arrangeStatusService';
-import { downloadSheetExcel } from 'src/utils/tripSheetExport';
-import ArrangeStatusCard from 'src/views/executiveDashboard/ArrangeStatusCard';
 import NotificationCenterView from 'src/views/vehicleInspection/NotificationCenterView';
 import { shiftDate } from '../TripManagementView/dayGrid';
 import { bangkokToday } from '../TripManagementView/tripRows';
@@ -25,7 +23,6 @@ jest.mock('src/services/arrangeStatusService', () => ({
   ...jest.requireActual('src/services/arrangeStatusService'),
   fetchArrangeStatus: jest.fn()
 }));
-jest.mock('src/utils/tripSheetExport', () => ({ downloadSheetExcel: jest.fn() }));
 
 const factory = (name, status, more = {}) => ({
   factory: name.toLowerCase(),
@@ -104,7 +101,7 @@ it('shows no waiting count for package D, which has no bookings', () => {
   expect(waitingText(factory('A', 'arranged'))).toBe('0');
 });
 
-describe('arrange status page and card', () => {
+describe('arrange status page', () => {
   let container;
   const render = (element) => act(async () => {
     ReactDOM.render(<MemoryRouter>{element}</MemoryRouter>, container);
@@ -117,7 +114,6 @@ describe('arrange status page and card', () => {
   beforeEach(() => {
     mockUser = { permissions: ['arrange_status.read'] };
     fetchArrangeStatus.mockReset().mockResolvedValue(DATA);
-    downloadSheetExcel.mockReset().mockResolvedValue();
     container = document.body.appendChild(document.createElement('div'));
   });
   afterEach(() => {
@@ -146,16 +142,15 @@ describe('arrange status page and card', () => {
     expect(container.textContent).not.toContain('08:00 เข้างาน');
   });
 
-  it('loads another day, searches and exports what is listed with its rounds', async () => {
+  it('loads another day, searches, and offers no export', async () => {
     await render(page);
     await click('พรุ่งนี้');
     expect(fetchArrangeStatus).toHaveBeenLastCalledWith(shiftDate(bangkokToday(), 1));
     expect(container.textContent).not.toContain('วันนี้ต้องจัด');
     act(() => { Simulate.change(container.querySelector('[aria-label="ค้นหาโรงงาน"]'), { target: { value: 'soon' } }); });
     expect(container.textContent).not.toContain('LATER');
-    await click('ส่งออก Excel');
-    expect(downloadSheetExcel.mock.calls[0][0].rows.map(([first]) => first.text.trim()))
-      .toEqual(['SOONER', '08:00 เข้างาน', '16:15 กลับบ้าน']);
+    expect(container.textContent).toContain('SOONER');
+    expect(button('ส่งออก Excel')).toBeUndefined();
   });
 
   it('refreshes every 5 minutes and keeps the last answer when a refresh fails', async () => {
@@ -176,35 +171,19 @@ describe('arrange status page and card', () => {
     await render(page);
     expect(container.textContent).toContain('ดึงข้อมูลไม่ได้');
     expect(container.textContent).not.toContain('โรงงานทั้งหมด');
-    await render(<ArrangeStatusCard />);
-    expect(container.textContent).toContain('ดึงข้อมูลไม่ได้');
-    expect(container.textContent).not.toMatch(/\d+ โรง/);
   });
 
-  it('links the dashboard card to the page', async () => {
-    await render(<ArrangeStatusCard />);
-    expect(fetchArrangeStatus).toHaveBeenCalledWith('');
-    expect(container.textContent).toContain('13 / 58 โรง');
-    expect(container.querySelector('a').getAttribute('href')).toBe('/app/operation-control/arrange-status');
-  });
-
-  it('shows the card on the notification page only with the permission', async () => {
-    await render(<NotificationCenterView />);
-    expect(container.textContent).toContain('สถานะจัดรถวันนี้');
-    expect(container.textContent).toContain('13 / 58 โรง');
-    ReactDOM.unmountComponentAtNode(container);
-    mockUser = { role: 'Operation', posit: 'Staff', permissions: ['trip.read'] };
+  it('is not on the notification page', async () => {
     await render(<NotificationCenterView />);
     expect(container.textContent).toContain('การแจ้งเตือนของฉัน');
-    expect(container.textContent).not.toContain('สถานะจัดรถวันนี้');
+    expect(container.textContent).not.toContain('สถานะจัดรถ');
+    expect(fetchArrangeStatus).not.toHaveBeenCalled();
   });
 
   it('asks for nothing and shows nothing without the permission', async () => {
     mockUser = { role: 'Operation', posit: 'Staff', permissions: ['trip.read'] };
     await render(page);
     expect(container.textContent).toContain('ไม่มีสิทธิ์');
-    await render(<ArrangeStatusCard />);
-    expect(container.textContent).toBe('');
     expect(fetchArrangeStatus).not.toHaveBeenCalled();
   });
 });

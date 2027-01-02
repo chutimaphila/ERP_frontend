@@ -1,5 +1,4 @@
 import { thaiDateTime } from '../TripManagementView/tripRows';
-import { thaiLongDate } from '../TripManagementView/dayGrid';
 
 const RED = { color: '#B91C1C', background: '#FEE2E2' };
 const ORANGE = { color: '#9A3412', background: '#FFEDD5' };
@@ -80,33 +79,3 @@ export function filterFactories(factories, { search, status }) {
 
 export const HEAD = ['โรงงาน', 'สถานะ', 'รถ (คัน)', 'คนยังไม่มีรถ', 'รอบถัดไปที่ต้องจัด', 'จัดล่าสุด'];
 export const COPIED_NOTE = '* เวลาจากระบบเดิม อาจช้ากว่าจริงราว 5 นาที (จัดล่วงหน้าตั้งแต่ 2 วัน อาจช้าราว 30 นาที)';
-
-/** The table with every round, for the Excel export (src/utils/tripSheetExport). */
-export function arrangeSheet(data, rows) {
-  const line = (first, row, copied) => {
-    const chip = statusChip(row);
-    return [
-      { text: first, first: true },
-      { text: chip.text, ...chip.tone },
-      { text: countText(row.vans) },
-      { text: waitingText(row) },
-      { text: nextRoundText(row.nextWaitingRound) },
-      { text: arrangedAtText(row.lastArrangedAt, copied) }
-    ];
-  };
-  return {
-    fileName: `สถานะจัดรถ-${data.date}`,
-    company: 'K-PATT',
-    title: 'สถานะจัดรถ',
-    dateText: thaiLongDate(data.date),
-    facts: [
-      `จัดครบ ${data.summary.arranged} / ${data.summary.factories} โรง · ต้องจัด ${data.summary.mustArrange} โรง · ข้อมูล ณ ${arrangedAtText(data.asOf)}`,
-      ...(rows.some((row) => row.timesCopied) ? [COPIED_NOTE] : [])
-    ],
-    head: HEAD.map((text) => ({ text })),
-    rows: rows.flatMap((row) => [
-      line(row.name, row, row.timesCopied),
-      ...row.rounds.map((round) => line(`   ${roundLabel(round)}`, round, row.timesCopied))
-    ])
-  };
-}

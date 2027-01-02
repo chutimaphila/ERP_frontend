@@ -212,6 +212,29 @@ describe('trip comparison page', () => {
     expect(rows).toEqual([['1', 'สาย 2', '5', '3'], ['3', 'ไม่ระบุสาย', '0', '1'], ['', 'รวมทุกสาย', '9', '8']]);
   });
 
+  it('shows one of the three numbers on request, and still opens the rounds of a day', async () => {
+    fetchTripCompare.mockResolvedValue(WITH_ROUNDS);
+    await render();
+    const cellsOf = (index) => Array.from(container.querySelectorAll('tbody tr')[index].children)
+      .map((cell) => cell.textContent);
+    const choose = (text) => act(async () => {
+      Simulate.click(Array.from(container.querySelectorAll('[aria-label="แสดงยอด"] button'))
+        .find((item) => item.textContent === text));
+    });
+    await choose('วางบิล');
+    expect(cellsOf(0)).toEqual(['1', 'สาย 2', '5', '3', '2']);
+    await choose('พขร.');
+    expect(cellsOf(0)).toEqual(['1', 'สาย 2', '3', '1', '2']);
+    await choose('ผลลัพธ์');
+    expect(cellsOf(3)).toEqual(['', 'รวมทุกสาย', '1', '2', '-1']);
+    expect(container.querySelectorAll('tbody tr')[0].children[3].style.backgroundColor).not.toBe('');
+    await act(async () => { Simulate.click(button('สาย 2')); });
+    await act(async () => { Simulate.click(container.querySelectorAll('tbody tr')[1].children[3]); });
+    expect(document.querySelectorAll('[role="dialog"] tbody tr')).toHaveLength(1);
+    await choose('ทุกยอด');
+    expect(cellsOf(0)).toHaveLength(11);
+  });
+
   it('opens a route by vehicle, then a vehicle number by round', async () => {
     fetchTripCompare.mockResolvedValue(WITH_ROUNDS);
     await render();

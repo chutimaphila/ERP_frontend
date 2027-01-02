@@ -17,12 +17,11 @@ import ModulePageHeader from 'src/components/shared/ModulePageHeader';
 import useArrangeStatus from 'src/hooks/useArrangeStatus';
 import useNavigationProfile from 'src/hooks/useNavigationProfile';
 import { canReadArrangeStatus } from 'src/utils/permissions';
-import { downloadSheetExcel } from 'src/utils/tripSheetExport';
 import { bangkokToday, thaiDateTime } from '../TripManagementView/tripRows';
 import { shiftDate } from '../TripManagementView/dayGrid';
 import {
-  COPIED_NOTE, HEAD, STATUSES, arrangeSheet, arrangedAtText, countText, filterFactories,
-  nextRoundText, roundLabel, sortFactories, statusChip, waitingText
+  COPIED_NOTE, HEAD, STATUSES, arrangedAtText, countText, filterFactories, nextRoundText,
+  roundLabel, sortFactories, statusChip, waitingText
 } from './arrangeRows';
 
 const useStyles = makeStyles((theme) => ({
@@ -36,10 +35,10 @@ const useStyles = makeStyles((theme) => ({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    marginTop: theme.spacing(2),
-    padding: theme.spacing(1.5),
+    margin: theme.spacing(-0.5),
     '& > *': { margin: theme.spacing(0.5) }
   },
+  date: { width: 200 },
   tiles: { marginTop: theme.spacing(1) },
   tile: { height: '100%', padding: theme.spacing(2) },
   number: { fontSize: 26, fontWeight: 700, lineHeight: 1.4 },
@@ -54,7 +53,9 @@ const useStyles = makeStyles((theme) => ({
     padding: theme.spacing(1.5),
     '& > *': { margin: theme.spacing(0.5) }
   },
-  select: { minWidth: 220 },
+  // the whole width, about 3 : 1; one under the other on a phone
+  search: { flex: '3 1 260px' },
+  select: { flex: '1 1 220px' },
   table: {
     minWidth: 860,
     '& th': { fontWeight: 600, whiteSpace: 'nowrap' },
@@ -87,7 +88,6 @@ function ArrangeStatusView({ module }) {
   const [status, setStatus] = useSessionState('arrange-status.status', '');
   const [open, setOpen] = useState([]); // factories whose rounds are shown
   const [foldOpen, setFoldOpen] = useState(false);
-  const [exportError, setExportError] = useState('');
   const {
     data, loading, error, reload
   } = useArrangeStatus(canRead, date);
@@ -105,14 +105,6 @@ function ArrangeStatusView({ module }) {
   const toggle = (factory) => setOpen((current) => (
     current.includes(factory) ? current.filter((id) => id !== factory) : current.concat(factory)
   ));
-  const exportExcel = async () => {
-    setExportError('');
-    try {
-      await downloadSheetExcel(arrangeSheet(data, rows));
-    } catch (err) {
-      setExportError('ส่งออก Excel ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-    }
-  };
 
   const dayButton = (label, value) => (
     <Button
@@ -181,35 +173,29 @@ function ArrangeStatusView({ module }) {
           title={module.title}
           description={`ดูว่าโรงงานไหนจัดรถครบแล้วหรือยังค้างจัด${data && data.asOf ? ` · ข้อมูล ณ ${thaiDateTime(data.asOf)} น.` : ''}`}
           action={canRead && (
-            <HeaderActions
-              onReload={reload}
-              loading={loading}
-              onExcel={exportExcel}
-              exportDisabled={rows.length === 0}
-            />
+            <div className={classes.controls}>
+              {dayButton('วันนี้', today)}
+              {dayButton('พรุ่งนี้', tomorrow)}
+              <DateField
+                className={classes.date}
+                label="วันที่"
+                variant="outlined"
+                size="small"
+                value={date}
+                onChange={(event) => { if (event.target.value) setDate(event.target.value); }}
+                InputLabelProps={{ shrink: true }}
+              />
+              <div><HeaderActions onReload={reload} loading={loading} /></div>
+            </div>
           )}
         />
-        {canRead && (
-          <Card className={classes.controls}>
-            {dayButton('วันนี้', today)}
-            {dayButton('พรุ่งนี้', tomorrow)}
-            <DateField
-              label="วันที่"
-              variant="outlined"
-              size="small"
-              value={date}
-              onChange={(event) => { if (event.target.value) setDate(event.target.value); }}
-              InputLabelProps={{ shrink: true }}
-            />
-          </Card>
-        )}
 
         {profileReady && !canRead && (
           <Box mt={2}>
             <Alert severity="warning">บัญชีนี้ไม่มีสิทธิ์ใช้งานเมนูนี้</Alert>
           </Box>
         )}
-        {(error || exportError) && <Box mt={2}><Alert severity="error">{error || exportError}</Alert></Box>}
+        {error && <Box mt={2}><Alert severity="error">{error}</Alert></Box>}
         {canRead && !data && loading && <Box mt={4} textAlign="center"><CircularProgress aria-label="กำลังโหลด" /></Box>}
 
         {canRead && data && data.factories.length === 0 && (
@@ -259,6 +245,7 @@ function ArrangeStatusView({ module }) {
                 <TextField
                   variant="outlined"
                   size="small"
+                  className={classes.search}
                   placeholder="ค้นหาโรงงาน..."
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
